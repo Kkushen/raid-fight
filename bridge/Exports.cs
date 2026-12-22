@@ -1,0 +1,212 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using RaidFight.Sim;
+
+namespace RaidFight.Bridge;
+
+// Plain data that crosses to C++. RaidRules.h holds the same structs; BridgeTests compares the two.
+// Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfState { public float Time, ArenaRadius; public int Over, Won, Units, Zones, Events; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfUnit
+{
+    public int Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget;
+    public float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfZone
+{
+    public int Id, Spell, Shape, School, Impacted, Soak, SoakNeeded, SoakInside, Gaps;
+    public float X, Y, DirX, DirY, Radius, InnerRadius, HalfAngle, HalfWidth, SpawnedAt, ImpactAt, ExpiresAt;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfEvent { public int Kind, Source, Target, Text, Zone, School; public float Time, Amount, Duration; }
+
+/// <summary>
+/// The fight behind a handful of C functions. Every function answers -1 when something went wrong and never lets an
+/// exception out, because one would take the whole game down; rf_error says what it was. One thread per fight.
+/// </summary>
+public static unsafe class Exports
+{
+    private sealed record Session(Fight Fight, Leader Leader);
+
+    private static readonly object Gate = new();
+    private static readonly Dictionary<int, Session> Sessions = new();
+    private static readonly Dictionary<string, int> Numbers = new();
+    private static readonly List<string> Texts = [""];
+    private static int _next;
+    [ThreadStatic] private static string? _error;
+
+    private static int Number(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        lock (Gate)
+        {
+            if (Numbers.TryGetValue(text, out int n)) return n;
+            Texts.Add(text);
+            return Numbers[text] = Texts.Count - 1;
+        }
+    }
+
+    private static Session Get(int fight)
+    {
+        lock (Gate) return Sessions.TryGetValue(fight, out Session? s) ? s : throw new ArgumentException($"There is no fight {fight}.");
+    }
+
+    private static string Read(byte* text) => Marshal.PtrToStringUTF8((nint)text) ?? "";
+    private static int Fail(Exception e) { _error = e.Message; return -1; }
+
+    /// <summary>Copies text with a closing zero. Answers its full length in bytes, so a caller can see it was cut short.</summary>
+    private static int Write(string text, byte* into, int room)
+    {
+        int length = System.Text.Encoding.UTF8.GetByteCount(text);
+        if (into is null || room <= 0) return length;
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        int n = Math.Min(length, room - 1);
+        while (n > 0 && n < length && (bytes[n] & 0xC0) == 0x80) n--; // never half a letter
+        bytes.AsSpan(0, n).CopyTo(new Span<byte>(into, n));
+        into[n] = 0;
+        return length;
+    }
+
+    /// <summary>Starts a fight with a generated raid and answers its handle, 1 or more.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_start", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Start(byte* boss, int difficulty, int size, int seed)
+    {
+        try
+        {
+            string id = Read(boss);
+            EncounterDef encounter = Encounters.All.FirstOrDefault(e => e.Id == id) ?? throw new ArgumentException($"There is no boss called \"{id}\".");
+            if (!Enum.IsDefined((Difficulty)difficulty)) throw new ArgumentException($"There is no difficulty {difficulty}.");
+            if (size is not (5 or 10 or 20 or 40)) throw new ArgumentException("A raid is 5, 10, 20 or 40 people.");
+            var fight = new Fight(seed, encounter.At((Difficulty)difficulty), size == 5 ? Roster.Starting : Roster.Generate(seed, size));
+            lock (Gate) { Sessions[++_next] = new Session(fight, new Leader(seed)); return _next; }
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>One step of 1/20 second. With lead, a script gives the orders.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_step", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Step(int fight, int lead)
+    {
+        try
+        {
+            Session s = Get(fight);
+            if (s.Fight.Over) { s.Fight.Events.Clear(); return 0; }
+            s.Fight.Step();
+            if (lead != 0) s.Leader.Lead(s.Fight);
+            return 1;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_state", CallConvs = [typeof(CallConvCdecl)])]
+    public static int State(int fight, RfState* into)
+    {
+        try
+        {
+            Fight f = Get(fight).Fight;
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
+            return 0;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>Raiders first, in raid order, then enemies with the boss first. Answers how many were written.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_units", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Units(int fight, RfUnit* into, int room)
+    {
+        try
+        {
+            Fight f = Get(fight).Fight;
+            int n = 0;
+            foreach (Raider r in f.Raiders) if (n < room) into[n++] = Of(r, r.Def.Class, (int)r.Role);
+            foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101);
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    private static RfUnit Of(Unit u, string kind, int role) => new()
+    {
+        Id = Number(u.Id), Name = Number(u.Name), Kind = Number(kind), Role = role, Alive = u.Alive ? 1 : 0, Moving = u.Moving ? 1 : 0,
+        Casting = Number(u.Casting?.Id), CastTarget = Number(u.CastTargetId), X = u.Pos.X, Y = u.Pos.Y, FaceX = u.Facing.X, FaceY = u.Facing.Y,
+        Hp = u.Hp, MaxHp = u.MaxHp, Shield = u.Shield, CastStart = u.CastStartedAt, CastEnd = u.CastEndsAt,
+    };
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_zones", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Zones(int fight, RfZone* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (Hazard h in Get(fight).Fight.Hazards)
+            {
+                if (n >= room) break;
+                into[n++] = new RfZone
+                {
+                    Id = h.Id, Spell = Number(h.SpellId), Shape = (int)h.Shape, School = (int)h.School, Impacted = h.Impacted ? 1 : 0, Soak = h.Soak ? 1 : 0,
+                    SoakNeeded = h.SoakNeeded, SoakInside = h.SoakersInside, Gaps = h.Gaps, X = h.Center.X, Y = h.Center.Y, DirX = h.Direction.X, DirY = h.Direction.Y,
+                    Radius = h.Radius, InnerRadius = h.InnerRadius, HalfAngle = h.HalfAngle, HalfWidth = h.HalfWidth, SpawnedAt = h.SpawnedAt, ImpactAt = h.ImpactAt, ExpiresAt = h.ExpiresAt,
+                };
+            }
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>What happened in the latest step.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_events", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Events(int fight, RfEvent* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (FightEvent e in Get(fight).Fight.Events)
+            {
+                if (n >= room) break;
+                into[n++] = new RfEvent { Kind = (int)e.Kind, Source = Number(e.SourceId), Target = Number(e.TargetId), Text = Number(e.Text), Zone = e.HazardId, School = (int)e.School, Time = e.Time, Amount = e.Amount, Duration = e.Duration };
+            }
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>Who is a raider's id or a group such as "*" or "@healers". Target may be null.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_order", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Order(int fight, byte* who, int kind, float x, float y, byte* target)
+    {
+        try
+        {
+            if (!Enum.IsDefined((OrderKind)kind)) throw new ArgumentException($"There is no order {kind}.");
+            Get(fight).Fight.Issue(new Order(Read(who), (OrderKind)kind, new Vector2(x, y), target is null ? null : Read(target)));
+            return 0;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_text", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Text(int number, byte* into, int room)
+    {
+        try
+        {
+            string text;
+            lock (Gate) text = number >= 0 && number < Texts.Count ? Texts[number] : throw new ArgumentException($"There is no text {number}.");
+            return Write(text, into, room);
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>What went wrong last on this thread.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_error", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Error(byte* into, int room) => Write(_error ?? "", into, room);
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_end", CallConvs = [typeof(CallConvCdecl)])]
+    public static int End(int fight) { lock (Gate) return Sessions.Remove(fight) ? 0 : -1; }
+}

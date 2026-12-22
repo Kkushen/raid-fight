@@ -229,7 +229,11 @@ public sealed partial class Guild
 
     // ---- saving --------------------------------------------------------------------------------------
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false, Converters = { new JsonStringEnumConverter() } };
-    public string Save() => JsonSerializer.Serialize(this, Json);
-    public static Guild Load(string json) => JsonSerializer.Deserialize<Guild>(json, Json) ?? throw new InvalidDataException("Empty save.");
+    public string Save() => JsonSerializer.Serialize(this, GuildJson.Default.Guild);
+    public static Guild Load(string json) => JsonSerializer.Deserialize(json, GuildJson.Default.Guild) ?? throw new InvalidDataException("Empty save.");
 }
+
+/// <summary>Written at build time, so saving also works where code cannot be generated at run time.</summary>
+[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSerializable(typeof(Guild))]
+internal sealed partial class GuildJson : JsonSerializerContext;
