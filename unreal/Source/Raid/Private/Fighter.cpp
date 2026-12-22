@@ -1,0 +1,113 @@
+#include "Fighter.h"
+
+#include "Animation/AnimSequenceBase.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "FighterAnim.h"
+#include "Rules.h"
+
+AFighter::AFighter()
+{
+	PrimaryActorTick.bCanEverTick = false; // the fight moves everybody in one go
+	Body = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Body"));
+	RootComponent = Body;
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->SetGenerateOverlapEvents(false);
+	Body->SetCanEverAffectNavigation(false);
+	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	Body->bEnableUpdateRateOptimizations = true; // small on screen means fewer new poses a second
+	Body->bDisableClothSimulation = false;
+	Body->SetAnimInstanceClass(UFighterAnim::StaticClass());
+}
+
+void AFighter::Dress(const FFighterLook& InLook, float Scale)
+{
+	Look = InLook;
+	Body->SetSkeletalMeshAsset(Look.Mesh);
+	Body->SetWorldScale3D(FVector(Look.Scale * Scale));
+	Tall = Look.Mesh ? Look.Mesh->GetBounds().BoxExtent.Z * 2 * Look.Scale * Scale : 180;
+	NextSwing = FMath::RandHelper(FMath::Max(1, Look.Swings.Num()));
+	if (UFighterAnim* A = Anim()) A->SetGround(Look.Idle, Look.Run, Look.Spine, FMath::FRandRange(0.0, 3.0));
+}
+
+UFighterAnim* AFighter::Anim() const { return Cast<UFighterAnim>(Body->GetAnimInstance()); }
+FVector AFighter::Chest() const { return GetActorLocation() + FVector(0, 0, Tall * 0.62f); }
+
+void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bInMoving)
+{
+	Before = Now;
+	Now = Where;
+	if (!InFacing.IsNearlyZero()) Facing = InFacing;
+	bMoving = bInMoving;
+	const float Speed = FVector2D::Distance(Before, Now) / FRules::StepSeconds;
+	Pace = Speed > 3000 ? 0 : FMath::Lerp(Pace, Speed, 0.35f); // faster than that is a leap, not a run
+}
+
+void AFighter::Snap()
+{
+	Before = Now;
+	Pace = 0;
+	SetActorLocationAndRotation(FVector(Now, 0), FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X)) + Look.Yaw, 0));
+}
+
+void AFighter::Show(float Between, float Seconds)
+{
+	const FVector2D At = FMath::Lerp(Before, Now, (double)Between);
+	// feet follow the way somebody runs, otherwise they look where the rules say
+	const FVector2D Way = bMoving && Pace > 60 ? (Now - Before) : Facing;
+	FRotator Turn = GetActorRotation();
+	if (!bDown && !Way.IsNearlyZero())
+	{
+		const FRotator Want(0, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)) + Look.Yaw, 0);
+		Turn = FMath::RInterpTo(Turn, Want, Seconds, 11);
+	}
+	SetActorLocationAndRotation(FVector(At, 0), Turn);
+	if (UFighterAnim* A = Anim())
+	{
+		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
+		A->SetPace(!bDown && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f));
+	}
+}
+
+void AFighter::Swing()
+{
+	UFighterAnim* A = Anim();
+	if (!A || bDown || bCasting || Look.Swings.IsEmpty()) return;
+	// a new blow may cut the end of the last one, never its middle
+	if (A->IsActing() && !Look.Swings.Contains(A->Action())) return;
+	A->PlayAction(Look.Swings[NextSwing++ % Look.Swings.Num()], 1.15f);
+}
+
+void AFighter::StartCast(float Seconds, bool bBig)
+{
+	UFighterAnim* A = Anim();
+	if (!A || bDown) return;
+	bCasting = true;
+	UAnimSequenceBase* Clip = bBig && Look.Slam ? Look.Slam : Look.Cast;
+	if (!Clip) return;
+	if (Clip == Look.Slam && Seconds > 0) A->PlayAction(Clip, FMath::Clamp(Clip->GetPlayLength() * 0.55f / Seconds, 0.3f, 2.f)); // lands with the spell
+	else A->PlayAction(Clip, 1, true);
+}
+
+void AFighter::EndCast(bool bReleased)
+{
+	UFighterAnim* A = Anim();
+	const bool bSlamming = A && Look.Slam && A->Action() == Look.Slam;
+	bCasting = false;
+	if (!A || bDown) return;
+	if (!bReleased) A->StopAction();
+	else if (!bSlamming) { if (Look.Release) A->PlayAction(Look.Release, 1.2f); else A->StopAction(); }
+}
+
+void AFighter::Hurt()
+{
+	UFighterAnim* A = Anim();
+	if (A && !bDown && !bCasting && !A->IsActing()) A->PlayAction(Look.Flinch, 1.2f);
+}
+
+void AFighter::Fall()
+{
+	if (bDown) return;
+	bDown = true;
+	if (UFighterAnim* A = Anim()) A->PlayAction(Look.Death, 1, false, true);
+}

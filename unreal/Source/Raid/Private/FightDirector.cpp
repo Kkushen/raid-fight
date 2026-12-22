@@ -1,0 +1,181 @@
+#include "FightDirector.h"
+
+#include "Components/DecalComponent.h"
+#include "Engine/DecalActor.h"
+#include "Engine/World.h"
+#include "Looks.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Rules.h"
+
+namespace
+{
+	constexpr float Metre = 100;
+	constexpr int32 RoleBoss = 100;
+
+	// In the order of EventKind in sim/Model.cs. BridgeTests checks that they match.
+	enum class EHappening : int32
+	{
+		CastStart, CastDone, CastCancelled, Interrupted, Launch, Damage, Heal, Swing,
+		HazardSpawn, HazardImpact, Death, Callout, OrderFollowed, Defensive, AddSpawn, Phase, Victory, Wipe,
+		SpellHit, AuraApplied, AuraRemoved, Absorb, Knockback, Taunt, Soaked, Social
+	};
+
+	FLinearColor ColourOf(int32 School)
+	{
+		switch (School)
+		{
+			case 1: return FLinearColor(1.0f, 0.22f, 0.03f);  // fire
+			case 2: return FLinearColor(0.15f, 0.6f, 1.0f);   // frost
+			case 3: return FLinearColor(1.0f, 0.72f, 0.2f);   // holy
+			case 4: return FLinearColor(0.25f, 0.9f, 0.15f);  // nature
+			case 5: return FLinearColor(0.5f, 0.1f, 0.95f);   // shadow
+			case 6: return FLinearColor(0.2f, 0.45f, 1.0f);   // storm
+			case 7: return FLinearColor(0.95f, 0.25f, 0.9f);  // arcane
+			default: return FLinearColor(0.9f, 0.35f, 0.15f); // physical
+		}
+	}
+}
+
+AFightDirector::AFightDirector()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, float StartAt)
+{
+	Fight = MakeShareable(FRules::Start(BossName, 0, Size, Seed).Release());
+	if (!Fight) return false;
+	Raiders = Size;
+	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
+	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
+	while (Fight->State.Time < StartAt && !Fight->State.Over) Step(true);
+	PlaceAll(true);
+	return true;
+}
+
+void AFightDirector::EndPlay(const EEndPlayReason::Type Reason)
+{
+	Fight.Reset();
+	Super::EndPlay(Reason);
+}
+
+const FFighterLook& AFightDirector::LookFor(const FString& Kind, int32 Part)
+{
+	const FName Hero = HeroFor(Kind, Part);
+	if (const FFighterLook* Known = Looks.Find(Hero)) return *Known;
+	return Looks.Add(Hero, LoadLook(Hero));
+}
+
+AFighter* AFightDirector::Bring(int32 Index)
+{
+	const RfUnit& Unit = Fight->Units[Index];
+	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
+	const float Scale = Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
+	Fighter->Dress(LookFor(FRules::Text(Unit.Kind), Unit.Role), Scale);
+	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
+	Fighter->Snap();
+	Fighters.Add(Unit.Id, Fighter);
+	if (Unit.Role == RoleBoss) BossId = Unit.Id;
+	return Fighter;
+}
+
+AFighter* AFightDirector::Find(int32 Id) const
+{
+	const TObjectPtr<AFighter>* Found = Fighters.Find(Id);
+	return Found ? Found->Get() : nullptr;
+}
+
+const AFighter* AFightDirector::Boss() const { return Find(BossId); }
+
+FVector AFightDirector::Middle() const
+{
+	FVector Sum = FVector::ZeroVector;
+	int32 Count = 0;
+	for (const TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters)
+		if (Pair.Value && !Pair.Value->IsDown()) { Sum += Pair.Value->GetActorLocation(); Count++; }
+	return Count ? Sum / Count : FVector::ZeroVector;
+}
+
+void AFightDirector::Tick(float Seconds)
+{
+	Super::Tick(Seconds);
+	if (!Fight) return;
+	Waiting += FMath::Min(Seconds, 0.1f);
+	while (Waiting >= FRules::StepSeconds) { Waiting -= FRules::StepSeconds; Step(false); }
+	const float Between = Waiting / FRules::StepSeconds;
+	for (TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters) Pair.Value->Show(Between, Seconds);
+	MarkZones();
+}
+
+void AFightDirector::Step(bool bQuiet)
+{
+	if (Fight->State.Over) { PlaceAll(false); return; }
+	Fight->Step(true);
+	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i);
+	PlaceAll(false);
+	for (const RfEvent& Event : Fight->Events)
+	{
+		AFighter* Source = Find(Event.Source);
+		AFighter* Target = Find(Event.Target);
+		const EHappening Kind = static_cast<EHappening>(Event.Kind);
+		if (Kind == EHappening::Death && Source) Source->Fall();
+		if (bQuiet) continue;
+		switch (Kind)
+		{
+			case EHappening::Swing: if (Source) Source->Swing(); break;
+			case EHappening::CastStart: if (Source) Source->StartCast(Event.Duration, Event.Source == BossId); break;
+			case EHappening::CastDone: if (Source) Source->EndCast(true); break;
+			case EHappening::CastCancelled: if (Source) Source->EndCast(false); break;
+			case EHappening::Interrupted: if (Target) Target->EndCast(false); break;
+			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 60) Target->Hurt(); break;
+			default: break;
+		}
+	}
+}
+
+void AFightDirector::PlaceAll(bool bSnap)
+{
+	for (const RfUnit& Unit : Fight->Units)
+	{
+		AFighter* Fighter = Find(Unit.Id);
+		if (!Fighter) continue;
+		Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), Unit.Moving && !Fight->State.Over);
+		if (bSnap) Fighter->Snap();
+	}
+}
+
+void AFightDirector::MarkZones()
+{
+	if (!ZonePaint) return;
+	for (TPair<int32, FZoneMark>& Pair : Zones) Pair.Value.bSeen = false;
+	const float Now = Fight->State.Time + Waiting;
+	for (const RfZone& Zone : Fight->Zones)
+	{
+		FZoneMark* Mark = Zones.Find(Zone.Id);
+		if (!Mark)
+		{
+			Mark = &Zones.Add(Zone.Id);
+			Mark->Decal = GetWorld()->SpawnActor<ADecalActor>();
+			Mark->Paint = UMaterialInstanceDynamic::Create(ZonePaint, this);
+			Mark->Decal->GetDecal()->SetDecalMaterial(Mark->Paint);
+			Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Soak ? FLinearColor(0.2f, 0.7f, 1.0f) : ColourOf(Zone.School));
+			Mark->Paint->SetScalarParameterValue(TEXT("Shape"), Zone.Shape);
+		}
+		Mark->bSeen = true;
+		const float Reach = FMath::Max(Zone.Radius, 0.5f);
+		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX));
+		// a decal looks down its own X, and its Y and Z lie on the ground
+		Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X * Metre, Zone.Y * Metre, 0), FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
+		Mark->Decal->GetDecal()->DecalSize = FVector(120, Reach * Metre, Reach * Metre);
+		Mark->Decal->GetDecal()->MarkRenderStateDirty();
+		Mark->Paint->SetScalarParameterValue(TEXT("Inner"), Zone.InnerRadius / Reach);
+		Mark->Paint->SetScalarParameterValue(TEXT("HalfAngle"), Zone.HalfAngle);
+		Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);
+		Mark->Paint->SetScalarParameterValue(TEXT("Metres"), Reach);
+		Mark->Paint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
+		Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
+	}
+	for (auto It = Zones.CreateIterator(); It; ++It)
+		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); It.RemoveCurrent(); }
+}

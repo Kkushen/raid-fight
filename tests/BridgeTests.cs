@@ -107,12 +107,25 @@ public unsafe class BridgeTests
     [InlineData(typeof(RfState)), InlineData(typeof(RfUnit)), InlineData(typeof(RfZone)), InlineData(typeof(RfEvent))]
     public void TheHeaderDescribesTheSameStructs(Type type)
     {
-        string dir = AppContext.BaseDirectory;
-        while (!Directory.Exists(Path.Combine(dir, "bridge"))) dir = Path.GetDirectoryName(dir)!;
-        string header = File.ReadAllText(Path.Combine(dir, "bridge", "RaidRules.h"));
+        string header = Source("bridge", "RaidRules.h");
         string body = Regex.Match(header, $@"typedef struct {type.Name} \{{(.*?)\}} {type.Name};", RegexOptions.Singleline).Groups[1].Value;
         var inHeader = Regex.Matches(body, @"(int32_t|float)\s+([^;]+);").SelectMany(m => m.Groups[2].Value.Split(',').Select(n => $"{m.Groups[1].Value} {n.Trim()}"));
         var inCode = type.GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => $"{(f.FieldType == typeof(int) ? "int32_t" : "float")} {f.Name}");
         Assert.Equal(inCode, inHeader);
+    }
+
+    [Fact]
+    public void UnrealCountsTheEventsTheSameWay()
+    {
+        string code = Source("unreal", "Source", "Raid", "Private", "FightDirector.cpp");
+        string body = Regex.Match(code, @"enum class EHappening : int32\s*\{(.*?)\}", RegexOptions.Singleline).Groups[1].Value;
+        Assert.Equal(Enum.GetNames<EventKind>(), body.Split(',').Select(n => n.Trim()));
+    }
+
+    private static string Source(params string[] path)
+    {
+        string dir = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(dir, "bridge"))) dir = Path.GetDirectoryName(dir)!;
+        return File.ReadAllText(Path.Combine([dir, .. path]));
     }
 }
