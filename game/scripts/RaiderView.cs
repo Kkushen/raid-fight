@@ -13,7 +13,7 @@ public partial class RaiderView : Node3D
     public Vector3 Chest => GlobalPosition + new Vector3(0, 1.35f, 0);
     public Vector3 WeaponTip => _skeleton.GlobalTransform * (_skeleton.GetBoneGlobalPose((int)_tipBone) * _tip);
 
-    private static readonly Dictionary<string, (ArrayMesh Mesh, Bone TipBone, Vector3 Tip, int Triangles)> Meshes = new();
+    private static readonly Dictionary<OutfitSpec, (ArrayMesh Mesh, Bone TipBone, Vector3 Tip, int Triangles)> Meshes = new();
     private static ShaderMaterial? _material;
     private static int _castLights;
 
@@ -28,6 +28,7 @@ public partial class RaiderView : Node3D
     private string _playing = "";
     private double _busyUntil, _clock;
     private float _wind = 0.15f, _flash, _ash;
+    private readonly int? _grade;
     private bool _second;
     private MeshInstance3D? _dome;
     private double _domeUntil;
@@ -35,8 +36,10 @@ public partial class RaiderView : Node3D
     public static Color ColorOf(string cls) => Looks.Of(cls).Bar;
     public static ShaderMaterial Material => _material ??= Forge.Shaded("character");
 
-    public RaiderView(Raider unit)
+    /// <param name="grade">Forces how ornate the armour is; otherwise it follows from their gear.</param>
+    public RaiderView(Raider unit, int? grade = null)
     {
+        _grade = grade;
         Unit = unit;
         _look = Looks.Of(unit.Def.Class);
         ClassColor = _look.Bar;
@@ -44,7 +47,8 @@ public partial class RaiderView : Node3D
 
     public override void _Ready()
     {
-        if (!Meshes.TryGetValue(Unit.Def.Class, out var built)) Meshes[Unit.Def.Class] = built = Outfitter.Build(_look.Outfit, Material);
+        OutfitSpec outfit = Looks.For(Unit.Def.Class, Unit.Def.Name, _grade ?? Looks.Grade(Unit.Def.Power));
+        if (!Meshes.TryGetValue(outfit, out var built)) Meshes[outfit] = built = Outfitter.Build(outfit, Material);
         (_tipBone, _tip) = (built.TipBone, built.Tip);
         _skeleton = Rig.NewSkeleton();
         AddChild(_skeleton);

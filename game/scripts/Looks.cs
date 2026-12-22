@@ -73,5 +73,38 @@ public static class Looks
     };
 
     public static ClassLook Of(string cls) => All.TryGetValue(cls, out ClassLook? look) ? look : All["warden"];
+
+    private const int People = 6; // different faces per class; keeps the number of meshes in a big raid sensible
+    private static readonly Color[] Skins = [new("#e0a785"), new("#c98a63"), new("#9c6444"), new("#6f4530"), new("#edbd9f"), new("#b57a55")];
+    private static readonly Color[] Hairs = [new("#4a2c1a"), new("#d8b061"), new("#1f1a1e"), new("#a34a22"), new("#8c8078"), new("#6b4326")];
+    private static readonly Color[] Irises = [new("#3f7fb8"), new("#5a8a3c"), new("#7a4e28"), new("#5c6f86")];
+    private static readonly HairKind[] Styles = [HairKind.Long, HairKind.Short, HairKind.Tail, HairKind.Swept, HairKind.Braids, HairKind.Long];
+    private static readonly HashSet<string> Otherworldly = ["graveknight", "wildkeeper", "tidecaller"]; // their skin and hair are part of the class
+
+    /// <summary>
+    /// This class as worn by one particular person: their own face, hair and build. Better gear shows as more ornate,
+    /// brighter armour: grade 0 is worn and dull, grade 3 is what everybody else stops to look at.
+    /// </summary>
+    public static OutfitSpec For(string cls, string person, int grade)
+    {
+        OutfitSpec o = Of(cls).Outfit;
+        uint h = 2166136261;
+        foreach (char c in person) h = (h ^ c) * 16777619;
+        int who = (int)(h % People);
+        bool slim = who % 2 == 0, own = Otherworldly.Contains(cls);
+        float shine = grade switch { 0 => 0.72f, 1 => 0.9f, 2 => 1f, _ => 1.08f };
+        Color Dull(Color c, float keep) { float g = c.Luminance; return (new Color(g, g, g).Lerp(c, keep) * shine) with { A = 1 }; }
+        return o with
+        {
+            Skin = own ? o.Skin.Lerp(Skins[who], 0.12f) : Skins[who], Hair = own || cls is "frostweaver" or "pyromancer" && who < 3 ? o.Hair : Hairs[(who + cls.Length) % Hairs.Length],
+            HairStyle = Styles[(who + cls.Length) % Styles.Length], Slim = slim, Beard = !slim && (o.Beard || who == 3), Eyes = Irises[(who + cls.Length) % Irises.Length], GlowingEyes = own || o.Helm is HelmKind.GreatHelm or HelmKind.Hood,
+            Bulk = o.Bulk * (slim ? 0.93f : 1.02f),
+            Plate = Dull(o.Plate, grade == 0 ? 0.6f : 1f), Cloth = Dull(o.Cloth, grade == 0 ? 0.7f : 1f), Trim = grade == 0 ? new Color("#8b7a62") : grade == 3 ? o.Trim.Lerp(new Color("#ffd76a"), 0.45f) : o.Trim,
+            Glow = grade == 0 ? (o.Glow * 0.45f) with { A = 1 } : o.Glow, ShoulderSize = o.ShoulderSize * (0.82f + 0.09f * grade),
+        };
+    }
+
+    /// <summary>How impressive gear of this power looks, 0 to 3.</summary>
+    public static int Grade(float power) => power < 1.08f ? 0 : power < 1.32f ? 1 : power < 1.6f ? 2 : 3;
     public static IEnumerable<string> Classes => All.Keys;
 }

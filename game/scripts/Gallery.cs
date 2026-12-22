@@ -18,7 +18,7 @@ public partial class Gallery(EncounterDef boss, string shot) : Node3D
     {
         AddChild(new Arena(ArenaTheme.Of(boss.ThemeId), 19f));
         string[] classes = shot is "portrait" or "face" ? [Main.Args.GetValueOrDefault("class", "warden")] : Classes.All.Select(c => c.Id).ToArray();
-        _fight = new Fight(1, boss, classes.Select((c, i) => new RaiderDef("r" + i, c, c, Classes.Get(c).Role, 1000, new(0.5f, 0.5f, 0.5f, 0.5f))));
+        _fight = new Fight(1, boss, classes.Select((c, i) => new RaiderDef("r" + i, Main.Args.GetValueOrDefault("name", "Person " + i), c, Classes.Get(c).Role, 1000, new(0.5f, 0.5f, 0.5f, 0.5f))));
         var camera = new Camera3D { Fov = 34f };
         AddChild(camera);
         if (shot == "boss")
@@ -36,7 +36,7 @@ public partial class Gallery(EncounterDef boss, string shot) : Node3D
             int row = i / 6, col = i % 6;
             r.Pos = classes.Length == 1 ? new(0, 6) : new((col - 2.5f) * 1.75f + (row == 1 ? 0.6f : 0), 7.2f - row * 2.6f);
             r.Facing = classes.Length == 1 ? System.Numerics.Vector2.Normalize(new(0.35f, 1f)) : new(0, 1);
-            var v = new RaiderView(r);
+            var v = new RaiderView(r, (int)Main.Number("grade", 2));
             _raiders.Add(v);
             AddChild(v);
             v.Rotation = new Vector3(0, MathF.Atan2(r.Facing.X, r.Facing.Y), 0);

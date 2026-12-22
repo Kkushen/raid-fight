@@ -6,6 +6,7 @@ namespace RaidFight;
 
 public enum HelmKind { None, GreatHelm, OpenHelm, Hood, Horned, Crown, Antlers, Mask }
 public enum ShoulderKind { None, Plate, Spiked, Winged, Mantle, Fur, Crystal, Flame }
+public enum HairKind { Long, Short, Swept, Tail, Braids, Bald }
 public enum WingKind { None, Ice, Storm, Bone }
 public enum WeaponKind { None, Sword, Axe, Mace, Greatsword, Greataxe, Staff, Bow, Dagger, Totem }
 
@@ -32,6 +33,10 @@ public sealed record OutfitSpec
     public WingKind Wings { get; init; }
     public bool Skeletal { get; init; }
     public bool Beard { get; init; }
+    public HairKind HairStyle { get; init; }
+    public bool Slim { get; init; }               // softer face, fuller lips, lighter brow
+    public Color Eyes { get; init; } = new("#3f7fb8");
+    public bool GlowingEyes { get; init; }
     public bool Ears { get; init; }
     public float Bulk { get; init; } = 1f;
     public float ShoulderSize { get; init; } = 1f;
@@ -372,6 +377,8 @@ public sealed class Outfitter
 
     // ---- head -----------------------------------------------------------------------------------
 
+    private static readonly SphereMesh Ball = new() { Radius = 1f, Height = 2f, RadialSegments = 12, Rings = 7 };
+
     private void HeadPiece()
     {
         const Bone h = Bone.Head;
@@ -389,23 +396,45 @@ public sealed class Outfitter
             }
             return;
         }
-        Mat face = _o.Helm == HelmKind.Hood ? _skin.Tint(0.55f) : _skin;
-        _s.Loft([Y(1.69f, 0.03f, 0.03f, h, z: 0.075f), Y(1.7f, 0.055f, 0.06f, h, z: 0.055f), Y(1.735f, 0.078f, 0.088f, h, z: 0.03f), Y(1.79f, 0.092f, 0.108f, h, z: 0.012f), Y(1.85f, 0.099f, 0.118f, h), Y(1.91f, 0.096f, 0.116f, h, z: -0.006f), Y(1.955f, 0.072f, 0.09f, h, z: -0.012f), Y(1.975f, 0.03f, 0.04f, h, z: -0.014f)], 16, face, 0.9f);
-        // brow, nose, eyes
-        _s.Sweep([new(-0.07f, 1.853f, 0.095f), new(-0.03f, 1.846f, 0.117f), new(0, 1.842f, 0.12f), new(0.03f, 1.846f, 0.117f), new(0.07f, 1.853f, 0.095f)], _ => 0.012f, face.Tint(0.85f), Along(h));
-        _s.Sweep([new(0, 1.84f, 0.115f), new(0, 1.805f, 0.138f), new(0, 1.79f, 0.128f)], t => 0.011f + 0.008f * t, face, Along(h));
+        Mat face = _o.Helm == HelmKind.Hood ? _skin.Tint(0.72f) : _skin;
+        float jaw = _o.Slim ? 0.86f : 1.06f;
+        _s.Loft(
+        [
+            Y(1.685f, 0.022f * jaw, 0.022f, h, z: 0.082f), Y(1.695f, 0.043f * jaw, 0.045f, h, z: 0.066f), Y(1.715f, 0.064f * jaw, 0.066f, h, z: 0.047f), Y(1.745f, 0.079f * jaw, 0.088f, h, z: 0.03f),
+            Y(1.79f, 0.09f, 0.104f, h, z: 0.014f), Y(1.815f, 0.092f, 0.106f, h, z: 0.01f), Y(1.85f, 0.097f, 0.114f, h, z: 0.002f), Y(1.91f, 0.096f, 0.114f, h, z: -0.006f), Y(1.955f, 0.072f, 0.09f, h, z: -0.012f), Y(1.975f, 0.03f, 0.04f, h, z: -0.014f),
+        ], 22, face, 0.92f);
+        Mat blush = face with { Color = face.Color.Lerp(new Color("#b0483c"), 0.28f) }, brow = _hair.Tint(0.7f);
+        void Blob(Vector3 at, Vector3 size, Mat m, float roll = 0f) => _s.Solid(Ball, new Transform3D(new Basis(Vector3.Back, roll).ScaledLocal(size), at), h, m, 1.05f, 0.92f);
+        // nose: bridge, tip and wings; lips; chin
+        _s.Sweep([new(0, 1.848f, 0.108f), new(0, 1.825f, 0.119f), new(0, 1.802f, _o.Slim ? 0.128f : 0.133f), new(0, 1.79f, 0.124f)], t => (_o.Slim ? 0.0085f : 0.0105f) + 0.004f * t, face, Along(h), 8);
+        foreach (float s in new[] { 1f, -1f }) Blob(new(s * 0.0105f, 1.792f, 0.118f), new(0.0085f, 0.0065f, 0.009f), face);
+        float lip = _o.Slim ? 1.25f : 1f;
+        _s.Sweep([new(-0.033f, 1.7575f, 0.1085f), new(-0.013f, 1.7625f, 0.1185f), new(0, 1.7605f, 0.12f), new(0.013f, 1.7625f, 0.1185f), new(0.033f, 1.7575f, 0.1085f)], t => 0.0052f * lip * MathF.Sin(0.35f + t * 2.44f), blush.Tint(0.8f), Along(h), 7);
+        _s.Sweep([new(-0.027f, 1.7555f, 0.111f), new(0, 1.7505f, 0.1185f), new(0.027f, 1.7555f, 0.111f)], t => 0.0066f * lip * MathF.Sin(0.4f + t * 2.34f), blush, Along(h), 7);
         foreach (float s in new[] { 1f, -1f })
         {
-            _s.Solid(Forge.Rock(1, 0.9f, 6), new Transform3D(new Basis(Vector3.Back, s * 0.15f).ScaledLocal(new Vector3(0.017f, 0.0085f, 0.01f)), new Vector3(s * 0.038f, 1.828f, 0.112f)), h, _glow with { Glow = 2.2f });
+            // eye: white, iris, pupil, a dark upper lash line and a lid
+            Blob(new(s * 0.0365f, 1.828f, 0.0985f), new(0.0195f, 0.0115f, 0.012f), new Mat(new Color("#f4efe6"), 0, 0.3f));
+            Color iris = _o.GlowingEyes ? _o.Glow : _o.Eyes;
+            Blob(new(s * 0.0355f, 1.828f, 0.1075f), new(0.0088f, 0.0098f, 0.005f), new Mat(iris, 0, 0.25f, _o.GlowingEyes ? 2.2f : 0.25f));
+            if (!_o.GlowingEyes) Blob(new(s * 0.0355f, 1.828f, 0.1112f), new(0.0042f, 0.0048f, 0.0025f), _dark);
+            _s.Sweep([new(s * 0.0165f, 1.8315f, 0.108f), new(s * 0.034f, 1.8405f, 0.1115f), new(s * 0.055f, 1.832f, 0.0965f)], _ => _o.Slim ? 0.0034f : 0.0026f, _dark, Along(h), 5);
+            _s.Sweep([new(s * 0.017f, 1.838f, 0.1055f), new(s * 0.036f, 1.8465f, 0.108f), new(s * 0.056f, 1.838f, 0.094f)], _ => 0.0058f, face.Tint(0.93f), Along(h), 6);
+            _s.Sweep([new(s * 0.013f, 1.8535f, 0.1125f), new(s * 0.036f, 1.8655f, 0.111f), new(s * 0.064f, 1.859f, 0.091f)], t => (_o.Slim ? 0.0042f : 0.0066f) * (1.15f - t * 0.8f), brow, Along(h), 6);
             if (_o.Ears) _s.Sweep([new(s * 0.09f, 1.82f, 0), new(s * 0.15f, 1.87f, -0.03f), new(s * 0.23f, 1.94f, -0.07f)], t => 0.022f * (1.05f - t), face, Along(h));
+            else Blob(new(s * 0.099f, 1.818f, -0.004f), new(0.009f, 0.027f, 0.018f), face, s * -0.15f);
         }
         if (_o.Beard)
+        {
+            foreach (float s in new[] { 1f, -1f }) // moustache
+                _s.Sweep([new(0, 1.776f, 0.121f), new(s * 0.024f, 1.771f, 0.118f), new(s * 0.045f, 1.748f, 0.1f)], t => 0.0095f * (1.1f - t * 0.8f), _hair.Tint(0.95f), Along(h), 7);
             for (int i = 0; i < 7; i++)
             {
                 float a = (i - 3) * 0.33f;
-                var root = new Vector3(MathF.Sin(a) * 0.075f, 1.755f, 0.035f + MathF.Cos(a) * 0.075f);
+                var root = new Vector3(MathF.Sin(a) * 0.075f, 1.736f + 0.03f * MathF.Pow(MathF.Abs(a), 1.5f), 0.032f + MathF.Cos(a) * 0.072f);
                 _s.Sweep([root, root + new Vector3(MathF.Sin(a) * 0.015f, -0.07f, 0.03f), root + new Vector3(-MathF.Sin(a) * 0.02f, -0.17f + MathF.Abs(a) * 0.06f, 0.035f)], t => 0.03f * (1.05f - t), _hair.Tint(0.85f + (i % 2) * 0.25f), Along(h));
             }
+        }
 
         // skull caps are domes with the front cut higher so the face stays open
         void Dome(float r, float drop, float faceCut, Mat m, Mat? trim, float back = 0f)
@@ -454,13 +483,7 @@ public sealed class Outfitter
                 }, 24, 12, 0.014f, _cloth, _trim, (_, v) => (h, Bone.Torso, MathF.Pow(v, 4f)), 0.012f, new Vector3(0, 1.8f, 0));
                 break;
             default:
-                Dome(0.123f, 1.74f, 1.885f, _hair, null, 0.02f);
-                for (int i = 0; i < 9; i++)
-                {
-                    float a = MathF.PI + (i - 4) * 0.36f;
-                    var root = new Vector3(MathF.Sin(a) * 0.1f, 1.87f, MathF.Cos(a) * 0.115f);
-                    _s.Sweep([root, root + new Vector3(MathF.Sin(a) * 0.035f, -0.1f, MathF.Cos(a) * 0.035f), root + new Vector3(MathF.Sin(a) * 0.03f, -0.26f + 0.02f * (i % 3), MathF.Cos(a) * 0.05f)], t => 0.04f * (1.05f - t), _hair.Tint(0.8f + 0.18f * (i % 3)), Along(h));
-                }
+                HairDo(Dome);
                 break;
         }
         if (_o.Helm is HelmKind.Crown)
@@ -479,6 +502,43 @@ public sealed class Outfitter
                 _s.Sweep([new(s * 0.06f, 1.95f, 0), new(s * 0.13f, 2.05f, -0.03f), new(s * 0.21f, 2.13f, -0.02f), new(s * 0.23f, 2.27f, 0.03f)], t => 0.024f * (1.08f - t), bone, Along(h));
                 _s.Sweep([new(s * 0.14f, 2.06f, -0.03f), new(s * 0.13f, 2.18f, 0.03f)], t => 0.016f * (1.05f - t), bone, Along(h));
                 _s.Sweep([new(s * 0.21f, 2.14f, -0.02f), new(s * 0.32f, 2.2f, -0.03f)], t => 0.015f * (1.05f - t), bone, Along(h));
+            }
+    }
+
+    /// <summary>A cap of hair with locks over it. Style decides how long they are, where they fall and what the fringe does.</summary>
+    private void HairDo(Action<float, float, float, Mat, Mat?, float> dome)
+    {
+        const Bone h = Bone.Head;
+        HairKind k = _o.HairStyle;
+        if (k == HairKind.Bald) return;
+        dome(0.118f, k == HairKind.Short ? 1.8f : 1.76f, 1.895f, _hair.Tint(0.85f), null, 0.012f);
+        void Lock(Vector3[] path, float r, float shade) => _s.Sweep(path, t => r * MathF.Sin(0.55f + t * 2.55f), _hair.Tint(shade), Along(h), 7);
+        // fringe: locks from the parting, sweeping to the sides
+        float part = k == HairKind.Swept ? -0.055f : 0.012f;
+        for (int i = 0; i < 8; i++)
+        {
+            float to = Mathf.Lerp(-0.112f, 0.112f, i / 7f), side = MathF.Sign(to - part), low = 1.885f - 0.05f * MathF.Pow(MathF.Abs(to) / 0.112f, 2f);
+            Lock([new(part + (to - part) * 0.12f, 1.985f, 0.0f), new(part + (to - part) * 0.55f, 1.955f, 0.078f - 0.3f * MathF.Abs(to)), new(to, low + 0.012f, 0.126f - 0.7f * MathF.Abs(to)), new(to + side * 0.01f, low - (k == HairKind.Short ? 0.012f : 0.05f), 0.12f - 0.72f * MathF.Abs(to))], 0.023f, 0.92f + 0.16f * (i % 3) / 2f);
+        }
+        const int locks = 15;
+        float length = k switch { HairKind.Short => 0.08f, HairKind.Swept => 0.15f, HairKind.Tail or HairKind.Braids => 0.1f, _ => _o.Slim ? 0.32f : 0.24f };
+        for (int i = 0; i < locks; i++)
+        {
+            float a = MathF.PI + (i - (locks - 1) / 2f) * 0.27f, wave = 0.008f * MathF.Sin(i * 2.3f);
+            var root = new Vector3(MathF.Sin(a) * 0.1f, 1.9f, MathF.Cos(a) * 0.112f);
+            Vector3 outward = new(MathF.Sin(a), 0, MathF.Cos(a));
+            Lock([root + new Vector3(0, 0.04f, 0) - outward * 0.02f, root + outward * 0.006f - new Vector3(0, length * 0.3f, 0), root + outward * (0.01f + wave) - new Vector3(0, length * 0.75f, 0), root - outward * 0.004f - new Vector3(0, length, 0)], 0.025f, 0.82f + 0.12f * (i % 3));
+        }
+        if (k == HairKind.Tail)
+        {
+            Lock([new(0, 1.93f, -0.1f), new(0, 1.95f, -0.17f), new(0.01f, 1.84f, -0.21f), new(-0.01f, 1.7f, -0.2f), new(0, 1.58f, -0.17f)], 0.043f, 0.95f);
+            _s.Sweep([new(0, 1.935f, -0.115f), new(0, 1.94f, -0.135f)], _ => 0.03f, _trim, Along(h), 9);
+        }
+        if (k == HairKind.Braids)
+            foreach (float s in new[] { 1f, -1f })
+            {
+                for (int i = 0; i < 9; i++) _s.Solid(Ball, new Transform3D(Basis.FromScale(new Vector3(0.017f, 0.021f, 0.016f) * (1f - i * 0.05f)), new Vector3(s * (0.1f + (i % 2) * 0.007f), 1.8f - i * 0.025f, 0.035f + i * 0.006f)), h, _hair.Tint(0.85f + 0.2f * (i % 2)));
+                _s.Sweep([new(s * 0.106f, 1.582f, 0.07f), new(s * 0.106f, 1.566f, 0.072f)], _ => 0.017f, _trim, Along(h), 8);
             }
     }
 
