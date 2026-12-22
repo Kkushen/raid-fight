@@ -15,6 +15,7 @@ public sealed partial class Fight
     private int _kickers = 1;
     private float _quietUntil;
     private Raider? _refusedSoak;
+    private readonly List<(float At, Raider By, Moment Moment, Raider About)> _replies = new();
 
     /// <summary>How the first feels about the second right now, -1..1. Blame during a fight can sour it.</summary>
     public float BondBetween(Raider a, Raider b) => _bonds[a.Index, b.Index];
@@ -40,6 +41,13 @@ public sealed partial class Fight
 
     private void StepSocial()
     {
+        for (int i = 0; i < _replies.Count; i++)
+        {
+            var (at, by, moment, about) = _replies[i];
+            if (at > Time) continue;
+            _replies.RemoveAt(i--);
+            if (by.Alive) Say(by, moment, about);
+        }
         if (_tick % 10 != 1) return;
         _kickers = 0;
         foreach (Raider r in Raiders) if (r.Alive && r.Role != Role.Healer) _kickers++;
@@ -131,7 +139,7 @@ public sealed partial class Fight
         {
             if (o == kicker || !o.Alive || BondBetween(o, kicker) < Friend) continue;
             Emit(EventKind.Social, o.Id, kicker.Id, Social.Praise);
-            Say(o, Moment.Praise, kicker);
+            Reply(o, Moment.Praise, kicker);
             return;
         }
     }
@@ -211,7 +219,7 @@ public sealed partial class Fight
         culprit.Stress = MathF.Min(culprit.Has(Quirk.Unshaken) ? 0.3f : 1f, culprit.Stress + 0.12f * (1.2f - culprit.Def.Personality.Composure));
         _bonds[culprit.Index, by.Index] = MathF.Max(-1f, _bonds[culprit.Index, by.Index] - 0.08f);
         Emit(EventKind.Social, by.Id, culprit.Id, Social.Blame);
-        Say(by, moment, culprit);
+        Reply(by, moment, culprit);
     }
 
     // ---- speech ---------------------------------------------------------------------------
@@ -224,6 +232,9 @@ public sealed partial class Fight
         _quietUntil = Time + 0.15f * Tier;
         Shout(r, moment, about);
     }
+
+    /// <summary>A comment on what somebody just did, after a beat.</summary>
+    private void Reply(Raider r, Moment moment, Raider about) => _replies.Add((Time + 0.7f, r, moment, about));
 
     /// <summary>Answers to the leader are always heard.</summary>
     private void Shout(Raider r, Moment moment, Raider? about = null) =>

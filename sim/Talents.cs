@@ -8,7 +8,7 @@ public enum Quirk
     CheatDeath = 1 << 0,       // once per fight a killing blow leaves them at 25%
     Vampiric = 1 << 1,         // 12% of damage dealt comes back as health
     Epidemic = 1 << 2,         // when an enemy dies, their dots jump to the nearest other enemy
-    QuickKick = 1 << 3,        // interrupt is ready again in half the time, and works from afar
+    QuickKick = 1 << 3,        // interrupts twice as often, from afar, and watches for casts unasked
     SharedDefense = 1 << 4,    // their defensive also covers everybody within 8 metres
     HealingDefense = 1 << 5,   // their defensive heals them for 35%
     Overflow = 1 << 6,         // healing past full becomes a shield

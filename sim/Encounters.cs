@@ -5,6 +5,10 @@ using static School;
 /// <summary>Every boss, as data. What the pieces do is in Encounter.cs.</summary>
 public static class Encounters
 {
+    /// <summary>The steady ache that keeps healers honest: a small instant hit on everybody.</summary>
+    private static BossAbility Pulse(string id, string name, School school, float damage, float first, float every) =>
+        new(new(id, name, school), first, every) { OnFinish = [new HitRaid(name, school, damage) { Steady = true }] };
+
     // ---- Morvane: dodge the fire, kick the scorch, kill the cinderlings -----------------------
 
     private static readonly EnemyDef Cinderling = new("cinderling", "Cinderling", "cinderling", 850f)
@@ -37,6 +41,7 @@ public static class Encounters
                     FromPhase = 3,
                     OnFinish = [Embers(new(4, 7, 12, 20))],
                 },
+                Pulse("heat_wave", "Heat Wave", Fire, 108f, 4f, 6f),
             ],
         })
     {
@@ -55,6 +60,7 @@ public static class Encounters
             new(0.25f, "Morvane burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
+        Tuning = [new(1.99f, 1.8f, 0.95f, 1f), new(2.96f, 2.4f, 1.83f, 1.2f), new(6.69f, 2.4f, 2.22f, 1.4f), new(12.85f, 2.4f, 2.59f, 1.5f)],
     };
 
     private static Zone Embers(BySize count) => new("embers", "Falling Embers", Fire, HazardShape.Circle, 3.4f)
@@ -64,8 +70,8 @@ public static class Encounters
 
     // ---- Ysolde: together for one mark, apart for the other ----------------------------------
 
-    private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 5f) { Harmful = true };
-    private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 5.5f) { Harmful = true };
+    private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 4.4f) { Harmful = true };
+    private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
     private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 6f };
 
     public static readonly EncounterDef Ysolde = new("ysolde", "Ysolde, the Hoarfrost Queen", "She Who Outlasts", "frost",
@@ -78,23 +84,25 @@ public static class Encounters
                 {
                     OnFinish = [new HitRaid("Glacial Hymn", Frost, 240f) { Aura = Chill }],
                 },
-                new(new("whiteout", "Whiteout", Frost, 3.6f), 6f, 34f)
+                new(new("whiteout", "Whiteout", Frost, 3.1f), 6f, 34f)
                 {
                     FromPhase = 1,
                     OnStart = [new Zone("whiteout", "Whiteout", Frost, HazardShape.Ring, 60f) { Place = Place.OnCaster, InnerRadius = 9f, WithCast = true, Lasts = 5f, Damage = 220f, Burn = 90f }],
                 },
                 new(new("shared_winter", "Shared Winter", Frost, 1f), 16f, 31f)
                 {
+                    Holds = 7f,
                     OnFinish = [new Zone("shared_winter", "Shared Winter", Frost, HazardShape.Circle, 4.5f)
                     {
-                        Place = Place.Carried, Delay = 5.5f, Damage = 900f, MissDamage = 420f, Soak = true, SoakNeeded = new(4, 7, 13, 25), Mark = SharedWinter,
+                        Place = Place.Carried, Delay = 7f, Damage = 900f, MissDamage = 420f, Soak = true, SoakNeeded = new(3, 7, 15, 30), Mark = SharedWinter,
                     }],
                 },
                 new(new("rime_brand", "Rime Brand", Frost, 1f), 9f, 23f)
                 {
+                    Holds = 3.5f,
                     OnFinish = [new Zone("rime_brand", "Rime Brand", Frost, HazardShape.Circle, 4.6f)
                     {
-                        Place = Place.Carried, Count = new(2, 3, 5, 8), Delay = 5f, Damage = 190f, Mark = RimeBrand,
+                        Place = Place.Carried, Count = new(2, 3, 5, 8), Delay = 4.4f, Damage = 230f, Mark = RimeBrand,
                     }],
                 },
                 new(new("shatterline", "Shatterline", Frost, 1.2f), 13f, 12f)
@@ -104,6 +112,7 @@ public static class Encounters
                         Place = Place.Aimed, Count = new(2, 3, 5, 7), HalfWidth = 1.1f, Delay = 2f, Lasts = 5f, Damage = 230f, Burn = 70f,
                     }],
                 },
+                Pulse("biting_cold", "Biting Cold", Frost, 100f, 4f, 6f),
             ],
         })
     {
@@ -122,6 +131,7 @@ public static class Encounters
             new(0.25f, "Ysolde stops being polite!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
+        Tuning = [new(2.02f, 1.6f, 0.65f, 1f), new(3.73f, 2.2f, 1.89f, 1.2f), new(8.16f, 2.0f, 2.85f, 1.4f), new(15.05f, 2.6f, 1.6f, 1.5f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------
@@ -171,6 +181,7 @@ public static class Encounters
                 {
                     OnFinish = [new Zone("bone_spikes", "Bone Spikes", Physical, HazardShape.Circle, 2.8f) { Count = new(3, 5, 9, 16), Delay = 1.9f, Damage = 230f }],
                 },
+                Pulse("grave_wind", "Grave Wind", Shadow, 95f, 4f, 6f),
             ],
         })
     {
@@ -189,11 +200,12 @@ public static class Encounters
             new(0.2f, "Gravemaw begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,
+        Tuning = [new(1.71f, 1.6f, 1.26f, 1f), new(3.2f, 1.6f, 2.51f, 1.2f), new(6.94f, 2.2f, 1.34f, 1.4f), new(14.07f, 2.0f, 1.95f, 1.5f)],
     };
 
     // ---- Voltharax: keep moving, keep swapping -----------------------------------------------
 
-    private static readonly AuraDef StaticCharge = new("static_charge", "Static Charge", Storm, 22f) { Harmful = true, MaxStacks = 8, DamageTaken = 1.2f };
+    private static readonly AuraDef StaticCharge = new("static_charge", "Static Charge", Storm, 22f) { Harmful = true, MaxStacks = 7, DamageTaken = 1.15f };
 
     public static readonly EncounterDef Voltharax = new("voltharax", "Voltharax, the Hollow Storm", "What the Sky Threw Away", "storm",
         new("voltharax", "Voltharax, the Hollow Storm", "drake", 19500f)
@@ -235,6 +247,7 @@ public static class Encounters
                     Target = TargetRule.CurrentTank,
                     OnFinish = [new HitTarget("Static Charge", Storm, 90f) { Aura = StaticCharge, SoloAura = StaticCharge with { Duration = 6f, DamageTaken = 1.35f } }],
                 },
+                Pulse("discharge", "Discharge", Storm, 105f, 4f, 6f),
             ],
         })
     {
@@ -253,6 +266,7 @@ public static class Encounters
             new(0.3f, "The storm splits in two!") { Pace = 0.85f },
         ],
         EnrageAt = 210f,
+        Tuning = [new(2.13f, 2.0f, 1.57f, 1f), new(3.98f, 2.0f, 2.76f, 1.2f), new(8.92f, 2.2f, 2.59f, 1.4f), new(15.24f, 2.4f, 2.94f, 1.5f)],
     };
 
     private static Zone Beam(int count) => new("arc_sweep", "Arc Sweep", Storm, HazardShape.Line, 45f)

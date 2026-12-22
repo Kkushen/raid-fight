@@ -68,6 +68,8 @@ public static class Roster
 
         int tanks = size < 8 ? 1 : size < 30 ? 2 : rng.Next(3, 5);
         int healers = size < 8 ? Math.Min(1, size - 1) : size < 15 ? rng.Next(2, 4) : size < 30 ? rng.Next(4, 6) : rng.Next(8, 10);
+        // Some groups simply play better than others, and some nights start in a better mood.
+        float skill = ((float)rng.NextDouble() - 0.5f) * 0.3f, mood = ((float)rng.NextDouble() - 0.5f) * 0.3f;
         int damage = size - tanks - healers;
         int melee = (int)MathF.Round(damage * (0.28f + (float)rng.NextDouble() * 0.12f));
 
@@ -84,20 +86,20 @@ public static class Roster
             for (int i = 0; i < count; i++)
             {
                 if (i % classes.Length == 0) rng.Shuffle(classes); // every class once before any twice
-                raid.Add(Person(classes[i % classes.Length], names[raid.Count], rng));
+                raid.Add(Person(classes[i % classes.Length], names[raid.Count], skill, mood, rng));
             }
         }
     }
 
-    private static RaiderDef Person(ClassDef cls, string name, Random rng)
+    private static RaiderDef Person(ClassDef cls, string name, float skill, float mood, Random rng)
     {
         Archetype a = Archetypes[rng.Next(Archetypes.Length)];
         float Vary(float around) => Math.Clamp(around + ((float)rng.NextDouble() - 0.5f) * 0.24f, 0.05f, 0.98f);
         return new RaiderDef(name.ToLowerInvariant(), name, cls.Id, cls.Role, MathF.Round(cls.MaxHp * (0.96f + (float)rng.NextDouble() * 0.08f)),
-            new Personality(Vary(a.Awareness), Vary(a.Greed), Vary(a.Composure), Vary(a.Discipline)))
+            new Personality(Vary(a.Awareness + skill), Vary(a.Greed), Vary(a.Composure + skill * 0.5f), Vary(a.Discipline + skill * 0.5f)))
         {
             Temper = a.Temper,
-            Morale = 0.45f + (float)rng.NextDouble() * 0.35f,
+            Morale = Math.Clamp(0.45f + mood + (float)rng.NextDouble() * 0.35f, 0.1f, 1f),
             Talents = cls.Tree.Select(row => row[rng.Next(row.Length)].Id).ToArray(),
         };
     }

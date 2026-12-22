@@ -92,7 +92,7 @@ public static class Callouts
         [Moment.Dodge] =
         [
             new(Tone.Anyone, "Moving out!"), new(Tone.Sharp, "Saw that coming."), new(Tone.Greedy, "Ugh, fine, moving."),
-            new(Tone.Dozy, "Oh! That's under ME."), new(Tone.Calm, "Excuse me."), new(Tone.Anyone, "Not standing in that."),
+            new(Tone.Dozy, "Oh! That's under ME."), new(Tone.Nervous, "Nope nope nope."), new(Tone.Stubborn, "It's in MY spot."), new(Tone.Dutiful, "Repositioning."), new(Tone.Calm, "Excuse me."), new(Tone.Anyone, "Not standing in that."),
         ],
         [Moment.Panic] =
         [
@@ -139,7 +139,7 @@ public static class Callouts
         ],
         [Moment.WarnFriend] =
         [
-            new(Tone.Anyone, "{0}, MOVE!"), new(Tone.Anyone, "{0}! Feet!"), new(Tone.Sharp, "{0}, left! Your other left!"),
+            new(Tone.Anyone, "{0}, MOVE!"), new(Tone.Anyone, "{0}! Feet!"), new(Tone.Anyone, "Behind you, {0}!"), new(Tone.Sharp, "Floor, {0}. FLOOR."), new(Tone.Dutiful, "{0}, two steps out, now."), new(Tone.Sharp, "{0}, left! Your other left!"),
             new(Tone.Calm, "{0}, love, you're on fire."), new(Tone.Nervous, "{0} {0} {0} GET OUT!"),
         ],
         [Moment.Steady] =
@@ -147,7 +147,7 @@ public static class Callouts
             new(Tone.Anyone, "Easy, {0}. We've got this."), new(Tone.Calm, "Breathe, {0}. One thing at a time."),
             new(Tone.Sharp, "You're fine, {0}. Watch the floor."), new(Tone.Dutiful, "Stay with me, {0}."),
         ],
-        [Moment.Praise] = [new(Tone.Anyone, "Nice kick, {0}!"), new(Tone.Anyone, "That's my {0}!"), new(Tone.Calm, "Clean, {0}."), new(Tone.Stubborn, "Even {0} gets one.")],
+        [Moment.Praise] = [new(Tone.Anyone, "Nice kick, {0}!"), new(Tone.Anyone, "Beautiful, {0}."), new(Tone.Greedy, "Good. That saved my cast, {0}."), new(Tone.Anyone, "That's my {0}!"), new(Tone.Calm, "Clean, {0}."), new(Tone.Stubborn, "Even {0} gets one.")],
         [Moment.RaceAhead] =
         [
             new(Tone.Anyone, "Check the meter, {0}."), new(Tone.Greedy, "Wave to me from down there, {0}."),
@@ -205,17 +205,22 @@ public static class Callouts
         Tone tone = ToneOf(speaker.Def.Personality);
         int total = 0;
         foreach (Line l in lines) total += Weight(l, speaker, tone);
-        int roll = chatter.Next(total);
+        Line said = lines[0]; // if all they could say is what they just said
+        int roll = total > 0 ? chatter.Next(total) : 0;
         foreach (Line l in lines)
         {
             roll -= Weight(l, speaker, tone);
-            if (roll < 0) return about is null ? l.Text : l.Text.Replace("{0}", about.Name);
+            if (roll >= 0) continue;
+            said = l;
+            break;
         }
-        return lines[0].Text;
+        speaker.LastLine = said.Text;
+        return about is null ? said.Text : said.Text.Replace("{0}", about.Name);
     }
 
     private static int Weight(Line l, Raider speaker, Tone tone)
     {
+        if (l.Text == speaker.LastLine) return 0;
         if (l.OnlyFrom is not null) return l.OnlyFrom == speaker.Id ? 4 : 0;
         return l.Tone == Tone.Anyone ? 1 : (l.Tone & tone) != 0 ? 3 : 0;
     }

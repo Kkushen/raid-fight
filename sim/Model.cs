@@ -136,7 +136,8 @@ public sealed class Raider : Unit
 
     // Where they are going, most urgent first.
     internal Vector2 KnockVelocity { get; set; }
-    internal float KnockedUntil { get; set; }
+    /// <summary>In the air, out of control, until then.</summary>
+    public float KnockedUntil { get; internal set; }
     internal Vector2? Escape { get; set; }
     internal float NextEscapeAt { get; set; }
     internal Vector2? OrderedSpot { get; set; }
@@ -152,6 +153,7 @@ public sealed class Raider : Unit
 
     internal bool ChasingAdds { get; set; }    // told to deal with adds: carries on to the next one
     internal float MindsAddsAt { get; set; } = float.MaxValue; // when they turn to adds unasked
+    internal string LastLine { get; set; } = ""; // people do not repeat themselves word for word
     internal float NextCalloutAt { get; set; }
     internal float NextFavourAt { get; set; }  // steadying, warning and blaming others
 }

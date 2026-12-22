@@ -431,9 +431,10 @@ public sealed partial class Fight
             {
                 a.NextTickAt += a.Def.TickEvery;
                 float amount = a.Def.TickAmount * a.Stacks;
-                if (a.Def.Harmful) Hurt(unit, amount * (unit is Raider ? _tuning.RaidDamage : 1f), a.Source, a.Def.Name, a.Def.School);
+                if (a.Def.Harmful) Hurt(unit, amount * (unit is Raider ? _tuning.Mechanics : 1f), a.Source, a.Def.Name, a.Def.School);
                 else if (unit is Raider friend && a.Source is Raider healer) Heal(friend, amount, healer, a.Def.Name, a.Def.School);
                 if (!unit.Alive) return;
+                i = unit.Auras.IndexOf(a); // the tick may have broken a shield earlier in the list
             }
             if (Time < a.ExpiresAt) continue;
             RemoveAura(unit, i--);
