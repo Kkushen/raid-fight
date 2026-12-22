@@ -4,12 +4,15 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "FighterAnim.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Rules.h"
+#include "SpellFx.h"
 
 AFighter::AFighter()
 {
 	PrimaryActorTick.bCanEverTick = false; // the fight moves everybody in one go
 	Body = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Body"));
+	Body->SetReceivesDecals(false); // danger zones belong on the ground
 	RootComponent = Body;
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetGenerateOverlapEvents(false);
@@ -31,6 +34,8 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 }
 
 UFighterAnim* AFighter::Anim() const { return Cast<UFighterAnim>(Body->GetAnimInstance()); }
+FVector AFighter::Hand() const { return Body->DoesSocketExist(Look.HandBone) ? Body->GetSocketLocation(Look.HandBone) : Chest(); }
+void AFighter::StopGlow() { if (Glow) Glow->DeactivateSystem(); Glow = nullptr; }
 FVector AFighter::Chest() const { return GetActorLocation() + FVector(0, 0, Tall * 0.62f); }
 
 void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bInMoving)
@@ -78,11 +83,13 @@ void AFighter::Swing()
 	A->PlayAction(Look.Swings[NextSwing++ % Look.Swings.Num()], 1.15f);
 }
 
-void AFighter::StartCast(float Seconds, bool bBig)
+void AFighter::StartCast(float Seconds, bool bBig, int32 School)
 {
 	UFighterAnim* A = Anim();
 	if (!A || bDown) return;
 	bCasting = true;
+	StopGlow();
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Glow = Fx->Glow(School, Body, Look.HandBone);
 	UAnimSequenceBase* Clip = bBig && Look.Slam ? Look.Slam : Look.Cast;
 	if (!Clip) return;
 	if (Clip == Look.Slam && Seconds > 0) A->PlayAction(Clip, FMath::Clamp(Clip->GetPlayLength() * 0.55f / Seconds, 0.3f, 2.f)); // lands with the spell
@@ -94,6 +101,7 @@ void AFighter::EndCast(bool bReleased)
 	UFighterAnim* A = Anim();
 	const bool bSlamming = A && Look.Slam && A->Action() == Look.Slam;
 	bCasting = false;
+	StopGlow();
 	if (!A || bDown) return;
 	if (!bReleased) A->StopAction();
 	else if (!bSlamming) { if (Look.Release) A->PlayAction(Look.Release, 1.2f); else A->StopAction(); }
@@ -109,5 +117,6 @@ void AFighter::Fall()
 {
 	if (bDown) return;
 	bDown = true;
+	StopGlow();
 	if (UFighterAnim* A = Anim()) A->PlayAction(Look.Death, 1, false, true);
 }

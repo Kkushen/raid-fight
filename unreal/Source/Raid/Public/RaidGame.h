@@ -20,7 +20,7 @@ public:
 
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
-	float Distance = 1500, WantDistance = 1500, Pitch = -32, Yaw = 25;
+	float Distance = 1500, Zoom = 1, Fixed = 0, Pitch = -32, Yaw = 25;
 
 private:
 	FVector Focus = FVector::ZeroVector, Shift = FVector::ZeroVector;

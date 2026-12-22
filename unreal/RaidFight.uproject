@@ -5,6 +5,7 @@
 	"Description": "A guild of raiders with minds of their own, and you calling the fight.",
 	"Modules": [{ "Name": "Raid", "Type": "Runtime", "LoadingPhase": "Default" }],
 	"Plugins": [
+		{ "Name": "Cascade", "Enabled": true },
 		{ "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] },
 		{ "Name": "AllToolsets", "Enabled": true, "TargetAllowList": ["Editor"] },
 		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },

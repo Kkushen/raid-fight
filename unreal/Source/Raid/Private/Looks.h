@@ -2,7 +2,7 @@
 
 #include "Fighter.h"
 
-/** Which hero plays a class of raider or a kind of enemy. */
-FName HeroFor(const FString& Kind, int32 Role);
-/** Loads a hero. Says in the log what is missing. */
-FFighterLook LoadLook(FName Hero);
+/** Who plays a class of raider or a kind of enemy, as "Hero/Skin". Pick tells apart people of the same class. */
+FName CastFor(const FString& Kind, int32 Role, int32 Pick);
+/** Loads a "Hero/Skin". Says in the log what is missing. */
+FFighterLook LoadLook(FName Part);

@@ -51,7 +51,7 @@ public sealed class Bench
         _frames.Add(delta * 1000);
         if (delta > 0.012) GD.Print($"BENCH slow frame {delta * 1000:0.0} ms (own code {_mine:0.0}, gpu {RenderingServer.ViewportGetMeasuredRenderTimeGpu(scene.GetViewport().GetViewportRid()):0.0}, gc pause {GC.GetTotalPauseDuration().TotalMilliseconds:0}) at {_run:0.00} s, during: {_note}, pipelines {Pipelines()}, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, video {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1e6:0} MB, gc {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}");
         _note = "";
-        if (_run < 13) return;
+        if (_run < 3 + Main.Number("benchfor", 10)) return;
         _frames.Sort();
         double sum = 0;
         foreach (double f in _frames) sum += f;

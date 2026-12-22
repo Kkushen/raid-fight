@@ -7,11 +7,13 @@ DEFINE_LOG_CATEGORY_STATIC(LogLooks, Log, All);
 
 namespace
 {
-	/** Animations are named without their folder. Empty means the hero has none. */
+	struct FSkin { const TCHAR* Name; const TCHAR* Mesh; }; // the mesh from the folder of the hero
+
+	/** A hero from Epic's free character packs. Animations are named without their folder. */
 	struct FHero
 	{
 		const TCHAR* Name;
-		const TCHAR* Mesh;
+		TArray<FSkin> Skins;
 		const TCHAR* Idle;
 		const TCHAR* Run;
 		const TCHAR* Cast;
@@ -26,47 +28,74 @@ namespace
 	const TArray<FHero>& Heroes()
 	{
 		static const TArray<FHero> All = {
-			{ TEXT("Greystone"), TEXT("Greystone"), TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Ability_Q"), TEXT("Ability_R"), TEXT("HitReact_Front"), TEXT("Death_A"),
-				{ TEXT("PrimaryAttack_A"), TEXT("PrimaryAttack_B"), TEXT("PrimaryAttack_C") }, 600 },
-			{ TEXT("Gideon"), TEXT("Gideon"), TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Primary_Attack_A"), TEXT("Ultimate"), TEXT("HitReact_Front"), TEXT("Death_A"),
-				{ TEXT("Primary_Attack_A"), TEXT("Primary_Attack_B") }, 600 },
-			{ TEXT("Grux"), TEXT("Grux"), TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Ability_Q"), TEXT("Ability_R"), TEXT("HitReact_Front"), TEXT("Death_A"),
-				{ TEXT("PrimaryAttack_LA"), TEXT("PrimaryAttack_RA") }, 600 },
+			{ TEXT("Greystone"), {
+					{ TEXT("Plain"), TEXT("Meshes/Greystone") }, { TEXT("Dragonlord"), TEXT("Skins/Dragonlord/Meshes/Greystone_Dragonlord") },
+					{ TEXT("Novaborn"), TEXT("Skins/Novaborn/Meshes/Greystone_Novaborn") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Greystone_Tough") },
+					{ TEXT("WhiteTiger"), TEXT("Skins/WhiteTiger/Meshes/Greystone_WhiteTiger") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Attack_RMB"), TEXT("Ability_E"), TEXT("HitReact_Front"), TEXT("Death"),
+				{ TEXT("Attack_PrimaryA"), TEXT("Attack_PrimaryB"), TEXT("Attack_PrimaryC") }, 600 },
+			{ TEXT("Gideon"), {
+					{ TEXT("Plain"), TEXT("Meshes/Gideon") }, { TEXT("Inquisitor"), TEXT("Skins/Inquisitor/Meshes/Gideon_Inquisitor") },
+					{ TEXT("Mephisto"), TEXT("Skins/Mephisto/Meshes/Gideon_Mephisto") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Gideon_Tough") },
+					{ TEXT("Undertow"), TEXT("Skins/Undertow/Meshes/Gideon_Undertow") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Burden_Loop"), TEXT("Primary_Attack_A_Medium"), TEXT("Burden"), TEXT("HitReact_Front"), TEXT("Death_Fwd"),
+				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium") }, 600 },
+			{ TEXT("Grux"), {
+					{ TEXT("Plain"), TEXT("Meshes/Grux") }, { TEXT("Warchief"), TEXT("Skins/Tier_1/War_Chief/Meshes/GruxWarchief") },
+					{ TEXT("Molten"), TEXT("Skins/Tier_2/Grux_Beetle_Molten/Meshes/GruxMolten") }, { TEXT("Red"), TEXT("Skins/Tier_2/Grux_Beetle_Red/Meshes/GruxBeetleRed") },
+					{ TEXT("Qilin"), TEXT("Skins/Tier_2/Grux_Qilin/Meshes/GruxQilin") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Ultimate_Roar"), TEXT("Cast"), TEXT("DoublePain"), TEXT("HitReact_Front"), TEXT("Death_A"),
+				{ TEXT("PrimaryAttack_LA"), TEXT("PrimaryAttack_RA"), TEXT("PrimaryAttack_LB"), TEXT("PrimaryAttack_RB") }, 600 },
 		};
 		return All;
 	}
 
-	template <class T> T* Load(const FString& Folder, const TCHAR* Name)
+	/** Several entries means variety within the class. Classes share heroes until more of them move in. */
+	const TMap<FString, TArray<const TCHAR*>>& Cast()
 	{
-		if (!Name || !*Name) return nullptr;
-		T* Found = LoadObject<T>(nullptr, *FString::Printf(TEXT("%ls/%ls.%ls"), *Folder, Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!Found) UE_LOGF(LogLooks, Warning, "Missing: %ls/%ls", *Folder, Name);
+		static const TMap<FString, TArray<const TCHAR*>> All = {
+			{ TEXT("warden"), { TEXT("Greystone/Plain"), TEXT("Greystone/WhiteTiger") } }, { TEXT("graveknight"), { TEXT("Greystone/Dragonlord") } },
+			{ TEXT("reaver"), { TEXT("Greystone/Tough") } }, { TEXT("shadowblade"), { TEXT("Greystone/Novaborn") } },
+			{ TEXT("lightbringer"), { TEXT("Gideon/Inquisitor"), TEXT("Gideon/Plain") } },
+			{ TEXT("pyromancer"), { TEXT("Gideon/Tough"), TEXT("Gideon/Mephisto") } },
+			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
+			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
+		};
+		return All;
+	}
+
+	template <class T> T* Load(const FString& Path)
+	{
+		T* Found = LoadObject<T>(nullptr, *FString::Printf(TEXT("%ls.%ls"), *Path, *FPaths::GetBaseFilename(Path)), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Found) UE_LOGF(LogLooks, Warning, "Missing: %ls", *Path);
 		return Found;
 	}
 }
 
-FName HeroFor(const FString& Kind, int32 Role)
+FName CastFor(const FString& Kind, int32 Role, int32 Pick)
 {
-	if (Role >= 100) return TEXT("Grux");
-	return Role == 0 || Role == 2 ? TEXT("Greystone") : TEXT("Gideon");
+	if (const TArray<const TCHAR*>* Parts = Cast().Find(Kind)) return (*Parts)[Pick % Parts->Num()];
+	if (Role >= 100) return TEXT("Grux/Plain");
+	if (Role == 0 || Role == 2) return TEXT("Greystone/Plain");
+	static const TCHAR* Casters[] = { TEXT("Gideon/Plain"), TEXT("Gideon/Mephisto"), TEXT("Gideon/Undertow"), TEXT("Gideon/Tough"), TEXT("Gideon/Inquisitor") };
+	return Casters[Pick % UE_ARRAY_COUNT(Casters)];
 }
 
-FFighterLook LoadLook(FName Hero)
+FFighterLook LoadLook(FName Part)
 {
 	FFighterLook Look;
-	const FHero* From = Heroes().FindByPredicate([&](const FHero& H) { return Hero == H.Name; });
-	if (!From) { UE_LOGF(LogLooks, Error, "Nobody is called %ls", *Hero.ToString()); return Look; }
-	const FString Home = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), From->Name, From->Name);
-	const FString Moves = Home / TEXT("Animations");
-	Look.Mesh = Load<USkeletalMesh>(Home / TEXT("Meshes"), From->Mesh);
-	Look.Idle = Load<UAnimSequenceBase>(Moves, From->Idle);
-	Look.Run = Load<UAnimSequenceBase>(Moves, From->Run);
-	Look.Cast = Load<UAnimSequenceBase>(Moves, From->Cast);
-	Look.Release = Load<UAnimSequenceBase>(Moves, From->Release);
-	Look.Slam = Load<UAnimSequenceBase>(Moves, From->Slam);
-	Look.Flinch = Load<UAnimSequenceBase>(Moves, From->Flinch);
-	Look.Death = Load<UAnimSequenceBase>(Moves, From->Death);
-	for (const TCHAR* Swing : From->Swings) if (UAnimSequenceBase* Clip = Load<UAnimSequenceBase>(Moves, Swing)) Look.Swings.Add(Clip);
-	Look.RunSpeed = From->RunSpeed;
+	FString Name, SkinName;
+	Part.ToString().Split(TEXT("/"), &Name, &SkinName);
+	const FHero* Hero = Heroes().FindByPredicate([&](const FHero& H) { return Name == H.Name; });
+	const FSkin* Skin = Hero ? Hero->Skins.FindByPredicate([&](const FSkin& S) { return SkinName == S.Name; }) : nullptr;
+	if (!Skin) { UE_LOGF(LogLooks, Error, "Nobody is called %ls", *Part.ToString()); return Look; }
+
+	const FString Home = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), Hero->Name, Hero->Name);
+	auto Move = [&](const TCHAR* Clip) { return Load<UAnimSequenceBase>(Home / TEXT("Animations") / Clip); };
+	Look.Mesh = Load<USkeletalMesh>(Home / Skin->Mesh);
+	Look.Idle = Move(Hero->Idle); Look.Run = Move(Hero->Run); Look.Cast = Move(Hero->Cast); Look.Release = Move(Hero->Release);
+	Look.Slam = Move(Hero->Slam); Look.Flinch = Move(Hero->Flinch); Look.Death = Move(Hero->Death);
+	for (const TCHAR* Swing : Hero->Swings) if (UAnimSequenceBase* Clip = Move(Swing)) Look.Swings.Add(Clip);
+	Look.RunSpeed = Hero->RunSpeed;
 	return Look;
 }

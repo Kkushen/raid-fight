@@ -39,7 +39,10 @@ public:
 	const FRules* Rules() const { return Fight.Get(); }
 	const AFighter* Boss() const;
 	/** The middle of everybody still standing. */
-	FVector Middle() const;
+	float Now() const;
+	/** What happened last, for finding out what a slow frame was busy with. */
+	FString Recent() const { return FString::Join(Lately, TEXT(" ")); }
+	FVector Middle(float* Reach = nullptr) const;
 	int32 RaidSize() const { return Raiders; }
 
 protected:
@@ -51,7 +54,7 @@ private:
 	void MarkZones();
 	AFighter* Find(int32 Id) const;
 	AFighter* Bring(int32 Index);
-	const FFighterLook& LookFor(const FString& Kind, int32 Part);
+	const FFighterLook& LookFor(FName Part);
 
 	TSharedPtr<FRules> Fight;
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<AFighter>> Fighters;
@@ -60,4 +63,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZonePaint;
 	int32 Raiders = 0, BossId = 0;
 	float Waiting = 0;
+
+	TArray<FString> Lately;
 };

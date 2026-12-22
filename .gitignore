@@ -17,3 +17,4 @@ unreal/Content/Paragon*/
 unreal/*.uproject.user
 unreal/Content/__*/
 unreal/Plugins/
+fetch/

@@ -8,6 +8,7 @@ class UAnimSequenceBase;
 class UFighterAnim;
 class USkeletalMesh;
 class USkeletalMeshComponent;
+class UParticleSystemComponent;
 
 /** Everything that makes a character look like itself. One per hero in Looks.cpp, loaded once and shared. */
 USTRUCT()
@@ -24,7 +25,7 @@ struct FFighterLook
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Flinch;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Death;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Swings;
-	FName Spine = TEXT("spine_01");
+	FName Spine = TEXT("spine_01"), HandBone = TEXT("hand_r");
 	float RunSpeed = 600;  // cm/s at which the feet match the ground
 	float Scale = 1;
 	float Yaw = -90;       // turns the mesh to look along +X
@@ -47,12 +48,14 @@ public:
 	void Show(float Between, float Seconds);
 
 	void Swing();
-	void StartCast(float Seconds, bool bBig);
+	void StartCast(float Seconds, bool bBig, int32 School);
 	void EndCast(bool bReleased);
 	void Hurt();
 	void Fall();
 	bool IsDown() const { return bDown; }
 
+	/** Where spells leave from. */
+	FVector Hand() const;
 	/** Chest height, for spells and names. */
 	FVector Chest() const;
 
@@ -60,7 +63,9 @@ public:
 
 private:
 	UPROPERTY(Transient) FFighterLook Look;
+	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Glow;
 	UFighterAnim* Anim() const;
+	void StopGlow();
 
 	FVector2D Before = FVector2D::ZeroVector, Now = FVector2D::ZeroVector, Facing = FVector2D(1, 0);
 	float Pace = 0, Tall = 180;

@@ -6,6 +6,7 @@
 #include "Looks.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Rules.h"
+#include "SpellFx.h"
 
 namespace
 {
@@ -60,11 +61,10 @@ void AFightDirector::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
-const FFighterLook& AFightDirector::LookFor(const FString& Kind, int32 Part)
+const FFighterLook& AFightDirector::LookFor(FName Part)
 {
-	const FName Hero = HeroFor(Kind, Part);
-	if (const FFighterLook* Known = Looks.Find(Hero)) return *Known;
-	return Looks.Add(Hero, LoadLook(Hero));
+	if (const FFighterLook* Known = Looks.Find(Part)) return *Known;
+	return Looks.Add(Part, LoadLook(Part));
 }
 
 AFighter* AFightDirector::Bring(int32 Index)
@@ -72,7 +72,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 	const RfUnit& Unit = Fight->Units[Index];
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
 	const float Scale = Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
-	Fighter->Dress(LookFor(FRules::Text(Unit.Kind), Unit.Role), Scale);
+	Fighter->Dress(LookFor(CastFor(FRules::Text(Unit.Kind), Unit.Role, Index)), Scale);
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
 	Fighter->Snap();
 	Fighters.Add(Unit.Id, Fighter);
@@ -88,13 +88,15 @@ AFighter* AFightDirector::Find(int32 Id) const
 
 const AFighter* AFightDirector::Boss() const { return Find(BossId); }
 
-FVector AFightDirector::Middle() const
+float AFightDirector::Now() const { return Fight ? Fight->State.Time : 0; }
+
+FVector AFightDirector::Middle(float* Reach) const
 {
-	FVector Sum = FVector::ZeroVector;
-	int32 Count = 0;
-	for (const TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters)
-		if (Pair.Value && !Pair.Value->IsDown()) { Sum += Pair.Value->GetActorLocation(); Count++; }
-	return Count ? Sum / Count : FVector::ZeroVector;
+	FBox Around(ForceInit);
+	for (const TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters) if (Pair.Value && !Pair.Value->IsDown()) Around += Pair.Value->GetActorLocation();
+	if (!Around.IsValid) return FVector::ZeroVector;
+	if (Reach) *Reach = Around.GetExtent().Size2D();
+	return Around.GetCenter();
 }
 
 void AFightDirector::Tick(float Seconds)
@@ -114,8 +116,14 @@ void AFightDirector::Step(bool bQuiet)
 	Fight->Step(true);
 	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i);
 	PlaceAll(false);
+	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
 	for (const RfEvent& Event : Fight->Events)
 	{
+		if (const EHappening What = (EHappening)Event.Kind; What != EHappening::Damage && What != EHappening::Heal)
+		{
+			if (Lately.Num() > 7) Lately.RemoveAt(0);
+			Lately.Add(FString::Printf(TEXT("%.1f:%d:%ls"), Fight->State.Time, Event.Kind, *FRules::Text(Event.Text)));
+		}
 		AFighter* Source = Find(Event.Source);
 		AFighter* Target = Find(Event.Target);
 		const EHappening Kind = static_cast<EHappening>(Event.Kind);
@@ -124,11 +132,21 @@ void AFightDirector::Step(bool bQuiet)
 		switch (Kind)
 		{
 			case EHappening::Swing: if (Source) Source->Swing(); break;
-			case EHappening::CastStart: if (Source) Source->StartCast(Event.Duration, Event.Source == BossId); break;
+			case EHappening::CastStart: if (Source) Source->StartCast(Event.Duration, FRules::Text(Event.Text) == TEXT("slam"), Event.School); break;
 			case EHappening::CastDone: if (Source) Source->EndCast(true); break;
 			case EHappening::CastCancelled: if (Source) Source->EndCast(false); break;
 			case EHappening::Interrupted: if (Target) Target->EndCast(false); break;
 			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 60) Target->Hurt(); break;
+			case EHappening::Launch: if (Source && Target && Fx) Fx->Shoot(Event.School, Source->Hand(), Target, Event.Duration); break;
+			case EHappening::SpellHit:
+				if (!Source || !Target || Source == Target) break;
+				if (Event.School == 0) Source->Swing();
+				if (Fx && FVector::Dist2D(Source->GetActorLocation(), Target->GetActorLocation()) < 700) Fx->Hit(Event.School, FMath::Lerp(Source->Chest(), Target->Chest(), 0.6), 0.6f);
+				break;
+			case EHappening::HazardImpact:
+				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx)
+					Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Zone->Radius / 5, 0.6f, 2.f));
+				break;
 			default: break;
 		}
 	}

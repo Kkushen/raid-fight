@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using UnrealBuildTool;
 
 public class Raid : ModuleRules
@@ -6,8 +6,8 @@ public class Raid : ModuleRules
 	public Raid(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "Niagara" });
-		PrivateDependencyModuleNames.AddRange(new[] { "Projects", "Slate", "SlateCore" });
+		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
+		PrivateDependencyModuleNames.AddRange(new[] { "CascadeRuntime", "Projects", "RenderCore", "RHI", "Slate", "SlateCore" });
 
 		// The rules of the fight, built from C# by rules.cmd
 		string Rules = Path.Combine(ModuleDirectory, "..", "..", "ThirdParty", "RaidRules");
