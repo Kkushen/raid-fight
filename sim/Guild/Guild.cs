@@ -77,6 +77,7 @@ public sealed partial class Guild
     public List<Dilemma> Dilemmas { get; set; } = [];
     public int Progress { get; set; }             // bosses beaten, counted through all difficulties
     public List<string> Cleared { get; set; } = []; // this week's kills: "boss/difficulty"
+    public List<string> LastRaid { get; set; } = []; // who went last time, to go again
     public Dictionary<string, int> Kills { get; set; } = [];
     public Dictionary<string, float> Best { get; set; } = []; // lowest boss health seen, for bosses not beaten yet
 
@@ -213,10 +214,12 @@ public sealed partial class Guild
             Member m = Hire(d);
             int level = Math.Max(0, Loot.LevelOf(StepAt(Math.Min(Progress, Steps - 1))) - 5);
             if (Progress > 1) foreach (Slot slot in Enum.GetValues<Slot>())
-                if (slot != Slot.Trinket && rng.NextDouble() < 0.75) m.Gear.Add(new Item($"start{rng.NextInt64():x}", "Well-Worn " + slot, slot, Quality.Common, Math.Max(1, level - rng.Next(4)), [d.Role]) { From = "Brought along" });
+                if (slot != Slot.Trinket && rng.NextDouble() < 0.75) m.Gear.Add(new Item($"start{rng.NextInt64():x}", OldGear[(int)slot], slot, Quality.Common, Math.Max(1, level - rng.Next(4)), [d.Role]) { From = "Brought along" });
             Applicants.Add(m);
         }
     }
+
+    private static readonly string[] OldGear = ["Trusty Old Weapon", "Dented Cap", "Patched Shoulders", "Hand-Me-Down Chest", "Threadbare Gloves"];
 
     private Role Scarcest()
     {

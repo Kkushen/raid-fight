@@ -5,30 +5,6 @@ namespace Tests;
 
 public class GuildTests(ITestOutputHelper output)
 {
-    /// <summary>Plays a guild the way a reasonable person would.</summary>
-    private static void PlayWeek(Guild g, int seed)
-    {
-        while (g.Dilemmas.Count > 0) g.Answer(g.Dilemmas[0], g.Dilemmas[0].Kind is "feud" ? 2 : 0);
-        foreach (Member a in g.Applicants.OrderByDescending(a => Guild.Rating(a.Def)).ToArray())
-            if (g.Members.Count < 24 && g.Gold - g.FeeFor(a) > g.Wages * 2) g.Sign(a);
-        int size = g.Members.Count >= 20 ? 20 : g.Members.Count >= 10 ? 10 : 5;
-        int leaderSeed = seed;
-        for (int step = 0; step <= Math.Min(g.Progress, Guild.Steps - 1); step++)
-        {
-            if (step < g.Progress - 4) continue; // long outgrown
-            EncounterDef boss = Guild.StepAt(step);
-            while (true)
-            {
-                List<Member> raid = g.Suggest(size);
-                if (g.Problem(boss, raid) is not null) break;
-                Fight f = Sim.Run(g.StartPull(boss, raid), new Leader(++leaderSeed + g.Week * 100).Lead);
-                g.Finish(f);
-                g.ShareOut();
-            }
-        }
-        g.EndWeek();
-    }
-
     [Fact]
     public void ASeasonHasACurve()
     {
@@ -38,7 +14,7 @@ public class GuildTests(ITestOutputHelper output)
         Parallel.For(0, guilds, i =>
         {
             Guild g = Guild.Found("Test", i);
-            for (int w = 0; w < weeks; w++) { PlayWeek(g, i * 1000); at[i, w] = g.Progress; }
+            for (int w = 0; w < weeks; w++) { Manager.PlayWeek(g, i * 1000); at[i, w] = g.Progress; }
             lines[i] = $"{i}: progress {g.Progress} rank {g.Rank} gold {g.Gold} members {g.Members.Count} mood {g.Members.Average(m => m.Mood):0.00} power {g.Members.Average(m => m.Power):0.00} rating {g.Members.Average(m => Guild.Rating(m.Def)):0.00} renown {g.Renown} | {string.Join(' ', Enumerable.Range(0, weeks).Select(w => at[i, w]))} | rivals {string.Join(' ', g.Rivals.Select(r => r.Progress))}";
         });
         foreach (string l in lines) output.WriteLine(l);
@@ -53,11 +29,11 @@ public class GuildTests(ITestOutputHelper output)
     public void ASavedGuildGoesOnExactlyAsItWouldHave()
     {
         Guild a = Guild.Found("Test", 3);
-        PlayWeek(a, 1);
+        Manager.PlayWeek(a, 1);
         Guild b = Guild.Load(a.Save());
         Assert.Equal(a.Save(), b.Save());
-        PlayWeek(a, 2);
-        PlayWeek(b, 2);
+        Manager.PlayWeek(a, 2);
+        Manager.PlayWeek(b, 2);
         Assert.Equal(a.Save(), b.Save());
     }
 

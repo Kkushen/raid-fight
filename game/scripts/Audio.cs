@@ -76,6 +76,9 @@ public partial class Audio : Node3D
     }
 
     /// <summary>A sound meant for the raid leader, equally loud wherever the camera is.</summary>
+    /// <summary>A bare sound for menus; null until it has been synthesised.</summary>
+    public static AudioStream? Sample(string sound) => Bank.TryGetValue(sound, out AudioStreamWav? s) ? s : null;
+
     public void Signal(string sound)
     {
         if (!Bank.TryGetValue(sound, out AudioStreamWav? stream)) return;

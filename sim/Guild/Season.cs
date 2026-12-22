@@ -124,7 +124,7 @@ public sealed partial class Guild
         if (to.Worn(item.Slot) is Item old) to.Gear.Remove(old);
         to.Gear.Add(item);
         Cheer(to, Math.Min(0.16f, 0.04f + 0.008f * gain) * (0.6f + 0.6f * to.Def.Personality.Greed));
-        Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
+        if (item.Quality >= Quality.Epic) Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
     }
 
     public int Salvage(Item item)

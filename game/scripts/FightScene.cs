@@ -7,9 +7,10 @@ using RaidFight.Sim;
 namespace RaidFight;
 
 /// <summary>Runs the simulation and turns its events into animation and spells. Never decides anything about the fight.</summary>
-public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<RaiderDef> raid, int seed) : Node3D
+public partial class FightScene(Fight fight, Action again, Action leave, string hint) : Node3D
 {
-    private Fight _fight = null!;
+    private readonly Fight _fight = fight;
+    private readonly EncounterDef boss = fight.Encounter;
     private CameraRig _camera = null!;
     private Hud _hud = null!;
     private readonly Dictionary<string, RaiderView> _raiders = new();
@@ -25,9 +26,8 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
 
     public override void _Ready()
     {
-        _fight = new Fight(seed, boss, raid);
         AddChild(new Arena(ArenaTheme.Of(boss.ThemeId), _fight.ArenaRadius));
-        _camera = new CameraRig { Distance = 17f + 4f * MathF.Sqrt(raid.Count / 5f) };
+        _camera = new CameraRig { Distance = 17f + 4f * MathF.Sqrt(_fight.Raiders.Count / 5f) };
         AddChild(_camera);
         foreach (Raider r in _fight.Raiders)
         {
@@ -37,7 +37,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
         }
         foreach (Enemy e in _fight.Enemies) AddEnemy(e, quiet: true);
         AddChild(_audio = new Audio(ArenaTheme.Of(boss.ThemeId).Id));
-        _hud = new Hud(_fight, _camera, _raiders, _enemies) { Sound = _audio.Signal, Again = () => main.StartFight(boss, raid, seed + 1), Leave = main.OpenSetup };
+        _hud = new Hud(_fight, _camera, _raiders, _enemies) { Sound = _audio.Signal, Again = again, Leave = leave, Hint = hint };
         AddChild(_hud);
         if (Main.Args.ContainsKey("handtest")) AddChild(new HandTest(_fight, _hud, _raiders));
         float at = Main.Number("at", 0);

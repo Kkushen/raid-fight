@@ -16,6 +16,7 @@ public partial class Hud : CanvasLayer
     public Action Again { get; init; } = () => { };
     public Action<string> Sound { get; init; } = _ => { };
     public Action Leave { get; init; } = () => { };
+    public string Hint { get; init; } = ""; // which keys do what once it is over
 
     /// <summary>How black the screen is, while the arena gets ready.</summary>
     public float Curtain { get; set; } = 1f;
@@ -296,13 +297,13 @@ public partial class Hud : CanvasLayer
         {
             float a = Mathf.Clamp(3f - _fight.Time, 0, 1);
             _p.Text(new Vector2(0, View.Y * 0.43f), _fight.Encounter.Name, 60, new Color(Painter.Pale, a), HorizontalAlignment.Center, View.X);
-            _p.Text(new Vector2(0, View.Y * 0.43f + 42), _fight.Encounter.Title, 26, new Color(1, 1, 1, a * 0.85f), HorizontalAlignment.Center, View.X);
+            _p.Text(new Vector2(0, View.Y * 0.43f + 42), (_fight.Encounter.Difficulty == Difficulty.Normal ? "" : _fight.Encounter.Difficulty + ": ") + _fight.Encounter.Title, 26, new Color(1, 1, 1, a * 0.85f), HorizontalAlignment.Center, View.X);
         }
         if (_banner.Until > _clock) _p.Text(new Vector2(0, View.Y * 0.25f), _banner.Text, 40, new Color(1f, 0.78f, 0.4f, MathF.Min(1, _banner.Until - _clock)), HorizontalAlignment.Center, View.X);
         if (Paused) _p.Text(new Vector2(0, View.Y * 0.33f), "Paused. You can still give orders.", 32, Colors.White, HorizontalAlignment.Center, View.X);
         if (!_fight.Over) return;
         _p.Text(new Vector2(0, View.Y * 0.22f), _fight.Won ? $"{_fight.Encounter.Name} is slain" : "Your raid has fallen", 68, _fight.Won ? new Color("#ffd870") : new Color("#ff6a50"), HorizontalAlignment.Center, View.X);
-        _p.Text(new Vector2(0, View.Y * 0.22f + 48), "Enter: pull again      Esc: back to raid setup", 26, Colors.White, HorizontalAlignment.Center, View.X);
+        _p.Text(new Vector2(0, View.Y * 0.22f + 48), Hint, 26, Colors.White, HorizontalAlignment.Center, View.X);
     }
 
     private void DrawOverhead(RaiderView v)
