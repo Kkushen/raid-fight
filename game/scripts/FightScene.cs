@@ -61,6 +61,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
     {
         _frames++;
         if (!Warm((float)delta)) return;
+        _bench.Enter();
         if (!_hud.Paused)
         {
             _accumulator += MathF.Min((float)delta, 0.1f);
@@ -69,12 +70,14 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
                 _accumulator -= Fight.Dt;
                 if (_auto) Lead();
                 _bench.Step(_fight.Step);
+                _bench.Mark("step");
                 foreach (FightEvent e in _fight.Events)
                 {
                     if (e.Kind is not (EventKind.Damage or EventKind.SpellHit)) _bench.Note($"{e.Kind}:{e.Text}");
                     KeepUp(e, quiet: false);
                     Show(e);
                     _hud.On(e);
+                    _bench.Mark($"{e.Kind}:{e.Text}");
                 }
             }
         }
@@ -87,9 +90,11 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
             v.Tick(shown, _fight.Over);
             if (v.Unit.Alive) { centre += v.Position; alive++; }
         }
+        _bench.Mark("raiders");
         foreach (EnemyView b in _enemies.Values) b.Tick(shown, now);
         foreach ((int id, ZoneView z) in _zones) if (z.Follow(now)) { z.QueueFree(); _zones.Remove(id); }
         _camera.Follow(alive > 0 ? centre / alive : Vector3.Zero, RaiderView.Stage(_fight.Boss.Pos), delta);
+        _bench.Leave();
         _bench.Frame(delta, this);
 
         if (Main.Args.TryGetValue("out", out string? file) && _frames == (int)(Main.Number("wait", 3) * 60))
