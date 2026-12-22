@@ -301,8 +301,8 @@ public partial class Hud : CanvasLayer
         if (_banner.Until > _clock) _p.Text(new Vector2(0, View.Y * 0.25f), _banner.Text, 40, new Color(1f, 0.78f, 0.4f, MathF.Min(1, _banner.Until - _clock)), HorizontalAlignment.Center, View.X);
         if (Paused) _p.Text(new Vector2(0, View.Y * 0.33f), "Paused. You can still give orders.", 32, Colors.White, HorizontalAlignment.Center, View.X);
         if (!_fight.Over) return;
-        _p.Text(new Vector2(0, View.Y * 0.4f), _fight.Won ? $"{_fight.Encounter.Name} is slain" : "Your raid has fallen", 68, _fight.Won ? new Color("#ffd870") : new Color("#ff6a50"), HorizontalAlignment.Center, View.X);
-        _p.Text(new Vector2(0, View.Y * 0.4f + 48), "Enter: pull again      Esc: back to raid setup", 26, Colors.White, HorizontalAlignment.Center, View.X);
+        _p.Text(new Vector2(0, View.Y * 0.22f), _fight.Won ? $"{_fight.Encounter.Name} is slain" : "Your raid has fallen", 68, _fight.Won ? new Color("#ffd870") : new Color("#ff6a50"), HorizontalAlignment.Center, View.X);
+        _p.Text(new Vector2(0, View.Y * 0.22f + 48), "Enter: pull again      Esc: back to raid setup", 26, Colors.White, HorizontalAlignment.Center, View.X);
     }
 
     private void DrawOverhead(RaiderView v)
