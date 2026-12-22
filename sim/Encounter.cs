@@ -2,161 +2,486 @@ using System.Numerics;
 
 namespace RaidFight.Sim;
 
-/// <summary>Tuning for the first boss. Everything about the encounter lives in this file.</summary>
-public static class Encounter
+/// <summary>A count that depends on the size of the raid.</summary>
+public readonly record struct BySize(int Five, int Ten, int Twenty, int Forty)
 {
-    public const string BossName = "Morvane, the Ashbound";
-    public const float BossHp = 21000f;
-
-    public static readonly SpellDef Slam = new("slam", "Cinder Slam", 2.4f, 13f, 14f, 420f);
-    public static readonly SpellDef Embers = new("embers", "Falling Embers", 1.2f, 15f, 40f, 260f);
-    public static readonly SpellDef Scorch = new("scorch", "Soul Scorch", 3.2f, 22f, 40f, 330f);
+    public int this[int tier] => tier switch { 0 => Five, 1 => Ten, 2 => Twenty, _ => Forty };
+    public static implicit operator BySize(int same) => new(same, same, same, same);
 }
 
-public static class Kits
+/// <summary>How a boss stretches to a raid size. Health multiplies the boss's base health.</summary>
+public readonly record struct SizeTuning(float Health, float RaidDamage, float TankDamage);
+
+public enum TargetRule { None, CurrentTank, Random, RandomNonTank, Farthest }
+
+/// <summary>Something that fights the raid: the boss, or one of its helpers.</summary>
+public sealed record EnemyDef(string Id, string Name, string ModelId, float Health)
 {
-    public static readonly SpellDef GreaterHeal = new("greater_heal", "Radiant Mend", 1.9f, 0f, 26f, 250f, IsHeal: true);
-    public static readonly SpellDef Mend = new("quick_mend", "Quick Mend", 0.9f, 0f, 26f, 165f, IsHeal: true);
-
-    private static readonly Dictionary<string, SpellDef[]> ByClass = new()
-    {
-        ["warden"] = [new("shield_bash", "Shield Bash", 0f, 6f, 5f, 70f, Projectile: false), new("cleave", "Cleave", 0f, 0f, 5f, 42f, Projectile: false)],
-        ["reaver"] = [new("rend", "Rend", 0f, 5f, 5f, 135f, Projectile: false), new("strike", "Strike", 0f, 0f, 5f, 82f, Projectile: false)],
-        ["pyromancer"] = [new("pyroblast", "Pyroblast", 2.8f, 12f, 28f, 330f), new("fireball", "Fireball", 1.8f, 0f, 28f, 150f)],
-        ["ranger"] = [new("aimed_shot", "Aimed Shot", 1.6f, 7f, 28f, 210f), new("quick_shot", "Quick Shot", 0.5f, 0f, 28f, 82f)],
-        ["lightbringer"] = [new("smite", "Smite", 1.7f, 0f, 28f, 60f)],
-    };
-
-    public static IReadOnlyList<SpellDef> For(string cls) => ByClass[cls];
+    public float Scale { get; init; } = 1f;      // a hint for the renderer, 1 = as modelled
+    public float Speed { get; init; } = 3f;
+    public float Reach { get; init; } = 2f;      // distance between centres at which it trades blows
+    public float MeleeDamage { get; init; }
+    public float SwingEvery { get; init; } = 1.8f;
+    public bool Fixates { get; init; }           // picks a random victim and ignores tanks until that victim dies
+    public BossAbility[] Abilities { get; init; } = [];
 }
 
-/// <summary>Five familiar faces from Dungeon Manager, each with their own way of playing badly.</summary>
-public static class Roster
+/// <summary>
+/// A timed ability. Earlier abilities in the list win when several are ready. What it does is up to its pieces:
+/// OnStart runs when the cast begins (telegraphs), OnFinish when it completes. Interrupting skips OnFinish.
+/// </summary>
+public sealed record BossAbility(SpellDef Spell, float First, float Every)
 {
-    public static readonly RaiderDef[] Starting =
-    [
-        new("varedan", "Varedan", "warden", Role.Tank, 1500f, new(0.75f, 0.3f, 0.85f, 0.9f)),
-        new("mythmaster", "Mythmaster", "lightbringer", Role.Healer, 820f, new(0.8f, 0.35f, 0.6f, 0.8f)),
-        new("wurstbrot", "Wurstbrot", "reaver", Role.Melee, 950f, new(0.4f, 0.65f, 0.7f, 0.45f)),
-        new("cruella", "Cruella", "pyromancer", Role.Ranged, 760f, new(0.7f, 0.95f, 0.55f, 0.35f)),
-        new("yolofant", "Yolofant", "ranger", Role.Ranged, 800f, new(0.5f, 0.5f, 0.2f, 0.7f)),
-    ];
+    public TargetRule Target { get; init; }
+    public int FromPhase { get; init; }
+    public int UntilPhase { get; init; } = int.MaxValue;
+    public Piece[] OnStart { get; init; } = [];
+    public Piece[] OnFinish { get; init; } = [];
 }
+
+/// <summary>From this much health down, the boss fights differently. Pace below 1 makes everything come faster.</summary>
+public sealed record PhaseDef(float BelowHealth, string Announce)
+{
+    public float Pace { get; init; } = 1f;
+    public Piece[] OnEnter { get; init; } = [];
+}
+
+public sealed record EncounterDef(string Id, string Name, string Title, string ThemeId, EnemyDef Boss)
+{
+    public string ModelId => Boss.ModelId;
+    public float Health => Boss.Health;
+    public string Intro { get; init; } = "";
+    /// <summary>What a raid leader should know, one line per mechanic.</summary>
+    public string[] Briefing { get; init; } = [];
+    public PhaseDef[] Phases { get; init; } = [];
+    public float EnrageAt { get; init; } = 240f;
+    /// <summary>For 5, 10, 20 and 40 raiders.</summary>
+    public SizeTuning[] Tuning { get; init; } = [new(1f, 1f, 1f), new(2f, 1f, 1f), new(4.4f, 1f, 1f), new(9f, 1f, 1f)];
+}
+
+// ---- pieces -----------------------------------------------------------------------------------
+
+/// <summary>One small thing an ability or phase does. A new mechanic is a new combination, or a new subclass.</summary>
+public abstract record Piece
+{
+    internal abstract void Run(Fight fight, Enemy by);
+}
+
+/// <summary>Where a zone appears.</summary>
+public enum Place
+{
+    OnRaider,  // on the ground beneath a target
+    Carried,   // on a target, and it moves with them
+    Aimed,     // from the caster towards a target
+    OnCaster,  // around the caster, pointing a random way
+    Open,      // on free ground around the caster
+}
+
+/// <summary>Draws hazards on the ground. Every shape and behaviour of <see cref="Hazard"/> is available as data.</summary>
+public sealed record Zone(string Id, string Name, School School, HazardShape Shape, float Radius) : Piece
+{
+    public Place Place { get; init; }
+    public TargetRule Target { get; init; } = TargetRule.RandomNonTank;
+    public BySize Count { get; init; } = 1;
+    public bool WithCast { get; init; }          // goes off when the cast ends, instead of after Delay
+    public float Delay { get; init; } = 2.3f;
+    public float Lasts { get; init; } = 0.1f;    // how long it stays after going off
+    public float Damage { get; init; }
+    public float Burn { get; init; }             // per second while it stays
+    public float InnerRadius { get; init; }
+    public float HalfAngle { get; init; }
+    public float HalfWidth { get; init; }
+    public int Gaps { get; init; }
+    public float GrowSpeed { get; init; }
+    public float TurnRate { get; init; }         // the direction of the turn is random per cast
+    public bool Soak { get; init; }
+    public BySize SoakNeeded { get; init; } = 1;
+    public float MissDamage { get; init; }
+    public AuraDef? Mark { get; init; }          // shown on whoever it is placed on
+
+    internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
+}
+
+/// <summary>Hits everybody alive.</summary>
+public sealed record HitRaid(string Name, School School, float Damage) : Piece
+{
+    public AuraDef? Aura { get; init; }
+    internal override void Run(Fight fight, Enemy by) => fight.HitEverybody(this, by);
+}
+
+/// <summary>Hits whoever the cast was aimed at. Scales as tank damage.</summary>
+public sealed record HitTarget(string Name, School School, float Damage) : Piece
+{
+    public AuraDef? Aura { get; init; }
+    public AuraDef? SoloAura { get; init; } // instead, for raids that brought only one tank and cannot swap
+    internal override void Run(Fight fight, Enemy by) => fight.HitCastTarget(this, by);
+}
+
+public sealed record Summon(EnemyDef Add, BySize Count) : Piece
+{
+    internal override void Run(Fight fight, Enemy by) => fight.SummonAdds(this);
+}
+
+/// <summary>Throws everybody away from the caster.</summary>
+public sealed record Repel(float Distance) : Piece
+{
+    internal override void Run(Fight fight, Enemy by) => fight.ThrowBack(by, Distance);
+}
+
+/// <summary>Heals the boss for a share of its health.</summary>
+public sealed record MendBoss(float Share, string Name) : Piece
+{
+    internal override void Run(Fight fight, Enemy by) => fight.MendTheBoss(by, Share, Name);
+}
+
+// ---- running it -------------------------------------------------------------------------------
 
 public sealed partial class Fight
 {
-    private float _slamAt = 8f, _embersAt = 14f, _scorchAt = 21f;
-    private int _addWaves;
-    private bool _enraged;
+    private const float Breather = 1.1f; // seconds between two casts of the same enemy
+    private const int MaxAdds = 12;
+    private static readonly float[] DamageDealers = [3f, 5.5f, 13.5f, 28f]; // typical, per raid size
+
+    private static readonly AuraDef Rage = new("rage", "Enrage", School.Fire, 600f) { MaxStacks = 40, DamageDone = 1.12f };
+
+    private readonly List<Raider> _picked = new(); // reused by PickTargets
+    private int _phase;
+    private float _pace = 1f;
+    private float _nextRageAt;
+
+    /// <summary>0 at the start, then one more for every phase the boss has entered.</summary>
+    public int Phase => _phase;
 
     private void StepEncounter()
     {
-        Enemy boss = Boss;
-        if (!boss.Alive) return;
-
-        if (_addWaves < 2 && boss.HpFraction < (_addWaves == 0 ? 0.68f : 0.4f))
+        if (!Boss.Alive) return;
+        while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
-            _addWaves++;
-            for (int i = 0; i < 2; i++) SpawnAdd(i);
-            Emit(EventKind.Phase, "boss", text: "Cinderlings crawl from the cracks!");
-        }
-        if (!_enraged && boss.HpFraction < 0.25f)
-        {
-            _enraged = true;
-            Emit(EventKind.Phase, "boss", text: "Morvane burns brighter!");
-        }
-
-        if (boss.Casting is SpellDef cast)
-        {
-            if (Time < boss.CastEndsAt) return;
-            boss.Casting = null;
-            Emit(EventKind.CastDone, boss.Id, text: cast.Id);
-            if (cast == Encounter.Scorch)
+            PhaseDef phase = Encounter.Phases[_phase++];
+            _pace = phase.Pace;
+            Emit(EventKind.Phase, Boss.Id, text: phase.Announce);
+            for (int i = 0; i < Boss.Def.Abilities.Length; i++)
             {
-                foreach (Raider r in Raiders.Where(r => r.Alive).ToArray()) Hurt(r, cast.Amount, boss.Id, cast.Name);
+                BossAbility a = Boss.Def.Abilities[i];
+                if (a.FromPhase == _phase) Boss.AbilityReadyAt[i] = Time + a.First;
             }
-            else if (cast == Encounter.Embers) DropEmbers();
+            foreach (Piece piece in phase.OnEnter) piece.Run(this, Boss);
+        }
+        if (Time >= _nextRageAt)
+        {
+            if (Boss.FindAura(Rage.Id) is null) Emit(EventKind.Phase, Boss.Id, text: $"{Boss.Name} loses all patience!");
+            _nextRageAt = Time + 5f;
+            ApplyAura(Boss, Rage, Boss);
+        }
+    }
+
+    /// <summary>True while busy casting.</summary>
+    private bool StepAbilities(Enemy e)
+    {
+        if (e.Casting is not null)
+        {
+            if (Time < e.CastEndsAt) return true;
+            BossAbility done = e.CastingAbility!;
+            e.Casting = null;
+            e.NextCastAt = Time + Breather;
+            Emit(EventKind.CastDone, e.Id, e.CastTargetId, done.Spell.Id, school: done.Spell.School);
+            foreach (Piece piece in done.OnFinish) piece.Run(this, e);
+            if (done.Spell.Interruptible) BlameTheMissedKick();
+            return true;
+        }
+        if (Time < e.NextCastAt) return false;
+
+        BossAbility[] abilities = e.Def.Abilities;
+        for (int i = 0; i < abilities.Length; i++)
+        {
+            BossAbility a = abilities[i];
+            if (Time < e.AbilityReadyAt[i]) continue;
+            if (e.IsBoss && (_phase < a.FromPhase || _phase > a.UntilPhase)) continue;
+            Raider? target = null;
+            if (a.Target != TargetRule.None)
+            {
+                PickTargets(a.Target, 1, e);
+                if (_picked.Count == 0) continue;
+                target = _picked[0];
+            }
+            e.AbilityReadyAt[i] = Time + a.Every * (e.IsBoss ? _pace : 1f);
+            e.CastingAbility = a;
+            BeginCast(e, a.Spell, target, a.Spell.CastTime);
+            foreach (Piece piece in a.OnStart) piece.Run(this, e);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Fills <see cref="_picked"/> with different living raiders.</summary>
+    private void PickTargets(TargetRule rule, int count, Enemy by)
+    {
+        _picked.Clear();
+        if (rule == TargetRule.CurrentTank)
+        {
+            if (by.Target is { Alive: true } tank) _picked.Add(tank);
             return;
         }
-
-        float pace = _enraged ? 0.75f : 1f;
-        if (Time >= _scorchAt)
+        foreach (Raider r in Raiders)
         {
-            _scorchAt = Time + Encounter.Scorch.Cooldown * pace;
-            BeginCast(boss, Encounter.Scorch, null);
+            if (r.Alive && (rule != TargetRule.RandomNonTank || r.Role != Role.Tank)) _picked.Add(r);
         }
-        else if (Time >= _slamAt && Find(boss.TargetId) is Raider { Alive: true } target)
+        if (_picked.Count == 0 && rule == TargetRule.RandomNonTank) { PickTargets(TargetRule.Random, count, by); return; }
+        if (rule == TargetRule.Farthest)
         {
-            _slamAt = Time + Encounter.Slam.Cooldown * pace;
-            BeginCast(boss, Encounter.Slam, target);
-            AddHazard(new Hazard
+            Vector2 from = by.Pos;
+            _picked.Sort((a, b) =>
             {
-                Id = _nextHazardId++, Name = Encounter.Slam.Name, Shape = HazardShape.Cone, Center = boss.Pos,
-                Direction = boss.Facing, HalfAngle = 0.62f, Radius = Encounter.Slam.Range, SpawnedAt = Time,
-                ImpactAt = boss.CastEndsAt, ExpiresAt = boss.CastEndsAt + 0.1f, ImpactDamage = Encounter.Slam.Amount,
+                int order = Vector2.DistanceSquared(b.Pos, from).CompareTo(Vector2.DistanceSquared(a.Pos, from));
+                return order != 0 ? order : a.Index - b.Index;
             });
         }
-        else if (Time >= _embersAt)
+        else
         {
-            _embersAt = Time + Encounter.Embers.Cooldown * pace;
-            BeginCast(boss, Encounter.Embers, null);
-        }
-    }
-
-    private void DropEmbers()
-    {
-        Raider[] picks = Raiders.Where(r => r.Alive && r.Role != Role.Tank).OrderBy(_ => _rng.Next()).Take(_enraged ? 4 : 3).ToArray();
-        foreach (Raider r in picks)
-        {
-            AddHazard(new Hazard
+            for (int i = 0; i < Math.Min(count, _picked.Count); i++)
             {
-                Id = _nextHazardId++, Name = Encounter.Embers.Name, Shape = HazardShape.Circle, Center = r.Pos,
-                Radius = 3.4f, SpawnedAt = Time, ImpactAt = Time + 2.3f, ExpiresAt = Time + 10f,
-                ImpactDamage = Encounter.Embers.Amount, BurnPerSecond = 85f,
-            });
+                int j = _rng.Next(i, _picked.Count);
+                (_picked[i], _picked[j]) = (_picked[j], _picked[i]);
+            }
+        }
+        if (_picked.Count > count) _picked.RemoveRange(count, _picked.Count - count);
+    }
+
+    internal void DropZones(Zone z, Enemy by)
+    {
+        int count = z.Count[Tier];
+        float turn = _rng.Next(2) == 0 ? 1f : -1f;
+        float angle = Roll() * MathF.Tau;
+        if (z.Place is Place.OnCaster or Place.Open)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 way = Geometry.Rotate(new Vector2(0, 1), angle + i * MathF.Tau / count);
+                Vector2 at = z.Place == Place.Open ? ClampToArena(by.Pos + way * (by.Reach + z.Radius + 1.5f + Roll() * 2.5f)) : by.Pos;
+                AddZone(z, by, at, way, turn, null);
+            }
+            return;
+        }
+        if (z.Target == TargetRule.CurrentTank && by.CastTarget is Raider aimed) { _picked.Clear(); _picked.Add(aimed); }
+        else PickTargets(z.Target, count, by);
+        foreach (Raider r in _picked)
+        {
+            Vector2 way = Geometry.DirectionOr(r.Pos - by.Pos, by.Facing);
+            AddZone(z, by, z.Place == Place.Aimed ? by.Pos : r.Pos, way, turn, z.Place == Place.Carried ? r : null);
+            if (z.Mark is not null) ApplyAura(r, z.Mark, by);
         }
     }
 
-    private void AddHazard(Hazard h)
+    private void AddZone(Zone z, Enemy by, Vector2 at, Vector2 way, float turn, Raider? carrier)
     {
-        Hazards.Add(h);
-        Emit(EventKind.HazardSpawn, "boss", text: h.Name, duration: h.ImpactAt - Time, hazard: h.Id);
-    }
-
-    private void SpawnAdd(int i)
-    {
-        var add = new Enemy
+        float impact = z.WithCast ? by.CastEndsAt : Time + z.Delay;
+        Unit? follow = carrier is not null ? carrier : z.TurnRate != 0f ? by : null;
+        var noticed = new float[Raiders.Count];
+        Array.Fill(noticed, -1f);
+        var h = new Hazard
         {
-            Id = $"add{_nextAddId++}", Name = "Cinderling", MaxHp = 850f, Hp = 850f, IsBoss = false, Speed = 3.4f, MeleeDamage = 48f,
-            Pos = Rotate(new Vector2(0, 14), i == 0 ? 1.3f : -1.3f), NextSwingAt = Time + 2f,
+            Id = _nextHazardId++, SpellId = z.Id, Name = z.Name, School = z.School, Shape = z.Shape, Center = at,
+            Radius = z.Radius, InnerRadius = z.InnerRadius, Direction = way, HalfAngle = z.HalfAngle, HalfWidth = z.HalfWidth,
+            Gaps = z.Gaps, GrowSpeed = z.GrowSpeed, TurnRate = z.TurnRate * turn, FollowId = follow?.Id, Follow = follow,
+            SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
+            ImpactDamage = z.Damage * _tuning.RaidDamage, BurnPerSecond = z.Burn * _tuning.RaidDamage,
+            Soak = z.Soak, SoakNeeded = z.Soak ? z.SoakNeeded[Tier] : 0, SoakMissDamage = z.MissDamage * _tuning.RaidDamage,
+            NoticedAt = noticed,
         };
-        Enemies.Add(add);
-        Emit(EventKind.AddSpawn, add.Id);
+        Hazards.Add(h);
+        Emit(EventKind.HazardSpawn, by.Id, carrier?.Id, h.Name, duration: h.ImpactAt - Time, hazard: h.Id, school: h.School);
+    }
+
+    private void StepHazards()
+    {
+        for (int i = 0; i < Hazards.Count; i++)
+        {
+            Hazard h = Hazards[i];
+            if (h.Follow is { Alive: false })
+            {
+                Hazards.RemoveAt(i--); // a mark dies with its carrier
+                continue;
+            }
+            h.Advance(Dt);
+            if (h.Soak) h.SoakersInside = CountInside(h);
+            if (!h.Impacted)
+            {
+                if (Time < h.ImpactAt) continue;
+                h.Impacted = true;
+                Emit(EventKind.HazardImpact, Boss.Id, text: h.Name, hazard: h.Id, school: h.School);
+                if (h.Soak) ResolveSoak(h);
+                else if (!h.Expanding) Impact(h);
+            }
+            else if (h.Expanding) Sweep(h);
+            else if (h.BurnPerSecond > 0f && _tick % 10 == 0) Burn(h);
+            if (Time >= h.ExpiresAt) Hazards.RemoveAt(i--);
+        }
+    }
+
+    private int CountInside(Hazard h)
+    {
+        int n = 0;
+        foreach (Raider r in Raiders) if (r.Alive && h.Contains(r.Pos)) n++;
+        return n;
+    }
+
+    private void Impact(Hazard h)
+    {
+        if (h.ImpactDamage <= 0f) return;
+        foreach (Raider r in Raiders)
+        {
+            if (!r.Alive || !h.Contains(r.Pos)) continue;
+            if (h.Spread && h.Follow != r) BlameTheCarrier(r, (Raider)h.Follow!);
+            if (h.Follow != r && !IsTheirJob(r, h)) r.AvoidableTaken += h.ImpactDamage;
+            Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+        }
+    }
+
+    /// <summary>An expanding ring hits each raider at most once, as it passes.</summary>
+    private void Sweep(Hazard h)
+    {
+        foreach (Raider r in Raiders)
+        {
+            ulong bit = 1UL << r.Index;
+            if (!r.Alive || (h.Struck & bit) != 0 || !h.Contains(r.Pos)) continue;
+            h.Struck |= bit;
+            r.AvoidableTaken += h.ImpactDamage;
+            Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+        }
+    }
+
+    private void Burn(Hazard h)
+    {
+        foreach (Raider r in Raiders)
+        {
+            if (!r.Alive || !h.Contains(r.Pos)) continue;
+            r.AvoidableTaken += h.BurnPerSecond * 0.5f;
+            Hurt(r, h.BurnPerSecond * 0.5f, Boss, h.Name, h.School);
+        }
+    }
+
+    private void ResolveSoak(Hazard h)
+    {
+        int inside = h.SoakersInside;
+        Emit(EventKind.Soaked, Boss.Id, text: h.SpellId, amount: inside, hazard: h.Id, school: h.School);
+        float share = h.ImpactDamage / Math.Max(1, inside);
+        float punishment = h.SoakMissDamage * MathF.Max(0f, 1f - inside / (float)h.SoakNeeded);
+        foreach (Raider r in Raiders)
+        {
+            if (!r.Alive) continue;
+            float hit = punishment + (h.Contains(r.Pos) ? share : 0f);
+            if (hit > 0f) Hurt(r, hit, Boss, h.Name, h.School);
+        }
+        if (punishment > 0f) BlameTheEmptySoak(h);
+    }
+
+    internal void HitEverybody(HitRaid hit, Enemy by)
+    {
+        foreach (Raider r in Raiders)
+        {
+            if (!r.Alive) continue;
+            Hurt(r, hit.Damage * _tuning.RaidDamage, by, hit.Name, hit.School);
+            if (hit.Aura is not null) ApplyAura(r, hit.Aura, by);
+        }
+    }
+
+    internal void HitCastTarget(HitTarget hit, Enemy by)
+    {
+        if (by.CastTarget is not Raider { Alive: true } target) return;
+        if (hit.Damage > 0f) Hurt(target, hit.Damage * _tuning.TankDamage, by, hit.Name, hit.School);
+        AuraDef? aura = _tanks < 2 && hit.SoloAura is not null ? hit.SoloAura : hit.Aura;
+        if (aura is not null) ApplyAura(target, aura, by);
+    }
+
+    internal void SummonAdds(Summon summon)
+    {
+        int alive = 0;
+        foreach (Enemy e in Enemies) if (!e.IsBoss && e.Alive) alive++;
+        int wanted = summon.Count[Tier], count = Math.Min(wanted, MaxAdds - alive);
+        // A wave takes the same share of the raid's attention at every size.
+        float health = summon.Add.Health * DamageDealers[Tier] / DamageDealers[0] * summon.Count.Five / wanted;
+        float offset = Roll() * MathF.Tau;
+        for (int i = 0; i < count; i++)
+        {
+            Enemy add = NewEnemy($"add{_nextAddId++}", summon.Add, health, false);
+            add.Pos = Geometry.Rotate(new Vector2(0, ArenaRadius - 4f), offset + i * MathF.Tau / count);
+            add.NextSwingAt = Time + 2f;
+            Enemies.Add(add);
+            _byId[add.Id] = add;
+            Emit(EventKind.AddSpawn, add.Id);
+        }
+        if (count > 0) NoticeAdds();
+    }
+
+    internal void ThrowBack(Enemy by, float distance)
+    {
+        const float airtime = 0.5f;
+        foreach (Raider r in Raiders)
+        {
+            if (!r.Alive) continue;
+            Vector2 away = Geometry.DirectionOr(r.Pos - by.Pos, new Vector2(0, 1));
+            r.KnockVelocity = away * (distance / airtime);
+            r.KnockedUntil = Time + airtime;
+            r.Facing = -away;
+            CancelCast(r);
+            Emit(EventKind.Knockback, by.Id, r.Id, by.Casting?.Id, distance, airtime);
+        }
+    }
+
+    internal void MendTheBoss(Enemy by, float share, string what)
+    {
+        float real = MathF.Min(Boss.MaxHp * share, Boss.MaxHp - Boss.Hp);
+        Boss.Hp += real;
+        Emit(EventKind.Heal, by.Id, Boss.Id, what, real);
+    }
+
+    private Enemy NewEnemy(string id, EnemyDef def, float health, bool boss)
+    {
+        var e = new Enemy
+        {
+            Id = id, Name = def.Name, Def = def, IsBoss = boss, MaxHp = health, Hp = health,
+            MeleeDamage = def.MeleeDamage * _tuning.TankDamage, AbilityReadyAt = new float[def.Abilities.Length],
+        };
+        for (int i = 0; i < def.Abilities.Length; i++) e.AbilityReadyAt[i] = Time + def.Abilities[i].First;
+        return e;
     }
 
     private void StepEnemy(Enemy e)
     {
-        if (e.Casting is not null) return;
-        if (Find(e.TargetId) is not Raider { Alive: true })
-        {
-            e.TargetId = e.IsBoss
-                ? Raiders.Where(r => r.Alive).OrderBy(r => r.Role).ThenBy(r => Vector2.Distance(r.Pos, e.Pos)).FirstOrDefault()?.Id
-                : Raiders.Where(r => r.Alive && r.Role != Role.Tank).OrderBy(r => Vector2.Distance(r.Pos, e.Pos)).FirstOrDefault()?.Id
-                  ?? Raiders.FirstOrDefault(r => r.Alive)?.Id;
-        }
-        if (Find(e.TargetId) is not Raider target) return;
+        if (StepAbilities(e)) { e.Moving = false; return; }
+        if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
+        if (e.Target is not Raider target) return;
 
-        float reach = e.IsBoss ? BossReach + 0.6f : 2f;
-        if (Vector2.Distance(e.Pos, target.Pos) > reach)
+        float reach = e.IsBoss ? e.Reach + 0.6f : e.Reach;
+        if (Vector2.DistanceSquared(e.Pos, target.Pos) > reach * reach)
         {
-            MoveToward(e, target.Pos, e.Speed, reach - 0.4f);
+            MoveToward(e, target.Pos, e.Speed * e.SpeedMod, reach - 0.4f);
             return;
         }
         e.Moving = false;
         Face(e, target.Pos);
         if (Time < e.NextSwingAt) return;
-        e.NextSwingAt = Time + (e.IsBoss ? (_enraged ? 1.4f : 1.9f) : 1.8f);
+        e.NextSwingAt = Time + e.Def.SwingEvery * (e.IsBoss ? _pace : 1f);
         Emit(EventKind.Swing, e.Id, target.Id);
-        Hurt(target, e.MeleeDamage * (0.9f + Roll() * 0.2f), e.Id, "Strike");
+        Hurt(target, e.MeleeDamage * (0.9f + Roll() * 0.2f), e, "Strike", School.Physical);
+    }
+
+    private Raider? PickVictim(Enemy e)
+    {
+        if (e.Def.Fixates)
+        {
+            PickTargets(TargetRule.RandomNonTank, 1, e);
+            return _picked.Count > 0 ? _picked[0] : null;
+        }
+        // The boss turns to a tank while there is one. Helpers go for the soft ones.
+        Raider? best = null;
+        float bestScore = float.MaxValue;
+        foreach (Raider r in Raiders)
+        {
+            if (!r.Alive) continue;
+            float score = Vector2.DistanceSquared(r.Pos, e.Pos) + ((r.Role == Role.Tank) != e.IsBoss ? 10000f : 0f);
+            if (score < bestScore) (best, bestScore) = (r, score);
+        }
+        return best;
     }
 }

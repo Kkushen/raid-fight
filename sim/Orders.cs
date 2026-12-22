@@ -1,0 +1,234 @@
+using System.Numerics;
+
+namespace RaidFight.Sim;
+
+/// <summary>The player's voice. Orders are heard at once and carried out after a short, personal delay.</summary>
+public sealed partial class Fight
+{
+    private const float FormationLasts = 9f;
+    private const float BurstLasts = 18f;
+
+    private readonly record struct Pending(float At, Raider Raider, Order Order, Vector2 Spot, bool Answers);
+
+    private static readonly AuraDef Heroism = new("heroism", "Heroism", School.Storm, BurstLasts) { Haste = 1.3f };
+
+    private readonly List<Pending> _pending = new();
+
+    /// <summary>When the raid can burst again. Once per fight in practice.</summary>
+    public float BurstReadyAt { get; private set; }
+    public float BurstUntil { get; private set; }
+
+    /// <summary>
+    /// Tell a raider, or a group (see <see cref="Groups"/>), what to do. Spread, Stack and Burst are usually for everyone;
+    /// Interrupt to a group picks the best kicker in it. Stack gathers at Point, or on the raider named by TargetId.
+    /// </summary>
+    public void Issue(Order order)
+    {
+        if (Over) return;
+        if (order.Kind == OrderKind.Burst && !StartBurst(ref order)) return;
+
+        if (!Groups.IsGroup(order.RaiderId))
+        {
+            if (Find(order.RaiderId) is not Raider { Alive: true } one) return;
+            Vector2 spot = order.Kind == OrderKind.Spread ? PickLonelySpot(one, 4f) : StackPoint(order);
+            Hear(one, order, spot, answers: true);
+            return;
+        }
+
+        if (order.Kind == OrderKind.Interrupt)
+        {
+            if (BestKicker(order) is Raider kicker) Hear(kicker, order, default, answers: true);
+            return;
+        }
+
+        var called = new List<Raider>();
+        foreach (Raider r in Raiders) if (r.Alive && Groups.Includes(order.RaiderId, r)) called.Add(r);
+        if (called.Count == 0) return;
+        Vector2[] spots = order.Kind switch
+        {
+            OrderKind.Spread => SpreadSpots(called),
+            OrderKind.Stack or OrderKind.Move => StackSpots(called.Count, StackPoint(order)),
+            _ => new Vector2[called.Count],
+        };
+        // Not everybody shouts back at once.
+        int every = Math.Max(1, called.Count / 4), voice = _chatter.Next(every);
+        for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], answers: i % every == voice);
+    }
+
+    private void Hear(Raider r, Order order, Vector2 spot, bool answers)
+    {
+        float delay = 0.1f + (1f - r.Def.Personality.Discipline) * 0.9f + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
+        _pending.Add(new Pending(Time + delay, r, order, spot, answers));
+    }
+
+    private bool StartBurst(ref Order order)
+    {
+        if (Time < BurstReadyAt)
+        {
+            foreach (Raider r in Raiders)
+            {
+                if (!r.Alive) continue;
+                Say(r, Moment.BurstSpent);
+                break;
+            }
+            return false;
+        }
+        BurstReadyAt = Time + 300f;
+        BurstUntil = Time + BurstLasts;
+        order = order with { RaiderId = Groups.Everyone };
+        return true;
+    }
+
+    private Raider? BestKicker(Order order)
+    {
+        Raider? best = null;
+        foreach (Raider r in Raiders)
+        {
+            if (!Groups.Includes(order.RaiderId, r) || (best is not null && r.Def.Personality.Discipline <= best.Def.Personality.Discipline)) continue;
+            foreach (Enemy e in Enemies)
+            {
+                if (e.Alive && e.Casting is { Interruptible: true } && CanInterrupt(r, e)) { best = r; break; }
+            }
+        }
+        return best;
+    }
+
+    private Vector2 StackPoint(Order order) =>
+        ClampToArena(order.Kind == OrderKind.Stack && Find(order.TargetId) is Unit on ? on.Pos : order.Point);
+
+    private Vector2[] StackSpots(int count, Vector2 center)
+    {
+        var spots = new Vector2[count];
+        for (int i = 0; i < count; i++) spots[i] = ClampToArena(center + Geometry.Spiral(i, 0.55f));
+        return spots;
+    }
+
+    /// <summary>Evenly spaced spots all over the arena, each raider getting one close to where they are.</summary>
+    private Vector2[] SpreadSpots(List<Raider> called)
+    {
+        const float room = 4.3f;
+        var free = new List<Vector2>();
+        for (float radius = Boss.Reach + 0.4f; radius < ArenaRadius - 1f || free.Count < called.Count; radius += room)
+        {
+            int around = Math.Max(1, (int)(MathF.Tau * radius / room));
+            for (int i = 0; i < around; i++)
+            {
+                Vector2 spot = Boss.Pos + Geometry.Rotate(new Vector2(0, radius), i * MathF.Tau / around);
+                if (spot.Length() < ArenaRadius || radius > ArenaRadius * 2f) free.Add(ClampToArena(spot));
+            }
+        }
+        var spots = new Vector2[called.Count];
+        for (int pass = 0; pass < 2; pass++) // those who need to be close to the boss choose first
+        for (int i = 0; i < called.Count; i++)
+        {
+            Raider r = called[i];
+            if ((r.Role is Role.Melee or Role.Tank) != (pass == 0)) continue;
+            int best = 0;
+            for (int s = 1; s < free.Count; s++)
+            {
+                if (Vector2.DistanceSquared(free[s], r.Pos) < Vector2.DistanceSquared(free[best], r.Pos)) best = s;
+            }
+            spots[i] = free[best];
+            free.RemoveAt(best);
+        }
+        return spots;
+    }
+
+    private void ApplyDueOrders()
+    {
+        for (int i = 0; i < _pending.Count; i++)
+        {
+            Pending p = _pending[i];
+            if (p.At > Time) continue;
+            _pending.RemoveAt(i--);
+            if (!p.Raider.Alive) continue;
+            (bool followed, Moment answer) = CarryOut(p);
+            if (p.Answers) Shout(p.Raider, answer);
+            if (followed) Emit(EventKind.OrderFollowed, p.Raider.Id, text: p.Order.Kind.ToString());
+        }
+    }
+
+    private (bool Followed, Moment Answer) CarryOut(Pending p)
+    {
+        Raider r = p.Raider;
+        bool done;
+        switch (p.Order.Kind)
+        {
+            case OrderKind.Move:
+                GoTo(r, Groups.IsGroup(p.Order.RaiderId) ? p.Spot : ClampToArena(p.Order.Point));
+                return (true, Moment.Moving);
+
+            case OrderKind.Spread:
+            case OrderKind.Stack:
+                if (r.Role == Role.Tank && Boss.Target == r) return (true, Moment.Moving); // somebody has to hold the boss
+                r.FormationSpot = p.Spot;
+                r.FormationUntil = Time + FormationLasts;
+                r.OrderedSpot = null;
+                r.Escape = null;
+                r.Duty = null;
+                return (true, p.Order.Kind == OrderKind.Spread ? Moment.Spreading : Moment.Stacking);
+
+            case OrderKind.Interrupt:
+                done = TryInterrupt(r, Find(p.Order.TargetId) as Enemy);
+                return (done, done ? Moment.KickedOnOrder : Moment.CannotKick);
+
+            case OrderKind.Defensive:
+                done = TryDefensive(r);
+                return (done, done ? Moment.DefensiveOnOrder : Moment.NotReady);
+
+            case OrderKind.Focus:
+                if (Find(p.Order.TargetId) is not Enemy { Alive: true } target) return (false, Moment.AlreadyDead);
+                r.FocusId = target.Id;
+                r.ChasingAdds = !target.IsBoss; // and on to the next one after that
+                if (target.IsBoss) r.MindsAddsAt = float.MaxValue;
+                return (true, Moment.Switching);
+
+            case OrderKind.Burst:
+                ApplyAura(r, Heroism, r);
+                for (int i = 0; i < r.Kit.Count; i++)
+                {
+                    if (r.Kit[i] is { Aim: Aim.Self, Use: Use.Always }) r.KitReadyAt[i] = 0f; // their own cooldowns join in
+                }
+                return (true, Moment.Bursting);
+
+            case OrderKind.Taunt:
+                done = TryTaunt(r, Find(p.Order.TargetId) as Enemy ?? Boss);
+                return (done, done ? Moment.Taunt : r.Role == Role.Tank ? Moment.NotReady : Moment.NotATank);
+        }
+        return (false, Moment.NotReady);
+    }
+
+    private void GoTo(Raider r, Vector2 spot)
+    {
+        CancelCast(r);
+        r.Escape = null;
+        r.FormationUntil = 0f;
+        r.Duty = null;
+        foreach (Hazard h in Hazards)
+        {
+            if (!h.Soak || h.Impacted || !h.Contains(spot)) continue;
+            r.Duty = h; // sent into a soak: stand in it until it goes off
+            r.DutySpot = spot - h.Center;
+            r.OrderedSpot = null;
+            return;
+        }
+        r.OrderedSpot = spot;
+    }
+
+    private bool FollowOrder(Raider r)
+    {
+        if (r.OrderedSpot is not Vector2 spot) return false;
+        if (!MoveToward(r, spot, SpeedOf(r))) return true;
+        r.OrderedSpot = null;
+        if (r.Role is Role.Healer or Role.Ranged) r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
+        return false;
+    }
+
+    private bool HoldFormation(Raider r)
+    {
+        if (Time >= r.FormationUntil) return false;
+        if (Vector2.DistanceSquared(r.Pos, r.FormationSpot) < (r.Moving ? 0.09f : 0.8f)) return false;
+        if (SpotIsDangerous(r, r.FormationSpot)) return false;
+        return !MoveToward(r, r.FormationSpot, SpeedOf(r), 0.3f);
+    }
+}

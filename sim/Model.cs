@@ -11,44 +11,58 @@ public sealed record Personality(
     float Composure,   // resists stress; low composure picks worse escapes
     float Discipline); // how fast they follow your orders
 
-public sealed record RaiderDef(string Id, string Name, string Class, Role Role, float MaxHp, Personality Personality);
+/// <summary>How one raider feels about another: -1 bitter rivals, 1 best friends. Applies both ways unless the other says otherwise.</summary>
+public readonly record struct Bond(string OtherId, float Value);
 
-public sealed record SpellDef(
-    string Id, string Name, float CastTime, float Cooldown, float Range, float Amount,
-    bool IsHeal = false, bool Projectile = true);
+public sealed record RaiderDef(string Id, string Name, string Class, Role Role, float MaxHp, Personality Personality)
+{
+    public IReadOnlyList<string> Talents { get; init; } = [];
+    public IReadOnlyList<Bond> Bonds { get; init; } = [];
+    public string Temper { get; init; } = "";   // a word for the UI, such as "Hothead"
+    public float Morale { get; init; } = 0.6f;  // how they walk into the fight, 0..1
+}
 
-public enum OrderKind { Move, Interrupt, Defensive, Focus }
+public enum OrderKind { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt }
 
+/// <summary>RaiderId may also name a group: see <see cref="Groups"/>.</summary>
 public readonly record struct Order(string RaiderId, OrderKind Kind, Vector2 Point = default, string? TargetId = null);
 
-public enum HazardShape { Circle, Cone }
-
-/// <summary>A dangerous area. It telegraphs until <see cref="ImpactAt"/>, then may linger as fire.</summary>
-public sealed class Hazard
+/// <summary>Who an order can go to, besides one raider.</summary>
+public static class Groups
 {
-    public required int Id { get; init; }
-    public required string Name { get; init; }
-    public required HazardShape Shape { get; init; }
-    public required Vector2 Center { get; init; }
-    public required float Radius { get; init; }
-    public Vector2 Direction { get; init; }
-    public float HalfAngle { get; init; }
-    public required float SpawnedAt { get; init; }
-    public required float ImpactAt { get; init; }
-    public required float ExpiresAt { get; init; }
-    public required float ImpactDamage { get; init; }
-    public float BurnPerSecond { get; init; }
-    public bool Impacted { get; set; }
+    public const string Everyone = "*", Tanks = "@tanks", Healers = "@healers", Melee = "@melee", Ranged = "@ranged";
 
-    public bool Contains(Vector2 p, float margin = 0f)
+    /// <summary>Parties of five in raid order, numbered from 1.</summary>
+    public static string Party(int number) => $"@{number}";
+
+    internal static bool Includes(string group, Raider r) => group switch
     {
-        Vector2 d = p - Center;
-        float dist = d.Length();
-        if (dist > Radius + margin) return false;
-        if (Shape == HazardShape.Circle || dist < 0.01f) return true;
-        float angle = MathF.Acos(Math.Clamp(Vector2.Dot(d / dist, Direction), -1f, 1f));
-        return angle <= HalfAngle + margin / MathF.Max(dist, 1f);
-    }
+        Everyone => true,
+        Tanks => r.Role == Role.Tank,
+        Healers => r.Role == Role.Healer,
+        Melee => r.Role == Role.Melee,
+        Ranged => r.Role == Role.Ranged,
+        _ => group.Length > 1 && int.TryParse(group.AsSpan(1), out int n) && r.Index / 5 == n - 1,
+    };
+
+    internal static bool IsGroup(string id) => id == Everyone || id.StartsWith('@');
+}
+
+/// <summary>An aura on a unit, as the UI should show it.</summary>
+public sealed class Aura
+{
+    public required AuraDef Def { get; init; }
+    public required string SourceId { get; init; }
+    public int Stacks { get; internal set; } = 1;
+    public float AppliedAt { get; internal set; }
+    public float ExpiresAt { get; internal set; }
+    public float AbsorbLeft { get; internal set; }
+
+    public string Id => Def.Id;
+    public string Name => Def.Name;
+
+    internal Unit? Source { get; init; }
+    internal float NextTickAt { get; set; }
 }
 
 public abstract class Unit
@@ -62,52 +76,132 @@ public abstract class Unit
     public bool Moving { get; set; }
     public bool Alive => Hp > 0f;
     public float HpFraction => Hp / MaxHp;
+    public List<Aura> Auras { get; } = new();
+    public float Shield { get; internal set; } // damage all current absorbs would still take
 
     public SpellDef? Casting { get; set; }
     public float CastStartedAt { get; set; }
     public float CastEndsAt { get; set; }
     public string? CastTargetId { get; set; }
+
+    internal Unit? CastTarget { get; set; }
+    internal float NextChannelTickAt { get; set; }
+
+    // Products of all aura multipliers, refreshed whenever the aura list changes.
+    internal float DamageDoneMod { get; set; } = 1f;
+    internal float DamageTakenMod { get; set; } = 1f;
+    internal float HealingDoneMod { get; set; } = 1f;
+    internal float HasteMod { get; set; } = 1f;
+    internal float SpeedMod { get; set; } = 1f;
+
+    public Aura? FindAura(string id)
+    {
+        foreach (Aura a in Auras) if (a.Def.Id == id) return a;
+        return null;
+    }
 }
 
 public sealed class Raider : Unit
 {
     public required RaiderDef Def { get; init; }
+    public required int Index { get; init; }
     public Role Role => Def.Role;
+    public required IReadOnlyList<SpellDef> Kit { get; init; } // the class kit after talents, best first
+    public Quirk Quirks { get; init; }
+
     public float Stress { get; set; }
+    public float Morale { get; set; }
+    /// <summary>Neck and neck with a rival on the damage meter, and playing greedier for it.</summary>
+    public bool Racing { get; internal set; }
     public float DefensiveUntil { get; set; }
     public float DefensiveReadyAt { get; set; }
     public float InterruptReadyAt { get; set; }
+    public float TauntReadyAt { get; set; }
     public float NextActionAt { get; set; }
     public string? FocusId { get; set; }
     public float DamageDone { get; set; }
     public float HealingDone { get; set; }
     public float AvoidableTaken { get; set; }
 
-    internal Dictionary<string, float> ReadyAt { get; } = new();
-    internal Dictionary<int, float> NoticesAt { get; } = new(); // hazard id -> when this raider reacts to it
+    /// <summary>When a kit spell comes off cooldown, by its index in <see cref="Kit"/>.</summary>
+    public float ReadyAt(int kitIndex) => KitReadyAt[kitIndex];
+
+    public bool Has(Quirk q) => (Quirks & q) != 0;
+
+    internal float[] KitReadyAt { get; init; } = [];
+    internal string? Primed { get; set; }
+    internal bool CheatedDeath { get; set; }
+    internal float IncomingHeal { get; set; }
+    internal float CastHealAmount { get; set; }
+
+    // Where they are going, most urgent first.
+    internal Vector2 KnockVelocity { get; set; }
+    internal float KnockedUntil { get; set; }
     internal Vector2? Escape { get; set; }
+    internal float NextEscapeAt { get; set; }
     internal Vector2? OrderedSpot { get; set; }
+    internal Hazard? Duty { get; set; }        // a soak they are filling or a mark they are carrying away
+    internal Vector2 DutySpot { get; set; }
+    internal Vector2 FormationSpot { get; set; }
+    internal float FormationUntil { get; set; }
+    internal Vector2 HomeSlot { get; set; }    // ranged and healers: their place, from the anchor of the boss
+    internal Vector2 HomeOffset { get; set; }  // the same with a little sway
+    internal float SlotAngle { get; set; }     // melee: around the target, from its back
+    internal float SlotDepth { get; set; }
     internal float NextStrafeAt { get; set; }
-    internal Vector2 HomeOffset { get; set; }
+
+    internal bool ChasingAdds { get; set; }    // told to deal with adds: carries on to the next one
+    internal float MindsAddsAt { get; set; } = float.MaxValue; // when they turn to adds unasked
     internal float NextCalloutAt { get; set; }
+    internal float NextFavourAt { get; set; }  // steadying, warning and blaming others
 }
 
 public sealed class Enemy : Unit
 {
+    public required EnemyDef Def { get; init; }
     public required bool IsBoss { get; init; }
-    public required float Speed { get; init; }
-    public required float MeleeDamage { get; init; }
+    public string ModelId => Def.ModelId;
+    public float Scale => Def.Scale;
+    public float Speed => Def.Speed;
+    public float Reach => Def.Reach;
+    public float MeleeDamage { get; init; }
     public float NextSwingAt { get; set; }
-    public string? TargetId { get; set; }
+    public string? TargetId => Target?.Id;
+
+    internal Raider? Target { get; set; }
+    internal float[] AbilityReadyAt { get; init; } = [];
+    internal BossAbility? CastingAbility { get; set; }
+    internal float NextCastAt { get; set; }
 }
 
 public enum EventKind
 {
     CastStart, CastDone, CastCancelled, Interrupted, Launch, Damage, Heal, Swing,
-    HazardSpawn, HazardImpact, Death, Callout, OrderFollowed, Defensive, AddSpawn, Phase, Victory, Wipe
+    HazardSpawn, HazardImpact, Death, Callout, OrderFollowed, Defensive, AddSpawn, Phase, Victory, Wipe,
+    /// <summary>A spell lands on TargetId. Text is the spell id. Every spell use ends in at least one of these.</summary>
+    SpellHit,
+    /// <summary>Text is the aura id, Amount its stacks, Duration how long it lasts.</summary>
+    AuraApplied,
+    AuraRemoved,
+    /// <summary>A shield on TargetId took Amount.</summary>
+    Absorb,
+    /// <summary>TargetId is thrown Amount metres over Duration seconds.</summary>
+    Knockback,
+    /// <summary>SourceId now has the attention of TargetId.</summary>
+    Taunt,
+    /// <summary>A soak went off. Amount is how many stood in it; Text is the spell id.</summary>
+    Soaked,
+    /// <summary>Something between two raiders. Text is one of <see cref="Social"/>.</summary>
+    Social,
+}
+
+public static class Social
+{
+    public const string Cover = "cover", Warn = "warn", Steady = "steady", Race = "race",
+        Blame = "blame", Praise = "praise", Grieve = "grieve";
 }
 
 /// <summary>Something that happened. The presentation layer only ever reads these.</summary>
 public readonly record struct FightEvent(
     float Time, EventKind Kind, string SourceId, string? TargetId = null, string? Text = null,
-    float Amount = 0f, float Duration = 0f, int HazardId = -1);
+    float Amount = 0f, float Duration = 0f, int HazardId = -1, School School = School.Physical);

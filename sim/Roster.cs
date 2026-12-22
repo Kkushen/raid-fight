@@ -1,0 +1,122 @@
+namespace RaidFight.Sim;
+
+/// <summary>Who shows up on raid night.</summary>
+public static class Roster
+{
+    /// <summary>Five familiar faces from Dungeon Manager, each with their own way of playing badly.</summary>
+    public static readonly RaiderDef[] Starting =
+    [
+        new("varedan", "Varedan", "warden", Role.Tank, 1500f, new(0.75f, 0.3f, 0.85f, 0.9f))
+        {
+            Temper = "Rock", Talents = ["warden_slam", "warden_line", "warden_vigil"], Bonds = [new("mythmaster", 0.7f), new("wurstbrot", 0.4f)],
+        },
+        new("mythmaster", "Mythmaster", "lightbringer", Role.Healer, 820f, new(0.8f, 0.35f, 0.6f, 0.8f))
+        {
+            Temper = "Perfectionist", Talents = ["lightbringer_shock", "lightbringer_grace", "lightbringer_beacon"], Bonds = [new("cruella", -0.4f)],
+        },
+        new("wurstbrot", "Wurstbrot", "reaver", Role.Melee, 950f, new(0.4f, 0.65f, 0.7f, 0.45f))
+        {
+            Temper = "Brawler", Talents = ["reaver_execute", "reaver_leech", "reaver_wounds"], Bonds = [new("yolofant", 0.8f)],
+        },
+        new("cruella", "Cruella", "pyromancer", Role.Ranged, 760f, new(0.7f, 0.95f, 0.55f, 0.35f))
+        {
+            Temper = "Diva", Talents = ["pyromancer_streak", "pyromancer_barrier", "pyromancer_meteor"], Bonds = [new("yolofant", -0.7f)],
+        },
+        new("yolofant", "Yolofant", "ranger", Role.Ranged, 800f, new(0.5f, 0.5f, 0.2f, 0.7f))
+        {
+            Temper = "Nervous wreck", Talents = ["ranger_nimble", "ranger_turtle", "ranger_ricochet"],
+        },
+    ];
+
+    private sealed record Archetype(string Temper, float Awareness, float Greed, float Composure, float Discipline);
+
+    private static readonly Archetype[] Archetypes =
+    [
+        new("Veteran", 0.8f, 0.35f, 0.8f, 0.7f),
+        new("Hothead", 0.55f, 0.85f, 0.35f, 0.35f),
+        new("Soldier", 0.6f, 0.25f, 0.65f, 0.95f),
+        new("Daydreamer", 0.25f, 0.4f, 0.7f, 0.6f),
+        new("Diva", 0.7f, 0.95f, 0.5f, 0.3f),
+        new("Nervous wreck", 0.65f, 0.3f, 0.15f, 0.75f),
+        new("Joker", 0.45f, 0.6f, 0.75f, 0.4f),
+        new("Rock", 0.5f, 0.3f, 0.95f, 0.8f),
+        new("Perfectionist", 0.85f, 0.5f, 0.45f, 0.85f),
+        new("Newcomer", 0.35f, 0.5f, 0.35f, 0.85f),
+        new("Meter-watcher", 0.65f, 0.9f, 0.6f, 0.55f),
+        new("Night owl", 0.4f, 0.45f, 0.6f, 0.5f),
+    ];
+
+    private static readonly string[] Names =
+    [
+        "Aldric", "Anniki", "Ashka", "Bramble", "Brunhild", "Bubbles", "Cassia", "Cindra", "Corvin", "Dagny",
+        "Dorn", "Edda", "Elowen", "Embry", "Falk", "Fennick", "Fizz", "Gerta", "Grimbold", "Gustav",
+        "Hakon", "Hexa", "Hilda", "Ignatz", "Ilka", "Isolde", "Jorunn", "Juno", "Kaelis", "Kiki",
+        "Krumel", "Lorcan", "Lumi", "Magda", "Mirko", "Moss", "Nettle", "Nila", "Nubsi", "Oda",
+        "Orrin", "Ottokar", "Pascha", "Perrin", "Pip", "Quill", "Ragna", "Ravenna", "Rollo", "Runa",
+        "Sable", "Schnitzel", "Selma", "Sigurd", "Snorri", "Sorrel", "Tamsin", "Thilo", "Thrain", "Tilda",
+        "Ulf", "Ursel", "Vael", "Vesper", "Viggo", "Waldo", "Wilma", "Wren", "Xander", "Yara",
+        "Ylva", "Yorick", "Zadok", "Zenzi", "Zilla", "Zwiebel",
+    ];
+
+    /// <summary>A raid of 1 to 40 with sensible roles, different people, talents, friendships and rivalries. Same seed, same raid.</summary>
+    public static RaiderDef[] Generate(int seed, int size)
+    {
+        if (size is < 1 or > Fight.MaxRaiders) throw new ArgumentOutOfRangeException(nameof(size));
+        var rng = new Random(seed);
+        var names = (string[])Names.Clone();
+        rng.Shuffle(names);
+
+        int tanks = size < 8 ? 1 : size < 30 ? 2 : rng.Next(3, 5);
+        int healers = size < 8 ? Math.Min(1, size - 1) : size < 15 ? rng.Next(2, 4) : size < 30 ? rng.Next(4, 6) : rng.Next(8, 10);
+        int damage = size - tanks - healers;
+        int melee = (int)MathF.Round(damage * (0.28f + (float)rng.NextDouble() * 0.12f));
+
+        var raid = new List<RaiderDef>(size);
+        AddRole(Role.Tank, tanks);
+        AddRole(Role.Healer, healers);
+        AddRole(Role.Melee, melee);
+        AddRole(Role.Ranged, damage - melee);
+        return AddBonds(raid, rng);
+
+        void AddRole(Role role, int count)
+        {
+            ClassDef[] classes = Classes.All.Where(c => c.Role == role).ToArray();
+            for (int i = 0; i < count; i++)
+            {
+                if (i % classes.Length == 0) rng.Shuffle(classes); // every class once before any twice
+                raid.Add(Person(classes[i % classes.Length], names[raid.Count], rng));
+            }
+        }
+    }
+
+    private static RaiderDef Person(ClassDef cls, string name, Random rng)
+    {
+        Archetype a = Archetypes[rng.Next(Archetypes.Length)];
+        float Vary(float around) => Math.Clamp(around + ((float)rng.NextDouble() - 0.5f) * 0.24f, 0.05f, 0.98f);
+        return new RaiderDef(name.ToLowerInvariant(), name, cls.Id, cls.Role, MathF.Round(cls.MaxHp * (0.96f + (float)rng.NextDouble() * 0.08f)),
+            new Personality(Vary(a.Awareness), Vary(a.Greed), Vary(a.Composure), Vary(a.Discipline)))
+        {
+            Temper = a.Temper,
+            Morale = 0.45f + (float)rng.NextDouble() * 0.35f,
+            Talents = cls.Tree.Select(row => row[rng.Next(row.Length)].Id).ToArray(),
+        };
+    }
+
+    private static RaiderDef[] AddBonds(List<RaiderDef> raid, Random rng)
+    {
+        var bonds = raid.Select(_ => new List<Bond>()).ToArray();
+        int n = raid.Count;
+        for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+        {
+            // About two friends and one rival each, whatever the size. Rivals mostly do the same job.
+            bool sameRole = raid[i].Role == raid[j].Role;
+            double roll = rng.NextDouble() * (n - 1), strength = 0.35 + rng.NextDouble() * 0.6;
+            float value = roll < 1.6 ? (float)strength : roll > n - 1 - (sameRole ? 1.8 : 0.4) ? -(float)strength : 0f;
+            if (value == 0f) continue;
+            bonds[i].Add(new Bond(raid[j].Id, value));
+            bonds[j].Add(new Bond(raid[i].Id, value));
+        }
+        return raid.Select((r, i) => r with { Bonds = bonds[i] }).ToArray();
+    }
+}

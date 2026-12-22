@@ -15,25 +15,6 @@ public class FightTests(ITestOutputHelper output)
         return f;
     }
 
-    /// <summary>A plain, attentive raid leader: calls the kick and sends damage onto adds.</summary>
-    private static Action<Fight> Leader()
-    {
-        var called = new HashSet<float>();
-        var switched = new HashSet<string>();
-        return f =>
-        {
-            if (f.Boss.Casting == Encounter.Scorch && f.Time - f.Boss.CastStartedAt > 0.7f && called.Add(f.Boss.CastStartedAt))
-            {
-                Raider? kicker = f.Raiders.Where(r => r.Alive && r.Role != Role.Healer && r.InterruptReadyAt <= f.Time)
-                    .OrderByDescending(r => r.Def.Personality.Discipline).FirstOrDefault();
-                if (kicker is not null) f.Issue(new Order(kicker.Id, OrderKind.Interrupt));
-            }
-            foreach (Enemy add in f.Enemies.Where(e => !e.IsBoss && e.Alive && switched.Add(e.Id)))
-                foreach (Raider r in f.Raiders.Where(r => r.Role is Role.Ranged or Role.Melee))
-                    f.Issue(new Order(r.Id, OrderKind.Focus, TargetId: add.Id));
-        };
-    }
-
     [Fact]
     public void SameSeedAndOrdersReplayIdentically()
     {
@@ -56,7 +37,7 @@ public class FightTests(ITestOutputHelper output)
                 foreach (Raider r in f.Raiders)
                 {
                     Assert.InRange(r.Hp, 0f, r.MaxHp);
-                    Assert.True(r.Pos.Length() <= Fight.ArenaRadius + 0.01f);
+                    Assert.True(r.Pos.Length() <= f.ArenaRadius + 0.01f);
                     Assert.False(r.Moving && r.Casting is not null, $"{r.Name} casts while running");
                 }
             });
@@ -71,7 +52,7 @@ public class FightTests(ITestOutputHelper output)
         for (int seed = 0; seed < 200; seed++)
         {
             if (Run(New(seed)).Won) auto++;
-            Fight f = Run(New(seed), Leader());
+            Fight f = Run(New(seed), new Leader(seed).Lead);
             if (f.Won) led++;
             time += f.Time;
         }
@@ -119,7 +100,7 @@ public class FightTests(ITestOutputHelper output)
     public void HealerCannotInterrupt()
     {
         Fight f = New(1);
-        while (f.Boss.Casting != Encounter.Scorch && !f.Over) f.Step();
+        while (f.Boss.Casting?.Id != "scorch" && !f.Over) f.Step();
         f.Issue(new Order("mythmaster", OrderKind.Interrupt));
         for (int i = 0; i < 30; i++) { f.Step(); Assert.DoesNotContain(f.Events, e => e.Kind == EventKind.Interrupted && e.SourceId == "mythmaster"); }
     }
