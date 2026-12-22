@@ -1,0 +1,37 @@
+shader_type spatial;
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+varying vec2 w;
+void vertex(){ w = VERTEX.xz; }
+float h1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5); }
+void fragment(){
+  float r=length(w), ang=atan(w.y,w.x)/TAU+0.5;
+  float wob=(texture(noise,w*0.07).r-0.5)*0.35;
+  float ringw=2.35, rr=(r+wob)/ringw, ring=floor(rr), fr=fract(rr);
+  float count=max(6.0,floor((ring+0.5)*TAU*ringw/3.0));
+  float aa=ang*count+h1(vec2(ring,3.0)), id=floor(aa), fa=fract(aa);
+  float arc=(ring+0.5)*ringw*TAU/count;
+  float edge=min(min(fr,1.0-fr)*ringw, min(fa,1.0-fa)*arc);
+  float chip=texture(noise,w*0.35).r; 
+  float gap=smoothstep(0.03,0.13+chip*0.08,edge);
+  float bev=1.0-smoothstep(0.08,0.32,edge);
+  float t=h1(vec2(id,ring));
+  vec3 stone=mix(vec3(0.17,0.155,0.19),vec3(0.31,0.27,0.27),t);
+  float n=texture(noise,w*0.11+t).r, n2=texture(noise,w*0.5).r;
+  float s=clamp((n*0.6+n2*0.4-0.5)*2.4+0.5,0.0,1.0); s=mix(s,floor(s*4.0+0.5)/4.0,0.4);
+  stone*=mix(0.62,1.25,s);
+  stone=mix(stone,stone*1.5+vec3(0.03,0.015,0.0),bev*gap*0.55);
+  // carved ring and sigil spokes
+  float carve=(1.0-smoothstep(0.05,0.12,abs(r-7.05)))+(1.0-smoothstep(0.05,0.12,abs(r-7.55)));
+  float spokes=(1.0-smoothstep(0.04,0.1,abs(fract(ang*12.0)-0.5)*TAU*r/12.0))*step(7.05,r)*step(r,7.55);
+  carve=clamp(carve+spokes,0.0,1.0);
+  stone=mix(stone,vec3(0.42,0.27,0.12)*(0.6+s*0.6),carve*0.8);
+  // heat creeping in from the edge
+  float cr=texture(noise,w*0.045+0.2).r; float hot=smoothstep(11.0,20.0,r);
+  float crk=(1.0-smoothstep(0.0,0.022*hot+0.0001,abs(cr-0.5)))*hot;
+  float seam=(1.0-gap)*smoothstep(16.0,20.0,r+chip*3.0);
+  ALBEDO=mix(vec3(0.035,0.03,0.045),stone,gap)*mix(1.0,0.55,hot);
+  EMISSION=vec3(1.0,0.28,0.04)*(crk*4.0+seam*1.6)*(0.8+0.2*sin(TIME*1.5+r));
+  ROUGHNESS=mix(0.55,0.9,s); METALLIC=carve*0.5; SPECULAR=0.35;
+  float e=0.02; vec2 px=vec2(texture(noise,(w+vec2(e,0))*0.5).r-n2, texture(noise,(w+vec2(0,e))*0.5).r-n2);
+  NORMAL=normalize(NORMAL+(VIEW_MATRIX*vec4(-px.x*4.0,0.0,-px.y*4.0,0.0)).xyz);
+}
