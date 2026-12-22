@@ -38,6 +38,27 @@ public class OrderTests
     }
 
     [Fact]
+    public void StackingOnAMarkedRaiderCatchesNearlyEverybody()
+    {
+        Zone mark = Encounters.Ysolde.Boss.Abilities.SelectMany(a => a.OnFinish).OfType<Zone>().First(z => z.Id == "shared_winter");
+        for (int seed = 0; seed < 10; seed++)
+        {
+            int inside = -1;
+            bool called = false;
+            Sim.Run(new Fight(seed, Sim.Boss(Sim.Once(mark)), Sim.Raid(40, Sim.Average, seed)), f =>
+            {
+                if (!called && f.Hazards.Count > 0)
+                {
+                    called = true;
+                    f.Issue(new Order(Groups.Everyone, OrderKind.Stack, TargetId: f.Hazards[0].FollowId));
+                }
+                foreach (FightEvent e in f.Events) if (e.Kind == EventKind.Soaked) inside = (int)e.Amount;
+            }, 12f);
+            Assert.InRange(inside, 36, 40);
+        }
+    }
+
+    [Fact]
     public void BurstHastensEverybodyOnce()
     {
         Fight f = Calm(10);
