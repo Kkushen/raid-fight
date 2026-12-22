@@ -26,6 +26,8 @@ public partial class Main : Node
             string[] kv = a.Split('=', 2);
             Args[kv[0]] = kv.Length > 1 ? kv[1] : "";
         }
+        if (Args.TryGetValue("sounds", out string? folder)) { Audio.Export(folder); GetTree().Quit(); return; }
+        Audio.Prepare();
         EncounterDef boss = Encounters.Get(Args.GetValueOrDefault("boss", Encounters.All[0].Id));
         int size = (int)Number("size", 5), seed = (int)Number("seed", GD.Randi() % 100000);
         if (Args.TryGetValue("shot", out string? shot) && shot != "fight") Show(new Gallery(boss, shot));

@@ -11,6 +11,9 @@ public sealed class Bench
     private readonly Stopwatch _watch = new();
     private double _sim, _run;
     private int _steps;
+    private string _note = "";
+
+    public void Note(string what) { if (Main.Args.ContainsKey("bench")) _note += what + " "; }
 
     public void Step(Action step)
     {
@@ -27,6 +30,8 @@ public sealed class Bench
         _run += delta;
         if (_run < 3) return; // let shaders settle
         _frames.Add(delta * 1000);
+        if (delta > 0.012) GD.Print($"BENCH slow frame {delta * 1000:0.0} ms at {_run:0.00} s, during: {_note}, gc {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}");
+        _note = "";
         if (_run < 13) return;
         _frames.Sort();
         double sum = 0;

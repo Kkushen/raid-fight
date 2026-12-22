@@ -49,6 +49,8 @@ public partial class Gallery(EncounterDef boss, string shot) : Node3D
 
     public override void _Process(double delta)
     {
+        // moves=1: one attack or spell every second, for studying the animation
+        if (Main.Args.ContainsKey("moves") && _frames % 30 == 10) foreach (RaiderView v in _raiders) if (v.Unit.Role is Role.Tank or Role.Melee) v.Swing(); else v.Release();
         foreach (RaiderView v in _raiders) v.Tick(delta, false);
         _enemy?.Tick(delta, 0);
         if (++_frames != 60 || !Main.Args.TryGetValue("out", out string? file)) return;

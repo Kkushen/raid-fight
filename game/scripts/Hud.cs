@@ -14,7 +14,11 @@ public partial class Hud : CanvasLayer
 {
     public bool Paused { get; private set; }
     public Action Again { get; init; } = () => { };
+    public Action<string> Sound { get; init; } = _ => { };
     public Action Leave { get; init; } = () => { };
+
+    /// <summary>How black the screen is, while the arena gets ready.</summary>
+    public float Curtain { get; set; } = 1f;
 
     private readonly Fight _fight;
     private readonly CameraRig _camera;
@@ -81,6 +85,7 @@ public partial class Hud : CanvasLayer
 
     private void Select(IEnumerable<Raider> who, bool add)
     {
+        if (_clock > 0) Sound("select");
         if (!add) _selected.Clear();
         foreach (Raider r in who) _selected.Add(r.Id);
         foreach (RaiderView v in _raiders.Values) v.Selected = _selected.Contains(v.Unit.Id);
@@ -139,6 +144,7 @@ public partial class Hud : CanvasLayer
 
     private void Give(OrderKind kind, Vector2? mouse)
     {
+        Sound("order");
         switch (kind)
         {
             case OrderKind.Interrupt:
@@ -176,6 +182,7 @@ public partial class Hud : CanvasLayer
     private void MoveTo(Vector3 at)
     {
         _marker = (at, _clock);
+        Sound("order");
         int i = 0;
         foreach (Raider r in Chosen.ToArray())
         {
@@ -283,6 +290,13 @@ public partial class Hud : CanvasLayer
             Rect2 box = new Rect2(from, GetViewport().GetMousePosition() - from).Abs();
             _p.DrawRect(box, new Color(0.5f, 0.8f, 1f, 0.12f));
             _p.DrawRect(box, new Color(0.6f, 0.85f, 1f, 0.9f), false, 1.5f);
+        }
+        if (Curtain > 0) _p.DrawRect(new Rect2(Vector2.Zero, View), new Color(0, 0, 0, Curtain));
+        if (Curtain > 0.02f || _fight.Time < 3f)
+        {
+            float a = Mathf.Clamp(3f - _fight.Time, 0, 1);
+            _p.Text(new Vector2(0, View.Y * 0.43f), _fight.Encounter.Name, 60, new Color(Painter.Pale, a), HorizontalAlignment.Center, View.X);
+            _p.Text(new Vector2(0, View.Y * 0.43f + 42), _fight.Encounter.Title, 26, new Color(1, 1, 1, a * 0.85f), HorizontalAlignment.Center, View.X);
         }
         if (_banner.Until > _clock) _p.Text(new Vector2(0, View.Y * 0.25f), _banner.Text, 40, new Color(1f, 0.78f, 0.4f, MathF.Min(1, _banner.Until - _clock)), HorizontalAlignment.Center, View.X);
         if (Paused) _p.Text(new Vector2(0, View.Y * 0.33f), "Paused. You can still give orders.", 32, Colors.White, HorizontalAlignment.Center, View.X);

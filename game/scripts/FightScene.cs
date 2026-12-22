@@ -20,6 +20,8 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
     private float _accumulator;
     private int _frames;
     private bool _celebrated;
+    private Audio _audio = null!;
+    private Node3D? _warmup;
 
     public override void _Ready()
     {
@@ -34,7 +36,8 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
             AddChild(v);
         }
         foreach (Enemy e in _fight.Enemies) AddEnemy(e, quiet: true);
-        _hud = new Hud(_fight, _camera, _raiders, _enemies) { Again = () => main.StartFight(boss, raid, seed + 1), Leave = main.OpenSetup };
+        AddChild(_audio = new Audio(ArenaTheme.Of(boss.ThemeId).Id));
+        _hud = new Hud(_fight, _camera, _raiders, _enemies) { Sound = _audio.Signal, Again = () => main.StartFight(boss, raid, seed + 1), Leave = main.OpenSetup };
         AddChild(_hud);
         if (Main.Args.ContainsKey("handtest")) AddChild(new HandTest(_fight, _hud, _raiders));
         float at = Main.Number("at", 0);
@@ -57,6 +60,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
     public override void _Process(double delta)
     {
         _frames++;
+        if (!Warm((float)delta)) return;
         if (!_hud.Paused)
         {
             _accumulator += MathF.Min((float)delta, 0.1f);
@@ -67,6 +71,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
                 _bench.Step(_fight.Step);
                 foreach (FightEvent e in _fight.Events)
                 {
+                    if (e.Kind is not (EventKind.Damage or EventKind.SpellHit)) _bench.Note($"{e.Kind}:{e.Text}");
                     KeepUp(e, quiet: false);
                     Show(e);
                     _hud.On(e);
@@ -110,6 +115,37 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
         if (tick == 200) _fight.Issue(new Order(Groups.Everyone, OrderKind.Burst));
     }
 
+    /// <summary>
+    /// Behind a black curtain, draws one of every effect so the graphics driver has them ready. Without this the first
+    /// slam or the first meteor of a fight costs a visible stutter.
+    /// </summary>
+    private bool Warm(float delta)
+    {
+        const int warmFrames = 12;
+        if (_frames == 1)
+        {
+            AddChild(_warmup = new Node3D());
+            foreach (School s in Enum.GetValues<School>())
+            {
+                var at = new Vector3((int)s * 2 - 7, 1, 4);
+                foreach (float size in new[] { 0.5f, 1f, 2f }) SpellFx.Impact(_warmup, s, at, size);
+                SpellFx.Nova(_warmup, s, at, 3f);
+                SpellFx.Slash(_warmup, s, at, 0, 1, false);
+                SpellFx.Slash(_warmup, s, at, 0, 1, true);
+                SpellFx.Beam(_warmup, s, at, at + Vector3.Up);
+                SpellFx.Motes(_warmup, s);
+                for (int size = 0; size < 3; size++) SpellFx.Shoot(_warmup, s, size, at, () => at + Vector3.Up, 0.1f);
+                _warmup.AddChild(SpellFx.Fire(0.4f, 1f, 4, at, 0.4f, s));
+                _warmup.AddChild(Forge.Part(Forge.Rock(40, 0.6f, 12), Forge.Paint(new Color("#5a464e"), 0.6f, 2.5f, 0.9f, crack: 1f, crackColor: SpellFx.Tint(s)), at));
+            }
+            foreach (string shader in new[] { "telegraph", "ward" }) _warmup.AddChild(Forge.Part(new PlaneMesh(), Forge.Shaded(shader), new Vector3(0, 1, 5)));
+        }
+        if (_frames < warmFrames) { _hud.Curtain = 1f; return false; }
+        if (_frames == warmFrames) { _warmup?.QueueFree(); SpellFx.Reset(); _audio.At("roar", ChestOf(_fight.Boss.Id), 2f); }
+        _hud.Curtain = MathF.Max(0f, _hud.Curtain - delta * 1.1f);
+        return true;
+    }
+
     // ---- events to spectacle ------------------------------------------------------------------
 
     /// <summary>State that must exist even when a recording skips ahead.</summary>
@@ -137,23 +173,36 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
         _enemies.TryGetValue(e.TargetId ?? "", out EnemyView? struck);
         switch (e.Kind)
         {
-            case EventKind.Swing: enemy?.Swing(); raider?.Swing(); break;
+            case EventKind.Swing:
+                enemy?.Swing();
+                raider?.Swing();
+                if (enemy is not null) _audio.At("thud", enemy.Chest, enemy.Unit.IsBoss ? 3f : -4f, 0.12f, 3);
+                break;
+            case EventKind.CastStart when enemy is not null && enemy.Unit.Casting is { Interruptible: true }: _audio.Signal("alarm"); break;
+            case EventKind.Death when raider is not null: _audio.Signal("toll"); break;
+            case EventKind.Phase: _audio.Signal("horn"); _audio.At("roar", ChestOf(_fight.Boss.Id), 2f, 3f); break;
+            case EventKind.Wipe: _audio.Close(false); break;
             case EventKind.Launch:
                 raider?.Release();
                 string? to = e.TargetId;
                 Vector3 from = raider?.WeaponTip ?? enemy?.Chest ?? Vector3.Zero;
                 int size = enemy is not null ? 2 : BoltSize(raider!, e.Text);
                 SpellFx.Shoot(this, e.School, size, from, () => ChestOf(to), e.Duration);
+                _audio.At("launch-" + e.School, from, enemy is not null ? 0f : -7f, 0.09f);
                 break;
             case EventKind.SpellHit: Land(e, raider, enemy, victim, struck); break;
             case EventKind.Damage when struck is not null: struck.Hit(e.Amount); break;
             case EventKind.Damage when victim is not null && e.Amount > 25f: victim.Hurt(); break;
-            case EventKind.Defensive: raider?.Ward(MathF.Max(1f, raider.Unit.DefensiveUntil - _fight.Time)); break;
+            case EventKind.Defensive when raider is not null:
+                raider.Ward(MathF.Max(1f, raider.Unit.DefensiveUntil - _fight.Time));
+                _audio.At("ward", raider.Position, -4f, 0.3f);
+                break;
             case EventKind.Interrupted:
                 SpellFx.Impact(this, School.Storm, ChestOf(e.TargetId is not null && struck is not null ? e.TargetId : "boss"), 2f);
+                _audio.Signal("interrupted");
                 _camera.Shake(0.4f);
                 break;
-            case EventKind.HazardImpact: if (_zones.TryGetValue(e.HazardId, out ZoneView? zone)) { zone.Blast(); _camera.Shake(zone.Hazard.Shape == HazardShape.Cone ? 1f : 0.45f); } break;
+            case EventKind.HazardImpact: if (_zones.TryGetValue(e.HazardId, out ZoneView? zone)) { zone.Blast(); _audio.At(zone.Hazard.Shape is HazardShape.Cone or HazardShape.Line ? "slam" : "impact-" + zone.Hazard.School, zone.Position, 4f, 0.08f); _camera.Shake(zone.Hazard.Shape == HazardShape.Cone ? 1f : 0.45f); } break;
             case EventKind.Taunt when raider is not null: SpellFx.Nova(this, School.Physical, raider.Position, 3f, 0.4f); break;
             case EventKind.CastDone when enemy is not null && enemy.Unit.IsBoss && raider is null:
                 SpellFx.Nova(this, e.School, enemy.Position, 12f, 0.8f);
@@ -162,6 +211,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
             case EventKind.Victory when !_celebrated:
                 _celebrated = true;
                 foreach (RaiderView v in _raiders.Values) if (v.Unit.Alive) v.Cheer();
+                _audio.Close(true);
                 _camera.Shake(1.2f);
                 break;
         }
@@ -183,6 +233,9 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
         }
         if (raider is null) return;
         SpellDef? spell = raider.Spell(e.Text);
+        Vector3 heard = victim?.Chest ?? struck?.Chest ?? raider.Chest;
+        if (spell is { Melee: true } && e.School == School.Physical) _audio.At("steel", heard, -7f, 0.07f, 3);
+        else _audio.At("impact-" + e.School, heard, victim is not null ? -11f : -7f, 0.09f);
         if (spell is { Projectile: true }) return;
         if (victim is not null)
         {
@@ -197,7 +250,8 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
         {
             Vector3 gap = struck.GlobalPosition - raider.GlobalPosition;
             Vector3 point = raider.Chest + gap.Normalized() * MathF.Min(gap.Length() * 0.6f, 1.7f);
-            if (raider.TrySwing()) SpellFx.Slash(this, e.School, raider.Chest - new Vector3(0, 0.15f, 0), raider.Rotation.Y, spell is { Cooldown: > 4 } ? 1.35f : 1f, raider.SecondSwing);
+            if (raider.TrySwing()) _audio.At("swing", raider.Chest, -9f, 0.06f, 3);
+            if (raider.JustSwung) SpellFx.Slash(this, e.School, raider.Chest - new Vector3(0, 0.15f, 0), raider.Rotation.Y, spell is { Cooldown: > 4 } ? 1.35f : 1f, raider.SecondSwing);
             SpellFx.Impact(this, e.School, point, spell is { Cooldown: > 4 } ? 1f : 0.5f);
         }
         else

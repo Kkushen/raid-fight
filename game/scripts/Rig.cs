@@ -207,43 +207,54 @@ public static class Rig
     }
 
     /// <summary>A braced fighting stance for the legs. <paramref name="step"/> pushes the weight onto the front foot.</summary>
-    private static void SetLegs(Clip c, int f, float step, float bob)
+    private static void SetLegs(Clip c, int f, float step, float sink, float turn)
     {
-        float front = 24f + step * 22f, back = -14f - step * 16f, knee = 30f + step * 14f;
-        c.Local[f, (int)Bone.Hips] = Rot(Vector3.Up, -12f);
-        c.Local[f, (int)Bone.UpperLegL] = (Rot(Vector3.Up, 16f) * Rot(Vector3.Right, -front) * Rot(Vector3.Back, 9f)).Normalized();
+        float front = 24f + step * 26f + sink, back = -14f - step * 20f + sink * 0.6f, knee = 30f + step * 16f + sink * 2f, rear = 20f + sink * 1.6f;
+        c.Local[f, (int)Bone.Hips] = Rot(Vector3.Up, -12f + turn);
+        c.Local[f, (int)Bone.UpperLegL] = (Rot(Vector3.Up, 16f - turn) * Rot(Vector3.Right, -front) * Rot(Vector3.Back, 9f)).Normalized();
         c.Local[f, (int)Bone.LowerLegL] = Rot(Vector3.Right, knee);
         c.Local[f, (int)Bone.FootL] = (Rot(Vector3.Back, -9f) * Rot(Vector3.Right, front - knee)).Normalized();
-        c.Local[f, (int)Bone.UpperLegR] = (Rot(Vector3.Up, -28f) * Rot(Vector3.Right, -back) * Rot(Vector3.Back, -10f)).Normalized();
-        c.Local[f, (int)Bone.LowerLegR] = Rot(Vector3.Right, 20f);
-        c.Local[f, (int)Bone.FootR] = (Rot(Vector3.Back, 10f) * Rot(Vector3.Right, back - 20f)).Normalized();
-        var hips = new Vector3(0, 0, step * 0.12f);
-        hips.Y = -Lowest(c, f, hips, feetOnly: true) + bob;
+        c.Local[f, (int)Bone.UpperLegR] = (Rot(Vector3.Up, -28f - turn) * Rot(Vector3.Right, -back) * Rot(Vector3.Back, -10f)).Normalized();
+        c.Local[f, (int)Bone.LowerLegR] = Rot(Vector3.Right, rear);
+        c.Local[f, (int)Bone.FootR] = (Rot(Vector3.Back, 10f) * Rot(Vector3.Right, back - rear)).Normalized();
+        var hips = new Vector3(0, 0, step * 0.22f);
+        hips.Y = -Lowest(c, f, hips, feetOnly: true);
         c.Hips[f] = hips;
     }
 
+    /// <summary>
+    /// Turns a handful of poses into motion. For a blow (anything that does not breathe) the hips and chest run ahead of
+    /// the arms, the second pose whips into the third, and the knees take the weight, which is what makes it look heavy.
+    /// </summary>
     private static Clip Author(float length, bool breathe, params Key[] keys)
     {
+        const float lead = 0.045f;
         var c = new Clip((int)MathF.Round(length * Clip.Rate) + 1);
         for (int f = 0; f < c.Frames; f++)
         {
             float t = f / Clip.Rate;
-            int i = 0;
-            while (i + 2 < keys.Length && t > keys[i + 1].T) i++;
-            Key a = keys[i], b = keys[Math.Min(i + 1, keys.Length - 1)];
-            float k = b.T > a.T ? Mathf.Clamp((t - a.T) / (b.T - a.T), 0, 1) : 0;
-            k = k * k * (3 - 2 * k);
             float wave = breathe ? MathF.Sin(t / length * MathF.Tau) : 0f;
-            Arm l = Arm.Mix(a.L, b.L, k), r = Arm.Mix(a.R, b.R, k);
+            Key arms = Sample(keys, t, !breathe), body = breathe ? arms : Sample(keys, MathF.Min(length, t + lead), true);
+            Arm l = arms.L, r = arms.R;
             l = l with { Out = l.Out + wave * 1.6f, Bend = l.Bend + wave * 2f };
             r = r with { Out = r.Out + wave * 1.6f, Bend = r.Bend - wave * 2f };
-            var key = new Key(t, l, r, Mathf.Lerp(a.Pitch, b.Pitch, k) + wave * 1.5f, Mathf.Lerp(a.Twist, b.Twist, k), Mathf.Lerp(a.Lean, b.Lean, k), Mathf.Lerp(a.Step, b.Step, k));
-            SetSpine(c, f, key);
+            float weight = breathe ? 0f : Mathf.Clamp(MathF.Abs(body.Pitch - keys[0].Pitch) / 40f + MathF.Abs(body.Twist - keys[0].Twist) / 110f, 0f, 1f);
+            SetSpine(c, f, body with { Pitch = body.Pitch + wave * 1.5f });
             SetArm(c, f, l, 1f);
             SetArm(c, f, r, -1f);
-            SetLegs(c, f, key.Step, 0f);
+            SetLegs(c, f, body.Step, weight * 16f + wave * 1.2f, (body.Twist - keys[0].Twist) * 0.35f);
         }
         return c;
+    }
+
+    private static Key Sample(Key[] keys, float t, bool blow)
+    {
+        int i = 0;
+        while (i + 2 < keys.Length && t > keys[i + 1].T) i++;
+        Key a = keys[i], b = keys[Math.Min(i + 1, keys.Length - 1)];
+        float k = b.T > a.T ? Mathf.Clamp((t - a.T) / (b.T - a.T), 0, 1) : 0;
+        k = blow && i == 0 ? 1 - (1 - k) * (1 - k) : blow && i == 1 ? k * k : k * k * (3 - 2 * k);
+        return new Key(t, Arm.Mix(a.L, b.L, k), Arm.Mix(a.R, b.R, k), Mathf.Lerp(a.Pitch, b.Pitch, k), Mathf.Lerp(a.Twist, b.Twist, k), Mathf.Lerp(a.Lean, b.Lean, k), Mathf.Lerp(a.Step, b.Step, k));
     }
 
     /// <summary>Legs and torso from a retargeted clip, arms carried the way this stance carries its weapon.</summary>

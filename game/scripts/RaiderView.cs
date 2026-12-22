@@ -98,13 +98,14 @@ public partial class RaiderView : Node3D
     }
 
     public bool SecondSwing => _second;
+    public bool JustSwung { get; private set; }
 
     /// <summary>Swings unless a swing is already under way, so fast attackers do not stutter.</summary>
     public bool TrySwing()
     {
-        if (_playing.StartsWith("Attack", StringComparison.Ordinal) && _clock < _busyUntil - 0.12) return false;
+        if (_playing.StartsWith("Attack", StringComparison.Ordinal) && _clock < _busyUntil - 0.12) return JustSwung = false;
         Swing();
-        return true;
+        return JustSwung = true;
     }
 
     /// <summary>The follow-through of an instant spell.</summary>
