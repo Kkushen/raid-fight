@@ -3,3 +3,14 @@ bin/
 obj/
 *.user
 captures/
+bridge/out/
+unreal/Binaries/
+unreal/Intermediate/
+unreal/Saved/
+unreal/DerivedDataCache/
+unreal/.vs/
+unreal/*.sln
+unreal/*.slnx
+unreal/ThirdParty/RaidRules/
+# Free characters from Epic. They come from Fab and may not be passed on as files.
+unreal/Content/Paragon*/
