@@ -162,7 +162,7 @@ public sealed partial class Fight
             case OrderKind.Stack:
                 if (r.Role == Role.Tank && Boss.Target == r) return (true, Moment.Moving); // somebody has to hold the boss
                 r.FormationSpot = p.Spot;
-                r.FormationUntil = Time + FormationLasts;
+                r.FormationUntil = FormationEnds();
                 r.OrderedSpot = null;
                 r.Escape = null;
                 r.Duty = null;
@@ -198,6 +198,14 @@ public sealed partial class Fight
         return (false, Moment.NotReady);
     }
 
+    /// <summary>Formations are for a reason: once the marks that called for one are gone, people go back to work.</summary>
+    private float FormationEnds()
+    {
+        float marks = 0f;
+        foreach (Hazard h in Hazards) if (h.Follow is not null && !h.Rotating && !h.Impacted) marks = MathF.Max(marks, h.ImpactAt);
+        return marks > 0f ? MathF.Min(marks + 0.2f, Time + FormationLasts) : Time + FormationLasts;
+    }
+
     private void GoTo(Raider r, Vector2 spot)
     {
         CancelCast(r);
@@ -218,7 +226,7 @@ public sealed partial class Fight
     private bool FollowOrder(Raider r)
     {
         if (r.OrderedSpot is not Vector2 spot) return false;
-        if (!MoveToward(r, spot, SpeedOf(r))) return true;
+        if (!Walk(r, spot, 0.15f, insist: true)) return true;
         r.OrderedSpot = null;
         if (r.Role is Role.Healer or Role.Ranged) r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
         return false;
@@ -229,6 +237,6 @@ public sealed partial class Fight
         if (Time >= r.FormationUntil) return false;
         if (Vector2.DistanceSquared(r.Pos, r.FormationSpot) < (r.Moving ? 0.09f : 0.8f)) return false;
         if (SpotIsDangerous(r, r.FormationSpot)) return false;
-        return !MoveToward(r, r.FormationSpot, SpeedOf(r), 0.3f);
+        return !Walk(r, r.FormationSpot, 0.3f);
     }
 }

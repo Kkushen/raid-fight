@@ -107,7 +107,7 @@ public static class Classes
         ],
         [
             new("reaver_leech", "Bloodthirst", "Every hit gives back some health.", new Habit(Quirk.Vampiric)),
-            new("reaver_pummel", "Pummel", "Interrupts twice as often, and from afar.", new Habit(Quirk.QuickKick)),
+            new("reaver_pummel", "Pummel", "Interrupts twice as often, from afar, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
             new("reaver_refuse", "Too Angry to Die", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
         ],
         [
@@ -130,7 +130,7 @@ public static class Classes
         [
             new("shadowblade_ambush", "Opening", "Quick Stab sometimes readies Eviscerate.",
                 new Tweak("quick_stab", s => s with { Primes = "eviscerate", PrimeChance = 0.2f })),
-            new("shadowblade_kick", "Dirty Tricks", "Interrupts twice as often, and from afar.", new Habit(Quirk.QuickKick)),
+            new("shadowblade_kick", "Dirty Tricks", "Interrupts twice as often, from afar, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
             new("shadowblade_steps", "Light Steps", "Runs 30% faster.", new Habit(Quirk.Fleet)),
         ],
         [
@@ -198,7 +198,7 @@ public static class Classes
             new("ranger_stride", "Trail Stride", "Runs 30% faster.", new Habit(Quirk.Fleet)),
         ],
         [
-            new("ranger_silence", "Silencing Shot", "Interrupts twice as often.", new Habit(Quirk.QuickKick)),
+            new("ranger_silence", "Silencing Shot", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
             new("ranger_mend", "Field Dressing", "Learn Field Dressing: patches themselves up when hurt.",
                 new Learn(new("field_dressing", "Field Dressing", Nature, 0f, 24f, Amount: 180f) { IsHeal = true, Aim = Aim.Self, Use = Use.SelfHurt })),
             new("ranger_turtle", "Play Dead", "Defensive is ready in half the time.", new Habit(Quirk.QuickDefense)),
@@ -231,7 +231,7 @@ public static class Classes
             new("frostweaver_barrier", "Ice Barrier", "Learn Ice Barrier: a shield they keep for when it hurts.",
                 new Learn(new("ice_barrier", "Ice Barrier", Frost, 0f, 20f) { Aim = Aim.Self, Use = Use.SelfHurt, Aura = Guard("ice_barrier", "Ice Barrier", Frost, 14f, 190f) })),
             new("frostweaver_block", "Ice Block", "Defensive also heals for 35%.", new Habit(Quirk.HealingDefense)),
-            new("frostweaver_counter", "Counterspell", "Interrupts twice as often.", new Habit(Quirk.QuickKick)),
+            new("frostweaver_counter", "Counterspell", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
         ],
         [
             new("frostweaver_veins", "Icy Veins", "Learn Icy Veins: a burst of haste.",
@@ -263,7 +263,7 @@ public static class Classes
             new("hexweaver_soulleech", "Soul Leech", "Every hit gives back some health.", new Habit(Quirk.Vampiric)),
             new("hexweaver_pact", "Dark Pact", "Learn Dark Pact: a shield when hurt.",
                 new Learn(new("dark_pact", "Dark Pact", Shadow, 0f, 24f) { Aim = Aim.Self, Use = Use.SelfHurt, Aura = Guard("dark_pact", "Dark Pact", Shadow, 12f, 210f) })),
-            new("hexweaver_lock", "Spell Lock", "Interrupts twice as often.", new Habit(Quirk.QuickKick)),
+            new("hexweaver_lock", "Spell Lock", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
         ],
         [
             new("hexweaver_soulfire", "Soulfire", "Learn Soulfire: a very slow, very large bolt.",
@@ -286,7 +286,7 @@ public static class Classes
         [
             new("stormcaller_surge", "Lava Surge", "Lightning sometimes makes Lava Burst instant.",
                 new Tweak("lightning_bolt", s => s with { Primes = "lava_burst", PrimeChance = 0.22f })),
-            new("stormcaller_shear", "Wind Shear", "Interrupts twice as often.", new Habit(Quirk.QuickKick)),
+            new("stormcaller_shear", "Wind Shear", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
             new("stormcaller_wolf", "Wind Runner", "Runs 30% faster.", new Habit(Quirk.Fleet)),
         ],
         [

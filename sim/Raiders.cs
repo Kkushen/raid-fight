@@ -10,7 +10,7 @@ public sealed partial class Fight
     private void StepRaider(Raider r)
     {
         r.Stress = MathF.Max(0f, r.Stress - 0.06f * Dt);
-        if (Time < r.KnockedUntil)
+        if (Time < r.KnockedUntil + Dt * 0.5f)
         {
             r.Moving = true;
             r.Pos = ClampToArena(r.Pos + r.KnockVelocity * Dt);
@@ -40,7 +40,7 @@ public sealed partial class Fight
 
     /// <summary>Everyone gets a fresh reaction roll: awareness helps, stress and low spirits hurt, nobody is perfect.</summary>
     private float Reaction(Raider r) =>
-        0.25f + (1f - r.Def.Personality.Awareness) * 1.5f * (0.5f + Roll()) + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f;
+        0.25f + (1f - r.Def.Personality.Awareness) * 2.1f * (0.5f + Roll()) + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f;
 
     private void NoticeZones(Raider r)
     {
@@ -50,10 +50,11 @@ public sealed partial class Fight
             if (h.Soak || h.Follow == r) // calls for doing something rather than fleeing
             {
                 if (h.Impacted || h.Rotating) continue;
-                if (notices < 0f) notices = Time + Reaction(r);
+                // Seeing a circle is quick. Working out that it is yours takes longer.
+                if (notices < 0f) notices = Time + Reaction(r) * (h.Spread ? 1.6f : 1f);
                 else if (Time >= notices && Time - Dt < notices) TakeDuty(r, h);
             }
-            else if (notices < 0f && h.Threatens(r.Pos, Margin))
+            else if (notices < 0f && Fears(r, h) && h.Threatens(r.Pos, Margin))
             {
                 notices = Time + Reaction(r);
             }
@@ -91,6 +92,45 @@ public sealed partial class Fight
 
         if (!MoveToward(r, r.Escape!.Value, SpeedOf(r))) return true;
         r.Escape = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Going somewhere without being in danger. All but the oblivious walk around what burns, or wait for it to end.
+    /// True once there, or once this is as close as it gets.
+    /// </summary>
+    private bool Walk(Raider r, Vector2 spot, float tolerance, bool insist = false)
+    {
+        Vector2 way = spot - r.Pos;
+        float dist = way.Length();
+        if (dist > tolerance && r.Def.Personality.Awareness > 0.3f && IsBurning(r, r.Pos + way * MathF.Min(1f, 1.2f / dist)))
+        {
+            way *= 1.2f / dist;
+            float side = r.Index % 2 == 0 ? 1f : -1f;
+            foreach (float turn in Detours)
+            {
+                Vector2 around = r.Pos + Geometry.Rotate(way, turn * side);
+                if (IsBurning(r, around)) continue;
+                MoveToward(r, around, SpeedOf(r), 0.01f);
+                return false;
+            }
+            if (!insist)
+            {
+                r.Moving = false;
+                return true;
+            }
+        }
+        return MoveToward(r, spot, SpeedOf(r), tolerance);
+    }
+
+    private static readonly float[] Detours = [0.7f, -0.7f, 1.4f, -1.4f];
+
+    private bool IsBurning(Raider r, Vector2 spot)
+    {
+        foreach (Hazard h in Hazards)
+        {
+            if (Fears(r, h) && (h.Impacted || h.ImpactAt - Time < 0.6f) && h.Contains(spot, 0.3f) && !h.Contains(r.Pos, 0.3f)) return true;
+        }
         return false;
     }
 
@@ -189,7 +229,7 @@ public sealed partial class Fight
             if (Roll() < 0.6f) Say(r, Moment.Marked);
             return;
         }
-        if (h.Follow == r) return; // others come to them
+        if (h.Follow == r || Boss.Target == r) return; // others come to the marked one, and somebody has to hold the boss
 
         if (h.Follow is not null)
         {
@@ -197,7 +237,6 @@ public sealed partial class Fight
             if (Roll() < 0.35f + 0.5f * p.Discipline + 0.15f * r.Morale) StandIn(r, h);
             return;
         }
-        if (Boss.Target == r) return;
         int going = 0, able = 0;
         foreach (Raider o in Raiders)
         {
@@ -239,7 +278,7 @@ public sealed partial class Fight
         Vector2 spot = h.Soak ? ClampToArena(h.Center + r.DutySpot) : r.DutySpot;
         if (h.Soak && h.Follow is not null && h.Contains(r.Pos, -0.4f) && !r.Moving) return false;
         if (SpotIsDangerous(r, spot)) return false;
-        return !MoveToward(r, spot, SpeedOf(r), 0.3f);
+        return !Walk(r, spot, 0.3f);
     }
 
     /// <summary>Somewhere a mark will hurt nobody else.</summary>
@@ -302,11 +341,12 @@ public sealed partial class Fight
     private void AutoInterrupt(Raider r)
     {
         if (r.Role == Role.Healer || Time < r.InterruptReadyAt) return;
+        bool keen = r.Has(Quirk.QuickKick); // they were waiting for it
         foreach (Enemy e in Enemies)
         {
-            if (!e.Alive || e.Casting is not { Interruptible: true } || Time - e.CastStartedAt < 1.8f) continue;
+            if (!e.Alive || e.Casting is not { Interruptible: true } || Time - e.CastStartedAt < (keen ? 1.2f : 1.8f)) continue;
             // On their own they only sometimes catch it, and late. In a crowd everybody waits for somebody else.
-            if (Roll() < r.Def.Personality.Awareness * 0.048f / _kickers && TryInterrupt(r)) Say(r, Moment.Kicked);
+            if (Roll() < r.Def.Personality.Awareness * (keen ? 0.15f : 0.048f) / _kickers && TryInterrupt(r)) Say(r, Moment.Kicked);
             return;
         }
     }
@@ -363,7 +403,7 @@ public sealed partial class Fight
             if (!e.Alive || e.Target == r || e.Def.Fixates || e.Target is null) continue;
             float chance;
             if (e.Target.Role != Role.Tank) chance = alert * (e.IsBoss ? 0.08f : 0.02f);
-            else if (e.IsBoss && StacksOn(e.Target) >= StacksOn(r) + 3) chance = alert * r.Def.Personality.Discipline * 0.012f;
+            else if (e.IsBoss && StacksOn(e.Target) >= StacksOn(r) + 3) chance = alert * r.Def.Personality.Discipline * 0.02f;
             else continue;
             if (Roll() < chance && TryTaunt(r, e))
             {
@@ -552,12 +592,12 @@ public sealed partial class Fight
         if (r.Role is Role.Tank or Role.Melee)
         {
             float distance = target.Reach - 0.4f + r.SlotDepth;
-            if (target.IsBoss && target.Target == r) spot = Anchor + new Vector2(0, distance);
+            if (target.IsBoss && target.Target == r) spot = WhereToHoldTheBoss(target, distance);
             else if (target.IsBoss) spot = target.Pos + Geometry.Rotate(r.Role == Role.Tank ? target.Facing : -target.Facing, r.SlotAngle) * distance;
             else spot = target.Pos + Geometry.Rotate(Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing), r.SlotAngle) * distance;
             slack = 1.6f;
-            float reach = MeleeReach(target);
-            inReach = Vector2.DistanceSquared(r.Pos, target.Pos) <= reach * reach;
+            float reach = MeleeReach(target), tooClose = MathF.Max(0f, distance - 1.1f), distSq = Vector2.DistanceSquared(r.Pos, target.Pos);
+            inReach = distSq <= reach * reach && distSq >= tooClose * tooClose;
         }
         else
         {
@@ -579,7 +619,14 @@ public sealed partial class Fight
         float off = Vector2.DistanceSquared(r.Pos, spot);
         if (inReach && off <= (r.Moving ? 0.09f : slack * slack)) return false;
         if (SpotIsDangerous(r, spot)) return false; // do what they can from here
-        return !MoveToward(r, spot, SpeedOf(r), 0.3f);
+        return !Walk(r, spot, 0.3f);
+    }
+
+    /// <summary>In front of it, so it faces the raid. When it has strayed, on the far side of its place, to drag it back.</summary>
+    private static Vector2 WhereToHoldTheBoss(Enemy boss, float distance)
+    {
+        Vector2 astray = boss.Pos - Anchor;
+        return astray.LengthSquared() < 4f ? boss.Pos + new Vector2(0, distance) : Anchor - Vector2.Normalize(astray) * distance;
     }
 
     private static float MeleeReach(Enemy e) => e.Reach + 1.3f;
@@ -655,7 +702,7 @@ public sealed partial class Fight
             case Use.LooseAdd:
                 foreach (Enemy e in Enemies)
                 {
-                    if (!e.IsBoss && e.Alive && e.Target is { Role: not Role.Tank } && InRange(r, spell, e)) return e;
+                    if (!e.IsBoss && e.Alive && !e.Def.Fixates && e.Target is { Role: not Role.Tank } && InRange(r, spell, e)) return e;
                 }
                 return null;
             case Use.Missing:

@@ -9,8 +9,11 @@ public readonly record struct BySize(int Five, int Ten, int Twenty, int Forty)
     public static implicit operator BySize(int same) => new(same, same, same, same);
 }
 
-/// <summary>How a boss stretches to a raid size. Health multiplies the boss's base health.</summary>
-public readonly record struct SizeTuning(float Health, float RaidDamage, float TankDamage);
+/// <summary>
+/// How a boss stretches to a raid size, as multipliers. Mechanics is what mistakes cost, Attrition the steady
+/// damage healers work against, Tank what the boss does to whoever holds it.
+/// </summary>
+public readonly record struct SizeTuning(float Health, float Mechanics, float Attrition, float Tank);
 
 public enum TargetRule { None, CurrentTank, Random, RandomNonTank, Farthest }
 
@@ -33,6 +36,8 @@ public sealed record EnemyDef(string Id, string Name, string ModelId, float Heal
 public sealed record BossAbility(SpellDef Spell, float First, float Every)
 {
     public TargetRule Target { get; init; }
+    /// <summary>Seconds after the cast before the caster starts anything else, so big mechanics have room to play out.</summary>
+    public float Holds { get; init; } = 1.1f;
     public int FromPhase { get; init; }
     public int UntilPhase { get; init; } = int.MaxValue;
     public Piece[] OnStart { get; init; } = [];
@@ -56,7 +61,7 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public PhaseDef[] Phases { get; init; } = [];
     public float EnrageAt { get; init; } = 240f;
     /// <summary>For 5, 10, 20 and 40 raiders.</summary>
-    public SizeTuning[] Tuning { get; init; } = [new(1f, 1f, 1f), new(2f, 1f, 1f), new(4.4f, 1f, 1f), new(9f, 1f, 1f)];
+    public SizeTuning[] Tuning { get; init; } = [new(1f, 1f, 1f, 1f), new(1.9f, 1f, 1.2f, 1.2f), new(4.2f, 1f, 1.3f, 1.4f), new(8.5f, 1f, 1.4f, 1.5f)];
 }
 
 // ---- pieces -----------------------------------------------------------------------------------
@@ -105,6 +110,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
 /// <summary>Hits everybody alive.</summary>
 public sealed record HitRaid(string Name, School School, float Damage) : Piece
 {
+    public bool Steady { get; init; }  // part of the constant pressure rather than a punishment
     public AuraDef? Aura { get; init; }
     internal override void Run(Fight fight, Enemy by) => fight.HitEverybody(this, by);
 }
@@ -128,7 +134,7 @@ public sealed record Repel(float Distance) : Piece
     internal override void Run(Fight fight, Enemy by) => fight.ThrowBack(by, Distance);
 }
 
-/// <summary>Heals the boss for a share of its health.</summary>
+/// <summary>Heals the boss for a share of its health. Several casters of a kind split it between them.</summary>
 public sealed record MendBoss(float Share, string Name) : Piece
 {
     internal override void Run(Fight fight, Enemy by) => fight.MendTheBoss(by, Share, Name);
@@ -138,7 +144,7 @@ public sealed record MendBoss(float Share, string Name) : Piece
 
 public sealed partial class Fight
 {
-    private const float Breather = 1.1f; // seconds between two casts of the same enemy
+    private const float Breather = 1.1f; // after an interrupted cast
     private const int MaxAdds = 12;
     private static readonly float[] DamageDealers = [3f, 5.5f, 13.5f, 28f]; // typical, per raid size
 
@@ -183,7 +189,7 @@ public sealed partial class Fight
             if (Time < e.CastEndsAt) return true;
             BossAbility done = e.CastingAbility!;
             e.Casting = null;
-            e.NextCastAt = Time + Breather;
+            e.NextCastAt = Time + done.Holds;
             Emit(EventKind.CastDone, e.Id, e.CastTargetId, done.Spell.Id, school: done.Spell.School);
             foreach (Piece piece in done.OnFinish) piece.Run(this, e);
             if (done.Spell.Interruptible) BlameTheMissedKick();
@@ -278,14 +284,16 @@ public sealed partial class Fight
         Unit? follow = carrier is not null ? carrier : z.TurnRate != 0f ? by : null;
         var noticed = new float[Raiders.Count];
         Array.Fill(noticed, -1f);
+        // More circles at once means each one missed costs less.
+        float miss = z.MissDamage * _tuning.Mechanics * MathF.Sqrt(z.Count.Five / (float)z.Count[Tier]);
         var h = new Hazard
         {
             Id = _nextHazardId++, SpellId = z.Id, Name = z.Name, School = z.School, Shape = z.Shape, Center = at,
             Radius = z.Radius, InnerRadius = z.InnerRadius, Direction = way, HalfAngle = z.HalfAngle, HalfWidth = z.HalfWidth,
             Gaps = z.Gaps, GrowSpeed = z.GrowSpeed, TurnRate = z.TurnRate * turn, FollowId = follow?.Id, Follow = follow,
             SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
-            ImpactDamage = z.Damage * _tuning.RaidDamage, BurnPerSecond = z.Burn * _tuning.RaidDamage,
-            Soak = z.Soak, SoakNeeded = z.Soak ? z.SoakNeeded[Tier] : 0, SoakMissDamage = z.MissDamage * _tuning.RaidDamage,
+            ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
+            Soak = z.Soak, SoakNeeded = z.Soak ? z.SoakNeeded[Tier] : 0, SoakMissDamage = miss,
             NoticedAt = noticed,
         };
         Hazards.Add(h);
@@ -365,7 +373,8 @@ public sealed partial class Fight
         int inside = h.SoakersInside;
         Emit(EventKind.Soaked, Boss.Id, text: h.SpellId, amount: inside, hazard: h.Id, school: h.School);
         float share = h.ImpactDamage / Math.Max(1, inside);
-        float punishment = h.SoakMissDamage * MathF.Max(0f, 1f - inside / (float)h.SoakNeeded);
+        // One missing is already bad; nobody at all is much worse.
+        float punishment = inside >= h.SoakNeeded ? 0f : h.SoakMissDamage * (0.4f + 0.6f * (1f - inside / (float)h.SoakNeeded));
         foreach (Raider r in Raiders)
         {
             if (!r.Alive) continue;
@@ -380,7 +389,7 @@ public sealed partial class Fight
         foreach (Raider r in Raiders)
         {
             if (!r.Alive) continue;
-            Hurt(r, hit.Damage * _tuning.RaidDamage, by, hit.Name, hit.School);
+            Hurt(r, hit.Damage * (hit.Steady ? _tuning.Attrition : _tuning.Mechanics), by, hit.Name, hit.School);
             if (hit.Aura is not null) ApplyAura(r, hit.Aura, by);
         }
     }
@@ -388,7 +397,7 @@ public sealed partial class Fight
     internal void HitCastTarget(HitTarget hit, Enemy by)
     {
         if (by.CastTarget is not Raider { Alive: true } target) return;
-        if (hit.Damage > 0f) Hurt(target, hit.Damage * _tuning.TankDamage, by, hit.Name, hit.School);
+        if (hit.Damage > 0f) Hurt(target, hit.Damage * _tuning.Tank, by, hit.Name, hit.School);
         AuraDef? aura = _tanks < 2 && hit.SoloAura is not null ? hit.SoloAura : hit.Aura;
         if (aura is not null) ApplyAura(target, aura, by);
     }
@@ -430,7 +439,9 @@ public sealed partial class Fight
 
     internal void MendTheBoss(Enemy by, float share, string what)
     {
-        float real = MathF.Min(Boss.MaxHp * share, Boss.MaxHp - Boss.Hp);
+        int helpers = 0;
+        foreach (Enemy e in Enemies) if (e.Alive && ReferenceEquals(e.Def, by.Def)) helpers++;
+        float real = MathF.Min(Boss.MaxHp * share / Math.Max(1, helpers), Boss.MaxHp - Boss.Hp);
         Boss.Hp += real;
         Emit(EventKind.Heal, by.Id, Boss.Id, what, real);
     }
@@ -440,7 +451,7 @@ public sealed partial class Fight
         var e = new Enemy
         {
             Id = id, Name = def.Name, Def = def, IsBoss = boss, MaxHp = health, Hp = health,
-            MeleeDamage = def.MeleeDamage * _tuning.TankDamage, AbilityReadyAt = new float[def.Abilities.Length],
+            MeleeDamage = def.MeleeDamage * _tuning.Tank, AbilityReadyAt = new float[def.Abilities.Length],
         };
         for (int i = 0; i < def.Abilities.Length; i++) e.AbilityReadyAt[i] = Time + def.Abilities[i].First;
         return e;
