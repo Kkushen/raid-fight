@@ -35,9 +35,9 @@ public partial class BossView : Node3D
     public override void _Ready()
     {
         Position = RaiderView.Stage(Unit.Pos);
-        ShaderMaterial slab = Stone("#6a5562", 0f), hot = Stone("#4c3a44", 1f), pale = Stone("#8d7680", 0f);
-        ShaderMaterial shard = Forge.Glow(new Color(1f, 0.36f, 0.06f), 2.4f);
-        ShaderMaterial molten = Forge.Glow(new Color(1f, 0.28f, 0.04f), 3.2f);
+        ShaderMaterial slab = Stone("#3f3440", 0f), hot = Stone("#2c2228", 1f), pale = Stone("#5f4c55", 0f);
+        ShaderMaterial shard = Forge.Glow(new Color(1f, 0.24f, 0.03f), 1.5f);
+        ShaderMaterial molten = Forge.Glow(new Color(1f, 0.26f, 0.03f), 2.6f);
         _body = new Node3D { Scale = Vector3.One * Size };
         AddChild(_body);
 
@@ -66,7 +66,9 @@ public partial class BossView : Node3D
         B(_head, 10, slab, new Vector3(0, 0.12f, 0), new Vector3(0.56f, 0.55f, 0.55f));
         B(_head, 11, pale, new Vector3(0, 0.36f, 0.32f), new Vector3(0.56f, 0.2f, 0.32f), new Vector3(16, 0, 0));
         B(_head, 12, pale, new Vector3(0, -0.28f, 0.28f), new Vector3(0.46f, 0.24f, 0.38f));
-        B(_head, 13, molten, new Vector3(0, -0.08f, 0.38f), new Vector3(0.36f, 0.09f, 0.16f));
+        B(_head, 13, molten, new Vector3(0, -0.07f, 0.36f), new Vector3(0.34f, 0.1f, 0.14f));
+        for (int i = 0; i < 6; i++)
+            _head.AddChild(Forge.Part(Forge.Lathe([new(0.055f, 0), new(0.04f, 0.08f), new(0f, 0.2f)], 5), pale, new Vector3((i - 2.5f) * 0.115f, i % 2 == 0 ? -0.17f : 0.06f, 0.5f - MathF.Abs(i - 2.5f) * 0.03f), new Vector3(i % 2 == 0 ? 0 : 180, 0, 0)));
         foreach (float s in new[] { 1f, -1f })
         {
             B(_head, 14, molten, new Vector3(0.21f * s, 0.17f, 0.5f), new Vector3(0.115f, 0.07f, 0.08f), new Vector3(0, 0, 18 * s));
@@ -103,7 +105,7 @@ public partial class BossView : Node3D
             Node3D leg = N(_body, new Vector3(0.78f * s, 2.15f, 0));
             B(leg, 30, hot, new Vector3(0, -0.4f, 0), new Vector3(0.56f, 0.7f, 0.58f));
             B(leg, 31, slab, new Vector3(0.05f * s, -1.25f, 0.08f), new Vector3(0.7f, 0.75f, 0.72f));
-            B(leg, 32, pale, new Vector3(0.05f * s, -1.85f, 0.32f), new Vector3(0.75f, 0.34f, 0.95f));
+            B(leg, 32, pale, new Vector3(0.05f * s, -1.85f, 0.32f), new Vector3(0.85f, 0.42f, 1.1f));
             return leg;
         }
 
@@ -127,7 +129,7 @@ public partial class BossView : Node3D
         _spawn = MathF.Min(1f, _spawn + delta * 1.6f);
         _swing = MathF.Max(0f, _swing - delta * 1.7f);
         _flash = MathF.Max(0f, _flash - delta * 3.5f);
-        foreach (ShaderMaterial m in _mats) m.SetShaderParameter("flash", _flash * 0.35f);
+        foreach (ShaderMaterial m in _mats) m.SetShaderParameter("flash", _flash * 0.12f);
         Position = Position.Lerp(RaiderView.Stage(Unit.Pos), 1f - MathF.Exp(-10f * delta));
         if (!Unit.Alive) { Crumble(delta); return; }
         Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, MathF.Atan2(Unit.Facing.X, Unit.Facing.Y), 1f - MathF.Exp(-6f * delta)), 0);

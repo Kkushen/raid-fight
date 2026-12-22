@@ -69,7 +69,7 @@ public static class Forge
         var st = Begin(smooth);
         for (int i = 0; i + 1 < profile.Count; i++)
         for (int s = 0; s < sides; s++)
-            Quad(st, rings[i, s], rings[i, s + 1], rings[i + 1, s + 1], rings[i + 1, s]);
+            Quad(st, rings[i, s + 1], rings[i, s], rings[i + 1, s], rings[i + 1, s + 1]);
         return End(st);
     }
 
@@ -99,8 +99,8 @@ public static class Forge
         var st = Begin(false);
         for (int v = 0; v < V; v++)
         for (int u = 0; u < U; u++)
-            Quad(st, Shape((float)u / U, (float)(v + 1) / V), Shape((float)(u + 1) / U, (float)(v + 1) / V),
-                Shape((float)(u + 1) / U, (float)v / V), Shape((float)u / U, (float)v / V));
+            Quad(st, Shape((float)(u + 1) / U, (float)(v + 1) / V), Shape((float)u / U, (float)(v + 1) / V),
+                Shape((float)u / U, (float)v / V), Shape((float)(u + 1) / U, (float)v / V));
         return End(st);
     }
 
@@ -109,6 +109,9 @@ public static class Forge
     {
         Vector2 c = centre ?? Vector2.Zero;
         if (centre is null) { foreach (Vector2 p in outline) c += p; c /= outline.Count; }
+        float area = 0;
+        for (int i = 0; i < outline.Count; i++) area += outline[i].Cross(outline[(i + 1) % outline.Count]);
+        if (area < 0) { var turned = new List<Vector2>(outline); turned.Reverse(); outline = turned; }
         var st = Begin(false);
         for (int i = 0; i < outline.Count; i++)
         {

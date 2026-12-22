@@ -37,7 +37,7 @@ public static class SpellFx
         return new CurveTexture { Curve = c };
     }
 
-    public static GpuParticles3D Fire(float radius, float height, int amount, Vector3 at)
+    public static GpuParticles3D Fire(float radius, float height, int amount, Vector3 at, float heat = 1f)
     {
         var m = new ParticleProcessMaterial
         {
@@ -50,7 +50,7 @@ public static class SpellFx
         return new GpuParticles3D
         {
             Amount = amount, Lifetime = 0.8, ProcessMaterial = m, Position = at,
-            DrawPass1 = new QuadMesh { Size = Vector2.One * radius * 1.5f, Material = Sprite(Colors.White * 1.5f) },
+            DrawPass1 = new QuadMesh { Size = Vector2.One * radius * 1.5f, Material = Sprite(new Color(1f, 0.8f, 0.7f) * heat) },
         };
     }
 
@@ -61,7 +61,7 @@ public static class SpellFx
         root.AddChild(new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = size * 0.42f, Height = size * 0.84f },
-            MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = (color.Lerp(Colors.White, 0.6f)) * 3f },
+            MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = (color.Lerp(Colors.White, 0.35f)) * 1.8f },
         });
         var m = new ParticleProcessMaterial
         {
@@ -72,9 +72,9 @@ public static class SpellFx
         root.AddChild(new GpuParticles3D
         {
             Amount = 90, Lifetime = 0.45, ProcessMaterial = m, LocalCoords = false,
-            DrawPass1 = new QuadMesh { Size = Vector2.One * size * 1.7f, Material = Sprite(color * 1.6f) },
+            DrawPass1 = new QuadMesh { Size = Vector2.One * size * 1.7f, Material = Sprite(color * 0.55f) },
         });
-        root.AddChild(new OmniLight3D { LightColor = color, LightEnergy = 3.5f, OmniRange = 5.5f });
+        root.AddChild(new OmniLight3D { LightColor = color, LightEnergy = 2f, OmniRange = 5f });
         return root;
     }
 

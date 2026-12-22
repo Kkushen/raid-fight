@@ -8,7 +8,7 @@ public partial class CameraRig : Node3D
 {
     public Camera3D Camera { get; } = new() { Fov = 46f, Far = 260f };
 
-    private float _yaw, _pitch = 32f, _distance = 23f, _wantDistance = 23f, _shake, _clock;
+    private float _yaw, _pitch = 34f, _distance = 21f, _wantDistance = 21f, _shake, _clock;
     private Vector3 _focus = new(0, 1.4f, 2.4f);
     private bool _fixed;
 
@@ -45,7 +45,7 @@ public partial class CameraRig : Node3D
         _clock += (float)delta;
         _shake = MathF.Max(0f, _shake - (float)delta * 1.6f);
         _distance = Mathf.Lerp(_distance, _wantDistance, 1f - MathF.Exp(-9f * (float)delta));
-        Vector3 want = raidCentre.Lerp(new Vector3(0, 0, -2f), 0.5f) + new Vector3(0, 1.6f, 0);
+        Vector3 want = raidCentre.Lerp(new Vector3(0, 0, -2f), 0.42f) + new Vector3(0, 0.9f, 0.6f);
         _focus = _focus.Lerp(want, 1f - MathF.Exp(-1.6f * (float)delta));
         float yaw = Mathf.DegToRad(_yaw), pitch = Mathf.DegToRad(_pitch);
         var back = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));

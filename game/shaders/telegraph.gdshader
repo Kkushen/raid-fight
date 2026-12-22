@@ -13,7 +13,7 @@ void fragment(){
   float front=smoothstep(fill,fill-0.04,r);
   float edge=(1.0-smoothstep(0.0,0.06,abs(r-fill)))*step(0.01,fill);
   float tele=0.10+front*(0.16+0.25*n)+edge*0.7+rim*1.1;
-  float fire=smoothstep(0.35,0.75,n*0.6+n2*0.55+(1.0-r)*0.18)*(1.0-smoothstep(0.75,1.0,r));
-  ALBEDO=mix(color*tele, mix(color,vec3(1.0,0.7,0.2),fire)*(fire*1.5+0.12), burning)*1.4;
+  float fire=smoothstep(0.45,0.95,n*0.6+n2*0.55+(1.0-r)*0.18)*(1.0-smoothstep(0.75,1.0,r));
+  ALBEDO=mix(color*tele, mix(vec3(0.5,0.05,0.0),vec3(1.0,0.32,0.03),fire*fire)*(fire*0.42+0.08), burning)*1.4;
   ALPHA=inside*fade*mix(clamp(tele,0.0,1.0),clamp(fire+0.15,0.0,1.0),burning);
 }

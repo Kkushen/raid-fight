@@ -31,7 +31,7 @@ public partial class Arena : Node3D
     {
         var sky = new ProceduralSkyMaterial
         {
-            SkyTopColor = new Color("#120f24"), SkyHorizonColor = new Color("#7a3524"), GroundHorizonColor = new Color("#7a3524"),
+            SkyTopColor = new Color("#0d1030"), SkyHorizonColor = new Color("#5a2a2c"), GroundHorizonColor = new Color("#5a2a2c"),
             GroundBottomColor = new Color("#2a0d0a"), SkyCurve = 0.12f, SunAngleMax = 0f,
         };
         AddChild(new WorldEnvironment
@@ -39,22 +39,22 @@ public partial class Arena : Node3D
             Environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Sky, Sky = new Sky { SkyMaterial = sky },
-                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("#8a86c8"), AmbientLightEnergy = 0.55f,
-                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 1.15f, TonemapWhite = 6f,
-                GlowEnabled = true, GlowIntensity = 0.75f, GlowStrength = 1.0f, GlowBloom = 0.04f, GlowHdrThreshold = 1.1f,
+                AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("#7f86c0"), AmbientLightEnergy = 0.5f,
+                TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 0.95f, TonemapWhite = 6f,
+                GlowEnabled = true, GlowIntensity = 0.5f, GlowStrength = 1.0f, GlowBloom = 0.04f, GlowHdrThreshold = 1.1f,
                 SsaoEnabled = true, SsaoRadius = 1.2f, SsaoIntensity = 2.2f, SsilEnabled = true, SsilIntensity = 0.8f,
-                VolumetricFogEnabled = true, VolumetricFogDensity = 0.011f, VolumetricFogAlbedo = new Color("#c9a3a0"),
+                VolumetricFogEnabled = true, VolumetricFogDensity = 0.0035f, VolumetricFogAlbedo = new Color("#c9a3a0"),
                 VolumetricFogEmission = new Color("#4a1a10"), VolumetricFogEmissionEnergy = 0.35f, VolumetricFogLength = 90f,
                 AdjustmentEnabled = true, AdjustmentSaturation = 1.12f, AdjustmentContrast = 1.05f,
             },
         });
         var key = new DirectionalLight3D
         {
-            LightColor = new Color("#ffd9b0"), LightEnergy = 1.9f, ShadowEnabled = true, DirectionalShadowMaxDistance = 70f,
+            LightColor = new Color("#ffd9b0"), LightEnergy = 1.7f, ShadowEnabled = true, DirectionalShadowMaxDistance = 70f,
             RotationDegrees = new Vector3(-48, 38, 0), LightAngularDistance = 1.2f, LightVolumetricFogEnergy = 1.6f,
         };
         AddChild(key);
-        AddChild(new DirectionalLight3D { LightColor = new Color("#6f7dff"), LightEnergy = 0.65f, RotationDegrees = new Vector3(-25, -150, 0) });
+        AddChild(new DirectionalLight3D { LightColor = new Color("#7c8cff"), LightEnergy = 0.45f, RotationDegrees = new Vector3(-25, -150, 0) });
     }
 
     private void Ground()
@@ -111,8 +111,11 @@ public partial class Arena : Node3D
         for (int i = 4; i < 7; i++)
         {
             float a = MathF.Tau * (i + 1f) / 12f;
-            AddChild(Forge.Part(Forge.Rock(400 + i, 0.8f, 30), stone, new Vector3(MathF.Sin(a) * 22.6f, 14.8f, MathF.Cos(a) * 22.6f),
-                new Vector3(0, Mathf.RadToDeg(a), 0), new Vector3(7.4f, 1.3f, 1.7f)));
+            var beam = new Node3D { Position = new Vector3(MathF.Sin(a) * 22.6f, 14.7f, MathF.Cos(a) * 22.6f), RotationDegrees = new Vector3(0, Mathf.RadToDeg(a), 0) };
+            beam.AddChild(Forge.Part(new BoxMesh { Size = new Vector3(12.6f, 1.5f, 2.2f) }, stone));
+            beam.AddChild(Forge.Part(new BoxMesh { Size = new Vector3(12.9f, 0.55f, 2.9f) }, stone, new Vector3(0, 1f, 0)));
+            beam.AddChild(Forge.Part(new BoxMesh { Size = new Vector3(12.62f, 0.3f, 2.3f) }, trim, new Vector3(0, -0.35f, 0)));
+            AddChild(beam);
         }
 
         // far crags

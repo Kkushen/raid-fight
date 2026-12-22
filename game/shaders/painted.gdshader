@@ -32,7 +32,7 @@ void fragment(){
   c = mix(c, c*shade, ground_fade*(1.0-smoothstep(0.0,ground_height,wy)));
   float cr = 0.0;
   if(crack>0.0){ float n1=tri(lp*brush_scale*0.09+0.7,ln); cr = (1.0-smoothstep(0.0,0.035,abs(n1-0.5)))*crack;
-    float halo=(1.0-smoothstep(0.0,0.12,abs(n1-0.5)))*crack; EMISSION += crack_color*(cr*5.0*(0.75+0.25*sin(TIME*2.0+wy))+halo*0.35); }
+    float halo=(1.0-smoothstep(0.0,0.12,abs(n1-0.5)))*crack; EMISSION += crack_color*(cr*3.5*(0.75+0.25*sin(TIME*2.0+wy))+halo*0.35); }
   ALBEDO = mix(c, vec3(1.0), flash*0.6); ROUGHNESS = rough; METALLIC = metal;
   float f = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0);
   EMISSION += c*f*rim*light_tint + glow*glow_power + vec3(flash*0.5);

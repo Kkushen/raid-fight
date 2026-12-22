@@ -141,7 +141,7 @@ public partial class Hud : CanvasLayer
 
     // ---- drawing --------------------------------------------------------------------------------
 
-    private Vector2 View => _canvas.Size;
+    private Vector2 View => GetViewport().GetVisibleRect().Size;
     private Vector2 Screen(Vector3 p) => _camera.Camera.IsPositionBehind(p) ? new Vector2(-999, -999) : _camera.Camera.UnprojectPosition(p);
     private Rect2 Frame(int i) => new(24, View.Y - 92 - (_fight.Raiders.Count - i) * 74, 290, 66);
     private Rect2 Button(int i) => new(View.X * 0.5f - 246 + i * 168, View.Y - 92, 156, 62);

@@ -283,7 +283,7 @@ public partial class FightScene : Node3D
                 for (int i = 0; i < 9; i++)
                 {
                     float a = i * 2.4f, r = h.Radius * 0.85f * MathF.Sqrt((i + 0.5f) / 9f);
-                    GpuParticles3D fire = SpellFx.Fire(0.55f, 1.5f, 16, z.Mesh.Position + new Vector3(MathF.Sin(a) * r, 0.15f, MathF.Cos(a) * r));
+                    GpuParticles3D fire = SpellFx.Fire(0.42f, 1.5f, 9, z.Mesh.Position + new Vector3(MathF.Sin(a) * r, 0.15f, MathF.Cos(a) * r), 0.45f);
                     AddChild(fire);
                     z.Fire.Add(fire);
                 }
