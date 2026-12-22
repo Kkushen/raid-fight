@@ -12,6 +12,7 @@ AFighter::AFighter()
 {
 	PrimaryActorTick.bCanEverTick = false; // the fight moves everybody in one go
 	Body = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Body"));
+	Body->bDisableMorphTarget = true; // faces are too small to see, and Unreal 5.9 can stop on them
 	Body->SetReceivesDecals(false); // danger zones belong on the ground
 	RootComponent = Body;
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);

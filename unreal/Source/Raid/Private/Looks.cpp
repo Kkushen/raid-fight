@@ -99,3 +99,10 @@ FFighterLook LoadLook(FName Part)
 	Look.RunSpeed = Hero->RunSpeed;
 	return Look;
 }
+
+TArray<FName> EveryLook()
+{
+	TArray<FName> All;
+	for (const FHero& Hero : Heroes()) for (const FSkin& Skin : Hero.Skins) All.Add(*FString::Printf(TEXT("%ls/%ls"), Hero.Name, Skin.Name));
+	return All;
+}
