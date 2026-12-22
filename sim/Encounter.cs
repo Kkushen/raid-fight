@@ -15,6 +15,8 @@ public readonly record struct BySize(int Five, int Ten, int Twenty, int Forty)
 /// </summary>
 public readonly record struct SizeTuning(float Health, float Mechanics, float Attrition, float Tank);
 
+public enum Difficulty { Normal, Heroic, Mythic }
+
 public enum TargetRule { None, CurrentTank, Random, RandomNonTank, Farthest }
 
 /// <summary>Something that fights the raid: the boss, or one of its helpers.</summary>
@@ -60,6 +62,22 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public string[] Briefing { get; init; } = [];
     public PhaseDef[] Phases { get; init; } = [];
     public float EnrageAt { get; init; } = 240f;
+    public Difficulty Difficulty { get; init; } = Difficulty.Normal;
+    /// <summary>How much more health and punch everything has than on normal.</summary>
+    public float Hardness { get; init; } = 1f;
+
+    /// <summary>The same boss, for a better equipped raid. Mistakes grow a little faster than gear can make up for.</summary>
+    public EncounterDef At(Difficulty difficulty)
+    {
+        float hard = Hardnesses[(int)difficulty], mistakes = 1f + 0.04f * (int)difficulty;
+        return this with
+        {
+            Difficulty = difficulty, Hardness = hard,
+            Tuning = Tuning.Select(t => new SizeTuning(t.Health * hard, t.Mechanics * hard * mistakes, t.Attrition * hard, t.Tank * hard)).ToArray(),
+        };
+    }
+
+    private static readonly float[] Hardnesses = [1f, 1.4f, 1.9f];
     /// <summary>For 5, 10, 20 and 40 raiders.</summary>
     public SizeTuning[] Tuning { get; init; } = [new(1f, 1f, 1f, 1f), new(1.9f, 1f, 1.2f, 1.2f), new(4.2f, 1f, 1.3f, 1.4f), new(8.5f, 1f, 1.4f, 1.5f)];
 }
@@ -422,7 +440,7 @@ public sealed partial class Fight
         float offset = Roll() * MathF.Tau;
         for (int i = 0; i < count; i++)
         {
-            Enemy add = NewEnemy($"add{_nextAddId++}", summon.Add, health, false);
+            Enemy add = NewEnemy($"add{_nextAddId++}", summon.Add, health * Encounter.Hardness, false);
             add.Pos = Geometry.Rotate(new Vector2(0, ArenaRadius - 4f), offset + i * MathF.Tau / count);
             add.NextSwingAt = Time + 2f;
             Enemies.Add(add);

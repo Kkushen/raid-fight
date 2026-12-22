@@ -17,7 +17,7 @@ public partial class Gallery(EncounterDef boss, string shot) : Node3D
     public override void _Ready()
     {
         AddChild(new Arena(ArenaTheme.Of(boss.ThemeId), 19f));
-        string[] classes = shot == "portrait" ? [Main.Args.GetValueOrDefault("class", "warden")] : Classes.All.Select(c => c.Id).ToArray();
+        string[] classes = shot is "portrait" or "face" ? [Main.Args.GetValueOrDefault("class", "warden")] : Classes.All.Select(c => c.Id).ToArray();
         _fight = new Fight(1, boss, classes.Select((c, i) => new RaiderDef("r" + i, c, c, Classes.Get(c).Role, 1000, new(0.5f, 0.5f, 0.5f, 0.5f))));
         var camera = new Camera3D { Fov = 34f };
         AddChild(camera);
@@ -44,6 +44,7 @@ public partial class Gallery(EncounterDef boss, string shot) : Node3D
         bool one = classes.Length == 1;
         camera.Position = one ? new Vector3(0.3f, 1.6f, 11.2f) : new Vector3(0, 3.4f, 16.2f);
         camera.LookAt(one ? new Vector3(0, 1.15f, 6) : new Vector3(0, 1.3f, 6));
+        if (shot == "face") { camera.Position = new Vector3(0.75f, 1.95f, 8.1f); camera.Fov = 22f; camera.LookAt(new Vector3(0, 1.83f, 6)); }
         if (one) AddChild(new OmniLight3D { Position = new Vector3(2.4f, 2.8f, 8.6f), LightColor = new Color("#ffd2a0"), LightEnergy = 1.6f, OmniRange = 7f });
     }
 

@@ -1,7 +1,6 @@
 using System.Numerics;
-using RaidFight.Sim;
 
-namespace Tests;
+namespace RaidFight.Sim;
 
 /// <summary>
 /// A believable raid leader: reacts about a second late, forgets roughly one call in five, and only uses

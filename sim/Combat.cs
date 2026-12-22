@@ -382,7 +382,7 @@ public sealed partial class Fight
         }
         aura.AppliedAt = Time;
         aura.ExpiresAt = Time + def.Duration;
-        aura.AbsorbLeft = MathF.Max(aura.AbsorbLeft, def.Absorb);
+        aura.AbsorbLeft = MathF.Max(aura.AbsorbLeft, def.Absorb * source.Power);
         RefreshMods(target);
         Emit(EventKind.AuraApplied, source.Id, target.Id, def.Id, aura.Stacks, def.Duration, school: def.School);
         return aura;
@@ -411,7 +411,7 @@ public sealed partial class Fight
             }
             shield += a.AbsorbLeft;
         }
-        (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done, taken, healing);
+        (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power, taken, healing * unit.Power);
         (unit.HasteMod, unit.SpeedMod, unit.Shield) = (haste, speed, shield);
     }
 

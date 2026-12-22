@@ -69,8 +69,9 @@ public sealed partial class Fight
         (SpellDef[] kit, Quirk quirks) = Talents.Apply(Classes.Get(def.Class), def.Talents);
         var raider = new Raider
         {
-            Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp, Hp = def.MaxHp,
-            Kit = kit, Quirks = quirks, KitReadyAt = new float[kit.Length], Morale = def.Morale,
+            Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
+            Power = def.Power, DamageDoneMod = def.Power, HealingDoneMod = def.Power,
+            Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Morale = def.Morale,
         };
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");
         Raiders.Add(raider);

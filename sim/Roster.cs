@@ -91,6 +91,16 @@ public static class Roster
         }
     }
 
+    /// <summary>One more person looking for a guild. Their name is added to <paramref name="taken"/>.</summary>
+    public static RaiderDef Stranger(Random rng, Role role, float skill, HashSet<string> taken)
+    {
+        ClassDef[] classes = Classes.All.Where(c => c.Role == role).ToArray();
+        string[] free = Names.Where(n => !taken.Contains(n)).ToArray();
+        string name = free.Length > 0 ? free[rng.Next(free.Length)] : $"{Names[rng.Next(Names.Length)]} {taken.Count}";
+        taken.Add(name);
+        return Person(classes[rng.Next(classes.Length)], name, skill, 0f, rng);
+    }
+
     private static RaiderDef Person(ClassDef cls, string name, float skill, float mood, Random rng)
     {
         Archetype a = Archetypes[rng.Next(Archetypes.Length)];

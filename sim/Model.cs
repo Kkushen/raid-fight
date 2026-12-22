@@ -20,6 +20,8 @@ public sealed record RaiderDef(string Id, string Name, string Class, Role Role, 
     public IReadOnlyList<Bond> Bonds { get; init; } = [];
     public string Temper { get; init; } = "";   // a word for the UI, such as "Hothead"
     public float Morale { get; init; } = 0.6f;  // how they walk into the fight, 0..1
+    public float Power { get; init; } = 1f;     // what their gear is worth: scales damage, healing and health alike
+    public Quirk Boons { get; init; }           // reflexes that come from gear instead of talents
 }
 
 public enum OrderKind { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt }
@@ -88,6 +90,7 @@ public abstract class Unit
     internal float NextChannelTickAt { get; set; }
 
     // Products of all aura multipliers, refreshed whenever the aura list changes.
+    internal float Power { get; init; } = 1f;
     internal float DamageDoneMod { get; set; } = 1f;
     internal float DamageTakenMod { get; set; } = 1f;
     internal float HealingDoneMod { get; set; } = 1f;
