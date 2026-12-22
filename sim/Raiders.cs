@@ -5,75 +5,106 @@ namespace RaidFight.Sim;
 /// <summary>How raiders think: notice danger, weigh greed against safety, follow orders, do their job.</summary>
 public sealed partial class Fight
 {
+    private const float Margin = 0.45f; // how far from an edge people like to be
+
     private void StepRaider(Raider r)
     {
         r.Stress = MathF.Max(0f, r.Stress - 0.06f * Dt);
-        FinishCastIfDue(r);
-        SaveThemselves(r);
-
-        if (AvoidDanger(r)) return;
-
-        if (r.OrderedSpot is Vector2 spot)
+        if (Time < r.KnockedUntil)
         {
-            if (!MoveToward(r, spot, RunSpeed)) return;
-            r.OrderedSpot = null;
-            r.HomeOffset = SpotAsOffset(r); // they stay where you put them
+            r.Moving = true;
+            r.Pos = ClampToArena(r.Pos + r.KnockVelocity * Dt);
+            return;
+        }
+
+        StepCast(r);
+        SaveThemselves(r);
+        NoticeZones(r);
+        if (AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r))
+        {
+            if (r.Moving && Time >= r.NextActionAt) PressKit(r, PickEnemy(r), onTheRun: true);
+            return;
         }
 
         if (r.Casting is not null) return;
         AutoInterrupt(r);
+        if (r.Role == Role.Tank) MindThreat(r);
         DoJob(r);
     }
+
+    // ---- danger ---------------------------------------------------------------------------
+
+    /// <summary>The boss's current tank is meant to stand in cones.</summary>
+    private bool IsTheirJob(Raider r, Hazard h) =>
+        h.Shape == HazardShape.Cone && r.Role == Role.Tank && Boss.Target == r;
+
+    /// <summary>Everyone gets a fresh reaction roll: awareness helps, stress and low spirits hurt, nobody is perfect.</summary>
+    private float Reaction(Raider r) =>
+        0.25f + (1f - r.Def.Personality.Awareness) * 1.5f * (0.5f + Roll()) + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f;
+
+    private void NoticeZones(Raider r)
+    {
+        foreach (Hazard h in Hazards)
+        {
+            ref float notices = ref h.NoticedAt[r.Index];
+            if (h.Soak || h.Follow == r) // calls for doing something rather than fleeing
+            {
+                if (h.Impacted || h.Rotating) continue;
+                if (notices < 0f) notices = Time + Reaction(r);
+                else if (Time >= notices && Time - Dt < notices) TakeDuty(r, h);
+            }
+            else if (notices < 0f && h.Threatens(r.Pos, Margin))
+            {
+                notices = Time + Reaction(r);
+            }
+        }
+    }
+
+    private bool Fears(Raider r, Hazard h) =>
+        !h.Soak && h.Follow != r && !IsTheirJob(r, h)
+        && (!h.Spread || h.ImpactAt - Time < 1.6f); // give the marked one a chance to leave first
 
     /// <summary>True while the raider is busy getting out of something.</summary>
     private bool AvoidDanger(Raider r)
     {
-        Personality p = r.Def.Personality;
-        Hazard? threat = null;
-        foreach (Hazard h in Hazards)
+        if (r.Escape is null)
         {
-            if (h.Shape == HazardShape.Cone && r.Role == Role.Tank) continue; // the tank's job is to take it
-            if (!h.Contains(r.Pos, 0.4f)) continue;
-            if (!r.NoticesAt.TryGetValue(h.Id, out float notices))
+            Hazard? threat = null;
+            float soonest = float.MaxValue;
+            foreach (Hazard h in Hazards)
             {
-                // Everyone gets a fresh reaction roll: awareness helps, stress hurts, nobody is perfect.
-                float reaction = 0.25f + (1f - p.Awareness) * 1.5f * (0.5f + Roll()) + r.Stress * 0.5f;
-                notices = MathF.Max(Time, h.SpawnedAt) + reaction;
-                r.NoticesAt[h.Id] = notices;
+                float notices = h.NoticedAt[r.Index];
+                if (notices < 0f || Time < notices || !Fears(r, h) || !h.Threatens(r.Pos, Margin)) continue;
+                float arrives = h.ArrivesAt(r.Pos, Time);
+                if (arrives < soonest) (threat, soonest) = (h, arrives);
             }
-            if (Time < notices) continue;
-            if (threat is null || h.ImpactAt < threat.ImpactAt) threat = h;
-        }
+            if (threat is null || Time < r.NextEscapeAt || WantsToFinishCast(r, threat, soonest)) return false;
 
-        if (threat is not null && r.Escape is null)
-        {
-            if (WantsToFinishCast(r, threat)) return false;
-            r.Escape = PickEscape(r);
+            r.NextEscapeAt = Time + 0.25f;
+            Vector2 spot = PickEscape(r);
+            if (spot == r.Pos) return false; // nowhere better: carry on and hope
+            r.Escape = spot;
             r.OrderedSpot = null;
-            if (r.Stress > 0.45f && r.Def.Personality.Composure < 0.5f) Say(r, "I'm in it, I'm in it!");
-            else if (Roll() < 0.25f) Say(r, "Moving out!");
+            if (r.Stress > 0.45f && r.Def.Personality.Composure < 0.5f) Say(r, Moment.Panic);
+            else if (Roll() < 0.2f) Say(r, Moment.Dodge);
         }
 
-        if (r.Escape is not Vector2 to) return false;
-        if (MoveToward(r, to, RunSpeed))
-        {
-            r.Escape = null;
-            return false;
-        }
-        return true;
+        if (!MoveToward(r, r.Escape!.Value, SpeedOf(r))) return true;
+        r.Escape = null;
+        return false;
     }
 
-    private bool WantsToFinishCast(Raider r, Hazard threat)
+    private float SpeedOf(Raider r) => RunSpeed * r.SpeedMod * (r.Has(Quirk.Fleet) ? 1.3f : 1f);
+
+    private bool WantsToFinishCast(Raider r, Hazard threat, float arrives)
     {
-        if (r.Casting is null || threat.Impacted) return false;
+        if (r.Casting is null || (threat.Impacted && arrives <= Time)) return false;
         // Greedy raiders shave their safety margin, and the greediest gamble on a negative one.
-        float distanceOut = threat.Shape == HazardShape.Circle
-            ? threat.Radius + 0.6f - Vector2.Distance(r.Pos, threat.Center)
-            : 4f;
-        float timeNeeded = distanceOut / RunSpeed;
-        float margin = 0.7f - r.Def.Personality.Greed * 1.0f;
-        bool greedy = r.CastEndsAt + timeNeeded + margin < threat.ImpactAt;
-        if (greedy && r.Def.Personality.Greed > 0.7f && Roll() < 0.02f) Say(r, "One more cast...");
+        float greed = MathF.Min(1f, r.Def.Personality.Greed + (r.Racing ? 0.25f : 0f));
+        float timeNeeded = threat.WayOut(r.Pos) / SpeedOf(r);
+        float margin = 0.7f - greed;
+        bool greedy = r.CastEndsAt + timeNeeded + margin < arrives;
+        if (greedy && greed > 0.7f && Roll() < 0.02f) Say(r, Moment.Greedy);
         return greedy;
     }
 
@@ -81,177 +112,625 @@ public sealed partial class Fight
     {
         // Composed raiders find the short, useful way out. Panicking ones misjudge it.
         float panic = r.Stress * (1f - r.Def.Personality.Composure);
+        float preferred = r.Role is Role.Tank or Role.Melee ? Boss.Reach : 14f;
         Vector2 best = r.Pos;
         float bestScore = float.MaxValue;
-        for (int ring = 1; ring <= 5; ring++)
-        for (int i = 0; i < 16; i++)
+        for (int ring = 1; ring <= 6; ring++)
         {
-            Vector2 spot = ClampToArena(r.Pos + Rotate(new Vector2(0, 1), i * MathF.Tau / 16f) * ring * 1.8f);
-            if (Hazards.Any(h => h.Contains(spot, 0.5f) && !(h.Shape == HazardShape.Cone && r.Role == Role.Tank))) continue;
-            float score = Vector2.Distance(spot, r.Pos)
-                + 0.35f * MathF.Max(0f, Vector2.Distance(spot, Boss.Pos) - PreferredRange(r))
-                + 1.5f * Raiders.Count(o => o != r && o.Alive && Vector2.Distance(o.Escape ?? o.Pos, spot) < 1.6f)
-                + Roll() * (0.6f + 9f * panic);
+            // The spots of a ring cannot beat a good one found closer in.
+            if (bestScore < ring * 1.8f) break;
+            for (int i = 0; i < 16; i++)
+            {
+                Vector2 spot = ClampToArena(r.Pos + Around[i] * (ring * 1.8f));
+                float score = Vector2.Distance(spot, r.Pos)
+                    + 0.35f * MathF.Max(0f, Vector2.Distance(spot, Boss.Pos) - preferred)
+                    + Roll() * (0.6f + 9f * panic);
+                if (score >= bestScore || !IsClear(r, spot, ref score) || score >= bestScore) continue;
+                score += 1.5f * Crowding(r, spot, 1.5f);
+                if (score < bestScore) (best, bestScore) = (spot, score);
+            }
+        }
+        return best;
+    }
+
+    private static readonly Vector2[] Around = MakeCompass();
+
+    private static Vector2[] MakeCompass()
+    {
+        var ways = new Vector2[16];
+        for (int i = 0; i < ways.Length; i++) ways[i] = Geometry.Rotate(new Vector2(0, 1), i * MathF.Tau / ways.Length);
+        return ways;
+    }
+
+    private bool IsClear(Raider r, Vector2 spot, ref float score)
+    {
+        foreach (Hazard h in Hazards)
+        {
+            if (!Fears(r, h)) continue;
+            if (h.Threatens(spot, 0.5f)) return false;
+            if (h.Separates(r.Pos, spot)) score += 7f; // through the beam only if there is no other way
+        }
+        return true;
+    }
+
+    private int Crowding(Raider r, Vector2 spot, float room)
+    {
+        int n = 0;
+        foreach (Raider o in Raiders)
+        {
+            if (o != r && o.Alive && Vector2.DistanceSquared(o.Escape ?? o.Pos, spot) < room * room) n++;
+        }
+        return n;
+    }
+
+    private bool SpotIsDangerous(Raider r, Vector2 spot)
+    {
+        foreach (Hazard h in Hazards)
+        {
+            if (!Fears(r, h)) continue;
+            float notices = h.NoticedAt[r.Index];
+            if ((notices < 0f ? h.SpawnedAt + 0.6f : notices) > Time) continue;
+            if (h.Threatens(spot, 0.4f) || h.Separates(r.Pos, spot)) return true;
+        }
+        return false;
+    }
+
+    // ---- duties: soaks and marks ----------------------------------------------------------
+
+    /// <summary>Called once, when the raider notices a soak or a mark on themselves.</summary>
+    private void TakeDuty(Raider r, Hazard h)
+    {
+        if (Time < r.FormationUntil || r.OrderedSpot is not null) return; // already doing what the leader said
+        Personality p = r.Def.Personality;
+        if (h.Spread)
+        {
+            r.Duty = h;
+            r.DutySpot = PickLonelySpot(r, h.Radius);
+            if (Roll() < 0.6f) Say(r, Moment.Marked);
+            return;
+        }
+        if (h.Follow == r) return; // others come to them
+
+        if (h.Follow is not null)
+        {
+            // Everybody is wanted. The willing come, the distracted finish what they were doing.
+            if (Roll() < 0.35f + 0.5f * p.Discipline + 0.15f * r.Morale) StandIn(r, h);
+            return;
+        }
+        if (Boss.Target == r) return;
+        int going = 0, able = 0;
+        foreach (Raider o in Raiders)
+        {
+            if (!o.Alive || Boss.Target == o) continue;
+            able++;
+            if (o.Duty == h) going++;
+        }
+        if (going >= h.SoakNeeded) return;
+        // In a crowd everybody assumes somebody else will go.
+        float will = 0.35f + 0.6f * p.Discipline + 0.25f * r.Morale;
+        float near = Vector2.DistanceSquared(r.Pos, h.Center) < 121f ? 1.3f : 0.6f;
+        if (Roll() < will * near * h.SoakNeeded * 1.3f / able)
+        {
+            StandIn(r, h);
+            if (Roll() < 0.7f) Say(r, Moment.Soaking);
+        }
+        else if (Roll() < 0.15f)
+        {
+            Say(r, Moment.NotMySoak);
+            _refusedSoak = r;
+        }
+    }
+
+    private void StandIn(Raider r, Hazard h)
+    {
+        r.Duty = h;
+        r.DutySpot = Geometry.Spiral(r.Index % 24, h.Radius * 0.15f); // an offset: marks move
+    }
+
+    /// <summary>True while on the way. Once there they hold the spot and work from it.</summary>
+    private bool DoDuty(Raider r)
+    {
+        if (r.Duty is not Hazard h) return false;
+        if (h.Impacted || h.Follow is { Alive: false })
+        {
+            r.Duty = null;
+            return false;
+        }
+        Vector2 spot = h.Soak ? ClampToArena(h.Center + r.DutySpot) : r.DutySpot;
+        if (h.Soak && h.Follow is not null && h.Contains(r.Pos, -0.4f) && !r.Moving) return false;
+        if (SpotIsDangerous(r, spot)) return false;
+        return !MoveToward(r, spot, SpeedOf(r), 0.3f);
+    }
+
+    /// <summary>Somewhere a mark will hurt nobody else.</summary>
+    private Vector2 PickLonelySpot(Raider r, float radius)
+    {
+        float panic = r.Stress * (1f - r.Def.Personality.Composure);
+        Vector2 best = r.Pos;
+        float bestScore = float.MaxValue;
+        for (int ring = 0; ring <= 6; ring++)
+        for (int i = 0; i < (ring == 0 ? 1 : 16); i++)
+        {
+            Vector2 spot = ClampToArena(r.Pos + Around[i] * (ring * 2.4f));
+            float score = Vector2.Distance(spot, r.Pos) + Roll() * (0.5f + 8f * panic);
+            if (score >= bestScore || !IsClear(r, spot, ref score)) continue;
+            foreach (Raider o in Raiders)
+            {
+                if (o == r || !o.Alive) continue;
+                Vector2 there = o.Duty is { Spread: true } ? o.DutySpot : o.Pos;
+                if (Vector2.DistanceSquared(there, spot) < (radius + 0.5f) * (radius + 0.5f)) score += 4f;
+            }
             if (score < bestScore) (best, bestScore) = (spot, score);
         }
         return best;
     }
 
+    // ---- saving themselves and kicking ----------------------------------------------------
+
     private void SaveThemselves(Raider r)
     {
         // Careful raiders press their defensive early. Others forget until it is nearly too late.
-        float panicLine = 0.2f + 0.2f * r.Def.Personality.Awareness;
-        if (r.HpFraction < panicLine && TryDefensive(r)) Say(r, "Popping defensive!");
-    }
-
-    private void AutoInterrupt(Raider r)
-    {
-        if (r.Role == Role.Healer || Boss.Casting?.Id != Encounter.Scorch.Id) return;
-        // On their own they only sometimes catch it, and late. That is what your call is for.
-        float castAge = Time - Boss.CastStartedAt;
-        if (castAge > 1.8f && Roll() < r.Def.Personality.Awareness * 0.012f && TryInterrupt(r)) Say(r, "Got the kick!");
-    }
-
-    private bool TryInterrupt(Raider r)
-    {
-        if (r.Role == Role.Healer || Time < r.InterruptReadyAt) return false;
-        if (Boss.Casting?.Id != Encounter.Scorch.Id) return false;
-        float reach = r.Role == Role.Ranged ? 25f : BossReach + 2f;
-        if (Vector2.Distance(r.Pos, Boss.Pos) > reach) return false;
-        r.InterruptReadyAt = Time + 14f;
-        Boss.Casting = null;
-        Emit(EventKind.Interrupted, r.Id, Boss.Id, Encounter.Scorch.Name);
-        return true;
+        Personality p = r.Def.Personality;
+        if (r.HpFraction < 0.2f + 0.2f * p.Awareness && TryDefensive(r)) Say(r, Moment.Defensive);
+        else if (Boss.Casting is { Danger: Danger.TankHit } && Boss.CastTarget == r && Boss.CastEndsAt - Time < 1.2f
+            && Roll() < p.Awareness * 0.018f && TryDefensive(r)) Say(r, Moment.Defensive);
     }
 
     private bool TryDefensive(Raider r)
     {
+        const float lasts = 6f;
         if (Time < r.DefensiveReadyAt) return false;
-        r.DefensiveUntil = Time + 6f;
-        r.DefensiveReadyAt = Time + 45f;
-        Emit(EventKind.Defensive, r.Id, duration: 6f);
+        r.DefensiveReadyAt = Time + (r.Has(Quirk.QuickDefense) ? 22f : 45f);
+        GiveDefensive(r, lasts);
+        if (r.Has(Quirk.HealingDefense)) Heal(r, r.MaxHp * 0.35f, r, "Second Wind", School.Nature);
+        if (r.Has(Quirk.SharedDefense))
+        {
+            foreach (Raider o in Raiders)
+            {
+                if (o != r && o.Alive && Vector2.DistanceSquared(o.Pos, r.Pos) < 64f) GiveDefensive(o, lasts * 0.6f);
+            }
+        }
         return true;
     }
+
+    private void GiveDefensive(Raider r, float lasts)
+    {
+        r.DefensiveUntil = MathF.Max(r.DefensiveUntil, Time + lasts);
+        Emit(EventKind.Defensive, r.Id, duration: lasts);
+    }
+
+    private void AutoInterrupt(Raider r)
+    {
+        if (r.Role == Role.Healer || Time < r.InterruptReadyAt) return;
+        foreach (Enemy e in Enemies)
+        {
+            if (!e.Alive || e.Casting is not { Interruptible: true } || Time - e.CastStartedAt < 1.8f) continue;
+            // On their own they only sometimes catch it, and late. In a crowd everybody waits for somebody else.
+            if (Roll() < r.Def.Personality.Awareness * 0.048f / _kickers && TryInterrupt(r)) Say(r, Moment.Kicked);
+            return;
+        }
+    }
+
+    private float InterruptReach(Raider r, Enemy e) =>
+        r.Role == Role.Ranged || r.Has(Quirk.QuickKick) ? 27f : e.Reach + 2f;
+
+    private bool CanInterrupt(Raider r, Enemy e) =>
+        r.Alive && r.Role != Role.Healer && Time >= r.InterruptReadyAt && Time >= r.KnockedUntil
+        && Vector2.DistanceSquared(r.Pos, e.Pos) <= InterruptReach(r, e) * InterruptReach(r, e);
+
+    private bool TryInterrupt(Raider r, Enemy? wanted = null)
+    {
+        Enemy? target = wanted is { Alive: true, Casting.Interruptible: true } ? wanted : null;
+        if (target is null)
+        {
+            foreach (Enemy e in Enemies)
+            {
+                if (!e.Alive || e.Casting is not { Interruptible: true } || !CanInterrupt(r, e)) continue;
+                if (target is null || e.Id == r.FocusId) target = e;
+            }
+        }
+        if (target is null || !CanInterrupt(r, target)) return false;
+        r.InterruptReadyAt = Time + (r.Has(Quirk.QuickKick) ? 7f : 14f);
+        string what = target.Casting!.Name;
+        target.Casting = null;
+        target.NextCastAt = Time + Breather;
+        Emit(EventKind.Interrupted, r.Id, target.Id, what);
+        r.Morale = MathF.Min(1f, r.Morale + 0.03f);
+        PraiseTheKick(r);
+        return true;
+    }
+
+    // ---- tanks ----------------------------------------------------------------------------
+
+    private bool TryTaunt(Raider r, Enemy e)
+    {
+        if (r.Role != Role.Tank || Time < r.TauntReadyAt || !e.Alive || e.Def.Fixates) return false;
+        if (Vector2.DistanceSquared(r.Pos, e.Pos) > 25f * 25f) return false;
+        r.TauntReadyAt = Time + 8f;
+        e.Target = r;
+        if (r.FocusId is not null && r.FocusId != e.Id) r.FocusId = null;
+        Emit(EventKind.Taunt, r.Id, e.Id);
+        return true;
+    }
+
+    /// <summary>Unasked, tanks pick up what runs loose, and relieve each other. Some are slower to see it than others.</summary>
+    private void MindThreat(Raider r)
+    {
+        if (Time < r.TauntReadyAt) return;
+        float alert = r.Def.Personality.Awareness;
+        foreach (Enemy e in Enemies)
+        {
+            if (!e.Alive || e.Target == r || e.Def.Fixates || e.Target is null) continue;
+            float chance;
+            if (e.Target.Role != Role.Tank) chance = alert * (e.IsBoss ? 0.08f : 0.02f);
+            else if (e.IsBoss && StacksOn(e.Target) >= StacksOn(r) + 3) chance = alert * r.Def.Personality.Discipline * 0.012f;
+            else continue;
+            if (Roll() < chance && TryTaunt(r, e))
+            {
+                if (e.IsBoss) Say(r, Moment.Taunt);
+                return;
+            }
+        }
+    }
+
+    /// <summary>How badly the boss has worn this tank down.</summary>
+    private static int StacksOn(Raider tank)
+    {
+        int most = 0;
+        foreach (Aura a in tank.Auras)
+        {
+            if (a.Def.Harmful && a.Def.MaxStacks > 1 && a.Stacks > most) most = a.Stacks;
+        }
+        return most;
+    }
+
+    // ---- the job --------------------------------------------------------------------------
 
     private void DoJob(Raider r)
     {
-        if (r.Role == Role.Healer)
-        {
-            Raider? hurt = PickHealTarget(r);
-            if (hurt is not null)
-            {
-                SpellDef spell = hurt.HpFraction < 0.45f ? Kits.Mend : Kits.GreaterHeal;
-                if (InRangeOrApproach(r, hurt, spell.Range)) TryCast(r, spell, hurt);
-                return;
-            }
-        }
-
         Enemy target = PickEnemy(r);
-        float range = PreferredRange(r) + (target.IsBoss ? 0f : -1.5f);
-        if (r.Role is Role.Tank or Role.Melee)
+        bool settled = r.Duty is not null || Time < r.FormationUntil;
+        if (!settled && TakePosition(r, target))
         {
-            Vector2 spot = target.IsBoss && r.Role == Role.Melee
-                ? target.Pos + Rotate(-target.Facing, SideOffset(r)) * (range - 0.4f)
-                : target.Pos + SafeDirection(r.Pos - target.Pos) * (range - 0.4f);
-            if (Vector2.Distance(r.Pos, target.Pos) > range || (r.Role == Role.Melee && Vector2.Distance(r.Pos, spot) > 3.5f))
-            {
-                if (!SpotIsDangerous(r, spot)) MoveToward(r, spot, RunSpeed);
-                else r.Moving = false;
-                return;
-            }
-        }
-        else if (Strafe(r))
-        {
+            if (r.Moving && Time >= r.NextActionAt) PressKit(r, target, onTheRun: true);
             return;
         }
-        else if (!InRangeOrApproach(r, target, 24f))
-        {
-            return;
-        }
-
         r.Moving = false;
+        if (Time < r.NextActionAt) return;
         Face(r, target.Pos);
-        foreach (SpellDef spell in Kits.For(r.Def.Class))
-        {
-            if (TryCast(r, spell, target)) return;
-        }
+        if (!PressKit(r, target, onTheRun: false)) r.NextActionAt = Time + 0.15f;
     }
-
-    private Raider? PickHealTarget(Raider healer) => Raiders
-        .Where(o => o.Alive && o.HpFraction < (o.Role == Role.Tank ? 0.88f : 0.8f))
-        .OrderBy(o => o.HpFraction - (o.Role == Role.Tank ? 0.18f : 0f) - (o == healer ? 0.08f : 0f))
-        .FirstOrDefault();
 
     private Enemy PickEnemy(Raider r)
     {
-        if (Find(r.FocusId) is Enemy { Alive: true } focus) return focus;
-        r.FocusId = null;
+        if (r.FocusId is not null)
+        {
+            if (Find(r.FocusId) is Enemy { Alive: true } focus) return focus;
+            r.FocusId = null;
+        }
+        if (Enemies.Count == 1) return Boss;
+
+        bool tank = r.Role == Role.Tank;
+        if (tank && Boss.Target == r) return Boss;
+        if (!tank && !r.ChasingAdds && Time < r.MindsAddsAt)
+        {
+            // Even the oblivious notice an add that is hitting them.
+            foreach (Enemy e in Enemies)
+            {
+                if (!e.IsBoss && e.Alive && e.Target == r && r.Role != Role.Healer && Vector2.DistanceSquared(e.Pos, r.Pos) < 16f) return e;
+            }
+            return Boss;
+        }
+        Enemy? nearest = null;
+        float best = float.MaxValue;
+        foreach (Enemy e in Enemies)
+        {
+            if (e.IsBoss || !e.Alive) continue;
+            float score = Vector2.DistanceSquared(e.Pos, r.Pos);
+            if (tank && e.Target is { Role: Role.Tank } && e.Target != r) score += 1000f;
+            if (score < best) (nearest, best) = (e, score);
+        }
+        if (nearest is not null) return nearest;
+        r.ChasingAdds = false;
+        r.MindsAddsAt = float.MaxValue;
         return Boss;
     }
 
-    /// <summary>Real players never stand perfectly still. Ranged shuffle between casts.</summary>
-    private bool Strafe(Raider r)
+    /// <summary>A new wave. The sharp and dutiful will turn to it by themselves, after a while.</summary>
+    private void NoticeAdds()
     {
-        Vector2 home = ClampToArena(Boss.Pos + r.HomeOffset);
-        if (Time >= r.NextStrafeAt)
+        foreach (Raider r in Raiders)
         {
-            r.NextStrafeAt = Time + 5f + Roll() * 6f;
-            r.HomeOffset = Rotate(r.HomeOffset, (Roll() - 0.5f) * 0.45f);
+            if (!r.Alive || r.Role is Role.Healer or Role.Tank || r.MindsAddsAt < float.MaxValue) continue;
+            Personality p = r.Def.Personality;
+            if (Roll() < p.Awareness * p.Discipline * 0.7f) r.MindsAddsAt = Time + 3f + (1f - p.Awareness) * 5f;
         }
-        float off = Vector2.Distance(r.Pos, home);
-        if (off < (r.Moving ? 0.3f : 2.2f) || SpotIsDangerous(r, home)) return false;
-        return !MoveToward(r, home, RunSpeed, 0.3f);
     }
 
-    private bool InRangeOrApproach(Raider r, Unit target, float range)
+    // ---- where to stand -------------------------------------------------------------------
+
+    private int _tanks; // how many the raid brought
+
+    /// <summary>Hands out places: melee around the boss's back, ranged and healers in rows to either side of its front.</summary>
+    private void AssignPlaces()
     {
-        if (Vector2.Distance(r.Pos, target.Pos) <= range) return true;
-        Vector2 next = r.Pos + Vector2.Normalize(target.Pos - r.Pos);
-        if (!SpotIsDangerous(r, next)) MoveToward(r, target.Pos, RunSpeed, range - 1f);
+        int melee = 0, back = 0;
+        foreach (Raider r in Raiders)
+        {
+            if (r.Role == Role.Tank) _tanks++;
+            else if (r.Role == Role.Melee) melee++;
+            else back++;
+        }
+        Vector2[] rows = MakeRows(back);
+        // Healers spread evenly through the rows so everybody has one near.
+        int healers = 0;
+        foreach (Raider r in Raiders) if (r.Role == Role.Healer) healers++;
+        var taken = new bool[rows.Length];
+        int nextHealer = 0, nextMelee = 0, nextTank = 0, nextRanged = 0;
+
+        foreach (Raider r in Raiders)
+        {
+            if (r.Role != Role.Healer) continue;
+            int slot = (int)((nextHealer++ + 0.5f) * back / healers);
+            while (taken[slot]) slot = (slot + 1) % back;
+            taken[slot] = true;
+            r.HomeOffset = r.HomeSlot = rows[slot];
+        }
+        foreach (Raider r in Raiders)
+        {
+            if (r.Role == Role.Ranged)
+            {
+                while (taken[nextRanged]) nextRanged++;
+                r.HomeOffset = r.HomeSlot = rows[nextRanged++];
+            }
+            else if (r.Role == Role.Melee)
+            {
+                PlaceMelee(r, nextMelee++, melee);
+            }
+            else if (r.Role == Role.Tank)
+            {
+                r.SlotAngle = (nextTank % 2 == 0 ? 1f : -1f) * (0.95f + 0.35f * (nextTank / 2));
+                nextTank++;
+            }
+        }
+
+        int front = 0;
+        foreach (Raider r in Raiders)
+        {
+            r.NextStrafeAt = 3f + Roll() * 4f;
+            r.Facing = new Vector2(0, -1);
+            r.Pos = r.Role is Role.Tank or Role.Melee
+                ? ClampToArena(Anchor + Geometry.Rotate(new Vector2(0, Boss.Reach + 4.5f), Fan(front++, 1.3f / (Boss.Reach + 4.5f))))
+                : ClampToArena(Anchor + r.HomeSlot + Vector2.Normalize(r.HomeSlot) * 2f);
+        }
+    }
+
+    /// <summary>0, 1, -1, 2, -2 ... times the step.</summary>
+    private static float Fan(int i, float step) => (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * step;
+
+    private void PlaceMelee(Raider r, int index, int count)
+    {
+        // One tight arc behind the boss; when it is full, a second one just outside it.
+        const float widest = 1.75f; // radians either side of its back
+        float step = 1.35f / Boss.Reach;
+        int perArc = Math.Max(1, (int)(2f * widest / step));
+        int arc = index / perArc, inArc = Math.Min(perArc, count - arc * perArc);
+        float spacing = count <= 3 ? 0.75f : step;
+        r.SlotAngle = (index % perArc - (inArc - 1) * 0.5f) * spacing + (count == 1 ? 0.35f : 0f) + (arc % 2) * step * 0.5f;
+        r.SlotDepth = arc * 1f;
+    }
+
+    /// <summary>Spots for ranged and healers, relative to the boss's anchor, centre outward and front row first.</summary>
+    private Vector2[] MakeRows(int count)
+    {
+        var spots = new Vector2[count];
+        if (count <= 4)
+        {
+            for (int i = 0; i < count; i++) spots[i] = Geometry.Rotate(new Vector2(0, 11f), (i - (count - 1) * 0.5f) * 0.75f);
+            return spots;
+        }
+        // Leave the line behind the tank open: that is where cones go.
+        const float gap = 0.42f, widest = 2.1f, room = 2.5f;
+        float reach = ArenaRadius + Anchor.Y - 1.5f;
+        int placed = 0;
+        for (float radius = Boss.Reach + 5.8f; placed < count; radius = MathF.Min(reach, radius + room))
+        {
+            float step = room / radius;
+            int perSide = Math.Max(1, (int)((widest - gap) / step) + 1);
+            int here = Math.Min(perSide * 2, count - placed);
+            for (int i = 0; i < here; i++) spots[placed++] = Geometry.Rotate(new Vector2(0, radius), (i % 2 == 0 ? 1f : -1f) * (gap + i / 2 * step));
+        }
+        return spots;
+    }
+
+    /// <summary>True while walking to where this raider wants to stand.</summary>
+    private bool TakePosition(Raider r, Enemy target)
+    {
+        Vector2 spot;
+        float slack;
+        bool inReach = true;
+        if (r.Role is Role.Tank or Role.Melee)
+        {
+            float distance = target.Reach - 0.4f + r.SlotDepth;
+            if (target.IsBoss && target.Target == r) spot = Anchor + new Vector2(0, distance);
+            else if (target.IsBoss) spot = target.Pos + Geometry.Rotate(r.Role == Role.Tank ? target.Facing : -target.Facing, r.SlotAngle) * distance;
+            else spot = target.Pos + Geometry.Rotate(Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing), r.SlotAngle) * distance;
+            slack = 1.6f;
+            float reach = MeleeReach(target);
+            inReach = Vector2.DistanceSquared(r.Pos, target.Pos) <= reach * reach;
+        }
+        else
+        {
+            if (Time >= r.NextStrafeAt)
+            {
+                // Real players never stand perfectly still. They shuffle about their place between casts.
+                r.NextStrafeAt = Time + 5f + Roll() * 6f;
+                float sway = Tier == 0 ? 2.6f : 1.2f;
+                r.HomeOffset = r.HomeSlot + new Vector2(Roll() - 0.5f, Roll() - 0.5f) * sway;
+            }
+            spot = ClampToArena(Anchor + r.HomeOffset);
+            slack = 0.8f;
+            if (!target.IsBoss && Vector2.DistanceSquared(spot, target.Pos) > 26f * 26f)
+            {
+                spot = target.Pos + Geometry.DirectionOr(r.Pos - target.Pos, target.Facing) * 24f;
+            }
+        }
+
+        float off = Vector2.DistanceSquared(r.Pos, spot);
+        if (inReach && off <= (r.Moving ? 0.09f : slack * slack)) return false;
+        if (SpotIsDangerous(r, spot)) return false; // do what they can from here
+        return !MoveToward(r, spot, SpeedOf(r), 0.3f);
+    }
+
+    private static float MeleeReach(Enemy e) => e.Reach + 1.3f;
+
+    // ---- pressing buttons -----------------------------------------------------------------
+
+    // What a healer sees when looking over the raid, refreshed by Triage.
+    private Raider? _worst;
+    private float _worstFraction;
+    private int _wounded;
+
+    private void Triage(Raider healer)
+    {
+        _worst = null;
+        _wounded = 0;
+        float best = float.MaxValue;
+        bool attentive = healer.Def.Personality.Awareness > 0.5f; // sees what others are already healing
+        foreach (Raider o in Raiders)
+        {
+            if (!o.Alive) continue;
+            float fraction = (o.Hp + (attentive ? o.IncomingHeal * 0.8f : 0f)) / o.MaxHp;
+            if (fraction < 0.75f) _wounded++;
+            bool tank = o.Role == Role.Tank;
+            if (fraction >= (tank ? 0.88f : 0.8f)) continue;
+            if (Vector2.DistanceSquared(o.Pos, healer.Pos) > 30f * 30f) continue;
+            // Tanks first, themselves a little, and friends more than rivals.
+            float score = fraction - (tank ? 0.18f : 0f) - (o == healer ? 0.08f : 0f) - 0.15f * BondBetween(healer, o);
+            if (score < best) (_worst, best, _worstFraction) = (o, score, fraction);
+        }
+    }
+
+    /// <summary>Presses the first button that makes sense. On the run only instants do.</summary>
+    private bool PressKit(Raider r, Enemy enemy, bool onTheRun)
+    {
+        if (r.Role == Role.Healer) Triage(r);
+        IReadOnlyList<SpellDef> kit = r.Kit;
+        for (int i = 0; i < kit.Count; i++)
+        {
+            SpellDef spell = kit[i];
+            if (Time < r.KitReadyAt[i]) continue;
+            if (onTheRun && (spell.CastTime > 0f || spell.Channel) && r.Primed != spell.Id) continue;
+            if (onTheRun && spell.Channel) continue;
+            if (WhoFor(r, spell, enemy) is not Unit target) continue;
+            CastSpell(r, i, target);
+            return true;
+        }
         return false;
     }
 
-    private bool TryCast(Raider r, SpellDef spell, Unit target)
+    /// <summary>Who this spell should go to right now, or nobody.</summary>
+    private Unit? WhoFor(Raider r, SpellDef spell, Enemy enemy)
     {
-        if (Time < r.NextActionAt || Time < r.ReadyAt.GetValueOrDefault(spell.Id)) return false;
-        if (Vector2.Distance(r.Pos, target.Pos) > spell.Range) return false;
-        r.ReadyAt[spell.Id] = Time + spell.Cooldown;
-        r.NextActionAt = Time + MathF.Max(1.3f, spell.CastTime) + Roll() * 0.25f;
-        r.Moving = false;
-        BeginCast(r, spell, target);
-        if (spell.CastTime <= 0f) FinishCastIfDue(r);
-        return true;
+        switch (spell.Use)
+        {
+            case Use.UnderAttack:
+                foreach (Enemy e in Enemies) if (e.Alive && e.Target == r) return r;
+                return null;
+            case Use.SelfHurt:
+                return r.HpFraction < 0.6f ? r : null;
+            case Use.Wounds:
+                if (r.Role != Role.Healer) CountWounded();
+                return _wounded < spell.Crowd ? null : spell.Aim == Aim.Chain ? _worst : r;
+            case Use.Critical:
+                return _worst is not null && _worstFraction < 0.45f ? _worst : null;
+            case Use.Hurt:
+                return _worst;
+            case Use.Scratched:
+                return WhoLacks(r, spell);
+            case Use.TankUpkeep:
+                return Boss.Target is { Alive: true, Role: Role.Tank } tank && !Carries(tank, spell.Aura!, r) ? tank : null;
+            case Use.Rescue:
+                return WhoNeedsRescue(r, spell);
+            case Use.LooseAdd:
+                foreach (Enemy e in Enemies)
+                {
+                    if (!e.IsBoss && e.Alive && e.Target is { Role: not Role.Tank } && InRange(r, spell, e)) return e;
+                }
+                return null;
+            case Use.Missing:
+                if (Carries(enemy, spell.Aura!, r)) return null;
+                break;
+            case Use.Execute:
+                if (enemy.HpFraction > 0.35f) return null;
+                break;
+            case Use.Crowd:
+                int hit = 0;
+                foreach (Enemy e in Enemies) if (e.Alive && InBlast(enemy.Pos, spell.Radius, e)) hit++;
+                if (hit < spell.Crowd) return null;
+                break;
+        }
+        if (spell.Aim == Aim.Self) return enemy.IsBoss ? r : null; // save the big cooldowns for the boss
+        return InRange(r, spell, enemy) ? enemy : null;
     }
 
-    private void FinishCastIfDue(Raider r)
+    private void CountWounded()
     {
-        if (r.Casting is not SpellDef spell || Time < r.CastEndsAt) return;
-        r.Casting = null;
-        Unit? target = Find(r.CastTargetId);
-        Emit(EventKind.CastDone, r.Id, target?.Id, spell.Id);
-        if (target is not { Alive: true }) return;
-
-        float amount = spell.Amount * (0.9f + Roll() * 0.2f);
-        if (spell.IsHeal && target is Raider friend) Heal(friend, amount, r, spell.Name);
-        else Hurt(target, amount, r.Id, spell.Name);
-        if (spell.Projectile) Emit(EventKind.Launch, r.Id, target.Id, spell.Id);
+        _wounded = 0;
+        foreach (Raider o in Raiders) if (o.Alive && o.HpFraction < 0.6f) _wounded++;
     }
 
-    private bool SpotIsDangerous(Raider r, Vector2 spot) => Hazards.Any(h =>
-        !(h.Shape == HazardShape.Cone && r.Role == Role.Tank)
-        && r.NoticesAt.GetValueOrDefault(h.Id, h.SpawnedAt + 0.6f) <= Time && h.Contains(spot, 0.4f));
-
-    private Vector2 SpotAsOffset(Raider r) =>
-        r.Role is Role.Healer or Role.Ranged ? r.Pos - Boss.Pos : r.HomeOffset;
-
-    private static float SideOffset(Raider r) => r.Id.Length % 2 == 0 ? 0.35f : -0.35f;
-    private static float PreferredRange(Raider r) => r.Role is Role.Tank or Role.Melee ? BossReach : 13f;
-    private static Vector2 SafeDirection(Vector2 d) => d.LengthSquared() < 0.01f ? new Vector2(0, 1) : Vector2.Normalize(d);
-
-    private void Say(Raider r, string line)
+    private static bool InRange(Raider r, SpellDef spell, Enemy e)
     {
-        if (Time < r.NextCalloutAt) return;
-        r.NextCalloutAt = Time + 5f;
-        Emit(EventKind.Callout, r.Id, text: line);
+        float range = spell.Melee ? MeleeReach(e) : spell.Range;
+        return Vector2.DistanceSquared(r.Pos, e.Pos) <= range * range;
+    }
+
+    /// <summary>Still carries this raider's copy of the aura, at full stacks and with time left.</summary>
+    private bool Carries(Unit unit, AuraDef aura, Raider by)
+    {
+        foreach (Aura a in unit.Auras)
+        {
+            if (a.Def.Id == aura.Id && (!aura.PerSource || a.Source == by)) return a.ExpiresAt - Time > 1.5f;
+        }
+        return false;
+    }
+
+    private Raider? WhoLacks(Raider healer, SpellDef spell)
+    {
+        Raider? best = null;
+        float lowest = 0.9f;
+        foreach (Raider o in Raiders)
+        {
+            if (!o.Alive) continue;
+            float fraction = o.HpFraction - 0.1f * BondBetween(healer, o);
+            if (fraction >= lowest) continue;
+            Aura? mine = null;
+            foreach (Aura a in o.Auras) if (a.Def.Id == spell.Aura!.Id && a.Source == healer) mine = a;
+            if (mine is not null && mine.Stacks >= spell.Aura!.MaxStacks && mine.ExpiresAt - Time > 1.5f) continue;
+            (best, lowest) = (o, fraction);
+        }
+        return best;
+    }
+
+    /// <summary>Protective cooldowns go to whoever is about to die. Friends get theirs sooner, rivals later.</summary>
+    private Raider? WhoNeedsRescue(Raider r, SpellDef spell)
+    {
+        float alert = r.Def.Personality.Awareness;
+        bool tankHit = Boss.Casting is { Danger: Danger.TankHit } && Boss.CastEndsAt - Time < 1.4f;
+        Raider? best = null;
+        float lowest = float.MaxValue;
+        foreach (Raider o in Raiders)
+        {
+            if (o == r || !o.Alive || Time < o.DefensiveUntil) continue;
+            float bond = BondBetween(r, o);
+            float line = 0.32f + 0.18f * bond + (o.Role == Role.Tank ? 0.08f : 0f);
+            if (tankHit && Boss.CastTarget == o && Roll() < alert * 0.1f) line = 0.95f;
+            if (o.HpFraction > line || o.HpFraction >= lowest) continue;
+            if (Vector2.DistanceSquared(o.Pos, r.Pos) > spell.Range * spell.Range) continue;
+            (best, lowest) = (o, o.HpFraction);
+        }
+        if (best is not null) Cover(r, best);
+        return best;
     }
 }
