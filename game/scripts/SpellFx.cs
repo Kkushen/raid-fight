@@ -9,7 +9,7 @@ namespace RaidFight;
 /// Every spell effect in the game, made in code. Materials and meshes are cached per school and finished effects go back
 /// into a pool, so forty raiders casting at once do not create garbage or compile new shaders mid-fight.
 /// </summary>
-public static class SpellFx
+public static partial class SpellFx
 {
     private const int MaxLights = 20;
     private static int _lights;

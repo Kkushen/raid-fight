@@ -28,9 +28,10 @@ public static class BossLooks
 
     public static BossLook Of(string model, bool boss) => model switch
     {
-        _ when model.Contains("frost") || model.Contains("ice") || model.Contains("ysolde") || model.Contains("queen") => boss
+        _ when model.Contains("frost") || model.Contains("ice") || model.Contains("ysolde") || model.Contains("witch") => boss
             ? new(Queen, 3.1f, School.Frost) : new(Queen with { Wings = WingKind.None, Main = WeaponKind.Sword, Robe = false, Helm = HelmKind.GreatHelm, Stance = Stance.TwoHand, Cape = false }, 1.15f, School.Frost),
-        _ when model.Contains("bone") || model.Contains("grave") || model.Contains("skelet") || model.Contains("ghoul") || model.Contains("undead") => boss
+        "skeleton_mage" => new(Colossus with { Cloth = new("#3c2358"), Shoulders = ShoulderKind.Mantle, Plate = new("#4a2f63"), Helm = HelmKind.None, Main = WeaponKind.Staff, Stance = Stance.Staff, Bulk = 1f, ShoulderSize = 0.9f }, 1.25f, School.Shadow),
+        _ when model.Contains("bone") || model.Contains("grave") || model.Contains("skelet") || model.Contains("ghoul") || model.Contains("colossus") => boss
             ? new(Colossus, 3.3f, School.Shadow) : new(Colossus with { Shoulders = ShoulderKind.None, Helm = HelmKind.None, Main = WeaponKind.Axe, Stance = Stance.SwordShield, Cape = false, Tabard = false, Bulk = 1f }, 1.05f, School.Nature),
         _ => boss ? new(Storm, 3.2f, School.Storm, Floats: true, Shards: 7) : new(Storm with { Wings = WingKind.None, ShoulderSize = 1f }, 1.1f, School.Storm, Floats: true),
     };
@@ -96,7 +97,7 @@ public partial class RiggedEnemyView(Enemy unit, BossLook look) : EnemyView(unit
         string clip = _second ? "Attack2" : "Attack1";
         float speed = Unit.IsBoss ? 0.72f : 1f;
         Play(clip, 0.1f, speed, restart: true);
-        _busyUntil = Clock + _anim.GetAnimation(clip).Length / speed * 0.95f;
+        _busyUntil = Clock + (float)_anim.GetAnimation(clip).Length / speed * 0.95f;
     }
 
     public override void Hit(float amount) => _flash = MathF.Max(_flash, Mathf.Clamp(amount / 900f, 0.05f, 0.3f));

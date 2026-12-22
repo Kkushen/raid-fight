@@ -1,7 +1,7 @@
 // Danger area on the ground: a bright rim, a filling core, then fire. Shapes: 0 circle, 1 cone, 2 ring, 3 line.
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
-uniform int shape=0; uniform float fill=0.0; uniform float half_angle=4.0; uniform float inner=0.0; uniform float burning=0.0; uniform float fade=1.0; uniform float soak=0.0;
+uniform int shape=0; uniform float fill=0.0; uniform float half_angle=4.0; uniform float inner=0.0; uniform float burning=0.0; uniform float fade=1.0; uniform float soak=0.0; uniform int gaps=0; uniform float gap_half=0.0;
 uniform vec3 color=vec3(1.0,0.25,0.04);
 uniform sampler2D noise:repeat_enable,filter_linear_mipmap;
 varying vec2 w;
@@ -12,7 +12,8 @@ void fragment(){
   else {
     inside=step(r,1.0); rim=1.0-smoothstep(0.0,0.05,1.0-r);
     if(shape==1){ inside*=step(a,half_angle); rim=max(rim,1.0-smoothstep(0.0,0.035,(half_angle-a)*r)); }
-    if(shape==2){ inside*=step(inner,r); rim=max(rim,1.0-smoothstep(0.0,0.05,r-inner)); d=(r-inner)/max(0.01,1.0-inner); }
+    if(shape==2){ inside*=step(inner,r); rim=max(rim,1.0-smoothstep(0.0,0.05,r-inner)); d=(r-inner)/max(0.01,1.0-inner);
+      if(gaps>0){ float s=TAU/float(gaps); float g=abs(mod(atan(p.x,p.y)+s*0.5,s)-s*0.5); inside*=step(gap_half,g); rim=max(rim,1.0-smoothstep(0.0,0.06,(g-gap_half)*r)); } }
   }
   float n=texture(noise,w*0.12+vec2(0.0,-TIME*0.08)).r, n2=texture(noise,w*0.3+TIME*0.05).r;
   float front=smoothstep(fill,fill-0.04,d);

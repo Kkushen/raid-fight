@@ -32,6 +32,7 @@ public partial class Hud : CanvasLayer
     private (Vector3 At, float Since) _marker = (Vector3.Zero, -9);
     private Vector2? _dragFrom;
     private float _clock;
+    private int _side;
 
     private sealed class Floater { public Vector3 At; public string Text = ""; public Color Color; public float Age; public int Size; public float Drift; }
 
@@ -71,6 +72,12 @@ public partial class Hud : CanvasLayer
     }
 
     // ---- selecting and ordering ---------------------------------------------------------------------
+
+    /// <summary>For the input test: what is selected, and where things are on screen.</summary>
+    public IReadOnlySet<string> Selection => _selected;
+    public Vector2 At(Vector3 p) => Screen(p);
+    public Vector2 ButtonAt(OrderKind kind) => OrderRect(Array.FindIndex(Orders, o => o.Kind == kind)).GetCenter();
+    public Vector2 FrameAt(int i) => Frame(i).GetCenter();
 
     private void Select(IEnumerable<Raider> who, bool add)
     {
@@ -222,7 +229,7 @@ public partial class Hud : CanvasLayer
     private void Float(Vector3 at, string text, Color c, int size)
     {
         if (_floaters.Count > 60) _floaters.RemoveAt(0);
-        _floaters.Add(new Floater { At = at, Text = text, Color = c, Size = size, Drift = (float)_rng.NextDouble() * 200f - 100f });
+        _floaters.Add(new Floater { At = at, Text = text, Color = c, Size = size, Drift = (_side = (_side + 3) % 7) * 46f - 138f + (float)_rng.NextDouble() * 20f });
     }
 
     // ---- layout ---------------------------------------------------------------------------------
@@ -356,11 +363,12 @@ public partial class Hud : CanvasLayer
         _p.Text(f.Position + new Vector2(16, 21), $"{(i < 9 ? $"{i + 1}  " : "")}{r.Name}", 18, r.Alive ? cls.Lightened(0.25f) : Colors.Gray);
         string state = !r.Alive ? "Dead" : r.Casting is not null ? r.Casting.Name : r.Moving ? "Moving" : "Fighting";
         _p.Text(f.Position + new Vector2(0, 20), state, 14, new Color(1, 1, 1, 0.72f), HorizontalAlignment.Right, f.Size.X - 8);
-        float y = f.Size.Y - 33;
-        _p.Bar(new Rect2(f.Position + new Vector2(16, y), new Vector2(f.Size.X - 26, 16)), r.HpFraction, r.HpFraction > 0.35f ? new Color("#4fb846") : new Color("#e0482c"));
+        bool tight = f.Size.Y < 60;
+        float y = f.Size.Y - (tight ? 24 : 33), thick = tight ? 11 : 16;
+        _p.Bar(new Rect2(f.Position + new Vector2(16, y), new Vector2(f.Size.X - 26, thick)), r.HpFraction, r.HpFraction > 0.35f ? new Color("#4fb846") : new Color("#e0482c"));
         if (r.Shield > 0) _p.DrawRect(new Rect2(f.Position + new Vector2(16, y), new Vector2((f.Size.X - 26) * MathF.Min(1, r.Shield / r.MaxHp), 5)), new Color(0.75f, 0.9f, 1f, 0.85f));
-        _p.Bar(new Rect2(f.Position + new Vector2(16, y + 21), new Vector2(f.Size.X - 26, 5)), r.Stress, new Color("#b06ae0"));
-        DrawAuras(r, f.Position + new Vector2(f.Size.X - 12, y + 1), 14);
+        _p.Bar(new Rect2(f.Position + new Vector2(16, y + thick + 4), new Vector2(f.Size.X - 26, 4)), r.Stress, new Color("#b06ae0"));
+        DrawAuras(r, f.Position + new Vector2(f.Size.X - 12, y), thick - 1);
     }
 
     private void DrawCell(int i)

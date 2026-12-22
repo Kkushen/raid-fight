@@ -24,6 +24,8 @@ public partial class ZoneView(Hazard hazard) : Node3D
         _m.SetShaderParameter("half_angle", Hazard.Shape == HazardShape.Cone ? Hazard.HalfAngle : 4f);
         _m.SetShaderParameter("color", Hazard.Soak ? Help : SpellFx.Tint(Hazard.School) * 1.1f);
         _m.SetShaderParameter("soak", Hazard.Soak ? 1f : 0f);
+        _m.SetShaderParameter("gaps", Hazard.Gaps);
+        _m.SetShaderParameter("gap_half", Hazard.HalfAngle);
         _mesh = Forge.Part(new PlaneMesh { Size = Vector2.One * 2f }, _m);
         _mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(_mesh);

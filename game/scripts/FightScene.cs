@@ -36,6 +36,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
         foreach (Enemy e in _fight.Enemies) AddEnemy(e, quiet: true);
         _hud = new Hud(_fight, _camera, _raiders, _enemies) { Again = () => main.StartFight(boss, raid, seed + 1), Leave = main.OpenSetup };
         AddChild(_hud);
+        if (Main.Args.ContainsKey("handtest")) AddChild(new HandTest(_fight, _hud, _raiders));
         float at = Main.Number("at", 0);
         while (_fight.Time < at && !_fight.Over)
         {

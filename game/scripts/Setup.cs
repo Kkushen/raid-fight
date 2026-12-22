@@ -25,7 +25,6 @@ public partial class Setup(Main main) : Node
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(_p);
-        _p.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _p.Paint = Draw;
         _p.GuiInput += e =>
         {
@@ -93,14 +92,15 @@ public partial class Setup(Main main) : Node
     private void Draw()
     {
         _hot.Clear();
-        Vector2 v = _p.Size;
+        Vector2 v = GetViewport().GetVisibleRect().Size;
+        _p.Size = v;
         _p.DrawRect(new Rect2(Vector2.Zero, v), new Color("#14101c"));
         for (int i = 0; i < 24; i++) _p.DrawRect(new Rect2(0, v.Y * i / 24f, v.X, v.Y / 24f + 1), new Color(0.30f, 0.12f, 0.12f, 0.018f * i));
         _p.Text(new Vector2(48, 66), "Assemble the raid", 44, Painter.Pale);
 
         // bosses
         float x = 48, w = 330;
-        for (int i = 0; i < Encounters.All.Count; i++)
+        for (int i = 0; i < Encounters.All.Length; i++)
         {
             EncounterDef b = Encounters.All[i];
             var r = new Rect2(x, 104 + i * 92, w, 80);
@@ -111,12 +111,31 @@ public partial class Setup(Main main) : Node
             _p.Text(r.Position + new Vector2(22, 58), b.Title, 16, new Color(1, 1, 1, 0.65f));
             _hot.Add((r, () => _boss = b));
         }
-        float y = 104 + Encounters.All.Count * 92 + 26;
+        float y = 104 + Encounters.All.Length * 92 + 26;
         _p.Text(new Vector2(x, y), "Raid size", 19, Painter.Pale);
         int k = 0;
         foreach (int size in new[] { 5, 10, 20, 40 }) { Button(new Rect2(x + k * 84, y + 14, 76, 46), size.ToString(), _size == size, () => Resize(size), 21); k++; }
         Button(new Rect2(x, y + 76, w, 44), "Call other raiders", false, Reroll);
         Button(new Rect2(x, v.Y - 112, w, 70), "Pull!", true, () => main.StartFight(_boss, _raid, _seed), 30);
+
+        // what to know before pulling, in the space under the shorter raid lists
+        if (_raid.Length <= 10)
+        {
+            float top = 104 + _raid.Length * MathF.Min(66, (v.Y - 160) / _raid.Length) + 14;
+            var note = new Rect2(418, top, v.X - 418 - 700 - 10, v.Y - top - 42);
+            if (note.Size.Y > 150)
+            {
+                _p.Panel(note, Painter.Gold.Darkened(0.55f), 0.8f);
+                _p.Text(note.Position + new Vector2(20, 34), "What to know", 21, Painter.Pale);
+                float line = note.Position.Y + 66;
+                foreach (string s in _boss.Briefing.Prepend(_boss.Intro).Where(s => s != ""))
+                {
+                    float used = _p.Paragraph(new Vector2(note.Position.X + 20, line), s, 17, new Color(1, 1, 1, line < note.Position.Y + 67 ? 0.9f : 0.7f), note.Size.X - 40);
+                    line += used + 10;
+                    if (line > note.End.Y - 26) break;
+                }
+            }
+        }
 
         // the raid
         float rx = 418, rw = v.X - rx - 700;

@@ -88,7 +88,7 @@ public partial class Arena(ArenaTheme theme, float radius) : Node3D
 
     private void Atmosphere()
     {
-        var sky = new ProceduralSkyMaterial { SkyTopColor = theme.SkyTop, SkyHorizonColor = theme.Horizon, GroundHorizonColor = theme.Horizon, GroundBottomColor = theme.Horizon.Darkened(0.6f), SkyCurve = 0.12f, SunAngleMax = 0f };
+        var sky = new ProceduralSkyMaterial { SkyTopColor = theme.SkyTop, SkyHorizonColor = theme.Horizon.Darkened(0.5f), GroundHorizonColor = theme.Horizon.Darkened(0.5f), GroundBottomColor = theme.Horizon.Darkened(0.8f), SkyCurve = 0.12f, SunAngleMax = 0f };
         AddChild(new WorldEnvironment
         {
             Environment = new Godot.Environment
@@ -98,7 +98,7 @@ public partial class Arena(ArenaTheme theme, float radius) : Node3D
                 TonemapMode = Godot.Environment.ToneMapper.Aces, TonemapExposure = 0.95f, TonemapWhite = 6f,
                 GlowEnabled = true, GlowIntensity = 0.5f, GlowStrength = 1.0f, GlowBloom = 0.04f, GlowHdrThreshold = 1.1f,
                 SsaoEnabled = true, SsaoRadius = 1.2f, SsaoIntensity = 2.2f,
-                VolumetricFogEnabled = true, VolumetricFogDensity = 0.0035f, VolumetricFogAlbedo = theme.FogTint, VolumetricFogEmission = theme.FogGlow, VolumetricFogEmissionEnergy = 0.35f, VolumetricFogLength = 90f,
+                VolumetricFogEnabled = true, VolumetricFogDensity = 0.0035f, VolumetricFogAlbedo = theme.FogTint, VolumetricFogEmission = theme.FogGlow, VolumetricFogEmissionEnergy = 0.14f, VolumetricFogLength = 90f,
                 AdjustmentEnabled = true, AdjustmentSaturation = 1.12f, AdjustmentContrast = 1.05f,
             },
         });
