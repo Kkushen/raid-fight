@@ -14,3 +14,6 @@ unreal/*.slnx
 unreal/ThirdParty/RaidRules/
 # Free characters from Epic. They come from Fab and may not be passed on as files.
 unreal/Content/Paragon*/
+unreal/*.uproject.user
+unreal/Content/__*/
+unreal/Plugins/

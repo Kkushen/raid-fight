@@ -1,0 +1,125 @@
+#include "Rules.h"
+
+#include "HAL/PlatformProcess.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogRules, Log, All);
+
+namespace
+{
+	struct FLibrary
+	{
+		rf_start_t Start = nullptr;
+		rf_step_t Step = nullptr;
+		rf_state_t State = nullptr;
+		rf_units_t Units = nullptr;
+		rf_zones_t Zones = nullptr;
+		rf_events_t Events = nullptr;
+		rf_order_t Order = nullptr;
+		rf_text_t Text = nullptr;
+		rf_error_t Error = nullptr;
+		rf_end_t End = nullptr;
+		bool bReady = false;
+
+		FLibrary()
+		{
+			const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("ThirdParty/RaidRules/RaidRules.dll"));
+			// never unloaded: the .NET runtime inside cannot be started twice
+			void* Dll = FPlatformProcess::GetDllHandle(*Path);
+			if (!Dll) { UE_LOGF(LogRules, Error, "The rules are missing: %ls. Run rules.cmd.", *Path); return; }
+			bReady = true;
+			auto Find = [&](auto& Into, const TCHAR* Name)
+			{
+				Into = reinterpret_cast<std::remove_reference_t<decltype(Into)>>(FPlatformProcess::GetDllExport(Dll, Name));
+				if (!Into) { bReady = false; UE_LOGF(LogRules, Error, "The rules have no %ls. Run rules.cmd.", Name); }
+			};
+			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
+			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
+			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
+		}
+
+		FString Why() const
+		{
+			char Room[512] = {};
+			Error(Room, sizeof(Room));
+			return UTF8_TO_TCHAR(Room);
+		}
+	};
+
+	const FLibrary& Library() { static FLibrary L; return L; }
+}
+
+TUniquePtr<FRules> FRules::Start(const FString& Boss, int32 Difficulty, int32 Size, int32 Seed)
+{
+	const FLibrary& L = Library();
+	if (!L.bReady) return nullptr;
+	const int32 Handle = L.Start(TCHAR_TO_UTF8(*Boss), Difficulty, Size, Seed);
+	if (Handle < 0) { UE_LOGF(LogRules, Error, "The fight could not start: %ls", *L.Why()); return nullptr; }
+	TUniquePtr<FRules> Rules(new FRules(Handle));
+	Rules->Read();
+	return Rules;
+}
+
+FRules::~FRules() { Library().End(Handle); }
+
+bool FRules::Step(bool bLead)
+{
+	const int32 Answer = Library().Step(Handle, bLead ? 1 : 0);
+	if (Answer < 0) UE_LOGF(LogRules, Error, "The fight stopped: %ls", *Library().Why());
+	Read();
+	return Answer == 1 && !State.Over;
+}
+
+void FRules::Read()
+{
+	const FLibrary& L = Library();
+	if (L.State(Handle, &State) < 0) return;
+	Units.SetNumUninitialized(State.Units, EAllowShrinking::No);
+	Zones.SetNumUninitialized(State.Zones, EAllowShrinking::No);
+	Events.SetNumUninitialized(State.Events, EAllowShrinking::No);
+	Units.SetNum(FMath::Max(0, L.Units(Handle, Units.GetData(), Units.Num())), EAllowShrinking::No);
+	Zones.SetNum(FMath::Max(0, L.Zones(Handle, Zones.GetData(), Zones.Num())), EAllowShrinking::No);
+	Events.SetNum(FMath::Max(0, L.Events(Handle, Events.GetData(), Events.Num())), EAllowShrinking::No);
+}
+
+void FRules::Order(const FString& Who, int32 Kind, FVector2f Point, const FString& Target)
+{
+	const FTCHARToUTF8 TargetText(*Target);
+	if (Library().Order(Handle, TCHAR_TO_UTF8(*Who), Kind, Point.X, Point.Y, Target.IsEmpty() ? nullptr : TargetText.Get()) < 0)
+		UE_LOGF(LogRules, Warning, "Order refused: %ls", *Library().Why());
+}
+
+const FString& FRules::Text(int32 Number)
+{
+	static TMap<int32, FString> Known;
+	if (const FString* Found = Known.Find(Number)) return *Found;
+	char Room[512] = {};
+	Library().Text(Number, Room, sizeof(Room));
+	return Known.Add(Number, UTF8_TO_TCHAR(Room));
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRulesTest, "Raid.Rules.FightsRunToTheEnd", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRulesTest::RunTest(const FString&)
+{
+	const TCHAR* Bosses[] = { TEXT("morvane"), TEXT("ysolde"), TEXT("gravemaw"), TEXT("voltharax") };
+	const int32 Sizes[] = { 5, 10, 20, 40 };
+	for (int32 i = 0; i < 4; i++)
+	{
+		TUniquePtr<FRules> Rules = FRules::Start(Bosses[i], 0, Sizes[i], 7);
+		if (!TestTrue(TEXT("the fight starts"), Rules.IsValid())) return false;
+		TestEqual(TEXT("everybody is there"), Rules->Units.Num(), Sizes[i] + 1);
+		TestEqual(TEXT("the boss is who we asked for"), FRules::Text(Rules->Units[Sizes[i]].Kind), FString(Bosses[i]));
+		const double Began = FPlatformTime::Seconds();
+		int32 Steps = 0;
+		while (Rules->Step(true) && Steps < 20000) Steps++;
+		TestTrue(TEXT("it ends"), Rules->State.Over != 0);
+		AddInfo(FString::Printf(TEXT("%s, %d raiders: %s after %.0f s, %.4f ms a step"), Bosses[i], Sizes[i], Rules->State.Won ? TEXT("won") : TEXT("lost"), Rules->State.Time, (FPlatformTime::Seconds() - Began) * 1000 / Steps));
+	}
+	AddExpectedError(TEXT("There is no boss"), EAutomationExpectedErrorFlags::Contains, 1);
+	TestFalse(TEXT("nonsense is refused"), FRules::Start(TEXT("nobody"), 0, 5, 1).IsValid());
+	return true;
+}
+#endif
