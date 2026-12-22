@@ -131,7 +131,7 @@ public static class Encounters
             new(0.25f, "Ysolde stops being polite!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.02f, 1.6f, 0.65f, 1f), new(3.73f, 2.2f, 1.89f, 1.2f), new(8.16f, 2.0f, 2.85f, 1.4f), new(15.05f, 2.6f, 1.6f, 1.5f)],
+        Tuning = [new(2.05f, 1.6f, 0.67f, 1f), new(3.59f, 2.0f, 2.76f, 1.2f), new(7.9f, 2.2f, 2.68f, 1.4f), new(13.29f, 2.4f, 3.13f, 1.5f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------

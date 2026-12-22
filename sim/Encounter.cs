@@ -293,11 +293,21 @@ public sealed partial class Fight
             Gaps = z.Gaps, GrowSpeed = z.GrowSpeed, TurnRate = z.TurnRate * turn, FollowId = follow?.Id, Follow = follow,
             SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
-            Soak = z.Soak, SoakNeeded = z.Soak ? z.SoakNeeded[Tier] : 0, SoakMissDamage = miss,
+            Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
             NoticedAt = noticed,
         };
         Hazards.Add(h);
         Emit(EventKind.HazardSpawn, by.Id, carrier?.Id, h.Name, duration: h.ImpactAt - Time, hazard: h.Id, school: h.School);
+    }
+
+    /// <summary>Marks that call for the whole raid ask for fewer once people have fallen.</summary>
+    private int HowManyToSoak(Zone z)
+    {
+        int needed = z.SoakNeeded[Tier];
+        if (z.Place != Place.Carried) return needed;
+        int alive = 0;
+        foreach (Raider r in Raiders) if (r.Alive) alive++;
+        return Math.Clamp((int)MathF.Ceiling(needed * alive / (float)Raiders.Count), 1, needed);
     }
 
     private void StepHazards()

@@ -50,6 +50,9 @@ public sealed partial class Fight
             OrderKind.Stack or OrderKind.Move => StackSpots(called.Count, StackPoint(order)),
             _ => new Vector2[called.Count],
         };
+        // Whoever they gather on takes the middle, or a mark they carry would wander off with them.
+        int middle = order.Kind == OrderKind.Stack ? called.FindIndex(r => r.Id == order.TargetId) : -1;
+        if (middle > 0) (spots[0], spots[middle]) = (spots[middle], spots[0]);
         // Not everybody shouts back at once.
         int every = Math.Max(1, called.Count / 4), voice = _chatter.Next(every);
         for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], answers: i % every == voice);
