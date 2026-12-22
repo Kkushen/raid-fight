@@ -6,7 +6,7 @@ using RaidFight.Sim;
 namespace RaidFight;
 
 /// <summary>A danger area on the floor: it fills up until impact, may burn afterwards, may grow, turn or move.</summary>
-public partial class ZoneView(Hazard hazard) : Node3D
+public partial class ZoneView(Hazard hazard, float arena) : Node3D
 {
     public Hazard Hazard { get; } = hazard;
 
@@ -26,6 +26,7 @@ public partial class ZoneView(Hazard hazard) : Node3D
         _m.SetShaderParameter("soak", Hazard.Soak ? 1f : 0f);
         _m.SetShaderParameter("gaps", Hazard.Gaps);
         _m.SetShaderParameter("gap_half", Hazard.HalfAngle);
+        _m.SetShaderParameter("arena", arena);
         _mesh = Forge.Part(new PlaneMesh { Size = Vector2.One * 2f }, _m);
         _mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         AddChild(_mesh);

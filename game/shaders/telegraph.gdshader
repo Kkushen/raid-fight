@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
 uniform int shape=0; uniform float fill=0.0; uniform float half_angle=4.0; uniform float inner=0.0; uniform float burning=0.0; uniform float fade=1.0; uniform float soak=0.0; uniform int gaps=0; uniform float gap_half=0.0;
+uniform float arena=100.0; // nothing is drawn beyond the edge of the arena
 uniform vec3 color=vec3(1.0,0.25,0.04);
 uniform sampler2D noise:repeat_enable,filter_linear_mipmap;
 varying vec2 w;
@@ -24,5 +25,5 @@ void fragment(){
   float fire=smoothstep(0.45,0.95,n*0.6+n2*0.55+(1.0-min(d,1.0))*0.18);
   vec3 burn=mix(color*0.12,color,fire*fire)*(fire*0.5+0.1)+color*rim*0.25;
   ALBEDO=mix(color*tele,burn,burning)*1.3;
-  ALPHA=inside*fade*mix(clamp(tele,0.0,1.0),clamp(fire+0.15,0.0,1.0),burning);
+  ALPHA=inside*step(length(w),arena)*fade*mix(clamp(tele,0.0,1.0),clamp(fire+0.15,0.0,1.0),burning);
 }

@@ -38,7 +38,7 @@ Models, armour, spells, arenas, sounds and music are made by code.
 Run the Godot console exe with `--path game --` followed by any of these:
 
 - `boss=ysolde size=20 seed=3` starts that fight. `auto` lets a stand-in leader give the orders.
-- `bench` prints frame times after 13 seconds and quits.
+- `bench` prints frame times after 13 seconds and quits. `bench=vsync` measures what a player sees.
 - `handtest` plays with a simulated mouse and keyboard and checks that every control works.
 - `shot=boss boss=gravemaw`, `shot=raid`, `shot=portrait class=reaver moves=1` show the models.
 - `sounds=folder` writes every sound to a .wav file.

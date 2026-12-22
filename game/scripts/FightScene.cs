@@ -88,6 +88,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
         foreach (RaiderView v in _raiders.Values)
         {
             v.Tick(shown, _fight.Over);
+            _bench.Mark($"raider {v.Unit.Name} {v.Unit.Alive} {v.Unit.Casting?.Id} {v.Unit.Moving}");
             if (v.Unit.Alive) { centre += v.Position; alive++; }
         }
         _bench.Mark("raiders");
@@ -161,7 +162,7 @@ public partial class FightScene(Main main, EncounterDef boss, IReadOnlyList<Raid
             case EventKind.AddSpawn when _fight.Find(e.SourceId) is Enemy add: AddEnemy(add, quiet); break;
             case EventKind.HazardSpawn:
                 foreach (Hazard h in _fight.Hazards)
-                    if (h.Id == e.HazardId) { var z = new ZoneView(h); _zones[h.Id] = z; AddChild(z); }
+                    if (h.Id == e.HazardId) { var z = new ZoneView(h, _fight.ArenaRadius); _zones[h.Id] = z; AddChild(z); }
                 break;
             case EventKind.Death: if (_raiders.TryGetValue(e.SourceId, out RaiderView? r)) r.Fall(); break;
         }
