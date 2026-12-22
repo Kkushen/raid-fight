@@ -15,6 +15,7 @@ public partial class RaiderView : Node3D
 
     private static readonly Dictionary<string, (ArrayMesh Mesh, Bone TipBone, Vector3 Tip, int Triangles)> Meshes = new();
     private static ShaderMaterial? _material;
+    private static int _castLights;
 
     private readonly Looks.ClassLook _look;
     private AnimationPlayer _anim = null!;
@@ -28,6 +29,8 @@ public partial class RaiderView : Node3D
     private double _busyUntil, _clock;
     private float _wind = 0.15f, _flash, _ash;
     private bool _second;
+    private MeshInstance3D? _dome;
+    private double _domeUntil;
 
     public static Color ColorOf(string cls) => Looks.Of(cls).Bar;
     public static ShaderMaterial Material => _material ??= Forge.Shaded("character");
@@ -63,11 +66,14 @@ public partial class RaiderView : Node3D
 
     public static Vector3 Stage(System.Numerics.Vector2 p) => new(p.X, 0, p.Y);
 
-    public static Color SpellColor(string cls) => cls switch
+    /// <summary>A spell from this raider's own kit, by id.</summary>
+    public SpellDef? Spell(string? id)
     {
-        "pyromancer" => new Color(1f, 0.38f, 0.07f), "ranger" => new Color(0.55f, 1f, 0.35f),
-        "lightbringer" => new Color(1f, 0.82f, 0.38f), "warden" => new Color(0.35f, 0.65f, 1f), _ => new Color(1f, 0.22f, 0.14f),
-    };
+        foreach (SpellDef s in Unit.Kit) if (s.Id == id) return s;
+        return null;
+    }
+
+    public override void _ExitTree() { if (_castLight is not null) _castLights--; }
 
     public bool Selected { set => _ring.Visible = value; }
 
@@ -91,6 +97,37 @@ public partial class RaiderView : Node3D
         Once(_second ? "Attack2" : "Attack1", 1.1f);
     }
 
+    public bool SecondSwing => _second;
+
+    /// <summary>Swings unless a swing is already under way, so fast attackers do not stutter.</summary>
+    public bool TrySwing()
+    {
+        if (_playing.StartsWith("Attack", StringComparison.Ordinal) && _clock < _busyUntil - 0.12) return false;
+        Swing();
+        return true;
+    }
+
+    /// <summary>The follow-through of an instant spell.</summary>
+    public void Gesture()
+    {
+        if (_clock >= _busyUntil && !Unit.Moving) Release();
+    }
+
+    /// <summary>A shimmering dome while a personal defensive lasts.</summary>
+    public void Ward(float seconds)
+    {
+        if (_look.Outfit.Shield) Block();
+        if (_dome is null)
+        {
+            ShaderMaterial m = Forge.Shaded("ward");
+            m.SetShaderParameter("color", ClassColor);
+            _dome = Forge.Part(new SphereMesh { Radius = 1.3f, Height = 2.6f }, m, new Vector3(0, 1.05f, 0));
+            _dome.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            AddChild(_dome);
+        }
+        _domeUntil = _clock + seconds;
+    }
+
     public void Release() => Once("Release", 1f);
     public void Block() => Once("Block", 0.6f);
     public void Hurt() => _flash = 1f;
@@ -101,6 +138,7 @@ public partial class RaiderView : Node3D
     {
         float dt = (float)delta;
         _clock += delta;
+        if (_dome is not null) _dome.Visible = Unit.Alive && _clock < _domeUntil;
         Position = Position.Lerp(Stage(Unit.Pos), 1f - MathF.Exp(-14f * dt));
         _flash = MathF.Max(0f, _flash - dt * 5f);
         _wind = Mathf.Lerp(_wind, Unit.Moving && Unit.Alive ? 1f : 0.12f, 1f - MathF.Exp(-6f * dt));
@@ -127,8 +165,9 @@ public partial class RaiderView : Node3D
     {
         if (_castLight is null)
         {
-            if (!casting) return;
-            _castLight = new OmniLight3D { LightColor = SpellColor(Unit.Def.Class), LightEnergy = 0, OmniRange = 3.5f };
+            if (!casting || _castLights >= 10) return; // a big raid does not need forty lamps
+            _castLights++;
+            _castLight = new OmniLight3D { LightColor = _look.Outfit.Glow, LightEnergy = 0, OmniRange = 3.5f };
             AddChild(_castLight);
         }
         _castLight.LightEnergy = Mathf.Lerp(_castLight.LightEnergy, casting ? 2.6f + MathF.Sin((float)_clock * 14f) * 0.5f : 0f, dt * 8f);

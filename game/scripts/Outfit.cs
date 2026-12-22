@@ -6,6 +6,7 @@ namespace RaidFight;
 
 public enum HelmKind { None, GreatHelm, OpenHelm, Hood, Horned, Crown, Antlers, Mask }
 public enum ShoulderKind { None, Plate, Spiked, Winged, Mantle, Fur, Crystal, Flame }
+public enum WingKind { None, Ice, Storm, Bone }
 public enum WeaponKind { None, Sword, Axe, Mace, Greatsword, Greataxe, Staff, Bow, Dagger, Totem }
 
 /// <summary>The whole look of a character as data. A class is one of these; a boss can be one too.</summary>
@@ -28,6 +29,8 @@ public sealed record OutfitSpec
     public bool Cape { get; init; } = true;
     public bool Tabard { get; init; } = true;
     public bool BareArms { get; init; }
+    public WingKind Wings { get; init; }
+    public bool Skeletal { get; init; }
     public bool Beard { get; init; }
     public bool Ears { get; init; }
     public float Bulk { get; init; } = 1f;
@@ -62,17 +65,16 @@ public sealed class Outfitter
     public static (ArrayMesh Mesh, Bone TipBone, Vector3 Tip, int Triangles) Build(OutfitSpec spec, Material material)
     {
         var o = new Outfitter(spec);
-        o.Body();
-        o.Chest();
+        if (spec.Skeletal) o.Bones(); else { o.Body(); o.Chest(); }
         o.Waist();
         foreach (float side in new[] { 1f, -1f })
         {
-            o.ArmPiece(side);
-            o.LegPiece(side);
+            if (!spec.Skeletal) { o.ArmPiece(side); o.LegPiece(side); }
             o.Pauldron(side);
         }
         o.HeadPiece();
         if (spec.Cape) o.Cape();
+        if (spec.Wings != WingKind.None) o.Wings();
         o.Weapon(spec.Main, -1f);
         o.Weapon(spec.Off, 1f);
         if (spec.Shield) o.Shield();
@@ -102,6 +104,60 @@ public sealed class Outfitter
             Y(1.25f, 0.172f * b, 0.125f, Bone.Abdomen, Bone.Torso, 0.3f), Y(1.36f, 0.22f * b, 0.15f, Bone.Torso), Y(1.46f, 0.25f * b, 0.16f, Bone.Torso),
             Y(1.55f, 0.225f * b, 0.135f, Bone.Torso), Y(1.61f, 0.12f, 0.1f, Bone.Torso, Bone.Neck, 0.3f), Y(1.66f, 0.076f, 0.078f, Bone.Neck, m: _skin), Y(1.73f, 0.07f, 0.074f, Bone.Neck, Bone.Head, 0.5f, m: _skin),
         ], 18, under);
+    }
+
+    /// <summary>Bare bones instead of a body: spine, ribcage, pelvis and knobbly limbs, lit from inside.</summary>
+    private void Bones()
+    {
+        Mat dark = _skin.Tint(0.8f), soul = _glow with { Glow = 1.8f };
+        for (int i = 0; i < 9; i++)
+        {
+            float y = 1.08f + i * 0.066f;
+            Bone b = i < 2 ? Bone.Hips : i < 4 ? Bone.Abdomen : Bone.Torso;
+            _s.Solid(Forge.Rock(80 + i, 0.75f, 12), new Transform3D(Basis.FromScale(new Vector3(0.055f, 0.04f, 0.06f)), new Vector3(0, y, -0.05f)), b, dark);
+        }
+        for (int i = 0; i < 5; i++)
+            foreach (float s in new[] { 1f, -1f })
+            {
+                float y = 1.56f - i * 0.062f, w = 0.2f + 0.03f * MathF.Sin(i * 0.8f), d = 0.15f;
+                var p = new Vector3[9];
+                for (int k = 0; k < 9; k++) { float a = Mathf.Lerp(3.0f, 0.22f + i * 0.05f, k / 8f); p[k] = new Vector3(s * MathF.Sin(a) * w, y - 0.045f * MathF.Sin(k / 8f * 3f), MathF.Cos(a) * d); }
+                _s.Sweep(p, t => 0.021f + 0.006f * MathF.Sin(t * 3f), _skin, Along(Bone.Torso), 7);
+            }
+        _s.Loft([Y(1.27f, 0.03f, 0.016f, Bone.Torso, z: 0.15f), Y(1.4f, 0.038f, 0.018f, Bone.Torso, z: 0.158f), Y(1.57f, 0.055f, 0.022f, Bone.Torso, z: 0.14f)], 8, _skin);
+        _s.Solid(Forge.Rock(9, 0.6f, 12), new Transform3D(Basis.FromScale(new Vector3(0.085f, 0.11f, 0.075f)), new Vector3(0, 1.42f, 0.02f)), Bone.Torso, soul);
+        _s.Loft([Y(0.93f, 0.09f, 0.07f, Bone.Hips), Y(0.99f, 0.17f, 0.1f, Bone.Hips), Y(1.05f, 0.18f, 0.1f, Bone.Hips), Y(1.1f, 0.1f, 0.08f, Bone.Hips)], 12, dark);
+        foreach (float s in new[] { 1f, -1f })
+        {
+            void Limb(Vector3 a, Vector3 b, float r, Bone bone, Mat m) => _s.Sweep([a, a.Lerp(b, 0.12f), a.Lerp(b, 0.5f), a.Lerp(b, 0.88f), b], t => r * (0.62f + 0.75f * MathF.Pow(MathF.Abs(t * 2f - 1f), 3f)), m, Along(bone), 9);
+            Limb(new(s * 0.05f, 1.56f, 0.1f), new(s * 0.24f, 1.55f, 0), 0.026f, L(s, Bone.ShoulderL), _skin);
+            Limb(new(s * 0.25f, 1.53f, -0.01f), new(s * 0.54f, 1.53f, -0.01f), 0.052f, L(s, Bone.UpperArmL), _skin);
+            Limb(new(s * 0.55f, 1.55f, -0.01f), new(s * 0.82f, 1.545f, -0.01f), 0.034f, L(s, Bone.LowerArmL), _skin);
+            Limb(new(s * 0.55f, 1.505f, -0.01f), new(s * 0.82f, 1.51f, -0.01f), 0.032f, L(s, Bone.LowerArmL), dark);
+            for (int f = 0; f < 4; f++)
+                _s.Sweep([new(s * 0.84f, 1.55f, (f - 1.5f) * 0.03f), new(s * 0.93f, 1.565f, (f - 1.5f) * 0.032f), new(s * 0.955f, 1.51f, (f - 1.5f) * 0.03f), new(s * 0.91f, 1.485f, (f - 1.5f) * 0.03f)], _ => 0.015f, _skin, Along(L(s, Bone.HandL)));
+            float x = s * 0.135f;
+            Limb(new(x, 1.0f, 0), new(x, 0.56f, 0.01f), 0.066f, L(s, Bone.UpperLegL), _skin);
+            Limb(new(x, 0.55f, 0.015f), new(x, 0.1f, -0.01f), 0.052f, L(s, Bone.LowerLegL), _skin);
+            Limb(new(x + s * 0.045f, 0.52f, -0.01f), new(x + s * 0.04f, 0.12f, -0.02f), 0.026f, L(s, Bone.LowerLegL), dark);
+            for (int f = 0; f < 3; f++)
+                _s.Sweep([new(x, 0.09f, -0.04f), new(x + (f - 1) * 0.04f, 0.06f, 0.08f), new(x + (f - 1) * 0.062f, 0.022f, 0.24f)], t => 0.034f * (1.1f - t * 0.6f), _skin, Along(L(s, Bone.FootL)));
+        }
+        _s.Sweep([new(0, 1.6f, -0.03f), new(0, 1.7f, -0.01f)], _ => 0.045f, dark, Along(Bone.Neck));
+    }
+
+    private void Wings()
+    {
+        foreach (float s in new[] { 1f, -1f })
+        for (int i = 0; i < 6; i++)
+        {
+            float a = Mathf.DegToRad(18 + i * 21), len = (0.95f - MathF.Abs(i - 1.5f) * 0.13f) * (_o.Wings == WingKind.Storm ? 1.1f : 1f), w = _o.Wings == WingKind.Storm ? 0.045f : 0.075f;
+            var dir = new Vector3(s * MathF.Sin(a), MathF.Cos(a), -0.35f).Normalized();
+            Vector3 side = dir.Cross(Vector3.Forward).Normalized();
+            var basis = new Basis(side, dir, side.Cross(dir));
+            _s.Solid(Forge.Ridge([new(-w * 0.4f, 0), new(w * 0.4f, 0), new(w, len * 0.35f), new(0, len), new(-w, len * 0.35f)], 0.028f, new Vector2(0, len * 0.4f)),
+                new Transform3D(basis, new Vector3(s * 0.1f, 1.45f, -0.2f) + dir * 0.12f), Bone.Torso, i % 2 == 0 ? _glow with { Glow = 0.8f } : _plate with { Glow = 0.12f });
+        }
     }
 
     private void Chest()
@@ -319,6 +375,20 @@ public sealed class Outfitter
     private void HeadPiece()
     {
         const Bone h = Bone.Head;
+        if (_o.Skeletal)
+        {
+            _s.Loft([Y(1.79f, 0.062f, 0.08f, h, z: 0.02f), Y(1.83f, 0.092f, 0.112f, h, z: 0.008f), Y(1.89f, 0.106f, 0.128f, h), Y(1.95f, 0.085f, 0.108f, h, z: -0.008f), Y(1.985f, 0.03f, 0.04f, h, z: -0.01f)], 14, _skin);
+            _s.Loft([Y(1.735f, 0.05f, 0.035f, h, z: 0.075f), Y(1.765f, 0.056f, 0.04f, h, z: 0.082f), Y(1.8f, 0.062f, 0.045f, h, z: 0.08f)], 10, _skin.Tint(0.9f));
+            _s.Loft([Y(1.68f, 0.045f, 0.035f, h, z: 0.07f), Y(1.705f, 0.06f, 0.05f, h, z: 0.06f), Y(1.72f, 0.058f, 0.045f, h, z: 0.062f)], 10, _skin.Tint(0.8f));
+            foreach (float s in new[] { 1f, -1f })
+            {
+                _s.Solid(Forge.Rock(1, 0.9f, 6), new Transform3D(Basis.FromScale(new Vector3(0.034f, 0.03f, 0.02f)), new Vector3(s * 0.045f, 1.835f, 0.104f)), h, _dark);
+                _s.Solid(Forge.Rock(1, 0.9f, 6), new Transform3D(Basis.FromScale(new Vector3(0.018f, 0.016f, 0.012f)), new Vector3(s * 0.045f, 1.835f, 0.12f)), h, _glow);
+                if (_o.Helm == HelmKind.Horned)
+                    _s.Sweep([new(s * 0.09f, 1.93f, 0), new(s * 0.2f, 1.96f, 0), new(s * 0.29f, 2.06f, 0.02f), new(s * 0.3f, 2.2f, 0.07f), new(s * 0.24f, 2.32f, 0.13f)], t => 0.045f * MathF.Max(0.03f, 1f - t * 0.97f), _skin.Tint(0.6f), Along(h), 9);
+            }
+            return;
+        }
         Mat face = _o.Helm == HelmKind.Hood ? _skin.Tint(0.55f) : _skin;
         _s.Loft([Y(1.69f, 0.03f, 0.03f, h, z: 0.075f), Y(1.7f, 0.055f, 0.06f, h, z: 0.055f), Y(1.735f, 0.078f, 0.088f, h, z: 0.03f), Y(1.79f, 0.092f, 0.108f, h, z: 0.012f), Y(1.85f, 0.099f, 0.118f, h), Y(1.91f, 0.096f, 0.116f, h, z: -0.006f), Y(1.955f, 0.072f, 0.09f, h, z: -0.012f), Y(1.975f, 0.03f, 0.04f, h, z: -0.014f)], 16, face, 0.9f);
         // brow, nose, eyes

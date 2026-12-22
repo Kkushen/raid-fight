@@ -24,7 +24,7 @@ public static class Forge
     }
 
     public static ShaderMaterial Paint(Color color, float brush = 0.4f, float scale = 1.2f, float rough = 0.75f,
-        float metal = 0f, float crack = 0f, float groundFade = 0f, float rim = 0.25f)
+        float metal = 0f, float crack = 0f, float groundFade = 0f, float rim = 0.25f, Color? crackColor = null)
     {
         _painted ??= GD.Load<Shader>("res://shaders/painted.gdshader");
         var m = new ShaderMaterial { Shader = _painted };
@@ -37,6 +37,7 @@ public static class Forge
         m.SetShaderParameter("crack", crack);
         m.SetShaderParameter("ground_fade", groundFade);
         m.SetShaderParameter("rim", rim);
+        if (crackColor is Color cc) m.SetShaderParameter("crack_color", cc);
         return m;
     }
 
@@ -125,6 +126,27 @@ public static class Forge
             }
         }
         return End(st);
+    }
+
+    /// <summary>Fuses all still meshes below a node into one mesh per material. Scenery costs a handful of draw calls instead of hundreds.</summary>
+    public static Node3D Merge(Node3D root)
+    {
+        var tools = new Dictionary<Material, SurfaceTool>();
+        void Walk(Node n, Transform3D at)
+        {
+            if (n is Node3D n3 && n != root) at *= n3.Transform;
+            if (n is MeshInstance3D { MaterialOverride: Material m, Mesh: Mesh mesh })
+            {
+                if (!tools.TryGetValue(m, out SurfaceTool? st)) { tools[m] = st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles); }
+                st.AppendFrom(mesh, 0, at);
+            }
+            foreach (Node c in n.GetChildren()) Walk(c, at);
+        }
+        Walk(root, Transform3D.Identity);
+        var merged = new Node3D();
+        foreach ((Material m, SurfaceTool st) in tools) merged.AddChild(new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = m });
+        root.Free();
+        return merged;
     }
 
     private static SurfaceTool Begin(bool smooth)

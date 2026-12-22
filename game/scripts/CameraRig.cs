@@ -10,27 +10,19 @@ public partial class CameraRig : Node3D
 
     private float _yaw, _pitch = 34f, _distance = 21f, _wantDistance = 21f, _shake, _clock;
     private Vector3 _focus = new(0, 1.4f, 2.4f);
-    private bool _fixed;
+    /// <summary>Starting zoom, larger for larger raids.</summary>
+    public float Distance { set => _distance = _wantDistance = value; }
 
     public override void _Ready() => AddChild(Camera);
 
     public void Shake(float amount) => _shake = MathF.Max(_shake, amount);
-
-    /// <summary>Locks the camera to a composed shot (used for stills).</summary>
-    public void Compose(Vector3 from, Vector3 at, float fov)
-    {
-        _fixed = true;
-        Camera.Fov = fov;
-        Camera.GlobalPosition = from;
-        Camera.LookAt(at);
-    }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventMouseButton { Pressed: true } b)
         {
             if (b.ButtonIndex == MouseButton.WheelUp) _wantDistance = MathF.Max(9f, _wantDistance * 0.9f);
-            if (b.ButtonIndex == MouseButton.WheelDown) _wantDistance = MathF.Min(34f, _wantDistance * 1.1f);
+            if (b.ButtonIndex == MouseButton.WheelDown) _wantDistance = MathF.Min(46f, _wantDistance * 1.1f);
         }
         if (e is InputEventMouseMotion m && (m.ButtonMask & MouseButtonMask.Middle) != 0)
         {
@@ -39,13 +31,12 @@ public partial class CameraRig : Node3D
         }
     }
 
-    public void Follow(Vector3 raidCentre, double delta)
+    public void Follow(Vector3 raidCentre, Vector3 boss, double delta)
     {
-        if (_fixed) return;
         _clock += (float)delta;
         _shake = MathF.Max(0f, _shake - (float)delta * 1.6f);
         _distance = Mathf.Lerp(_distance, _wantDistance, 1f - MathF.Exp(-9f * (float)delta));
-        Vector3 want = raidCentre.Lerp(new Vector3(0, 0, -2f), 0.42f) + new Vector3(0, 0.9f, 0.6f);
+        Vector3 want = raidCentre.Lerp(boss, 0.42f) + new Vector3(0, 0.9f, 0.6f);
         _focus = _focus.Lerp(want, 1f - MathF.Exp(-1.6f * (float)delta));
         float yaw = Mathf.DegToRad(_yaw), pitch = Mathf.DegToRad(_pitch);
         var back = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));

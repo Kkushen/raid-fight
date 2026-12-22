@@ -16,7 +16,7 @@ void vertex(){
 float tri(vec3 p, vec3 n){ n = pow(abs(n), vec3(4.0)); n /= n.x+n.y+n.z;
   return texture(noise,p.yz).r*n.x + texture(noise,p.xz).r*n.y + texture(noise,p.xy).r*n.z; }
 void fragment(){
-  vec3 base = COLOR.rgb; float metal = UV.x, glow = UV2.x;
+  vec3 base = COLOR.rgb; float metal = UV.x, glow = max(UV2.x,0.0), hot = max(-UV2.x,0.0);
   float a = tri(rp*0.9, rn), b = tri(rp*3.1+0.4, rn);
   float s = clamp((a*0.6+b*0.4-0.5)*2.4+0.5, 0.0, 1.0); s = mix(s, floor(s*4.0+0.5)/4.0, 0.5);
   vec3 cool = base*vec3(0.55,0.5,0.72), warm = base*vec3(1.22,1.12,0.95);
@@ -32,5 +32,7 @@ void fragment(){
   ALBEDO = mix(c, vec3(1.0,0.9,0.85), flash*0.5);
   METALLIC = metal*0.45; ROUGHNESS = mix(UV.y, 0.95, ash); SPECULAR = 0.4;
   float rim = pow(1.0-ndv,3.5);
-  EMISSION = base*glow*(1.0-ash) + c*rim*0.55 + vec3(1.0,0.35,0.2)*flash*0.35 + aura.rgb*aura.a*(rim*1.6+0.08);
+  float cr = hot>0.0 ? abs(tri(rp*0.16+0.7, rn)-0.5) : 1.0;
+  float crack = ((1.0-smoothstep(0.0,0.03,cr))*4.0*(0.75+0.25*sin(TIME*2.0+rp.y)) + (1.0-smoothstep(0.0,0.11,cr))*0.35)*(1.0-ash);
+  EMISSION = base*glow*(1.0-ash) + c*rim*0.55 + vec3(1.0,0.35,0.2)*flash*0.35 + vec3(1.0,0.2,0.02)*crack*hot + aura.rgb*aura.a*(rim*1.6+0.08);
 }
