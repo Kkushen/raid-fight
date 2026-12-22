@@ -66,7 +66,7 @@ glow = lib.create_material_expression(m, unreal.MaterialExpressionMultiply, 0, -
 lib.connect_material_expressions(colour, '', glow, 'A')
 lib.connect_material_expressions(custom, '', glow, 'B')
 bright = lib.create_material_expression(m, unreal.MaterialExpressionMultiply, 150, -200)
-bright.set_editor_property('const_b', 6.0)
+bright.set_editor_property('const_b', 1.7)
 lib.connect_material_expressions(glow, '', bright, 'A')
 clamp = lib.create_material_expression(m, unreal.MaterialExpressionSaturate, 0, 60)
 lib.connect_material_expressions(custom, '', clamp, '')
