@@ -34,6 +34,15 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("shadow_dance"), { { C("Cast"), 0.13f } } },
 			{ C("kick"), { { C("Attack01"), 0.24f } } },
 			{ C("defence"), { { C("Evade_Bwd_Start"), 0.15f, 1.0f, 1.3f } } } } },
+		{ C("Countess"), {
+			{ C("slice"), { { C("Primary_Attack_A_Normal"), 0.20f }, { C("Primary_Attack_B_Normal"), 0.18f }, { C("Primary_Attack_Normal"), 0.15f } } },
+			{ C("open_wound"), { { C("Ability_Q"), 0.22f } } },
+			{ C("blood_whirl"), { { C("Ability_RMB"), 0.42f, 0, 1.2f } } },
+			{ C("mist_step"), { { C("Ability_E"), 0.35f, 0, 1.2f } } },
+			{ C("veil"), { { C("Cast"), 0.10f } } },
+			{ C("crimson_feast"), { { C("Ability_Ultimate"), 0.75f, 2.6f, 1.25f } } },
+			{ C("kick"), { { C("Attack_Melee_Air"), 0.25f } } },
+			{ C("defence"), { { C("Cast"), 0.10f } } } } },
 		{ C("Gideon"), {
 			{ C("fireball"), { { C("Primary_Attack_A_Medium"), 0.13f }, { C("Primary_Attack_B_Medium"), 0.13f }, { C("Primary_Attack_C_Medium"), 0.13f } }, C("RMB_Intro"), 0, 0.9f },
 			{ C("pyroblast"), { { C("portal_blast_medium"), 0.28f } } },

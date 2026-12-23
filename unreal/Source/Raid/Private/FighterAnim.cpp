@@ -119,15 +119,23 @@ private:
 		const FCompactPoseBoneIndex Root(0);
 		const FBoneContainer& Bones = Into.Pose.GetBoneContainer();
 		Into.Pose[Root] = Bones.GetRefPoseTransform(Root);
-		// Some blows carry the hips metres ahead. A lunge is fine, leaving is not.
-		constexpr double Lunge = 35;
-		const int32 Hips = Bones.GetPoseBoneIndexForBoneName(TEXT("pelvis"));
+		// Some blows carry the hips metres ahead. A lunge is fine, leaving is not. The wolf's whole run sits on a second root.
+		HoldBack(Into, TEXT("pelvis"), 35);
+		HoldBack(Into, TEXT("j_root"), 0);
+	}
+
+	/** Keeps a bone within this many cm of where it is at rest, seen from above. */
+	static void HoldBack(FPoseContext& Into, FName Name, double Most)
+	{
+		const FCompactPoseBoneIndex Root(0);
+		const FBoneContainer& Bones = Into.Pose.GetBoneContainer();
+		const int32 Hips = Bones.GetPoseBoneIndexForBoneName(Name);
 		const FCompactPoseBoneIndex Bone = Hips == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Hips));
 		if (!Bone.IsValid()) return;
 		const FQuat Turn = Into.Pose[Root].GetRotation();
 		const FVector Rest = Bones.GetRefPoseTransform(Bone).GetTranslation();
 		FVector Off = Turn.RotateVector(Into.Pose[Bone].GetTranslation() - Rest);
-		const FVector2D Flat = FVector2D(Off).GetClampedToMaxSize(Lunge);
+		const FVector2D Flat = FVector2D(Off).GetClampedToMaxSize(Most);
 		Off.X = Flat.X; Off.Y = Flat.Y;
 		Into.Pose[Bone].SetTranslation(Rest + Turn.UnrotateVector(Off));
 	}

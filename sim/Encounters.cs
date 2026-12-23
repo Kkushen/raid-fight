@@ -67,7 +67,7 @@ public static class Encounters
     };
 
     public static readonly EncounterDef Morvane = new("morvane", "Morvane, the Ashbound", "Warden of the Cinder Gate", "ember",
-        new("morvane", "Morvane, the Ashbound", "golem", 2625f)
+        new("morvane", "Morvane, the Ashbound", "golem", 2580f)
         {
             Speed = 3f, Reach = 4.2f, MeleeDamage = 13.5f, SwingEvery = 1.9f,
             Abilities =

@@ -5,6 +5,7 @@
 #define SMASH TEXT("/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/LeapAOE/FX/P_Greystone_LeapAOE_GroundSmash")
 #define FEY(Name) TEXT("/Game/ParagonFey/FX/Particles/Fey/Abilities/" Name)
 #define KALLARI(Name) TEXT("/Game/ParagonKallari/FX/Particles/Kallari/Abilities/" Name)
+#define COUNTESS(Name) TEXT("/Game/ParagonCountess/FX/Particles/Abilities/" Name)
 #define GIDEON(Name) TEXT("/Game/ParagonGideon/FX/Particles/Gideon/Abilities/" Name)
 #define MAGMA(Name) TEXT("/Game/ParagonGrux/FX/Particles/Skins/Grux_Beetle_Magma/" Name)
 #define SPARROW(Name) TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/" Name)
@@ -13,7 +14,7 @@
 
 const TArray<FSpellArt>& AllArt()
 {
-	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Venom(0.45f, 1, 0.08f);
+	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f);
 	static const TArray<FSpellArt> All = {
 		// the tank. A shell always means: protected
 		{ .Spell = TEXT("sunstrike"), .Colour = Gold, .Hit = GOLD_HIT },
@@ -37,6 +38,13 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("fan_of_knives"), .Colour = Violet, .Hit = KALLARI("Primary/FX/P_Kallari_Melee_SucessfulImpact"), .Rune = 6 },
 		{ .Spell = TEXT("shadow_step"), .Colour = Violet, .Self = SMOKE, .SelfSize = 1.6f },
 		{ .Spell = TEXT("shadow_dance"), .Colour = Violet, .Self = SMOKE, .SelfSize = 1.6f, .Rune = 1.5f, .bLasts = true },
+		// the duelist who bleeds everybody
+		{ .Spell = TEXT("slice"), .Colour = Blood, .Hit = COUNTESS("BlinkStrike/FX/P_Countess_BlinkStrike_HitFX") },
+		{ .Spell = TEXT("open_wound"), .Colour = Blood, .Hit = COUNTESS("Ultimate/FX/P_CountessUlt_Stab") },
+		{ .Spell = TEXT("blood_whirl"), .Colour = Blood, .Hit = COUNTESS("Ultimate/FX/P_CountessUlt_Stab"), .Self = COUNTESS("BladeSiphon/FX/P_Countess_BladeSiphon_RingFX"), .Rune = 6 },
+		{ .Spell = TEXT("mist_step"), .Colour = Blood, .Self = COUNTESS("BlinkStrike/FX/P_Countess_TeleportArrive") },
+		{ .Spell = TEXT("veil"), .Colour = Blood, .Self = COUNTESS("BlinkStrike/FX/P_Countess_TeleportBegin") },
+		{ .Spell = TEXT("crimson_feast"), .Colour = Blood, .Hit = COUNTESS("Ultimate/FX/P_CountessUlt_Stab"), .HitSize = 1.5f, .Self = COUNTESS("BladeSiphon/FX/P_Countess_SiphonFX"), .Rune = 1.5f, .bLasts = true },
 		// the mage
 		{ .Spell = TEXT("fireball"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 1.1f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.9f },
 		{ .Spell = TEXT("pyroblast"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 2.4f, .Hit = GIDEON("Meteor/FX/P_Gideon_MeteorBigImpact"), .HitSize = 0.45f },
@@ -57,6 +65,7 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("defence:dawnguard"), .Colour = Gold, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:wildkeeper"), .Colour = FLinearColor(0.45f, 0.8f, 0.15f), .Ground = LEAVES, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:shadowblade"), .Colour = Violet, .Self = SMOKE, .SelfSize = 2, .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:nightfang"), .Colour = Blood, .Self = COUNTESS("BlinkStrike/FX/P_Countess_TeleportBegin"), .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:pyromancer"), .Colour = Fire, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:ranger"), .Colour = Amber, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 	};

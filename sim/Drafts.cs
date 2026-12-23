@@ -3,8 +3,8 @@ namespace RaidFight.Sim;
 using static School;
 
 /// <summary>
-/// Classes whose rules are done but who have no looks or animations yet. Nobody meets them by chance: they can be asked for by id,
-/// and measured with balance.cmd. Once a class can be seen, move it from <see cref="All"/> to <see cref="Classes.All"/>.
+/// The newer classes. Those in <see cref="Ready"/> play like any other. The rest have rules but no looks or animations yet: nobody meets
+/// them by chance, they can be asked for by id and measured with balance.cmd. Once a class can be seen, move it to <see cref="Ready"/>.
 /// </summary>
 public static class Drafts
 {
@@ -459,9 +459,12 @@ public static class Drafts
         Resource = Resource.Mana, ComesBack = 0.5f, UpClose = true, Defence = "Storm Cloak",
     };
 
+    /// <summary>These can be seen, and are part of <see cref="Classes.All"/>.</summary>
+    public static readonly ClassDef[] Ready = [Nightfang];
+
     public static readonly ClassDef[] All =
     [
-        Nightfang, Reaver, Frostweaver, Sunwing, Hexweaver, Revenant, Tinker,
+        Reaver, Frostweaver, Sunwing, Hexweaver, Revenant, Tinker,
         Warden, Painbearer, Tidecaller, Lightbringer, Stormkeeper,
     ];
 }

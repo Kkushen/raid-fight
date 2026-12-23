@@ -30,7 +30,7 @@ namespace
 		float RunSpeed;
 		const TCHAR* Rest = nullptr;
 		bool bWeaves = false;
-		const TCHAR* Trail = nullptr;   // from the particles of the hero
+		const TCHAR* Trail = nullptr;   // from the particles of the hero, or a full path
 		TArray<const TCHAR*> Blades;
 		const TCHAR* Launcher = nullptr;
 		const TCHAR* Vanish = nullptr;  // the effect that takes them away, for those who cannot fall over
@@ -81,6 +81,13 @@ namespace
 					{ TEXT("Opaline"), TEXT("Skins/Opaline/Meshes/Fey_Opaline") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Ability_LMB_A_Medium"), TEXT("Ability_R"), TEXT("HitReact_Fwd"), TEXT("Death_Fwd"),
 				{ TEXT("Ability_LMB_A_Medium"), TEXT("Ability_LMB_B_Medium") }, 600 },
+			{ TEXT("Countess"), {
+					{ TEXT("Plain"), TEXT("Meshes/SM_Countess") }, { TEXT("Carnivale"), TEXT("Skins/Tier1/Count_Carnivale/Meshes/SM_Countess_Carnivale") },
+					{ TEXT("Gilded"), TEXT("Skins/Tier1/Count_Gold/Meshes/SM_CountessGilded") }, { TEXT("RedRevo"), TEXT("Skins/Tier1/Count_RedRevo/Meshes/SM_Countess_RedRevo") },
+					{ TEXT("Shogun"), TEXT("Skins/Tier2/Shogun/Meshes/SM_Countess_Shogun") } },
+				TEXT("Idle_Pose"), TEXT("Jog_Fwd_Combat"), TEXT("Cast"), TEXT("Ability_E"), TEXT("Ability_RMB"), TEXT("Hitreact_Fwd"), TEXT("Death"),
+				{ TEXT("Primary_Attack_A_Normal"), TEXT("Primary_Attack_B_Normal"), TEXT("Primary_Attack_Normal") }, 600, TEXT("Idle_Relaxed"), false,
+				TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_WeaponBase_R"), TEXT("FX_WeaponTip_R"), TEXT("FX_WeaponBase_L"), TEXT("FX_WeaponTip_L") } },
 			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
 			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
 				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
@@ -98,6 +105,7 @@ namespace
 			{ TEXT("shadowblade"), { TEXT("Kallari/Rogue"), TEXT("Kallari/Tough"), TEXT("Kallari/Plain") } },
 			{ TEXT("pyromancer"), { TEXT("Gideon/Tough"), TEXT("Gideon/Mephisto"), TEXT("Gideon/Inquisitor") } },
 			{ TEXT("ranger"), { TEXT("Sparrow/Rogue"), TEXT("Sparrow/Zechin"), TEXT("Sparrow/AutumnFire"), TEXT("Sparrow/Raven") } },
+			{ TEXT("nightfang"), { TEXT("Countess/Plain"), TEXT("Countess/RedRevo"), TEXT("Countess/Shogun"), TEXT("Countess/Gilded") } },
 			{ TEXT("dummy"), { TEXT("Dummy") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
@@ -203,7 +211,7 @@ FFighterLook LoadLook(FName Part)
 	if (Hero->Vanish) Look.Vanish = Hero->Vanish;
 	if (Hero->Spine) Look.Spine = Hero->Spine;
 	const FString Sparks = FString::Printf(TEXT("/Game/Paragon%ls/FX/Particles"), Hero->Name);
-	if (Hero->Trail) Look.Trail = Load<UParticleSystem>(Sparks / Hero->Trail);
+	if (Hero->Trail) Look.Trail = Load<UParticleSystem>(Hero->Trail[0] == TEXT('/') ? FString(Hero->Trail) : Sparks / Hero->Trail);
 	for (const TCHAR* Blade : Hero->Blades) Look.Blades.Add(Blade);
 	if (Hero->Launcher) Look.Launcher = Hero->Launcher;
 	for (const FMoveRow& Row : MovesOf(Hero->Name))

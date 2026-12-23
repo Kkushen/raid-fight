@@ -11,7 +11,7 @@ public class SpecialTests
     [Fact]
     public void SavedSpecialsWaitForTheWord()
     {
-        Fight f = Start(until: 0.1f);
+        Fight f = Start(seed: 5, until: 0.1f);
         f.Issue(new Order(Groups.Everyone, OrderKind.Save, new Vector2(1, 0)));
         Sim.Run(f, until: 8f);
         Raider[] saving = f.Raiders.Where(r => r.Saves && r.Special >= 0).ToArray();

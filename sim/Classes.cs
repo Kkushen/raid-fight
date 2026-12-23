@@ -225,7 +225,7 @@ public static class Classes
         Resource = Resource.Focus, StartsWith = 50f, Defence = "Low Profile",
     };
 
-    public static readonly ClassDef[] All = [Dawnguard, Wildkeeper, Shadowblade, Pyromancer, Ranger];
+    public static readonly ClassDef[] All = [Dawnguard, Wildkeeper, Shadowblade, Pyromancer, Ranger, .. Drafts.Ready];
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ClassDef> ById = new(All.Concat(Drafts.All).Select(c => KeyValuePair.Create(c.Id, c)));
 
