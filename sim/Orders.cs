@@ -174,7 +174,8 @@ public sealed partial class Fight
 
             case OrderKind.Spread:
             case OrderKind.Stack:
-                if (r.Role == Role.Tank && Boss.Target == r) return (true, Moment.Moving); // somebody has to hold the boss
+                if (r.Role == Role.Tank && HasToHold(r)) return (true, Moment.Moving); // somebody has to hold the boss
+                r.TangledUntil = 0f;
                 r.FormationSpot = p.Spot;
                 r.FormationUntil = FormationEnds();
                 r.OrderedSpot = null;
@@ -216,7 +217,7 @@ public sealed partial class Fight
     private float FormationEnds()
     {
         float marks = 0f;
-        foreach (Hazard h in Hazards) if (h.Follow is not null && !h.Rotating && !h.Impacted) marks = MathF.Max(marks, h.ImpactAt);
+        foreach (Hazard h in Hazards) if ((h.Follow is not null || h.Cover) && !h.Rotating && !h.Impacted) marks = MathF.Max(marks, h.ImpactAt);
         return marks > 0f ? MathF.Min(marks + 0.2f, Time + FormationLasts) : Time + FormationLasts;
     }
 

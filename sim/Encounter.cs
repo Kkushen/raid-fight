@@ -28,6 +28,7 @@ public sealed record EnemyDef(string Id, string Name, string ModelId, float Heal
     public float MeleeDamage { get; init; }
     public float SwingEvery { get; init; } = 1.8f;
     public bool Fixates { get; init; }           // picks a random victim and ignores tanks until that victim dies
+    public bool Hunts { get; init; }             // a pack: those who fixate all pick the same victim
     public bool Still { get; init; }             // a training dummy: never moves, never hits
     public BossAbility[] Abilities { get; init; } = [];
 }
@@ -54,6 +55,9 @@ public sealed record PhaseDef(float BelowHealth, string Announce)
     public Piece[] OnEnter { get; init; } = [];
 }
 
+/// <summary>A card for something new: shown once, a few seconds before SpellId comes. Answer is what to press.</summary>
+public sealed record Teaching(string SpellId, string Title, string Text, CallKind Answer);
+
 public sealed record EncounterDef(string Id, string Name, string Title, string ThemeId, EnemyDef Boss)
 {
     public string ModelId => Boss.ModelId;
@@ -65,6 +69,10 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public float EnrageAt { get; init; } = 240f;
     /// <summary>For learning: nothing asks for a decision that the fight has not explained.</summary>
     public bool IsLesson { get; init; }
+    /// <summary>Whether the usual turning points come up: a tank about to fall, a raid that bleeds, a boss almost down.</summary>
+    public bool Asks { get; init; } = true;
+    /// <summary>What to explain the first time somebody meets it.</summary>
+    public Teaching[] Teaches { get; init; } = [];
     public Difficulty Difficulty { get; init; } = Difficulty.Normal;
     /// <summary>How much more health and punch everything has than on normal.</summary>
     public float Hardness { get; init; } = 1f;
@@ -125,6 +133,9 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public BySize SoakNeeded { get; init; } = 1;
     public float MissDamage { get; init; }
     public AuraDef? Mark { get; init; }          // shown on whoever it is placed on
+    public AuraDef? Leaves { get; init; }        // on everybody it hits, except whoever carries it
+    public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
+    public bool Rock { get; init; }              // what falls stays there, and one can hide behind it. Only the last one does
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
 }
@@ -316,9 +327,10 @@ public sealed partial class Fight
             SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
             Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
-            NoticedAt = noticed,
+            NoticedAt = noticed, Rock = z.Rock, Leaves = z.Leaves,
         };
         Hazards.Add(h);
+        if (z.Lands) TakeOff(by, h);
         Emit(EventKind.HazardSpawn, by.Id, carrier?.Id, h.Name, duration: h.ImpactAt - Time, hazard: h.Id, school: h.School);
     }
 
@@ -351,6 +363,7 @@ public sealed partial class Fight
                 Emit(EventKind.HazardImpact, Boss.Id, text: h.Name, hazard: h.Id, school: h.School);
                 if (h.Soak) ResolveSoak(h);
                 else if (!h.Expanding) Impact(h);
+                if (h.Rock) SetDown(h);
             }
             else if (h.Expanding) Sweep(h);
             else if (h.BurnPerSecond > 0f && _tick % 10 == 0) Burn(h);
@@ -374,6 +387,7 @@ public sealed partial class Fight
             if (h.Spread && h.Follow != r) BlameTheCarrier(r, (Raider)h.Follow!);
             if (h.Follow != r && !IsTheirJob(r, h)) r.AvoidableTaken += h.ImpactDamage;
             Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            if (h.Leaves is not null && h.Follow != r && r.Alive) ApplyAura(r, h.Leaves, Boss);
         }
     }
 
@@ -404,6 +418,7 @@ public sealed partial class Fight
     {
         int inside = h.SoakersInside;
         Emit(EventKind.Soaked, Boss.Id, text: h.SpellId, amount: inside, hazard: h.Id, school: h.School);
+        if (h.Cover) { HitTheUncovered(h); return; }
         float share = h.ImpactDamage / Math.Max(1, inside);
         // One missing is already bad; nobody at all is much worse.
         float punishment = inside >= h.SoakNeeded ? 0f : h.SoakMissDamage * (0.4f + 0.6f * (1f - inside / (float)h.SoakNeeded));
@@ -492,7 +507,7 @@ public sealed partial class Fight
 
     private void StepEnemy(Enemy e)
     {
-        if (e.Def.Still) return;
+        if (e.Def.Still || StepJump(e)) return;
         if (StepAbilities(e)) { e.Moving = false; return; }
         if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
         if (e.Target is not Raider target) return;
@@ -515,6 +530,7 @@ public sealed partial class Fight
     {
         if (e.Def.Fixates)
         {
+            if (e.Def.Hunts && PreyOfThePack(e) is Raider prey) return prey;
             PickTargets(TargetRule.RandomNonTank, 1, e);
             return _picked.Count > 0 ? _picked[0] : null;
         }

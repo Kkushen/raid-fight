@@ -1,0 +1,41 @@
+using RaidFight.Sim;
+
+namespace Tests;
+
+/// <summary>
+/// Somebody who does what the briefing says, about a second late: warns in time, kicks, and gives the one order that
+/// each mechanic wants.
+/// </summary>
+public static class Pupil
+{
+    /// <summary>The five in the gear that the bosses before this one give.</summary>
+    public static Fight Start(string id, int seed)
+    {
+        EncounterDef boss = Encounters.Get(id);
+        float power = 1f + 0.05f * (Loot.LevelOf(boss) - 1);
+        return new Fight(seed, boss, Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power }));
+    }
+
+    /// <summary>With forgets, the calls and orders that answer this spell never come.</summary>
+    public static Action<Fight> Leads(string? forgets = null)
+    {
+        var timers = new List<BossTimer>();
+        var due = new List<(float At, Action<Fight> Do)>();
+        return f =>
+        {
+            f.Upcoming(timers);
+            foreach (BossTimer t in timers) if (t.SpellId != forgets && t.At - f.Time is > 2f and < 5f) f.Call(t.Call);
+            if (f.Boss.Casting is { Interruptible: true } kick && kick.Id != forgets && f.Time > f.Boss.CastStartedAt + 1.5f)
+                foreach (Raider r in f.Raiders.Where(r => r.Alive && r.Role != Role.Healer && r.InterruptReadyAt <= f.Time).Take(1)) f.Issue(new Order(r.Id, OrderKind.Interrupt, TargetId: f.Boss.Id));
+            foreach (FightEvent e in f.Events)
+            {
+                if (e.Kind == EventKind.AddSpawn && forgets != "the_pack") due.Add((f.Time + 1.2f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Focus, TargetId: e.SourceId))));
+                if (e.Kind != EventKind.HazardSpawn || f.Hazards.Find(h => h.Id == e.HazardId) is not Hazard zone || zone.SpellId == forgets) continue;
+                if (zone.Spread) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Spread))));
+                else if (zone.Cover) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, zone.Center + zone.Direction * 3.6f))));
+                else if (zone is { Soak: true, FollowId: string on }) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, TargetId: on))));
+            }
+            foreach (var plan in due.Where(d => d.At <= f.Time).ToArray()) { due.Remove(plan); plan.Do(f); }
+        };
+    }
+}

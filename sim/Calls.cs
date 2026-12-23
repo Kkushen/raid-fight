@@ -80,7 +80,7 @@ public sealed partial class Fight
     // ---- what the boss does next --------------------------------------------------------------
 
     /// <summary>What to call for an ability, or null when there is nothing to prepare for.</summary>
-    internal static CallKind? CallFor(BossAbility a)
+    public static CallKind? CallFor(BossAbility a)
     {
         if (a.Spell.Interruptible) return CallKind.Kick;
         foreach (Piece p in a.OnStart.Concat(a.OnFinish))
@@ -89,6 +89,8 @@ public sealed partial class Fight
             {
                 case Zone z: return z.Soak ? CallKind.Gather : a.OnFinish.Any(x => x is Repel) ? CallKind.Brace : CallKind.Dodge;
                 case Summon: return CallKind.Adds;
+                case Vines: continue; // what comes with them says what to do
+                case Shade: return CallKind.Gather;
                 case Repel: return CallKind.Brace;
                 case HitTarget { Damage: > 40f }: return CallKind.Brace;
                 case HitRaid { Steady: false }: return CallKind.Brace;

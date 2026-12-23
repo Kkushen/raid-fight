@@ -183,6 +183,7 @@ public sealed class Raider : Unit
     internal Vector2 FormationSpot { get; set; }
     internal float FormationUntil { get; set; }
     internal float HoldUntil { get; set; }     // rooted by order
+    internal float TangledUntil { get; set; }  // in vines: works on from where they are, and has to be told
     internal float RecklessUntil { get; set; } // damage first, everything else later
     internal float CarefulUntil { get; set; }
     internal Vector2 FirstSlot { get; set; }   // the place they were given before anybody moved them
@@ -216,6 +217,7 @@ public sealed class Enemy : Unit
     internal float[] AbilityReadyAt { get; init; } = [];
     internal BossAbility? CastingAbility { get; set; }
     internal float NextCastAt { get; set; }
+    internal Hazard? JumpsTo { get; set; }     // in the air, or about to be
 }
 
 public enum EventKind

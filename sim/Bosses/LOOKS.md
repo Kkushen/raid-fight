@@ -1,0 +1,56 @@
+# Which clip and effect belongs to which move
+
+For the bosses for five. Clip names come from the files under `unreal/Content/Paragon*`. Nobody has watched them for this
+yet, so the timing within a clip still has to be found. An unknown boss shows up as Grux until `Looks.cpp` knows it.
+"Zone" is the ring on the ground, which the rules send as a zone with the same id.
+
+## Ashka (`ashka`, model `wolf`; pups `pup`, model `wolf_pup`)
+
+Hero: Shinbi's spirit wolf, `Shinbi/Shinbi_Wolf/Meshes/Shinbi_Wolf`, about three times as big. The pups are the same wolf, small.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Idle, bite, run | `Wolf_ScreenMenu_C_Breath`, `Temp_Wolf_Attack`, `Temp_Wolf_Run` | `M_Wolf_Ribbon_Trail` behind her when she runs |
+| `pounce` cast 1.2 s, then 2.8 s until she lands | crouch with the start of `Temp_Wolf_LeapAttack`, held; the rest on the `Leap` event, which gives the 0.7 s in the air | dust where she lands |
+| `the_pack` cast 2 s | `Wolf_ScreenSelect_A` | pups arrive with `Temp_Wolf_Spawn` |
+| Death, hers and theirs | there is no clip | `P_Mudang_WolfRemoval`, and the body fades out |
+
+## Gorrum (`gorrum`, model `quarry_king`)
+
+Hero: Rampage, `ParagonRampage`, mesh `Rampage`. Skins to try: Elemental, Tough.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Idle, swing | `Idle_Biped`, `Attack_Melee_A` to `C`; from phase 2 on `Attack_Biped_Melee_A` to `C` | |
+| `rock_throw` cast 1.8 s, then 3 s in the air | `Ability_RipNToss_Rip` for the cast, `Ability_RipNToss_Toss` when it ends | `SM_Rock_To_Hold` in his hands, then thrown at the ring |
+| The rock that stays | | `SM_Rock_To_Hold`, 1.7 m radius, at the centre of the `rock_throw` zone for as long as the zone exists (its state after impact) |
+| `earthshaker` cast 6 s | `Ability_GroundSmash_Loop`, then `Ability_GroundSmash_End` when it ends | dust over the whole floor. The zone is the safe strip behind the rock: show it as safe, not as danger. Radius 0 means there is no rock |
+| `pummel` cast 2.6 s | `Ability_RMB_Smash` | |
+| Phase 1, phase 2 | `Ability_Enrage_End` | |
+| Death | `Death_A` | |
+
+## Nettle (`nettle`, model `mire_queen`)
+
+Hero: Zinx, `ParagonZinx`, outfit BattleQueen.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Idle, swing | `Idle_Combat`, `Primary_Fire_Fast`, `Primary_Fire_Med` | |
+| `bitter_brew` cast 5 s, can be kicked | `Cast`, looped | green mist around her that thickens. `Stun_Loop` for a second when kicked |
+| `spore_seeds` cast 1.6 s | `Ability_DoT`, the overhead lob | vines from her to everybody except the tank (their `Knockback` events, 0.5 s), then a ring on each carrier for 5.5 s |
+| Aura `spore_rot` | | small green cloud, thicker with each stack |
+| `bog_leap` cast 1.2 s, then 2.8 s until she lands | `Ability_Stun`, the leaping throw; the jump itself on the `Leap` event | mud where she lands |
+| Phase 1, phase 2 | `Ability_Ultimate` | |
+| Death | `Death_Front` | |
+
+## Ordane (`ordane`, model `temple_guard`)
+
+Hero: Muriel, `ParagonMuriel`, outfit Black.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Idle, swing | `Idle`, `Primary_Fire_A_Slow`, `Primary_Fire_B_Slow` | |
+| `halo` cast 4 s | `Ultimate_Prepare`, `Ultimate_Flare` when it ends | a ring of light that runs over the floor |
+| `judgement` cast 1.2 s, then 6 s until she lands | `Ultimate_Prepare`, then hide her above the arena; the way down on the `Leap` event, `Ultimate_Land` when the zone goes off | a column of light on the marked raider. The zone wants people inside |
+| `holy_ground` cast 1.4 s, burns 6 s | `ConsecratedGround_Prepare`, `ConsecratedGround_Cast`, `ConsecratedGround_Loop` | glowing floor in the ring |
+| Death | none found | body fades out in light |

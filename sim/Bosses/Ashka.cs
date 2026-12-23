@@ -1,0 +1,59 @@
+namespace RaidFight.Sim;
+
+using static School;
+
+/// <summary>
+/// The second boss teaches to switch. Her pups hunt one raider together and no tank can stop them. The pounce is
+/// Brannoch's boulder again, except that the boss comes with it and the tank has to fetch her back.
+/// </summary>
+public static class Ashka
+{
+    private static readonly EnemyDef Pup = new("pup", "Pup", "wolf_pup", 70f)
+    {
+        Speed = 3.6f, Reach = 1.8f, MeleeDamage = 7f, SwingEvery = 1.4f, Scale = 0.5f, Fixates = true, Hunts = true,
+    };
+
+    public static readonly EncounterDef Boss = new("ashka", "Ashka, Mother of the Pack", "She Has Lost Count of Yours", "frost",
+        new("ashka", "Ashka, Mother of the Pack", "wolf", 2625f)
+        {
+            Speed = 4.2f, Reach = 3.4f, MeleeDamage = 10f, SwingEvery = 2.2f, Scale = 1.1f,
+            Abilities =
+            [
+                Pounce(9f, 18f) with { UntilPhase = 0 },
+                ThePack(8f, 40f) with { FromPhase = 1 },
+                Pounce(26f, 40f) with { FromPhase = 1 },
+            ],
+        })
+    {
+        Intro = "She has never lost a child. She has lost count of yours.",
+        Briefing =
+        [
+            "Pounce: a ring under somebody, then she lands on it. Call Dodge.",
+            "From 75%, The Pack: her pups hunt one raider and ignore the tank. Call Adds, then send everybody at them.",
+        ],
+        Phases = [new(0.75f, "Ashka calls her pups!"), new(0.3f, "Ashka smells blood!") { Pace = 0.85f }],
+        EnrageAt = 420f,
+        Hardnesses = [1f, 1.15f, 1.22f],
+        Asks = false,
+        Teaches =
+        [
+            new("the_pack", "Something new: The Pack", "Her pups are coming. They hunt one of your raiders, and no tank can stop them. Warn your people, then send everybody at the pups until they are gone.", CallKind.Adds),
+        ],
+        Tuning = ForFive.Tuned(2.2f, 3f, 1f, 2.05f),
+    };
+
+    private static BossAbility Pounce(float first, float every) => new(new("pounce", "Pounce", Physical, 1.2f), first, every)
+    {
+        Holds = 9f,
+        OnFinish = [new Zone("pounce", "Pounce", Physical, HazardShape.Circle, 4.2f) { Delay = 2.8f, Damage = 34f, Lands = true }],
+    };
+
+    private static BossAbility ThePack(float first, float every) => new(new("the_pack", "The Pack", Physical, 2f), first, every)
+    {
+        Holds = 9f, OnFinish = [new Summon(Pup, new(2, 4, 7, 12))],
+    };
+
+    internal static readonly Loot.Set Drops = new("ashka", ["Alpha's Jawbone", "Milk Tooth", "Moonlit Antler"], ["Coat of the Whole Pack", "Shed Winter Fur", "Howler's Mantle"],
+        ["Boots That Leave No Scent", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Collar Nobody Wore"],
+        [("Paw Print in Amber", Quirk.Fleet), ("First Howl", Quirk.KillRush)]);
+}

@@ -58,6 +58,7 @@ public sealed partial class Fight
                 if (h.Impacted || h.Rotating) continue;
                 // Seeing a circle is quick. Working out that it is yours takes longer.
                 if (notices < 0f) notices = Time + Reaction(r) * (h.Spread ? 1.6f : 1f) * (1f - 0.45f * Prepared(r, h.Soak ? CallKind.Gather : CallKind.Dodge));
+                else if (h.Spread && Time < r.TangledUntil) notices = MathF.Max(notices, r.TangledUntil + Dt);
                 else if (Time >= notices && Time - Dt < notices) TakeDuty(r, h);
             }
             else if (notices < 0f && Fears(r, h) && h.Threatens(r.Pos, Margin))
@@ -68,8 +69,8 @@ public sealed partial class Fight
     }
 
     private bool Fears(Raider r, Hazard h) =>
-        !h.Soak && h.Follow != r && !IsTheirJob(r, h)
-        && (!h.Spread || h.ImpactAt - Time < 1.6f); // give the marked one a chance to leave first
+        !h.Soak && h.Follow != r && !IsTheirJob(r, h) && !(h.Rock && h.Impacted)
+        && (!h.Spread || (h.ImpactAt - Time < 1.6f && Time >= r.TangledUntil)); // give the marked one a chance to leave first
 
     /// <summary>True while the raider is busy getting out of something.</summary>
     private bool AvoidDanger(Raider r)
@@ -254,7 +255,8 @@ public sealed partial class Fight
             if (Roll() < 0.6f) Say(r, Moment.Marked);
             return;
         }
-        if (h.Follow == r || Boss.Target == r) return; // others come to the marked one, and somebody has to hold the boss
+        if (h.Cover) { SeekCover(r, h); return; }
+        if (h.Follow == r || HasToHold(r)) return; // others come to the marked one, and somebody has to hold the boss
 
         float ready = Prepared(r, CallKind.Gather);
         if (h.Follow is not null)
@@ -266,7 +268,7 @@ public sealed partial class Fight
         int going = 0, able = 0;
         foreach (Raider o in Raiders)
         {
-            if (!o.Alive || Boss.Target == o) continue;
+            if (!o.Alive || HasToHold(o)) continue;
             able++;
             if (o.Duty == h) going++;
         }
@@ -449,7 +451,7 @@ public sealed partial class Fight
     private void DoJob(Raider r)
     {
         Enemy target = PickEnemy(r);
-        bool settled = r.Duty is not null || Time < r.FormationUntil || Time < r.HoldUntil;
+        bool settled = r.Duty is not null || Time < r.FormationUntil || Time < r.HoldUntil || Time < r.TangledUntil;
         if (!settled && TakePosition(r, target))
         {
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, target, onTheRun: true);

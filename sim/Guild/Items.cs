@@ -41,7 +41,7 @@ public static class Loot
 
     /// <summary>What one item from this boss gives. The first four steps of a new guild are 1, 2, 3 and 4.</summary>
     public static int LevelOf(EncounterDef boss) =>
-        boss.Id == Encounters.Brannoch.Id ? 1 + (int)boss.Difficulty : 3 + Array.FindIndex(Encounters.All, e => e.Id == boss.Id) + 3 * (int)boss.Difficulty;
+        FiveBosses.IndexOf(boss.Id) is int step and >= 0 ? 1 + step / 2 + (int)boss.Difficulty : 3 + Array.FindIndex(Encounters.All, e => e.Id == boss.Id) + 3 * (int)boss.Difficulty;
 
     /// <summary>2% on the first items, 6% on the very last.</summary>
     private static int BonusOf(int level) => 2 + level / 3;
@@ -69,7 +69,7 @@ public static class Loot
     // ---------------------------------------------------------------------------------------------------
 
     /// <summary>Weapons, upper and lower armour each come for strength, agility and intellect, in this order.</summary>
-    private sealed record Set(string Boss, string[] Weapons, string[] Uppers, string[] Lowers, string[] Rings, (string Name, Quirk Boon)[] Trinkets);
+    internal sealed record Set(string Boss, string[] Weapons, string[] Uppers, string[] Lowers, string[] Rings, (string Name, Quirk Boon)[] Trinkets);
 
     private static readonly Set[] Sets =
     [
@@ -119,7 +119,7 @@ public static class Loot
 
     private static Item Roll(EncounterDef boss, MainStat main, Random rng)
     {
-        Set set = Sets.First(s => s.Boss == boss.Id);
+        Set set = Sets.Concat(FiveBosses.Drops).First(s => s.Boss == boss.Id);
         int level = LevelOf(boss);
         string id = Guid(rng), from = boss.Name;
         var slot = (Slot)rng.Next(5);

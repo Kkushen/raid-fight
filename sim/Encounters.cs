@@ -329,7 +329,7 @@ public static class Encounters
 
     public static EncounterDef Get(string id)
     {
-        if (id == Brannoch.Id) return Brannoch;
+        foreach (EncounterDef e in FiveBosses.All) if (e.Id == id) return e;
         foreach (EncounterDef e in All) if (e.Id == id) return e;
         throw new ArgumentException($"There is no boss called \"{id}\".");
     }

@@ -112,6 +112,7 @@ public sealed partial class Fight
         }
 
         Separate();
+        WalkAroundRocks();
         if (!Boss.Alive) End(won: true);
         else if (!AnyoneAlive()) End(won: false);
     }
