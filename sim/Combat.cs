@@ -109,7 +109,7 @@ public sealed partial class Fight
     private float CostOf(Raider r, SpellDef spell) =>
         (spell.SteadyCost > 0f && Time - r.StillSince >= 3f ? spell.SteadyCost : spell.Cost) * r.PriceMod;
 
-    private bool CanPay(Raider r, SpellDef spell) => r.Fuel >= CostOf(r, spell) && r.Charges >= spell.Spends;
+    private bool CanPay(Raider r, SpellDef spell) => r.Fuel >= CostOf(r, spell) && r.Charges >= spell.Spends && (!spell.Last || r.Charges == spell.Spends);
 
     private void Pay(Raider r, SpellDef spell)
     {
@@ -175,6 +175,14 @@ public sealed partial class Fight
                 {
                     Enemy e = Enemies[i];
                     if (e.Alive && (e == target || InBlast(center, spell.Radius, e))) LandOn(by, spell, e, 1f);
+                }
+                break;
+            case Aim.Front:
+                Vector2 ahead = Geometry.DirectionOr(target.Pos - by.Pos, by.Facing);
+                for (int i = 0; i < Enemies.Count; i++)
+                {
+                    Enemy e = Enemies[i];
+                    if (e.Alive && (e == target || (InBlast(by.Pos, spell.Range, e) && Vector2.Dot(Geometry.DirectionOr(e.Pos - by.Pos, ahead), ahead) > 0.82f))) LandOn(by, spell, e, 1f);
                 }
                 break;
             case Aim.Chain:
@@ -244,6 +252,13 @@ public sealed partial class Fight
             if (distSq <= bestSq) (best, bestSq) = (e, distSq);
         }
         return best;
+    }
+
+    private Raider MostHurt(Raider healer)
+    {
+        Raider worst = healer;
+        foreach (Raider o in Raiders) if (o.Alive && o.HpFraction < worst.HpFraction) worst = o;
+        return worst;
     }
 
     private void LandGroup(Raider by, SpellDef spell)
@@ -319,6 +334,7 @@ public sealed partial class Fight
     {
         float dealt = Hurt(target, amount, by, spell.Name, spell.School);
         if (spell.Leech > 0f && by.Alive) Heal(by, dealt * spell.Leech, by, spell.Name, spell.School);
+        if (spell.Gift > 0f && by.Alive) Heal(MostHurt(by), dealt * spell.Gift, by, spell.Name, spell.School);
         Attract(by, target);
     }
 
@@ -336,6 +352,8 @@ public sealed partial class Fight
         if (!target.Alive || target.Casting is { Aloft: true }) return 0f;
         if (source is not null) amount *= source.DamageDoneMod * Luck(source);
         amount *= target.DamageTakenMod;
+        if (target.Marked && source is not null)
+            foreach (Aura a in target.Auras) if (a.Source == source) amount *= a.Def.Grudge;
         Raider? raider = target as Raider;
         if (raider is not null)
         {
@@ -462,6 +480,7 @@ public sealed partial class Fight
     private static void RefreshMods(Unit unit)
     {
         float done = 1f, taken = 1f, healing = 1f, haste = 1f, speed = 1f, shield = 0f, growth = 1f, refuel = 1f, price = 1f, block = 0f, thorns = 0f, fester = 1f, drink = 0f;
+        bool marked = false;
         for (int n = 0; n < unit.Auras.Count; n++)
         {
             Aura a = unit.Auras[n];
@@ -469,11 +488,12 @@ public sealed partial class Fight
             growth *= d.Growth;
             fester *= d.Fester;
             drink += d.Drink;
+            marked |= d.Grudge != 1f;
             refuel *= d.Refuel;
             price *= d.Price;
             block += d.Block;
             thorns += d.Thorns;
-            if (d.PerSource && d.DamageTaken != 1f && unit.Auras.FindIndex(x => x.Def.Id == d.Id) < n) continue; // a mark counts once, whoever left it
+            if (d.PerSource && (d.DamageTaken != 1f || d.DamageDone != 1f) && unit.Auras.FindIndex(x => x.Def.Id == d.Id) < n) continue; // a mark counts once, whoever left it
             for (int i = 0; i < a.Stacks; i++)
             {
                 done *= d.DamageDone;
@@ -486,7 +506,7 @@ public sealed partial class Fight
         }
         (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power, taken * unit.Toughness, healing * unit.Power);
         (unit.HasteMod, unit.SpeedMod, unit.Shield) = (haste, speed, shield);
-        (unit.FesterMod, unit.Drink) = (fester, drink);
+        (unit.FesterMod, unit.Drink, unit.Marked) = (fester, drink, marked);
         (unit.GrowthMod, unit.RefuelMod, unit.PriceMod, unit.Block, unit.Thorns) = (growth, refuel, price, block, thorns);
     }
 
@@ -510,6 +530,7 @@ public sealed partial class Fight
                 else if (a.Def.Harmful)
                 {
                     Hurt(unit, amount * (unit is Raider ? _tuning.Mechanics : 1f), a.Source, a.Def.Name, a.Def.School);
+                    if (a.Def.Cloud > 0f && a.Source is Raider poisoner) Choke(unit, a.Def, amount, poisoner);
                     if (a.Source is Raider { Alive: true, Drink: > 0f } drinker) Heal(drinker, drinker.Drink, drinker, a.Def.Name, a.Def.School);
                 }
                 else if (unit is Raider friend && a.Source is Raider healer) Heal(friend, amount, healer, a.Def.Name, a.Def.School);
@@ -526,12 +547,29 @@ public sealed partial class Fight
     private void BurnTheField(Aura field, float amount)
     {
         var by = (Raider)field.Source!;
+        if (field.Def.Shoots)
+        {
+            Enemy? target = PickEnemy(by);
+            if (target is null || !InBlast(field.Spot, field.Def.Field, target)) target = NextEnemy(field.Spot, field.Def.Field, 0);
+            if (target is not null) Hurt(target, amount, by, field.Def.Name, field.Def.School);
+            return;
+        }
         for (int i = 0; i < Enemies.Count; i++)
         {
             Enemy e = Enemies[i];
             if (!e.Alive || !InBlast(field.Spot, field.Def.Field, e)) continue;
             Hurt(e, amount, by, field.Def.Name, field.Def.School);
             Attract(by, e);
+        }
+    }
+
+    /// <summary>A cloud around its carrier, who has already been hurt.</summary>
+    private void Choke(Unit carrier, AuraDef cloud, float amount, Raider by)
+    {
+        for (int i = 0; i < Enemies.Count; i++)
+        {
+            Enemy e = Enemies[i];
+            if (e != carrier && e.Alive && InBlast(carrier.Pos, cloud.Cloud, e)) Hurt(e, amount, by, cloud.Name, cloud.School);
         }
     }
 

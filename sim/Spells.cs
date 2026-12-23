@@ -10,6 +10,7 @@ public enum Aim
     Blast,  // every enemy within Radius of the target
     Chain,  // the target, then the nearest others within Radius, up to Targets
     Group,  // the Targets most hurt raiders within Range
+    Front,  // every enemy within Range in front of the caster
 }
 
 /// <summary>When a raider wants to press a spell. Kits are ordered: the first spell that wants pressing wins.</summary>
@@ -21,6 +22,7 @@ public enum Use
     Ripe,        // the target carries all the stacks that the spell eats
     Stray,       // an add is chewing on somebody who is not a tank, or the target is out of reach
     Far,         // the target is a run away
+    Empty,       // no charges left
     Dry,         // running out of what they pay with: below Below
     OnTheRun,    // only while running
     Danger,      // never by itself: used to get out of something
@@ -64,11 +66,14 @@ public sealed record AuraDef(string Id, string Name, School School, float Durati
     public float Drink { get; init; }            // and heals the carrier this much every time it hurts
     public bool Infectious { get; init; }        // when its carrier dies, it moves to the nearest enemy within 10 metres
     public string? Sharpens { get; init; }       // the carrier's next spell with this id uses the aura up
-    public bool AddsOnly { get; init; }          // bosses shrug it off
     public float Edge { get; init; }             // and hits for this much more
+    public bool AddsOnly { get; init; }          // bosses shrug it off
+    public float Cloud { get; init; }            // its ticks also hurt every enemy within this many metres of the carrier
+    public bool Shoots { get; init; }            // with Field: every tick hurts only one enemy, the caster's target if it is near enough
+    public float Grudge { get; init; } = 1f;     // whoever left it hurts the carrier this much more
 
     /// <summary>Ticking auras belong to their caster, so two casters can each keep one up.</summary>
-    internal bool PerSource => TickAmount > 0f;
+    internal bool PerSource => TickAmount > 0f || Grudge != 1f;
 }
 
 public sealed record SpellDef(
@@ -102,6 +107,9 @@ public sealed record SpellDef(
     public float Gives { get; init; }            // of what they pay with, when the cast is done
     public int Lights { get; init; }             // charges gained when it lands
     public int Spends { get; init; }             // charges needed and used up
+    public bool Last { get; init; }              // only when those are the last ones
+    public float Gift { get; init; }             // share of the damage that heals the most hurt raider
+    public bool Spreads { get; init; }           // when the target already carries its aura, another enemy will do
     public string? Eats { get; init; }           // needs the caster's aura of this id on the target, and uses it up
     public float PerStack { get; init; }         // extra damage for each stack eaten
     public string? After { get; init; }          // waits until the target carries this aura, unless it is urgent

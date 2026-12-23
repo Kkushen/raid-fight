@@ -12,6 +12,11 @@ public sealed partial class Fight
         if (_practice && r.Index > 0) return; // friends only stand there and suffer
         r.Stress = MathF.Max(0f, r.Stress - 0.06f * Dt);
         r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + r.ComesBack * r.RefuelMod * Dt);
+        if (r.Class.ChargeEvery > 0f)
+        {
+            if (r.Charges >= r.MostCharges) r.NextChargeAt = Time + r.Class.ChargeEvery;
+            else if (Time >= r.NextChargeAt) (r.Charges, r.NextChargeAt) = (r.Charges + 1, Time + r.Class.ChargeEvery);
+        }
         if (r.Moving) r.StillSince = Time;
         if (Time < r.KnockedUntil + Dt * 0.5f)
         {
@@ -718,6 +723,8 @@ public sealed partial class Fight
             case Use.Hurt:
                 if (_worst is null || _worstFraction >= spell.Below || (spell.Eats is not null && !CarriesAny(_worst, spell.Eats, r))) return null;
                 return spell.After is null || _worstFraction < 0.35f || CarriesAny(_worst, spell.After, r) ? _worst : null;
+            case Use.Empty:
+                return r.Charges == 0 ? r : null;
             case Use.Dry:
                 return r.Fuel < spell.Below ? r : null;
             case Use.Danger:
@@ -739,7 +746,7 @@ public sealed partial class Fight
                 if (InMelee(r, enemy)) return null;
                 break;
             case Use.Missing:
-                if (Carries(enemy, spell.Aura!, r)) return null;
+                if (Carries(enemy, spell.Aura!, r)) return spell.Spreads ? NearestClean(r, spell) : null;
                 break;
             case Use.Ripe:
                 if (!enemy.Auras.Exists(a => a.Def.Id == spell.Eats && a.Source == r && a.Stacks >= a.Def.MaxStacks)) return null;
@@ -753,6 +760,17 @@ public sealed partial class Fight
         if (spell.Aura is { Field: > 0f } field) return InBlast(r.Pos, field.Field * 0.7f, enemy) ? r : null;
         if (spell.Aim == Aim.Self) return enemy.IsBoss ? r : null; // save the big cooldowns for the boss
         return InRange(r, spell, enemy) ? enemy : null;
+    }
+
+    private Enemy? NearestClean(Raider r, SpellDef spell)
+    {
+        Enemy? best = null;
+        foreach (Enemy e in Enemies)
+        {
+            if (!e.Alive || !InRange(r, spell, e) || Carries(e, spell.Aura!, r)) continue;
+            if (best is null || Vector2.DistanceSquared(e.Pos, r.Pos) < Vector2.DistanceSquared(best.Pos, r.Pos)) best = e;
+        }
+        return best;
     }
 
     private int Wounded(float below)

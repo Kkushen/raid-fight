@@ -244,4 +244,87 @@ public class DraftTests
         }, 60f);
         Assert.True(inTheAir > 40 && elsewhere > 10);
     }
+
+    // ---- Hexweaver ------------------------------------------------------------------------
+
+    [Fact]
+    public void HexweaverKeepsSeveralEnemiesCursed()
+    {
+        int most = 0;
+        Sim.Run(With("hexweaver", "", Sim.Boss(Adds(4))), f =>
+            most = Math.Max(most, f.Enemies.Count(e => e.Auras.Any(a => a.Id == "rot" && a.SourceId == "me"))), 60f);
+        Assert.True(most >= 4, $"only {most} were cursed");
+    }
+
+    // ---- Revenant -------------------------------------------------------------------------
+
+    [Fact]
+    public void EveryFourthSoulHitsHarderAndThenTheyComeBack()
+    {
+        var order = new List<string>();
+        Fight f = Practice.Begin("revenant", [], 1, 1);
+        f.Rotates = true;
+        Sim.Run(f, x => order.AddRange(x.Events.Where(e => e.Kind == EventKind.CastDone && e.SourceId == x.Raiders[0].Id && e.Text is "soul_bolt" or "last_soul" or "gather_souls").Select(e => e.Text!)), 40f);
+        int first = order.IndexOf("last_soul");
+        string[] round = ["gather_souls", "soul_bolt", "soul_bolt", "soul_bolt", "last_soul"];
+        Assert.Equal([.. round, .. round], order.Skip(first + 1).Take(10));
+    }
+
+    [Fact]
+    public void OnlyTheRevenantHitsHisMarkHarder()
+    {
+        List<float> marked = [], plain = [], others = [];
+        Sim.Run(With("revenant", "", Sim.Boss()), f =>
+        {
+            Assert.InRange(f.Get("me").Charges, 0, 4);
+            if (f.Get("me").FindAura("shadow_form") is not null) return;
+            bool on = f.Boss.FindAura("soul_mark") is not null;
+            foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.TargetId == "boss"))
+            {
+                if (e.SourceId == "me" && e.Text == "Soul Bolt") (on ? marked : plain).Add(e.Amount);
+                else if (on && e.Text == "Quick Shot") others.Add(e.Amount);
+            }
+        }, 60f);
+        Assert.NotEmpty(marked);
+        Assert.Equal(plain.Max() * 1.5f, marked.Max(), 0.05f);
+        Assert.All(others, d => Assert.InRange(d, 0f, 11.5f));
+    }
+
+    [Fact]
+    public void HisDamageHealsWhoeverIsHurtMost()
+    {
+        Fight f = With("revenant", "", Sim.Boss());
+        Raider friend = f.Raiders.First(r => r.Role == Role.Healer);
+        float healed = 0f;
+        Sim.Run(f, x =>
+        {
+            friend.Hp = friend.MaxHp * 0.2f;
+            healed += x.Events.Where(e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == friend.Id).Sum(e => e.Amount);
+        }, 60f);
+        Assert.InRange(healed / f.Get("me").DamageDone, 0.18f, 0.21f);
+    }
+
+    // ---- Tinker ---------------------------------------------------------------------------
+
+    [Fact]
+    public void PoisonHurtsThoseWhoStandCloseToItsCarrier()
+    {
+        Dictionary<string, float> one = Parts("tinker", 1), three = Parts("tinker", 3);
+        Assert.True(three["Toxic Spit"] > one["Toxic Spit"] * 1.5f);
+        Assert.Equal(one["Turret"], three["Turret"], 0.3f); // while a turret has one target at a time
+    }
+
+    [Fact]
+    public void GadgetsComeByThemselvesUpToThree()
+    {
+        Fight f = Practice.Begin("tinker", [], 1, 1);
+        Sim.Run(f, until: 6.5f);
+        int early = f.Raiders[0].Charges;
+        Sim.Run(f, until: 40f);
+        Assert.InRange(early, 0, 1);
+        Assert.Equal(3, f.Raiders[0].Charges);
+    }
+
+    private static Dictionary<string, float> Parts(string cls, int targets) =>
+        Practice.Measure(cls, [], targets).Parts.ToDictionary(p => p.Name, p => p.Amount);
 }

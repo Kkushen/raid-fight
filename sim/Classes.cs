@@ -18,6 +18,7 @@ public sealed record ClassDef(string Id, string Name, Role Role, float MaxHp, st
     /// <summary>The second, small resource, if they have one, such as embers. Counted one by one, from 0.</summary>
     public string Charges { get; init; } = "";
     public int MostCharges { get; init; }
+    public float ChargeEvery { get; init; }      // seconds until one comes by itself, 0 = never
     /// <summary>Their emergency defence: what it is called and how long it lasts.</summary>
     public string Defence { get; init; } = "Defensive";
     public float DefenceLasts { get; init; } = 6f;

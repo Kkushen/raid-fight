@@ -166,5 +166,115 @@ public static class Drafts
         Charges = "Light", MostCharges = 5, Defence = "Hover",
     };
 
-    public static readonly ClassDef[] All = [Nightfang, Reaver, Frostweaver, Sunwing];
+    // ---- Hexweaver ------------------------------------------------------------------------
+
+    private static AuraDef Curse(string id, string name, float duration) => new(id, name, Shadow, duration) { Harmful = true, TickEvery = 1f, TickAmount = 2f };
+
+    /// <summary>For everything that leaves one of the two curses.</summary>
+    private static Perk[] Curses(Func<AuraDef, AuraDef> change) =>
+        new[] { "rot", "swarm" }.Select(id => (Perk)new Tweak(id, s => s with { Aura = change(s.Aura!) })).ToArray();
+
+    private static readonly ClassDef Hexweaver = new("hexweaver", "Hexweaver", Role.Ranged, 95f, "Curses many enemies and lets them wither.",
+    [
+        new("harvest", "Harvest", Shadow, 0f, 60f) { Aim = Aim.Self, Quick = true, Aura = new("harvest", "Harvest", Shadow, 8f) { Fester = 2f } },
+        new("rot", "Rot", Shadow) { Cost = 2f, Use = Use.Missing, Spreads = true, Aura = Curse("rot", "Rot", 14f) },
+        new("swarm", "Swarm", Nature) { Cost = 2f, Use = Use.Missing, Spreads = true, Aura = Curse("swarm", "Swarm", 18f) },
+        new("siphon", "Siphon", Shadow, 3f, 12f, 28f, 4f) { Cost = 3f, TickEvery = 0.5f, Leech = 0.5f },
+        new("hex_bolt", "Hex Bolt", Shadow, 2f, 0f, 28f, 14f) { Cost = 2f, ProjectileSpeed = 20f },
+    ],
+    [
+        [
+            new("hexweaver_long", "Slow Death", "Rot and Swarm last 22 seconds.",
+                Curses(a => a with { Duration = 22f })),
+            new("hexweaver_contagious", "Contagious", "When a cursed enemy dies, the curses jump to the next one.",
+                Curses(a => a with { Infectious = true })),
+        ],
+        [
+            new("hexweaver_hive", "Broken Hive", "Learn Broken Hive: puts Swarm on every enemy near the target.",
+                new Learn(new("broken_hive", "Broken Hive", Nature, 0f, 18f) { Cost = 4f, Aim = Aim.Blast, Radius = 7f, Use = Use.Crowd, Aura = Curse("swarm", "Swarm", 18f) }, "rot")),
+            new("hexweaver_needle", "Needle", "Learn Needle: 14 damage at once, also on the run.",
+                new Learn(new("needle", "Needle", Shadow, 0f, 10f, 28f, 14f) { Cost = 2f, ProjectileSpeed = 34f }, "siphon")),
+        ],
+        [
+            new("hexweaver_frailty", "Frailty", "Enemies with Rot deal 4% less damage.",
+                new Tweak("rot", s => s with { Aura = s.Aura! with { DamageDone = 0.96f } })),
+            new("hexweaver_harvest", "Long Harvest", "Harvest lasts 14 seconds.",
+                new Tweak("harvest", s => s with { Aura = s.Aura! with { Duration = 14f } })),
+        ],
+    ])
+    {
+        Resource = Resource.Mana, ComesBack = 0.5f, Defence = "Bone Mask",
+    };
+
+    // ---- Revenant -------------------------------------------------------------------------
+
+    private static Perk[] Bolts(Func<SpellDef, SpellDef> change) => [new Tweak("soul_bolt", change), new Tweak("last_soul", change)];
+
+    private static readonly ClassDef Revenant = new("revenant", "Revenant", Role.Ranged, 100f, "Fires four souls and calls them back. What he hurts heals the raid.",
+    [
+        new("shadow_form", "Shadow Form", Shadow, 0f, 60f) { Aim = Aim.Self, Quick = true, Lights = 4, Aura = new("shadow_form", "Shadow Form", Shadow, 8f) { DamageDone = 1.3f } },
+        new("soul_mark", "Soul Mark", Shadow, 0f, 30f) { Quick = true, Aura = new("soul_mark", "Soul Mark", Shadow, 8f) { Harmful = true, Grudge = 1.5f } },
+        new("last_soul", "Last Soul", Shadow, 0f, 0f, 28f, 20f) { Spends = 1, Last = true, Gift = 0.2f, ProjectileSpeed = 34f },
+        new("soul_bolt", "Soul Bolt", Shadow, 0f, 0f, 28f, 9f) { Spends = 1, Gift = 0.2f, ProjectileSpeed = 34f },
+        new("gather_souls", "Gather Souls", Shadow, 2f) { Aim = Aim.Self, Use = Use.Empty, Mobile = true, Lights = 4 },
+    ],
+    [
+        [
+            new("revenant_quick", "Quick Return", "Gather Souls takes 1.6 seconds.",
+                new Tweak("gather_souls", s => s with { CastTime = 1.6f })),
+            new("revenant_split", "Split Soul", "Last Soul also hits two more enemies for 10.",
+                new Tweak("last_soul", s => s with { Aim = Aim.Chain, Targets = 3, Radius = 10f, Rest = 0.5f })),
+        ],
+        [
+            new("revenant_gift", "Dark Gift", "40% of the damage from his souls heals the most hurt ally.",
+                Bolts(s => s with { Gift = 0.4f })),
+            new("revenant_restless", "Restless", "Ghost Step is ready again in half the time.",
+                new Habit(Quirk.QuickDefense)),
+        ],
+        [
+            new("revenant_long", "Long Shadow", "Shadow Form lasts 12 seconds.",
+                new Tweak("shadow_form", s => s with { Aura = s.Aura! with { Duration = 12f } })),
+            new("revenant_grave", "Open Grave", "Everybody deals 5% more to an enemy with Soul Mark.",
+                new Tweak("soul_mark", s => s with { Aura = s.Aura! with { DamageTaken = 1.05f } })),
+        ],
+    ])
+    {
+        Pace = 1f, Charges = "Souls", MostCharges = 4, Defence = "Ghost Step", DefenceLasts = 3f,
+    };
+
+    // ---- Tinker ---------------------------------------------------------------------------
+
+    private static readonly ClassDef Tinker = new("tinker", "Tinker", Role.Ranged, 110f, "A goblin and his beast: grenades, poison and a turret.",
+    [
+        new("furnace_breath", "Furnace Breath", Fire, 4f, 60f, 16f, 12f) { Aim = Aim.Front, TickEvery = 1f },
+        new("oil_dash", "Oil Dash", Fire, 0f, 20f) { Aim = Aim.Self, Use = Use.OnTheRun, Quick = true, Aura = new("oil_dash", "Oil Dash", Fire, 3f) { Speed = 1.6f } },
+        new("turret", "Turret", Physical, 0f, 15f) { Aim = Aim.Self, Spends = 1, Aura = new("turret", "Turret", Physical, 15f) { TickEvery = 1f, TickAmount = 3f, Field = 24f, Shoots = true } },
+        new("toxic_spit", "Toxic Spit", Nature, 0f, 0f, 24f) { Spends = 1, Use = Use.Missing, ProjectileSpeed = 20f, Aura = new("toxic_spit", "Toxic Spit", Nature, 10f) { Harmful = true, TickEvery = 1f, TickAmount = 3f, Cloud = 4f } },
+        new("grenade", "Grenade", Fire, 0f, 0f, 24f, 8f) { Aim = Aim.Chain, Targets = 2, Radius = 6f, Rest = 1f, ProjectileSpeed = 16f },
+    ],
+    [
+        [
+            new("tinker_strong", "Strong Mix", "Toxic Spit lasts 14 seconds.",
+                new Tweak("toxic_spit", s => s with { Aura = s.Aura! with { Duration = 14f } })),
+            new("tinker_shrapnel", "Shrapnel", "Grenade hits up to four enemies.",
+                new Tweak("grenade", s => s with { Targets = 4 })),
+        ],
+        [
+            new("tinker_leaky", "Leaky Flask", "When a poisoned enemy dies, the poison jumps to the next one.",
+                new Tweak("toxic_spit", s => s with { Aura = s.Aura! with { Infectious = true } })),
+            new("tinker_plating", "Scrap Plating", "He takes 40% less damage during Oil Dash.",
+                new Tweak("oil_dash", s => s with { Aura = s.Aura! with { DamageTaken = 0.6f } })),
+        ],
+        [
+            new("tinker_breath", "Deep Lungs", "Furnace Breath lasts 6 seconds.",
+                new Tweak("furnace_breath", s => s with { CastTime = 6f })),
+            new("tinker_leftovers", "Leftovers", "Furnace Breath also fills the gadgets.",
+                new Tweak("furnace_breath", s => s with { Lights = 1 })),
+        ],
+    ])
+    {
+        Charges = "Gadgets", MostCharges = 3, ChargeEvery = 7f, Defence = "Hatch Shut",
+    };
+
+    public static readonly ClassDef[] All = [Nightfang, Reaver, Frostweaver, Sunwing, Hexweaver, Revenant, Tinker];
 }

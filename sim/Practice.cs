@@ -184,7 +184,7 @@ public sealed partial class Fight
     private void ShowSpell(Raider r, int index, SpellDef spell)
     {
         r.Fuel = r.Class.Resource == Resource.None ? 0f : ClassDef.FullFuel;
-        r.Charges = Math.Max(r.Charges, spell.Spends);
+        r.Charges = spell.Last ? spell.Spends : Math.Max(r.Charges, spell.Spends);
         Unit target = spell.Aim is Aim.Self or Aim.Group ? r : spell.IsHeal ? MostHurt(r) : Boss;
         if (spell.Eats is not null && !CarriesAny(target, spell.Eats, r))
         {
@@ -196,12 +196,5 @@ public sealed partial class Fight
             }
         }
         CastSpell(r, index, target);
-    }
-
-    private Raider MostHurt(Raider healer)
-    {
-        Raider worst = healer;
-        foreach (Raider o in Raiders) if (o.HpFraction < worst.HpFraction) worst = o;
-        return worst;
     }
 }

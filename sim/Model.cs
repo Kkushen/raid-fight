@@ -110,6 +110,7 @@ public abstract class Unit
     internal float HasteMod { get; set; } = 1f;
     internal float SpeedMod { get; set; } = 1f;
     internal float GrowthMod { get; set; } = 1f;
+    internal bool Marked;
     internal float FesterMod { get; set; } = 1f;
     internal float Drink { get; set; }
     internal float RefuelMod { get; set; } = 1f;
@@ -151,6 +152,7 @@ public sealed class Raider : Unit
     public float Fuel { get; internal set; }
     public int Charges { get; internal set; }
     public int MostCharges { get; init; }
+    internal float NextChargeAt;
     internal float ComesBack { get; init; }      // fuel a second
     internal float StillSince { get; set; }
 
