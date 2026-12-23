@@ -80,7 +80,7 @@ public sealed partial class Fight
     // ---- what the boss does next --------------------------------------------------------------
 
     /// <summary>What to call for an ability, or null when there is nothing to prepare for.</summary>
-    internal static CallKind? CallFor(BossAbility a)
+    public static CallKind? CallFor(BossAbility a)
     {
         if (a.Spell.Interruptible) return CallKind.Kick;
         foreach (Piece p in a.OnStart.Concat(a.OnFinish))

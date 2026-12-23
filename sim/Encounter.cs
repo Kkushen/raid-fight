@@ -28,6 +28,7 @@ public sealed record EnemyDef(string Id, string Name, string ModelId, float Heal
     public float MeleeDamage { get; init; }
     public float SwingEvery { get; init; } = 1.8f;
     public bool Fixates { get; init; }           // picks a random victim and ignores tanks until that victim dies
+    public bool Hunts { get; init; }             // a pack: those who fixate all pick the same victim
     public bool Still { get; init; }             // a training dummy: never moves, never hits
     public BossAbility[] Abilities { get; init; } = [];
 }
@@ -54,6 +55,9 @@ public sealed record PhaseDef(float BelowHealth, string Announce)
     public Piece[] OnEnter { get; init; } = [];
 }
 
+/// <summary>A card for something new: shown once, a few seconds before SpellId comes. Answer is what to press.</summary>
+public sealed record Teaching(string SpellId, string Title, string Text, CallKind Answer);
+
 public sealed record EncounterDef(string Id, string Name, string Title, string ThemeId, EnemyDef Boss)
 {
     public string ModelId => Boss.ModelId;
@@ -65,6 +69,10 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public float EnrageAt { get; init; } = 240f;
     /// <summary>For learning: nothing asks for a decision that the fight has not explained.</summary>
     public bool IsLesson { get; init; }
+    /// <summary>Whether the usual turning points come up: a tank about to fall, a raid that bleeds, a boss almost down.</summary>
+    public bool Asks { get; init; } = true;
+    /// <summary>What to explain the first time somebody meets it.</summary>
+    public Teaching[] Teaches { get; init; } = [];
     public Difficulty Difficulty { get; init; } = Difficulty.Normal;
     /// <summary>How much more health and punch everything has than on normal.</summary>
     public float Hardness { get; init; } = 1f;
@@ -125,6 +133,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public BySize SoakNeeded { get; init; } = 1;
     public float MissDamage { get; init; }
     public AuraDef? Mark { get; init; }          // shown on whoever it is placed on
+    public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
 }
@@ -319,6 +328,7 @@ public sealed partial class Fight
             NoticedAt = noticed,
         };
         Hazards.Add(h);
+        if (z.Lands) TakeOff(by, h);
         Emit(EventKind.HazardSpawn, by.Id, carrier?.Id, h.Name, duration: h.ImpactAt - Time, hazard: h.Id, school: h.School);
     }
 
@@ -492,7 +502,7 @@ public sealed partial class Fight
 
     private void StepEnemy(Enemy e)
     {
-        if (e.Def.Still) return;
+        if (e.Def.Still || StepJump(e)) return;
         if (StepAbilities(e)) { e.Moving = false; return; }
         if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
         if (e.Target is not Raider target) return;
@@ -515,6 +525,7 @@ public sealed partial class Fight
     {
         if (e.Def.Fixates)
         {
+            if (e.Def.Hunts && PreyOfThePack(e) is Raider prey) return prey;
             PickTargets(TargetRule.RandomNonTank, 1, e);
             return _picked.Count > 0 ? _picked[0] : null;
         }

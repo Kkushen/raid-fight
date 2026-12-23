@@ -216,6 +216,7 @@ public sealed class Enemy : Unit
     internal float[] AbilityReadyAt { get; init; } = [];
     internal BossAbility? CastingAbility { get; set; }
     internal float NextCastAt { get; set; }
+    internal Hazard? JumpsTo { get; set; }     // in the air, or about to be
 }
 
 public enum EventKind
