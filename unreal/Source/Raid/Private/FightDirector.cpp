@@ -46,6 +46,7 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	bOurs = bGuild;
 	Fight = MakeShareable((bGuild ? FRules::StartGuild(BossName, Difficulty, Seed, bWaits) : FRules::Start(BossName, Difficulty, Size, Seed, bWaits)).Release());
 	if (!Fight) return false;
+	if (bGuild) for (const RfMember& One : FGuild::Members()) Outfits.Add(One.Id, One.Outfit);
 	Raiders = Fight->Units.FilterByPredicate([](const RfUnit& U) { return U.Role < RoleBoss; }).Num();
 	bLesson = BossName == TEXT("brannoch");
 	if (bLesson) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
@@ -99,6 +100,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
 	int32 Same = 0; // the first of a class wears its own look, the next one another
 	for (int32 i = 0; i < Index; i++) if (Fight->Units[i].Kind == Unit.Kind) Same++;
+	if (const int32* Own = Outfits.Find(Unit.Id)) Same = *Own; // people of the guild keep theirs
 	Fighter->Dress(LookFor(CastFor(FRules::Text(Unit.Kind), Unit.Role, Same)), Scale);
 	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 5; // with few people, every frame of theirs counts
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);

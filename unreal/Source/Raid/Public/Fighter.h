@@ -29,6 +29,7 @@ struct FFighterLook
 {
 	GENERATED_BODY()
 
+	FName Part;                                                // what LoadLook was asked for
 	UPROPERTY(Transient) TObjectPtr<USkeletalMesh> Mesh;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Idle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Rest;    // stands around with nothing to fear. May be missing
@@ -60,6 +61,7 @@ class RAID_API AFighter : public AActor
 public:
 	AFighter();
 	void Dress(const FFighterLook& InLook, float Scale);
+	const FFighterLook& Wears() const { return Look; }
 
 	/** Where the rules put them, once per step. */
 	void Place(const FVector2D& Where, const FVector2D& Facing, bool bMoving);

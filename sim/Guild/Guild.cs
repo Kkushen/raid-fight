@@ -22,6 +22,7 @@ public sealed class Member
     public Dictionary<string, int> Ranks { get; set; } = []; // what their skill points went into, by spell
     public int Drills { get; set; }               // how often a drill was paid for
     public bool InParty { get; set; } = true;     // or waiting on the bench
+    public int Outfit { get; set; } = -1;         // which look of their class they wear: 0 is the usual one. -1 until they got one
 
     [JsonIgnore] public string Id => Def.Id;
     [JsonIgnore] public string Name => Def.Name;
