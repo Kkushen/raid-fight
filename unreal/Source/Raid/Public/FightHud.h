@@ -57,6 +57,10 @@ private:
 	void DrawSpecials();
 	void DrawChoice();
 	void DrawCard();
+	/** The raider the orders are for, and the enemy last pointed at, just above the buttons. */
+	void DrawTargets();
+	/** The only one selected, or null. */
+	const RfUnit* Alone() const;
 	void DrawOverHeads();
 	void DrawNews();
 	void Happened(const RfEvent& Event);
@@ -83,5 +87,11 @@ private:
 	int32 Followed = 0, Count = 0;
 	TSet<int32> Heard;              // who has answered the latest shout
 
-	float Clock = 0;
+	int32 EnemyId = 0;              // whose frame is shown
+	int32 LostOf = 0;
+	float Lost = 1;                 // the health of the boss a moment ago
+	TMap<int32, float> Spoke, Said; // who spoke when, and which words
+	float Spoken = -100;
+
+	float Clock = 100;              // so that nobody has just said anything
 };

@@ -409,7 +409,7 @@ void ALoungeHud::DrawChest()
 	auto Piece = [&](const RfItem* It, float X, float Wide1)
 	{
 		Fill(X, Swap, 76, 76, Faded(Plate, Shown));
-		if (It) { Shine(X + 38, Swap + 38, 38, Faded(QualityColour(It->Quality), 0.5f * Shown)); Symbol(FRules::Text(It->Name), X + 38, Swap + 38, 48, Faded(White, Shown), FString::Printf(TEXT("slot/%d"), It->Slot)); }
+		if (It) Treasure(*It, X, Swap, 76, 76, 66);
 		else Symbol(FString::Printf(TEXT("slot/%d"), Item.Slot), X + 38, Swap + 38, 44, Faded(White, 0.15f * Shown));
 		Frame(X, Swap, 76, 76, 1.5f, Faded(It ? QualityColour(It->Quality) : Hair, Shown));
 		const FString Name = It ? FRules::Text(It->Name) : FString(TEXT("Empty"));
@@ -460,10 +460,9 @@ void ALoungeHud::DrawRoster(int32 Index)
 		const RfMember& Who = Game->Members[i];
 		const float X = PX + i % Columns * (Size + Gap), Y = 172 + i / Columns * (Size + 74);
 		const bool bOver = Spot(X, Y, Size, Size + 34, [this, i] { Player->Opened = (EPlace)((int32)EPlace::Raider + i); });
-		const FLinearColor Of = ClassColour(ClassOf(Who));
 		Painting(i, ClassOf(Who), X, Y, Size, Shown * (i == Index || bOver ? 1 : 0.8f));
 		Fill(X, Y + Size - 54, Size, 54, Faded(Night, 0.85f * Shown));
-		Symbol(TEXT("class/") + ClassOf(Who), X + 30, Y + Size - 27, 28, Faded(Of, Shown));
+		Crest(TEXT("class/") + ClassOf(Who), X + 30, Y + Size - 27, 22, false, Shown);
 		Say(Named(i), X + 56, Y + Size - 41, Fit(Named(i), 15, Size - 66), Faded(White, Shown));
 		Frame(X, Y, Size, Size, i == Index ? 3 : 1.5f, Faded(i == Index ? FLinearColor::White : bOver ? Brass : Hair, Shown));
 		Fill(X, Y + Size + 8, Size * FMath::Clamp(Who.Mood, 0.f, 1.f), 3, Faded(MoodColour(Who.Mood), Shown));
@@ -521,7 +520,7 @@ void ALoungeHud::DrawRoster(int32 Index)
 		const float X = In + Slot * (Room - Box1) / 4, Y = 834;
 		const FString SlotSymbol = FString::Printf(TEXT("slot/%d"), Slot);
 		Fill(X, Y, Box1, Box1, Faded(Plate, Shown));
-		if (Has) { Shine(X + Box1 / 2, Y + Box1 / 2, Box1 / 2, Faded(QualityColour(Has->Quality), 0.5f * Shown)); Symbol(FRules::Text(Has->Name), X + Box1 / 2, Y + Box1 / 2, Box1 * 0.62f, Faded(White, Shown), SlotSymbol); }
+		if (Has) Treasure(*Has, X, Y, Box1, Box1, Box1 * 0.86f);
 		else Symbol(SlotSymbol, X + Box1 / 2, Y + Box1 / 2, Box1 * 0.5f, Faded(White, 0.12f * Shown));
 		Frame(X, Y, Box1, Box1, 1.5f, Faded(Has ? QualityColour(Has->Quality) : Hair, Shown));
 		if (Has) ItemStats(*Has, X + Box1 / 2, Y + Box1 + 12);
