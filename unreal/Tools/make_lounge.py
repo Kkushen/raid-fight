@@ -1,6 +1,6 @@
 # Builds /Game/Raid/Lounge: the guild's own room, seen from above, where the raid gets ready.
-# Run it like make_arena.py. The furniture is a stand-in made of simple shapes, sorted by tag: the game finds
-# Chest, Book, Board and Table by those tags, so real models can take their place without touching the game.
+# Run it like make_arena.py, after get_furniture.py and import_furniture.py. The furniture is from polyhaven.com, the
+# pillars from Paragon, the rest is simple shapes. The game finds Chest, Book, Board and Table by those tags.
 import sys
 import unreal
 sys.path.insert(0, unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + 'Tools')
@@ -22,13 +22,14 @@ HASH = '#define HASH(a, b) frac(sin((a) * 127.1 + (b) * 311.7) * 43758.5453)\n'
 FACE = 'float3 w = P / 100, an = abs(N); float2 q = an.z > 0.6 ? w.xy : an.x > 0.6 ? float2(w.y, -w.z) : float2(w.x, -w.z);\n'
 
 
-def solid(name, setup, colour, height, rough, metal='0', glow=None, picture=None, detail=1.0):
+def solid(name, setup, colour, height, rough, metal='0', glow=None, picture=None, detail=1.0, arm=None):
     """setup is shader code that may use w (metres), q (on the surface) and T1 (a picture); the others are what it gives."""
     k = Paint(name)
     tune(k.m, tangent_space_normal=False)
     P, N, T = k.node(unreal.MaterialExpressionWorldPosition), k.node(unreal.MaterialExpressionVertexNormalWS), k.node(unreal.MaterialExpressionTime)
     give = dict(P=P, N=N, T=T)
     give['T1'] = k.picture(picture or NOISE, k.code(FACE + 'return q * %f;' % detail, 2, P=P, N=N))
+    if arm: give['T3'] = k.picture(arm, k.code(FACE + 'return q * %f;' % detail, 2, P=P, N=N))  # shade, roughness, metal
     give['T2'] = k.picture(NOISE, k.code(FACE + 'return (an.x > an.y && an.x > an.z ? q.yx : q) * float2(0.12, 1.7);', 2, P=P, N=N))
     start = HASH + FACE + setup
     k.out(k.code(start + colour, 3, **give), unreal.MaterialProperty.MP_BASE_COLOR)
@@ -44,24 +45,16 @@ float row = floor(q.y / 0.52), x = q.x / 1.05 + 0.5 * frac(row * 0.5) * 2 + 0.17
 float e = min(min(frac(q.y / 0.52), 1 - frac(q.y / 0.52)) * 0.52, min(frac(x), 1 - frac(x)) * 1.05) + (T1.g - 0.35) * 0.03;
 float id = HASH(row, col), joint = smoothstep(0.008, 0.035, e), grey = dot(T1, float3(0.3, 0.6, 0.1));
 """
-def planks(wide, long, turned=False):
-    return ('q = q.yx;\n' if turned else '') + """
-float row = floor(q.y / %g), x = q.x / %g + HASH(row, 3) , col = floor(x);
-float e = min(min(frac(q.y / %g), 1 - frac(q.y / %g)) * %g, min(frac(x), 1 - frac(x)) * %g);
-float id = HASH(row, col), joint = smoothstep(0.002, 0.012, e), grain = T2.r * 0.65 + T1.r * 0.35;
-""" % (wide, long, wide, wide, wide, long)
-
-def wood(name, colour, wide=0.24, long=2.6, turned=False, shine=0.5):
-    r, g, b = colour
-    return solid(name, planks(wide, long, turned),
-        'return float3(%g, %g, %g) * lerp(0.62, 1.25, id) * lerp(0.45, 1.5, smoothstep(0.3, 0.7, grain)) * lerp(0.15, 1, joint);' % (r, g, b),
-        'return joint * 0.9 + grain * 0.35;', 'return saturate(%g + (0.5 - grain) * 0.5 + (1 - joint) * 0.3);' % shine, detail=0.8)
-
-wall = solid('M_HallStone', BLOCKS, 'return lerp(grey.xxx, T1, 0.35) * float3(0.46, 0.41, 0.37) * lerp(0.6, 1.15, id) * lerp(0.25, 1, joint);',
-             'return joint * 2.2 + grey * 2.5 + id * 0.8;', 'return saturate(0.95 - grey * 0.35);', picture=STONE, detail=0.42)
-floor = wood('M_HallFloor', (0.20, 0.105, 0.055), 0.30, 3.4, shine=0.48)
-oak = wood('M_Oak', (0.24, 0.12, 0.055), 0.19, 3.0, shine=0.5)
-beam = wood('M_Beam', (0.085, 0.045, 0.026), 0.60, 9.0, shine=0.62)
+HAVEN = '/Game/PolyHaven/'
+def surface(name, source, colour, bump, size, rough='saturate(T3.g)'):
+    # colour is shader code that may use T1 (the picture) and g (its brightness); size in metres
+    return solid(name, 'float g = dot(T1, float3(0.3, 0.59, 0.11));\n', 'return %s;' % colour, 'return T3.r * %g + g * %g;' % (bump, bump * 0.7), 'return %s;' % rough,
+                 picture=HAVEN + source + '/T_' + source + '_Colour', arm=HAVEN + source + '/T_' + source + '_Mixed', detail=1 / size)
+wall = surface('M_HallStone', 'medieval_blocks_05', 'lerp(g.xxx, T1, 0.15) * float3(0.27, 0.33, 0.44) * lerp(0.3, 1, T3.r)', 0.9, 3.6, '0.62 + 0.3 * T3.g')
+floor = surface('M_HallFloor', 'dark_wooden_planks', 'lerp(g.xxx, T1, 0.55) * float3(0.85, 0.88, 1.0) * 1.25', 1.2, 2.4, 'saturate(T3.g * 0.75)')
+oak = surface('M_Oak', 'old_wood_floor', 'lerp(g.xxx, T1, 0.6) * float3(0.42, 0.40, 0.44)', 0.8, 2.0)
+teal = solid('M_HallTeal', '', 'return float3(0.01, 0.05, 0.06);', 'return 0;', 'return 0.3;', glow='return float3(0.03, 0.75, 0.95) * (1.5 + 0.4 * sin(T * 1.3 + w.x + w.y));')
+beam = solid('M_Beam', '', 'return float3(0.040, 0.042, 0.050) * lerp(0.6, 1.4, T1.r);', 'return T1.r * 0.8;', 'return lerp(0.32, 0.55, T1.r);', metal='0.75', detail=1.6)
 iron = solid('M_HallIron', '', 'return float3(0.12, 0.115, 0.11) * lerp(0.6, 1.3, T1.r);', 'return T1.r * 0.5;', 'return lerp(0.35, 0.6, T1.r);', metal='0.9', detail=2.5)
 gold = solid('M_HallGold', '', 'return float3(0.72, 0.44, 0.13) * lerp(0.7, 1.1, T1.r);', 'return T1.r * 0.4;', 'return lerp(0.25, 0.5, T1.r);', metal='1', detail=3)
 leather = solid('M_HallLeather', '', 'return float3(0.22, 0.045, 0.028) * lerp(0.5, 1.3, T1.r);', 'return T1.r * 0.6;', 'return lerp(0.45, 0.7, T1.r);', detail=3)
@@ -77,7 +70,7 @@ float middle = length(u / float2(1.5, 1.0)), star = abs(atan2(u.y / 1.0, u.x / 1
 float band = step(0.16, rim) * step(rim, 0.44), line_ = max(step(0.10, rim) * step(rim, 0.14), step(0.46, rim) * step(rim, 0.50));
 float teeth = step(0.5, frac((left.x < left.y ? u.y : u.x) / 0.2 + 0.25)) * step(abs(rim - 0.30), 0.07);
 float weave = 0.5 + 0.5 * sin(u.x * 520) * sin(u.y * 520);
-float3 red = float3(0.23, 0.018, 0.016), blue = float3(0.018, 0.035, 0.085), sand = float3(0.50, 0.33, 0.14);
+float3 red = float3(0.022, 0.030, 0.050), blue = float3(0.010, 0.085, 0.105), sand = float3(0.46, 0.29, 0.10);
 float3 c1 = lerp(red, blue, band); c1 = lerp(c1, sand, max(line_, teeth));
 float field = step(0.52, rim); c1 = lerp(c1, sand, field * step(1.06, middle) * (step(abs(dia - 0.40), 0.03) + step(dia, 0.09)));
 c1 = lerp(c1, blue, field * step(middle, 1.0)); c1 = lerp(c1, sand, field * step(abs(middle - 1.0), 0.03));
@@ -99,22 +92,23 @@ float s = %s; return lerp(col, float3(0.62, 0.40, 0.13) * lerp(0.7, 1.1, T.r), s
     k.out(k.code('return 0.92;', 1, UV=uv), unreal.MaterialProperty.MP_ROUGHNESS)
     return k.done()
 
-flag = cloth('M_HallBanner', (0.17, 0.014, 0.014), 'step(abs(r - 0.62), 0.05) + step(abs(c.x) + abs(c.y) * 0.32, 0.17) + step(abs(c.x) * 0.32 + abs(c.y), 0.17)')
+flag = cloth('M_HallBanner', (0.012, 0.035, 0.060), 'step(abs(r - 0.62), 0.05) + step(abs(c.x) + abs(c.y) * 0.32, 0.17) + step(abs(c.x) * 0.32 + abs(c.y), 0.17)')
 
 def make_map():
-    """The war table's map: land, water, and a cross where the raid goes."""
+    """The war table's map: land drawn in light, and a red cross where the raid goes."""
     k = Paint('M_HallMap')
-    uv = k.node(unreal.MaterialExpressionTextureCoordinate)
+    tune(k.m, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
+    uv, T = k.node(unreal.MaterialExpressionTextureCoordinate), k.node(unreal.MaterialExpressionTime)
     k.out(k.code(SMOOTH + """
-CLOUD(h, UV * float2(4.2, 2.8) + 3.3, 5)
-float2 p = UV - 0.5; float shore = smoothstep(0.02, 0.0, abs(h - 0.47)), hill = smoothstep(0.02, 0.0, abs(frac(h * 14) - 0.5) - 0.06) * step(0.55, h) * 0.5;
-float3 c = lerp(float3(0.20, 0.23, 0.20), float3(0.60, 0.46, 0.27), smoothstep(0.46, 0.48, h));
-c = lerp(c, float3(0.10, 0.05, 0.02), saturate(shore + hill));
-float2 x = p - float2(0.17, -0.10); x *= float2(1.5, 1); float cross_ = step(abs(abs(x.x) - abs(x.y)), 0.012) * step(max(abs(x.x), abs(x.y)), 0.055);
-float2 a = float2(-0.36, 0.30), b = float2(0.15, -0.08); float t = saturate(dot(p - a, b - a) / dot(b - a, b - a)); float way = step(length((p - lerp(a, b, t) - float2(0, 0.05 * sin(t * 9))) * float2(1.5, 1)), 0.007) * step(0.45, frac(t * 13));
-c = lerp(c, float3(0.42, 0.02, 0.01), saturate(cross_ + way));
-float rim = min(0.5 - abs(p.x), 0.5 - abs(p.y)); return c * lerp(0.35, 1, smoothstep(0, 0.09, rim));""", 3, UV=uv), unreal.MaterialProperty.MP_BASE_COLOR)
-    k.out(k.code('return 0.85;', 1, UV=uv), unreal.MaterialProperty.MP_ROUGHNESS)
+CLOUD(h, UV * 3.4 + 3.3, 5)
+float2 p = UV - 0.5; float r = length(p) * 2, on = smoothstep(1.0, 0.97, r);
+float shore = smoothstep(0.012, 0.0, abs(h - 0.47)), hill = smoothstep(0.03, 0.0, abs(frac(h * 16) - 0.5) - 0.05) * step(0.5, h), land = smoothstep(0.46, 0.48, h);
+float2 g2 = abs(frac(UV * 12) - 0.5); float grid = smoothstep(0.485, 0.5, max(g2.x, g2.y));
+float sweep = pow(frac((atan2(p.y, p.x) / 6.2831853) - T * 0.05), 10);
+float light = shore * 1.6 + hill * 0.5 + land * 0.10 + grid * 0.10 + sweep * 0.22 * land + smoothstep(0.02, 0.0, abs(r - 0.96)) * 1.6 + 0.04;
+float2 x = p - float2(0.14, -0.10); float cross_ = step(abs(abs(x.x) - abs(x.y)), 0.010) * step(max(abs(x.x), abs(x.y)), 0.045);
+float2 a = float2(-0.30, 0.22), b = float2(0.11, -0.07); float t = saturate(dot(p - a, b - a) / dot(b - a, b - a)); float way = step(length(p - lerp(a, b, t) - float2(0, 0.05 * sin(t * 9))), 0.007) * step(0.45, frac(t * 11 - T * 0.4));
+return (float3(0.03, 0.62, 0.85) * light + float3(2.2, 0.35, 0.05) * saturate(cross_ + way)) * on * 1.7;""", 3, UV=uv, T=T), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     return k.done()
 
 def make_outline():
@@ -150,9 +144,13 @@ for side in (-1, 1):
     box('Skirt', (side * (W - 0.05), 1.5, 0), (0.12, DEEP + 3, 0.35), beam)
 box('Beam', (0, -D + 0.12, TALL), (WIDE, 0.55, 0.4), beam)
 box('Skirt', (0, -D + 0.05, 0), (WIDE, 0.12, 0.35), beam)
-for x in (-W + 0.3, -3.5, 3.5, W - 0.3): box('Post', (x, -D + 0.22, 0), (0.45, 0.45, TALL), beam)
+def post(x, y):
+    box('Post', (x, y, 0), (0.45, 0.45, TALL), beam)
+    for z in (0.35, 3.1): box('Post', (x, y, z), (0.50, 0.50, 0.07), gold)
+    for z in (0.44, 3.19): box('Post', (x, y, z), (0.47, 0.47, 0.025), teal)
+for x in (-W + 0.3, -3.6, 3.6, W - 0.3): post(x, -D + 0.22)
 for side in (-1, 1):
-    for y in (-1.5, 3.2): box('Post', (side * (W - 0.22), y, 0), (0.45, 0.45, TALL), beam)
+    for y in (-1.5, 3.2): post(side * (W - 0.22), y)
 
 # the hearth, between two old pillars
 for side in (-1, 1): model(DAWN + 'Pillar_Large', (side * 1.95, -D + 0.75, 0), 0, 0.62, 'Hearth')
@@ -168,30 +166,28 @@ for x, s in ((-0.45, 1.0), (0.05, 1.35), (0.5, 0.9)):
 
 for side in (-1, 1): model(PLANE, (side * 2.9 , -D + 0.06, 3.35), 0, (1.0, 2.5, 1), 'Banner', flag, (90, 0), False)
 
+box('Inlay', (0, -D + 0.12, 0.35), (WIDE, 0.10, 0.025), teal)
+for side in (-1, 1): box('Inlay', (side * (W - 0.10), 1.5, 0.35), (0.06, DEEP + 3, 0.025), teal)
 rugs = model(PLANE, (0, 0.2, 0.012), 0, (6.2, 4.1, 1), 'Rug', rug, middle=False)
 
+def haven(name, where, yaw=0, size=1, tag=None, tilt=(0, 0)): return model(HAVEN + name + '/SM_' + name, where, yaw, size, tag or name, None, tilt)
+
 # the chest: loot
-cx, cy = 5.7, -4.3
-box('Chest', (cx, cy, 0), (1.7, 1.0, 0.72), oak)
-tube('Chest', (cx + 0.84, cy, 0.72), (0.86, 0.98, 1.68), oak, (0, 90))  # lies on its side, so it starts at one end
-for x in (-0.84, -0.42, 0.42, 0.84):
-    box('Chest', (cx + x * 0.96, cy, 0), (0.12, 1.06, 0.74), iron)
-    tube('Chest', (cx + x * 0.96 + 0.06, cy, 0.72), (0.92, 1.04, 0.12), iron, (0, 90))
-box('Chest', (cx, cy + 0.52, 0.50), (0.34, 0.08, 0.38), gold)
-box('Chest', (cx, cy + 0.50, 0.70), (1.72, 0.06, 0.07), iron)
-box('Plinth', (cx, cy, -0.02), (2.3, 1.6, 0.07), beam)
+cx, cy = 5.7, -4.35
+haven('treasure_chest', (cx, cy, 0.09), 0, 1.85, 'Chest')
+box('Chest', (cx, cy, 0), (2.3, 1.5, 0.09), beam)
+box('Chest', (cx, cy, 0.03), (2.36, 1.56, 0.025), teal)
 
 # the book on its table: roster
 bx, by = -5.6, 0.4
-box('Desk', (bx, by, 0.92), (2.2, 1.3, 0.10), oak)
-for x in (-0.95, 0.95):
-    for y in (-0.5, 0.5): box('Desk', (bx + x, by + y, 0), (0.14, 0.14, 0.92), beam)
-box('Desk', (bx, by, 0.25), (1.9, 0.1, 0.1), beam)
-box('Book', (bx, by + 0.05, 1.02), (1.12, 0.78, 0.05), leather)
+haven('round_wooden_table_01', (bx, by, 0), 0, 1.22, 'Desk')
+TOP = 1.232
+box('Book', (bx, by + 0.12, TOP), (1.02, 0.70, 0.05), leather)
 for side in (-1, 1):
-    box('Book', (bx + side * 0.27, by + 0.05, 1.07), (0.52, 0.70, 0.07), paper, 0, (0, side * -4))
-    for i in range(7): box('Book', (bx + side * 0.27, by - 0.20 + i * 0.08, 1.135 ), (0.40 - 0.07 * (i % 3), 0.018, 0.006), coal, 0, (0, side * -4))
-box('Book', (bx, by + 0.05, 1.05), (0.03, 0.80, 0.09), gold)
+    box('Book', (bx + side * 0.245, by + 0.12, TOP + 0.05), (0.47, 0.62, 0.07), paper, 0, (0, side * -4))
+    for i in range(7): box('Book', (bx + side * 0.245, by - 0.10 + i * 0.07, TOP + 0.115), (0.36 - 0.07 * (i % 3), 0.016, 0.006), coal, 0, (0, side * -4))
+box('Book', (bx, by + 0.12, TOP + 0.03), (0.03, 0.72, 0.09), gold)
+haven('book_encyclopedia_set_01', (bx - 0.05, by - 0.55, TOP), 184, 1.15)
 
 # the notice board on the back wall
 nx, nz = -6.0, 1.15
@@ -204,28 +200,34 @@ for x, z, w, h, a in ((-0.85, 0.75, 0.6, 0.8, 4), (-0.1, 0.95, 0.55, 0.65, -3), 
 
 # the war table: where the raid goes
 tx, ty = 5.2, 1.0
-box('Table', (tx, ty, 0.86), (3.3, 2.1, 0.13), oak)
-box('Table', (tx, ty, 0.70), (3.0, 1.8, 0.16), beam)
-for x in (-1.3, 1.3):
-    for y in (-0.72, 0.72): box('Table', (tx + x, ty + y, 0), (0.22, 0.22, 0.75), beam)
-model(PLANE, (tx, ty, 0.997), 0, (2.75, 1.65, 1), 'Table', plan, middle=False)
-for x, y, p in ((0.42, -0.10, gold), (0.62, -0.28, iron), (0.25, -0.38, iron), (-0.95, 0.5, leather), (-0.75, 0.38, leather), (-1.08, 0.30, leather), (-0.85, 0.62, leather)):
-    tube('Table', (tx + x, ty + y, 1.0), (0.09, 0.09, 0.05), p)
-    model('/Engine/BasicShapes/Cone', (tx + x, ty + y, 1.05), 0, (0.075, 0.075, 0.17), 'Table', p)
+haven('gothic_coffee_table', (tx, ty, 0), 0, (1.75, 1.75, 1.65), 'Table')
+HIGH = 0.925
+model(PLANE, (tx, ty, HIGH + 0.03), 0, (2.0, 2.0, 1), 'Table', plan, middle=False, shadow=False)
+for x, y, p in ((0.36, -0.05, gold), (0.55, -0.22, beam), (0.15, -0.40, beam), (-0.62, 0.42, gold), (-0.45, 0.55, gold), (-0.75, 0.25, gold), (-0.52, 0.30, gold)):
+    tube('Table', (tx + x, ty + y, HIGH), (0.09, 0.09, 0.05), p)
+    model('/Engine/BasicShapes/Cone', (tx + x, ty + y, HIGH + 0.05), 0, (0.075, 0.075, 0.17), 'Table', p)
 
-# seats, barrels and light
-for x, y, a in ((-3.9, -2.6, 25), (3.7, -2.7, -25)):
-    box('Bench', (x, y, 0.40), (2.0, 0.5, 0.09), oak, a)
-    for s in (-0.8, 0.8): box('Bench', (x + s * math.cos(math.radians(a)), y + s * math.sin(math.radians(a)), 0), (0.10, 0.42, 0.40), beam, a)
-for x, y in ((7.55, -1.6), (7.6, -2.45), (-7.6, 3.5)):
-    tube('Barrel', (x, y, 0), (0.70, 0.70, 0.95), oak)
-    for z in (0.12, 0.42, 0.76): tube('Barrel', (x, y, z), (0.73, 0.73, 0.06), iron)
+# to sit, to store, to drink from
+haven('ArmChair_01', (-3.0, -2.9, 0), 215, 1.12)
+haven('ArmChair_01', (3.0, -2.9, 0), 145, 1.12)
+haven('wooden_bookshelf_worn', (-W + 0.42, -2.4, 0), 90, 1.15)
+SHELF = 0.03
+for z in (0.62, 1.12, 1.62): haven('book_encyclopedia_set_01', (-W + 0.62, -2.4 + 0.25 * math.sin(z * 9), z + SHELF), -90, 1.2)
+haven('GothicCabinet_01', (W - 0.65, -2.1, 0), 90, 1.1)
+for x, y, a in ((7.75, 3.0, 20), (7.0, 3.35, 80), (-7.7, 3.4, 40)): haven('wine_barrel_01', (x, y, 0), a, 1.05)
+haven('jug_01', (7.0, 3.35, 0.92), 30, 1.3)
+haven('brass_goblets', (tx - 0.95, ty - 0.95, HIGH), 20, 0.9)
+haven('brass_candleholders', (bx + 0.45, by - 0.45, TOP), 0, 0.55)
+haven('seadogs_compass', (tx + 0.95, ty + 0.95, HIGH), 30, 2.0)
+for side in (-1, 1):
+    haven('kite_shield', (side * 3.6, -D + 0.52, 1.75), 0, 0.85)
+haven('antique_estoc', (0, -D + 0.92, 3.32), 0, 1.35, tilt=(0, 90))
+haven('wooden_lantern_01', (-1.6, -D + 1.1, 3.0), 10, 1.0)
 
 def candle(x, y, z, h=0.18):
     tube('Candle', (x, y, z), (0.055, 0.055, h), wax)
     model(PLANE, (x, y, z + h + 0.055), 40, (0.10, 0.15, 1), 'Flame', flame, (90, 0), False, False)
-for x, y, h in ((bx - 0.85, by - 0.35, 0.2), (bx - 0.72, by - 0.45, 0.13), (bx + 0.9, by - 0.42, 0.16)): candle(x, y, 1.02, h)
-for x, y, h in ((tx + 1.45, ty - 0.85, 0.2), (tx - 1.45, ty - 0.88, 0.15), (tx + 1.5, ty + 0.8, 0.12)): candle(x, y, 0.99, h)
+for x, y, h in ((tx + 1.05, ty - 1.05, 0.2), (tx - 1.05, ty + 1.02, 0.15)): candle(x, y, HIGH, h)
 
 # a wheel of candles would hide the room from above, so the light comes from the walls
 def torch(x, y, face):
@@ -242,7 +244,8 @@ def light(where, colour, power, reach, name, shadows=False, size=12):
 light((0, -D + 1.35, 1.25), (255, 152, 84), 120, 15, 'HearthLight', True, 25)
 for x, y, a in torches: light((x * 0.94, y, 2.9), (255, 158, 92), 24, 8, 'TorchLight')
 light((bx + 0.1, by - 0.2, 1.75), (255, 170, 92), 9, 4, 'CandleLight')
-light((tx, ty - 0.2, 1.9), (255, 170, 92), 13, 5, 'CandleLight')
+light((tx, ty, 1.7), (70, 210, 255), 9, 4.5, 'MapLight')
+light((cx, cy + 1.2, 0.9), (255, 190, 110), 5, 3, 'ChestLight')
 
 moon = put(unreal.DirectionalLight, (0, 0, 12), (0, -58, -62), 'Moon').get_component_by_class(unreal.DirectionalLightComponent)
 tune(moon, mobility=unreal.ComponentMobility.MOVABLE, intensity=0.9, light_color=unreal.Color(r=150, g=185, b=255), light_source_angle=3.0)

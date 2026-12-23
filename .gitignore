@@ -21,3 +21,6 @@ fetch/
 unreal/Content/KiteDemo/
 unreal/Content/Lighting/
 unreal/Content/SampleMap/
+# Furniture from polyhaven.com (CC0), too big for here. fetch it with unreal/Tools/get_furniture.py
+unreal/Content/PolyHaven/
+__pycache__/
