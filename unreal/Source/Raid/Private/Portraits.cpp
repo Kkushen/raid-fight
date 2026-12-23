@@ -1,5 +1,6 @@
 #include "PaintedHud.h"
 
+#include "Async/ParallelFor.h"
 #include "CanvasItem.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -90,12 +91,30 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 	if (FSitter* Sitter = Sitters.Find(Key))
 	{
 		if (Time < Sitter->From) return;
-		NextFace = GFrameCounter + 3;
-		if (!Shoot(Key, *Sitter, bBoss)) { Sitter->From = Time + 0.3f; return; }
+		if (InFocus != Key)
+		{
+			if (!InFocus.IsNone() && Time < FocusUntil) return; // one after the other. But nobody waits for somebody who is not on the screen any more
+			Sitter->Step = 0;
+		}
+		FocusUntil = Time + 1;
+		NextFace = GFrameCounter + 3; // by then the graphics card is done, and reading does not have to wait for it
+		const double Began = FPlatformTime::Seconds();
+		const int32 Step = Sitter->Step;
+		const bool bDone = Shoot(Key, *Sitter, bBoss);
+		InFocus = bDone || !Sitter->Step ? FName() : Key;
+		if (const double Took = (FPlatformTime::Seconds() - Began) * 1000; Took > 8) UE_LOG(LogTemp, Display, TEXT("LogRaid face %s step %d took %.1f ms"), *Key.ToString(), Step, Took);
+		if (!bDone) return;
 		if (AFighter* Sat = Sitter->Who.Get()) Sat->Destroy();
 		Sitters.Remove(Key);
 	}
-	else if (Sitters.Num() < Seats) { NextFace = GFrameCounter + 2; Sit(Key, Part, Look); }
+	else if (!Eye) { NextFace = GFrameCounter + 2; SetUpEye(); }
+	else if (Sitters.Num() < Seats)
+	{
+		NextFace = GFrameCounter + 2;
+		const double Began = FPlatformTime::Seconds();
+		Sit(Key, Part, Look);
+		if (const double Took = (FPlatformTime::Seconds() - Began) * 1000; Took > 8) UE_LOG(LogTemp, Display, TEXT("LogRaid face %s sat down in %.1f ms"), *Key.ToString(), Took);
+	}
 }
 
 void APaintedHud::Sit(FName Key, FName Part, const FFighterLook* Look)
@@ -125,64 +144,86 @@ void APaintedHud::Sit(FName Key, FName Part, const FFighterLook* Look)
 	Sitter.From = GetWorld()->GetTimeSeconds() + 1; // the textures have to arrive first
 }
 
+void APaintedHud::SetUpEye()
+{
+	Eye = NewObject<USceneCaptureComponent2D>(this);
+	Eye->bCaptureEveryFrame = false;
+	Eye->bCaptureOnMovement = false;
+	Eye->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+	Eye->FOVAngle = 16;
+	Eye->ShowFlags.SetEyeAdaptation(true);
+	Eye->ShowFlags.SetBloom(false); // whoever glows would be nothing but light
+	// nothing of the level: its sky, its fog and the light its walls throw back
+	Eye->ShowFlags.SetSkyLighting(false);
+	Eye->ShowFlags.SetLightShafts(false); // they whiten whatever is empty
+	Eye->ShowFlags.SetFog(false);
+	Eye->ShowFlags.SetVolumetricFog(false);
+	Eye->ShowFlags.SetAtmosphere(false);
+	Eye->ShowFlags.SetGlobalIllumination(false);
+	Eye->ShowFlags.SetLumenGlobalIllumination(false);
+	Eye->ShowFlags.SetLumenReflections(false);
+	Eye->ShowFlags.SetPostProcessMaterial(false);
+	Eye->bAlwaysPersistRenderingState = true;
+	FPostProcessSettings& Film = Eye->PostProcessSettings;
+	Film.bOverride_AutoExposureMethod = Film.bOverride_AutoExposureApplyPhysicalCameraExposure = Film.bOverride_AutoExposureBias = Film.bOverride_VignetteIntensity = true;
+	Film.AutoExposureMethod = AEM_Manual;
+	Film.AutoExposureApplyPhysicalCameraExposure = false;
+	Film.VignetteIntensity = 0;
+	Eye->RegisterComponent();
+	auto Film1 = [this](EPixelFormat Format, bool bLinear)
+	{
+		UTextureRenderTarget2D* Is = NewObject<UTextureRenderTarget2D>(this);
+		Is->ClearColor = FLinearColor::Black;
+		Is->InitCustomFormat(Sharp, Sharp, Format, bLinear);
+		Is->UpdateResourceImmediate(true);
+		return Is;
+	};
+	EyeColours = Film1(PF_B8G8R8A8, false);
+	EyeDepths = Film1(PF_FloatRGBA, true);
+}
+
 bool APaintedHud::Shoot(FName Key, FSitter& Sitter, bool bBoss)
 {
 	AFighter* Who = Sitter.Who.Get();
 	if (!Who) { Shots().Add(Key); return true; }
-	const bool bLast = ++Sitter.Tries >= MostTries; // then it has to do
-	const FVector Reach = Who->Body->Bounds.BoxExtent;
-	const float Large = FMath::Max<float>(Reach.Z * 2, (Reach.X + Reach.Y) * 0.8f); // how high or long the body is
-	const float Far = bBoss ? FMath::Clamp(Large * 2.4f, 200.f, 4000.f) : 190; // centimetres away. A face fills the picture, and so do the head and shoulders of a boss
-	if (!Eye)
+	const bool bLast = Sitter.Tries >= MostTries; // then it has to do
+	auto Hold = [Who](bool bStill) { Who->Body->bPauseAnims = bStill; if (bStill) Who->Body->SuspendClothingSimulation(); else Who->Body->ResumeClothingSimulation(); };
+	switch (Sitter.Step++)
 	{
-		Eye = NewObject<USceneCaptureComponent2D>(this);
-		Eye->bCaptureEveryFrame = false;
-		Eye->bCaptureOnMovement = false;
-		Eye->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-		Eye->FOVAngle = 16;
-		Eye->ShowFlags.SetEyeAdaptation(true);
-		Eye->ShowFlags.SetBloom(false); // whoever glows would be nothing but light
-		// nothing of the level: its sky, its fog and the light its walls throw back
-		Eye->ShowFlags.SetSkyLighting(false);
-		Eye->ShowFlags.SetLightShafts(false); // they whiten whatever is empty
-		Eye->ShowFlags.SetFog(false);
-		Eye->ShowFlags.SetVolumetricFog(false);
-		Eye->ShowFlags.SetAtmosphere(false);
-		Eye->ShowFlags.SetGlobalIllumination(false);
-		Eye->ShowFlags.SetLumenGlobalIllumination(false);
-		Eye->ShowFlags.SetLumenReflections(false);
-		Eye->ShowFlags.SetPostProcessMaterial(false);
-		Eye->bAlwaysPersistRenderingState = true;
-		FPostProcessSettings& Film = Eye->PostProcessSettings;
-		Film.bOverride_AutoExposureMethod = Film.bOverride_AutoExposureApplyPhysicalCameraExposure = Film.bOverride_AutoExposureBias = Film.bOverride_VignetteIntensity = true;
-		Film.AutoExposureMethod = AEM_Manual;
-		Film.AutoExposureApplyPhysicalCameraExposure = false;
-		Film.VignetteIntensity = 0;
-		Eye->RegisterComponent();
-		auto Film1 = [this](EPixelFormat Format, bool bLinear)
-		{
-			UTextureRenderTarget2D* Is = NewObject<UTextureRenderTarget2D>(this);
-			Is->ClearColor = FLinearColor::Black;
-			Is->InitCustomFormat(Sharp, Sharp, Format, bLinear);
-			Is->UpdateResourceImmediate(true);
-			return Is;
-		};
-		EyeColours = Film1(PF_B8G8R8A8, false);
-		EyeDepths = Film1(PF_FloatRGBA, true);
+		case 0: Pose(*Who, Sitter, bBoss); Hold(true); return false;
+		case 1:
+			if (Judge(Sitter, bBoss) || bLast) return false;
+			Hold(false); // from another side in a moment
+			Sitter.Step = 0;
+			Sitter.From = GetWorld()->GetTimeSeconds() + 0.3f;
+			return false;
+		case 2: Expose(); return false;
+		default:
+			if (!Develop(Key)) { if (bLast) Shots().Add(Key); Hold(false); Sitter.Step = 0; return bLast; }
+			UE_LOG(LogTemp, Display, TEXT("LogRaid face %s light %.2f from %.0f after %d"), *Key.ToString(), Eye->PostProcessSettings.AutoExposureBias, Sitter.Side, Sitter.Tries);
+			return true;
 	}
+}
+
+void APaintedHud::Pose(AFighter& Who, FSitter& Sitter, bool bBoss)
+{
+	const FVector Reach = Who.Body->Bounds.BoxExtent;
+	const float Large = Sitter.Large = FMath::Max<float>(Reach.Z * 2, (Reach.X + Reach.Y) * 0.8f); // how high or long the body is
+	const float Far = Sitter.Far = bBoss ? FMath::Clamp(Large * 2.4f, 200.f, 4000.f) : 190; // centimetres away. A face fills the picture, and so do the head and shoulders of a boss
 
 	// from a little beside the face. If a weapon or an arm is in front of it, from the other side, then from further around
 	const float Sides[] = { 24, -24, 42, -42, 8 };
-	const FVector Nape = Who->Body->DoesSocketExist(Skull) ? Who->Body->GetSocketLocation(Skull) : Who->GetActorLocation() + FVector(0, 0, Who->Height() * 0.9f), Way = Gaze(*Who);
-	const float Side = Sides[(Sitter.Tries - 1) % UE_ARRAY_COUNT(Sides)], Round = Way.Rotation().Yaw + Side;
-	const FVector At = bBoss ? FMath::Lerp(Nape, Who->Body->Bounds.Origin, 0.2) : Nape;
+	const FVector Nape = Who.Body->DoesSocketExist(Skull) ? Who.Body->GetSocketLocation(Skull) : Who.GetActorLocation() + FVector(0, 0, Who.Height() * 0.9f), Way = Gaze(Who);
+	const float Side = Sitter.Side = Sides[Sitter.Tries++ % UE_ARRAY_COUNT(Sides)], Round = Way.Rotation().Yaw + Side;
+	const FVector At = bBoss ? FMath::Lerp(Nape, Who.Body->Bounds.Origin, 0.2) : Nape;
 	const FVector From = At + FRotator(0, Round, 0).Vector() * Far + FVector(0, 0, Far * FMath::Clamp(Way.Z * 0.5 + 0.03, -0.3, 0.1)); // whoever looks down is seen from below
+	Sitter.Free = FVector::Dist(From, Nape) - (bBoss ? Large * 0.25f : 35); // what is nearer than this hides the face
 	Eye->SetWorldLocationAndRotation(From, (At - From).Rotation());
 	Eye->ClearShowOnlyComponents();
-	Eye->ShowOnlyActorComponents(Who);
+	Eye->ShowOnlyActorComponents(&Who);
 
 	// one warm light in front, a weaker cold one from the other side, and two behind for the edges
-	TInlineComponentArray<UPointLightComponent*> Lamps(Who);
+	TInlineComponentArray<UPointLightComponent*> Lamps(&Who);
 	const float Turn = Side < 0 ? -1 : 1;
 	const struct { float Yaw, Up, Lux; FLinearColor Colour; } Lanterns[] = {
 		{ 38, 0.55f, 9, FLinearColor(1, 0.93f, 0.84f) }, { -48, 0.1f, 3.5f, FLinearColor(0.82f, 0.9f, 1) },
@@ -191,7 +232,7 @@ bool APaintedHud::Shoot(FName Key, FSitter& Sitter, bool bBoss)
 	{
 		if (!Lamps.IsValidIndex(i))
 		{
-			UPointLightComponent* New = NewObject<UPointLightComponent>(Who);
+			UPointLightComponent* New = NewObject<UPointLightComponent>(&Who);
 			New->SetIntensityUnits(ELightUnits::Candelas);
 			New->SetLightingChannels(false, true, false);
 			New->SetCastShadows(i == 0);
@@ -210,24 +251,36 @@ bool APaintedHud::Shoot(FName Key, FSitter& Sitter, bool bBoss)
 	Eye->CaptureSource = ESceneCaptureSource::SCS_SceneDepth;
 	Eye->TextureTarget = EyeDepths;
 	Eye->CaptureScene();
+}
+
+bool APaintedHud::Judge(const FSitter& Sitter, bool bBoss)
+{
 	TArray<FFloat16Color> Ways;
 	FTextureRenderTargetResource* Read = EyeDepths->GameThread_GetRenderTargetResource();
-	if (!Read || !Read->ReadFloat16Pixels(Ways) || Ways.Num() != Sharp * Sharp) Ways.Reset();
-	auto Depth = [&Ways](int32 Pixel) { return Ways.IsEmpty() ? 0.f : Ways[Pixel].R.GetFloat(); };
-	auto Solid = [&Depth, Far, Large](int32 Pixel) { const float Is = Depth(Pixel); return Is > 1 && Is < Far + 400 + Large; };
-	const float Free = FVector::Dist(From, Nape) - (bBoss ? Large * 0.25f : 35); // what is nearer than this hides the face
+	const bool bRead = Read && Read->ReadFloat16Pixels(Ways) && Ways.Num() == Sharp * Sharp;
+	Solid.Init(0, Sharp * Sharp);
+	if (bRead) ParallelFor(Sharp, [this, &Ways, End = Sitter.Far + 400 + Sitter.Large](int32 Y)
+	{
+		for (int32 Pixel = Y * Sharp; Pixel < (Y + 1) * Sharp; Pixel++) { const float Is = Ways[Pixel].R.GetFloat(); Solid[Pixel] = Is > 1 && Is < End; }
+	});
 	int32 Hidden = 0, Looked = 0;
 	for (int32 Y = Sharp * 25 / 100; Y < Sharp * 55 / 100; Y += 4)
-		for (int32 X = Sharp * 38 / 100; X < Sharp * 62 / 100; X += 4, Looked++) Hidden += Solid(Y * Sharp + X) && Depth(Y * Sharp + X) < Free;
-	if (!bLast && Hidden * 100 > Looked * (bBoss ? 8 : 1)) return false;
+		for (int32 X = Sharp * 38 / 100; X < Sharp * 62 / 100; X += 4, Looked++) Hidden += Solid[Y * Sharp + X] && Ways[Y * Sharp + X].R.GetFloat() < Sitter.Free;
+	const bool bClear = Hidden * 100 <= Looked * (bBoss ? 8 : 1);
+	if (!bClear && Sitter.Tries < MostTries) return false;
 
 	// One is dressed in black and the next in white: a first try tells how much light this face needs
 	Eye->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 	Eye->TextureTarget = EyeColours;
 	Eye->PostProcessSettings.AutoExposureBias = 0;
 	Eye->CaptureScene();
+	return true;
+}
+
+void APaintedHud::Expose()
+{
 	TArray<FColor> Pixels;
-	Read = EyeColours->GameThread_GetRenderTargetResource();
+	FTextureRenderTargetResource* Read = EyeColours->GameThread_GetRenderTargetResource();
 	if (Read && Read->ReadPixels(Pixels) && Pixels.Num() == Sharp * Sharp)
 	{
 		TArray<float> Lights;
@@ -244,12 +297,17 @@ bool APaintedHud::Shoot(FName Key, FSitter& Sitter, bool bBoss)
 		}
 	}
 	Eye->CaptureScene();
-	if (!Read || !Read->ReadPixels(Pixels) || Pixels.Num() != Sharp * Sharp) { if (bLast) Shots().Add(Key); return bLast; }
-	UE_LOG(LogTemp, Display, TEXT("LogRaid face %s light %.2f from %.0f after %d"), *Key.ToString(), Eye->PostProcessSettings.AutoExposureBias, Side, Sitter.Tries);
+}
 
+bool APaintedHud::Develop(FName Key)
+{
+	TArray<FColor> Pixels;
+	FTextureRenderTargetResource* Read = EyeColours->GameThread_GetRenderTargetResource();
+	if (!Read || !Read->ReadPixels(Pixels) || Pixels.Num() != Sharp * Sharp || Solid.Num() != Sharp * Sharp) return false;
 	TArray<FColor>& Shot = Shots().Add(Key);
 	Shot.SetNumUninitialized(Kept * Kept);
-	for (int32 Y = 0; Y < Kept; Y++)
+	ParallelFor(Kept, [this, &Shot, &Pixels](int32 Y)
+	{
 		for (int32 X = 0; X < Kept; X++)
 		{
 			int32 R = 0, G = 0, B = 0, A = 0;
@@ -257,12 +315,13 @@ bool APaintedHud::Shoot(FName Key, FSitter& Sitter, bool bBoss)
 			{
 				const int32 Pixel = (Y * 2 + n / 2) * Sharp + X * 2 + n % 2;
 				const FColor& Is = Pixels[Pixel];
-				const bool bSolid = Solid(Pixel);
+				const bool bSolid = Solid[Pixel] != 0;
 				A += bSolid ? 255 : 0;
 				if (bSolid || FMath::Max3(Is.R, Is.G, Is.B) > 12) { R += Is.R; G += Is.G; B += Is.B; } // what glows has no depth, but it shines on the wall
 			}
 			Shot[Y * Kept + X] = FColor(R / 4, G / 4, B / 4, A / 4);
 		}
+	});
 	return true;
 }
 

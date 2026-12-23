@@ -163,12 +163,21 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> EyeColours;
 	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> EyeDepths; // how far away everything is
 	TMap<int32, FName> FaceOf;  // which picture is whose
-	struct FSitter { TWeakObjectPtr<AFighter> Who; int32 Seat = 0, Tries = 0; float From = 0; };
+	struct FSitter { TWeakObjectPtr<AFighter> Who; int32 Seat = 0, Tries = 0, Step = 0; float From = 0, Far = 0, Large = 0, Free = 0, Side = 0; };
 	TMap<FName, FSitter> Sitters; // in the studio, waiting for their picture
 	/** The picture itself, or null. Alpha is where somebody is. */
 	const TArray<FColor>* ShotOf(int32 Id) const;
 	void Sit(FName Key, FName Part, const FFighterLook* Look);
+	/** One step of a picture, a few of them in one frame would be felt. True once it is taken. */
 	bool Shoot(FName Key, FSitter& Sitter, bool bBoss);
+	void Pose(AFighter& Who, FSitter& Sitter, bool bBoss);  // light, camera, and how far away everything is
+	bool Judge(const FSitter& Sitter, bool bBoss);        // false if something hides the face, otherwise takes a first picture
+	void Expose();                                          // takes the real one, as bright as it should be
+	bool Develop(FName Key);                                // keeps it
+	void SetUpEye();
+	FName InFocus;              // whose picture is half taken
+	float FocusUntil = 0;
+	TArray<uint8> Solid;        // where that one is, for every pixel
 	uint64 NextFace = 0; // the frame in which the next one may be taken
 
 	struct FSetting { FBox2D Where; int32* What; int32 To; };
