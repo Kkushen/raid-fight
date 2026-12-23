@@ -5,6 +5,7 @@
 #include "HandPlayer.h"
 #include "MeasuredGame.h"
 #include "PaintedHud.h"
+#include "GuildRules.h"
 #include "RaidRules.h"
 #include "LoungeGame.generated.h"
 
@@ -50,6 +51,21 @@ public:
 	const TArray<RfPerson>& People() const { return Persons; }
 	/** Whoever this is in raid order, or null. */
 	const RfUnit* Who(EPlace What) const;
+
+	/** Reads the guild again. Call after every change. */
+	void Reread();
+	void Pick(int32 InPicked) { Picked = InPicked; Reread(); }
+	/** Hands the picked item to this member, and hears what they say. */
+	void Give(int32 To);
+
+	TArray<RfMember> Members;   // of the guild, in the order of the raid
+	TArray<TArray<RfItem>> Worn; // of each member
+	TArray<RfItem> Chest;       // best first
+	TArray<RfGain> Gains;       // of the picked item, for each member
+	int32 Picked = 0, Above0 = 0; // in the chest, and the first one shown
+	FString Thanks;             // what the last one to get something said
+	int32 Difficulty = 0;
+	static constexpr int32 ChestRows = 9;
 
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
@@ -119,6 +135,7 @@ private:
 	void DrawRoster();
 	void DrawWar();
 	void DrawRaider(const RfUnit& Who, const RfPerson& Person);
+	void DrawChest();
 	void DrawEmpty(EPlace What);
 	void DrawNames();
 

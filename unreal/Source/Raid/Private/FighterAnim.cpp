@@ -125,13 +125,13 @@ void UFighterAnim::SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun
 	RunTime = Offset * 0.37;
 }
 
-void UFighterAnim::PlayAction(UAnimSequenceBase* Clip, float Rate, bool bLoop, bool bHold, double From)
+void UFighterAnim::PlayAction(UAnimSequenceBase* Clip, float Rate, bool bLoop, bool bHold, double From, double Until)
 {
 	if (!Clip) return;
 	for (FFighterClip& Old : Actions) Old.bLeaving = true;
 	if (Actions.Num() >= MostActions) Actions.RemoveAt(0);
 	FFighterClip New;
-	New.Clip = Clip; New.Time = From; New.Rate = Rate; New.bLoop = bLoop; New.bHold = bHold; New.bLegsFree = !bHold;
+	New.Clip = Clip; New.Time = From; New.Rate = Rate; New.bLoop = bLoop; New.bHold = bHold; New.bLegsFree = !bHold; New.Until = Until;
 	Actions.Add(New);
 	Held.AddUnique(Clip);
 }
@@ -159,7 +159,9 @@ void UFighterAnim::NativeUpdateAnimation(float Seconds)
 		else
 		{
 			Action.Time = FMath::Min(Action.Time + Seconds * Action.Rate, Length);
-			if (!Action.bHold && Action.Time >= Length - BlendOut * Action.Rate) Action.bLeaving = true;
+			const double End = Action.Until > 0 ? FMath::Min(Action.Until, Length) : Length;
+			if (Action.bHold) Action.Time = FMath::Min(Action.Time, End);
+			else if (Action.Time >= End - BlendOut * Action.Rate) Action.bLeaving = true;
 		}
 		Action.Weight = FMath::Clamp(Action.Weight + (Action.bLeaving ? -Seconds / BlendOut : Seconds / BlendIn), 0.f, 1.f);
 	}

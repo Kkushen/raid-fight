@@ -6,6 +6,7 @@
 #include "RaidGame.generated.h"
 
 class AFightDirector;
+class AFighter;
 class UCameraComponent;
 
 /** Looks at the fight from above. Drag with the right button to turn, wheel to zoom, arrow keys to move, Home to go back. */
@@ -23,6 +24,8 @@ public:
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
 	/** Fixed place to look from, for pictures of a level. */
 	TArray<float> Eye;
+	/** Looks at this one instead of the whole raid. */
+	UPROPERTY(Transient) TObjectPtr<const AFighter> Star;
 	float Distance = 1500, Zoom = 1, Fixed = 0, Pitch = -32, Yaw = 25;
 
 private:
@@ -33,6 +36,7 @@ private:
 /**
  * Starts the fight the lounge or the command line asks for:
  * -FightBoss=morvane -FightSize=5 -FightSeed=7 -FightAt=20
+ * -FightFilm=8 -FightOf=pyroblast films the first pyroblast after -FightWait from close by
  */
 UCLASS()
 class RAID_API ARaidGame : public AMeasuredGame

@@ -1,3 +1,4 @@
+using System.Numerics;
 using RaidFight.Sim;
 
 namespace Tests;
@@ -7,12 +8,12 @@ public class TalentTests
     [Fact]
     public void ClassesAreCompleteAndTheirIdsUnique()
     {
-        Assert.True(Classes.All.Length >= 9);
+        Assert.True(Classes.All.Length >= 5);
         Assert.All(Classes.All, c =>
         {
             Assert.InRange(c.Kit.Length, 3, 7);
             Assert.Equal(3, c.Tree.Length);
-            Assert.All(c.Tree, row => Assert.Equal(3, row.Length));
+            Assert.All(c.Tree, row => Assert.Equal(2, row.Length));
             Assert.Equal(c.Kit.Length, c.Kit.Select(s => s.Id).Distinct().Count());
         });
         string[] talents = Classes.All.SelectMany(c => c.Tree).SelectMany(r => r).Select(t => t.Id).ToArray();
@@ -68,49 +69,96 @@ public class TalentTests
     public void CheatDeathSavesThemOnce()
     {
         BossAbility doom = new(new SpellDef("doom", "Doom", School.Shadow, 0.5f), 2f, 8f) { OnFinish = [new HitRaid("Doom", School.Shadow, 1e5f)] };
-        Fight f = Sim.Run(With("pyromancer", "pyromancer_cauterize", Sim.Boss(doom)), until: 5f);
+        Fight f = Sim.Run(new Fight(1, Sim.Boss(doom), Sim.Raid(5, Sim.Average).Select((r, i) => i == 3 ? r with { Id = "me", Boons = Quirk.CheatDeath } : r)), until: 5f);
         Assert.Equal(["me"], f.Raiders.Where(r => r.Alive).Select(r => r.Id));
         Sim.Run(f);
         Assert.True(f.Over && !f.Won);
     }
 
+    private static readonly EnemyDef Pest = new("pest", "Pest", "", 1e5f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
+    private static BossAbility Adds(int n) => new(new SpellDef("s", "s", School.Shadow, 0.1f), 1f, 1e6f) { OnFinish = [new Summon(Pest, n)] };
+
+    /// <summary>Everybody pays: nothing below 0, nothing over the top, and what costs embers comes after the fireballs that lit them.</summary>
     [Fact]
-    public void HotStreakMakesInstantPyroblasts()
+    public void AbilitiesArePaidFor()
     {
-        int Instant(string talent)
+        foreach (ClassDef c in Classes.All)
         {
-            int n = 0;
-            Sim.Run(With("pyromancer", talent, Sim.Boss()), f => n += f.Events.Count(e => e.Kind == EventKind.CastStart && e.Text == "pyroblast" && e.Duration == 0f), 90f);
-            return n;
+            var cast = new Dictionary<string, int>();
+            Fight f = With(c.Id, "", Sim.Boss());
+            Sim.Run(f, x =>
+            {
+                Raider me = x.Get("me");
+                Assert.InRange(me.Fuel, 0f, ClassDef.FullFuel);
+                Assert.InRange(me.Charges, 0, me.MostCharges);
+                foreach (FightEvent e in x.Events.Where(e => e.Kind == EventKind.CastDone && e.SourceId == "me")) cast[e.Text!] = cast.GetValueOrDefault(e.Text!) + 1;
+            }, 150f);
+            foreach (SpellDef s in c.Kit.Where(s => s.Spends > 0))
+            {
+                int lit = c.Kit.Where(k => k.Lights > 0).Sum(k => cast.GetValueOrDefault(k.Id));
+                Assert.InRange(cast[s.Id] * s.Spends, s.Spends, lit);
+            }
         }
-        Assert.Equal(0, Instant(""));
-        Assert.True(Instant("pyromancer_streak") > 2);
     }
 
     [Fact]
-    public void ContagionJumpsToTheNextEnemy()
+    public void PoisonPilesUpAndTheFinishEatsIt()
     {
-        var weak = new EnemyDef("weak", "Weak", "", 60f) { Speed = 3f, Reach = 2f };
-        // Two short-lived adds and a boss: curses on a dying add should show up again elsewhere, from the same caster, without a cast.
-        bool Jumped(string talent)
+        int highest = 0;
+        var finishes = new List<float>();
+        Sim.Run(With("shadowblade", "", Sim.Boss()), f =>
         {
-            bool jumped = false;
-            for (int seed = 0; seed < 10 && !jumped; seed++)
-            {
-                Fight f = With("hexweaver", talent, Sim.Boss(new BossAbility(new SpellDef("s", "s", School.Shadow, 0.1f), 1f, 6f) { OnFinish = [new Summon(weak with { Health = 400f }, 2)] }), seed);
-                f.Get("me").FocusId = null;
-                Sim.Run(f, x =>
-                {
-                    Enemy? add = x.Enemies.Find(e => !e.IsBoss && e.Alive);
-                    if (add is not null && x.Find(x.Get("me").FocusId) is not Enemy { IsBoss: false }) x.Issue(new Order("me", OrderKind.Focus, TargetId: add.Id));
-                    foreach (FightEvent e in x.Events.Where(e => e.Kind == EventKind.AuraApplied && e.SourceId == "me" && e.Text is "corruption" or "agony"))
-                        jumped |= x.Events.Any(d => d.Kind == EventKind.Death) && !x.Events.Any(h => h.Kind == EventKind.SpellHit && h.SourceId == "me" && h.TargetId == e.TargetId && h.Text == e.Text);
-                }, 60f);
-            }
-            return jumped;
-        }
-        Assert.False(Jumped(""));
-        Assert.True(Jumped("hexweaver_spread"));
+            highest = Math.Max(highest, f.Boss.FindAura("venom")?.Stacks ?? 0);
+            foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.Text == "Eviscerate")) { finishes.Add(e.Amount); Assert.Null(f.Boss.FindAura("venom")); }
+        }, 60f);
+        Assert.Equal(5, highest);
+        Assert.True(finishes.Count > 4);
+        Assert.All(finishes, d => Assert.Equal(26f, d, 0.01f)); // 6, and 4 for each of 5
+    }
+
+    [Fact]
+    public void ShieldOfDawnTakesFourOffEveryHit()
+    {
+        EncounterDef boss = Sim.Boss() with { Boss = Sim.Boss().Boss with { MeleeDamage = 20f } };
+        int blocked = 0;
+        float answered = 0f;
+        Sim.Run(With("dawnguard", "dawnguard_answer", boss), f =>
+        {
+            blocked += f.Events.Count(e => e.Kind == EventKind.Blocked && e.TargetId == "me" && e.Amount == 4f);
+            answered += f.Events.Where(e => e.Kind == EventKind.Damage && e.Text == "Radiant Answer").Sum(e => e.Amount);
+        }, 60f);
+        Assert.True(blocked > 8);
+        Assert.Equal(blocked, answered, 0.01f);
+    }
+
+    [Fact]
+    public void HallowedGroundAndThrownLightCatchLooseAdds()
+    {
+        Fight f = Sim.Run(With("dawnguard", "", Sim.Boss(Adds(3))), until: 25f);
+        Assert.Equal(3, f.Enemies.Count(e => !e.IsBoss));
+        Assert.All(f.Enemies.Where(e => !e.IsBoss), e => Assert.Equal("me", e.TargetId));
+    }
+
+    [Fact]
+    public void JumpsGoWhereTheyShould()
+    {
+        var fire = new Zone("fire", "Fire", School.Fire, HazardShape.Circle, 4f) { Count = 5, Delay = 3f, Damage = 5f };
+        int away = 0;
+        Sim.Run(With("ranger", "ranger_dressing", Sim.Boss(new BossAbility(new SpellDef("f", "f", School.Fire, 0.1f), 2f, 8f) { OnFinish = [fire] })), f =>
+        {
+            foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Leap && e.Text == "leap_back")) { away++; Assert.InRange(e.Amount, 1.5f, 8.1f); }
+        }, 90f);
+        Assert.True(away > 1);
+
+        Fight dash = With("shadowblade", "", Sim.Boss());
+        Sim.Run(dash, until: 40f);
+        dash.Get("me").Pos = new Vector2(0, 16f);
+        bool stepped = false;
+        Sim.Run(dash, f => stepped |= f.Events.Any(e => e.Kind == EventKind.Leap && e.Text == "shadow_step"), 43f);
+        Assert.True(stepped);
+        Raider me = dash.Get("me");
+        Assert.True(Vector2.Distance(me.Pos, dash.Boss.Pos) < dash.Boss.Reach + 2f);
+        Assert.True(Vector2.Dot(dash.Boss.Facing, me.Pos - dash.Boss.Pos) < 0f, "not behind it");
     }
 
     [Fact]

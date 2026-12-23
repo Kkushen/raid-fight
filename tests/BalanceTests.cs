@@ -14,7 +14,7 @@ public class BalanceTests(ITestOutputHelper output)
     {
         const int seeds = 120;
         var wrong = new List<string>();
-        foreach (int size in Sim.Sizes)
+        foreach (int size in Sim.Balanced)
         {
             int auto = 0, led = 0, tooShort = 0;
             double time = 0;

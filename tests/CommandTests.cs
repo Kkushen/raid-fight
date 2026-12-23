@@ -76,7 +76,7 @@ public class CommandTests(ITestOutputHelper output)
         (float Damage, float Burnt) Try(OrderKind? how)
         {
             float damage = 0, burnt = 0;
-            var fire = new Zone("fire", "Fire", School.Fire, HazardShape.Circle, 3.4f) { Count = 9, Delay = 2f, Lasts = 3f, Damage = 60f, Burn = 20f };
+            var fire = new Zone("fire", "Fire", School.Fire, HazardShape.Circle, 3.4f) { Count = 9, Delay = 2f, Lasts = 3f, Damage = 8f, Burn = 2.5f };
             for (int seed = 0; seed < 25; seed++)
             {
                 var f = new Fight(seed, Sim.Boss(new BossAbility(new SpellDef("test_cast", "Test", School.Fire, 0.5f), 7f, 1e6f) { OnFinish = [fire] }), Sim.Raid(20, Sim.Average, seed)) { Rage = 0.8f };

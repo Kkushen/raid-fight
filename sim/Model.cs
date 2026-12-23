@@ -69,6 +69,7 @@ public sealed class Aura
     public float AppliedAt { get; internal set; }
     public float ExpiresAt { get; internal set; }
     public float AbsorbLeft { get; internal set; }
+    public Vector2 Spot { get; internal set; }  // where it was cast, for fields
 
     public string Id => Def.Id;
     public string Name => Def.Name;
@@ -108,6 +109,11 @@ public abstract class Unit
     internal float HealingDoneMod { get; set; } = 1f;
     internal float HasteMod { get; set; } = 1f;
     internal float SpeedMod { get; set; } = 1f;
+    internal float GrowthMod { get; set; } = 1f;
+    internal float RefuelMod { get; set; } = 1f;
+    internal float PriceMod { get; set; } = 1f;
+    internal float Block { get; set; }
+    internal float Thorns { get; set; }
 
     public Aura? FindAura(string id)
     {
@@ -138,6 +144,14 @@ public sealed class Raider : Unit
     public float HealingDone { get; set; }
     public float AvoidableTaken { get; set; }
 
+    public required ClassDef Class { get; init; }
+    /// <summary>What is left of what they pay with, 0..100, and their charges, such as embers.</summary>
+    public float Fuel { get; internal set; }
+    public int Charges { get; internal set; }
+    public int MostCharges { get; init; }
+    internal float ComesBack { get; init; }      // fuel a second
+    internal float StillSince { get; set; }
+
     /// <summary>Their big ability, as an index into <see cref="Kit"/>, or -1. Saves: they keep it until told.</summary>
     public int Special { get; init; } = -1;
     public bool Saves { get; internal set; }
@@ -152,7 +166,7 @@ public sealed class Raider : Unit
     public bool Has(Quirk q) => (Quirks & q) != 0;
 
     internal float[] KitReadyAt { get; init; } = [];
-    internal string? Primed { get; set; }
+    internal int CastIndex { get; set; } = -1;   // what they are casting, in the kit
     internal bool CheatedDeath { get; set; }
     internal float IncomingHeal { get; set; }
     internal float CastHealAmount { get; set; }
@@ -229,6 +243,10 @@ public enum EventKind
     Countdown,
     /// <summary>SourceId brought TargetId back to life.</summary>
     Raised,
+    /// <summary>SourceId jumps Amount metres in Duration seconds. Text is the spell id.</summary>
+    Leap,
+    /// <summary>TargetId blocked Amount of a hit from SourceId.</summary>
+    Blocked,
 }
 
 public static class Social

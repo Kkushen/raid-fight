@@ -19,6 +19,13 @@ class RAID_API ALookGame : public AGameModeBase
 public:
 	ALookGame();
 	virtual void BeginPlay() override;
+	/** Every row an animation, every column a moment of it. */
+	void LayOut(const FString& Sheet);
+	void LineUp(const FString& Line);
+	void SetOff(const FString& Line);
+	float SheetPitch = 0;
+	bool bSheet = false;
+	FVector SheetFrom = FVector(-3900, 0, 3000);
 	void Wear(int32 Outfit);
 	void Play(int32 Clip);
 

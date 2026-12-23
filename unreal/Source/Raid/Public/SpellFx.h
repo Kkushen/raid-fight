@@ -4,11 +4,17 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "SpellFx.generated.h"
 
+class AFighter;
+class UDecalComponent;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UParticleSystem;
 class UParticleSystemComponent;
 class USceneComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
 
-/** What a spell looks like. Empty parts are simply not shown. */
+/** What a school of magic looks like, for spells without art of their own. Empty parts are simply not shown. */
 USTRUCT()
 struct FSpellLook
 {
@@ -20,6 +26,16 @@ struct FSpellLook
 	UPROPERTY(Transient) TObjectPtr<UParticleSystem> Blast;   // something hits the ground
 };
 
+/** A mesh of light. Used again and again, because spells come and go all the time. */
+USTRUCT()
+struct FSpellGlow
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Paint;
+};
+
 /** A missile on its way. It follows its target. */
 USTRUCT()
 struct FSpellFlight
@@ -27,10 +43,50 @@ struct FSpellFlight
 	GENERATED_BODY()
 
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Missile;
+	UPROPERTY(Transient) FSpellGlow Body;
+	UPROPERTY(Transient) FSpellGlow Tail;
 	UPROPERTY(Transient) TWeakObjectPtr<const AActor> Target;
 	FVector From = FVector::ZeroVector, To = FVector::ZeroVector;
+	FName Spell;
 	float Gone = 0, Takes = 0.4f;
 	int32 School = 0;
+	bool bLands = true; // shows its hit when it arrives
+};
+
+/** A dome or a circle that stays for a while. */
+USTRUCT()
+struct FSpellStay
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) FSpellGlow Shell;
+	UPROPERTY(Transient) TObjectPtr<UDecalComponent> Rune;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RunePaint;
+	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> On;
+	FName Spell;
+	FVector Where = FVector::ZeroVector;
+	float Age = 0, Ends = 1;
+	bool bStays = false;
+};
+
+/** Light that gathers in a hand while somebody casts. */
+USTRUCT()
+struct FSpellGather
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) FSpellGlow Light;
+	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> By;
+	float Age = 0, Takes = 1, Size = 1;
+};
+
+/** Small lights that circle somebody: one for every charge they have saved up. */
+USTRUCT()
+struct FSpellCharges
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) TArray<FSpellGlow> Lights;
 };
 
 /** Every spell effect goes through here, so the particle system behind it can change without touching the fight. */
@@ -46,14 +102,42 @@ public:
 	virtual bool DoesSupportWorldType(const EWorldType::Type Type) const override { return Type == EWorldType::Game || Type == EWorldType::PIE; }
 
 	UParticleSystemComponent* Glow(int32 School, USceneComponent* On, FName Bone);
-	void Shoot(int32 School, const FVector& From, const AActor* Target, float Takes);
+	void Gather(FName Spell, const AFighter* By, float Seconds);
+	void Scatter(const AFighter* By);
+	/** The spell leaves whoever casts it. */
+	void Cast(FName Spell, const AFighter* By);
+	void Shoot(FName Spell, int32 School, const AFighter* By, const AFighter* Target, float Takes);
+	/** It reaches somebody without having flown there. */
+	void Land(FName Spell, int32 School, const AFighter* By, const AFighter* Target);
+	/** Something that lasts, until End or until its time is up. */
+	void Begin(FName Spell, const AFighter* On, float Seconds);
+	void End(FName Spell, const AFighter* On);
+	void Charges(const AFighter* On, int32 Count, const FLinearColor& Colour);
 	void Hit(int32 School, const FVector& Where, float Size = 1);
 	void Blast(int32 School, const FVector& Where, float Size = 1);
 
 private:
 	void Burst(UParticleSystem* What, const FVector& Where, float Size);
+	void Burst(const TCHAR* What, const FVector& Where, float Size);
+	void Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet);
+	FSpellGlow Take(UStaticMesh* Mesh, UMaterialInterface* Paint, const FLinearColor& Colour);
+	void Give(FSpellGlow& Glow);
+	void Drop(FSpellStay& Stay);
 
 	UPROPERTY(Transient) TArray<FSpellLook> Schools;
 	UPROPERTY(Transient) TArray<FSpellFlight> Flights;
+	UPROPERTY(Transient) TArray<FSpellStay> Stays;
+	UPROPERTY(Transient) TArray<FSpellGather> Gathers;
+	UPROPERTY(Transient) TMap<TObjectPtr<const AFighter>, FSpellCharges> Saved;
+	UPROPERTY(Transient) TMap<FName, TObjectPtr<UParticleSystem>> Known;
+	UPROPERTY(Transient) TArray<FSpellGlow> Spare;
+	UPROPERTY(Transient) TObjectPtr<AActor> Stage; // owns everything that glows
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ShellPaint;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> RunePaint;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> OrbPaint;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> TailPaint;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Ball;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Cone;
 	int32 Bursts = 0;   // this frame
+	double Clock = 0;
 };

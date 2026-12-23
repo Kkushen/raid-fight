@@ -1,11 +1,13 @@
 #include "Fighter.h"
 
 #include "Animation/AnimSequenceBase.h"
+#include "CascadeFunctionLibrary.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "FighterAnim.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Rules.h"
+#include "SpellArt.h"
 #include "SpellFx.h"
 
 AFighter::AFighter()
@@ -35,7 +37,7 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 }
 
 UFighterAnim* AFighter::Anim() const { return Cast<UFighterAnim>(Body->GetAnimInstance()); }
-FVector AFighter::Hand() const { return Body->DoesSocketExist(Look.HandBone) ? Body->GetSocketLocation(Look.HandBone) : Chest(); }
+FVector AFighter::Hand() const { if (!Look.Launcher.IsNone() && Body->DoesSocketExist(Look.Launcher)) return Body->GetSocketLocation(Look.Launcher); return Body->DoesSocketExist(Look.HandBone) ? Body->GetSocketLocation(Look.HandBone) : Chest(); }
 void AFighter::StopGlow() { if (Glow) Glow->DeactivateSystem(); if (OtherGlow) OtherGlow->DeactivateSystem(); Glow = OtherGlow = nullptr; }
 FVector AFighter::Chest() const { return GetActorLocation() + FVector(0, 0, Tall * 0.62f); }
 
@@ -60,18 +62,26 @@ void AFighter::Show(float Between, float Seconds)
 {
 	const FVector2D At = FMath::Lerp(Before, Now, (double)Between);
 	// feet follow the way somebody runs, otherwise they look where the rules say
-	const FVector2D Way = bMoving && Pace > 60 ? (Now - Before) : Facing;
+	const bool bHops = HopTook < HopLasts;
+	const FVector2D Way = bMoving && Pace > 60 && !bHops ? (Now - Before) : Facing;
 	FRotator Turn = GetActorRotation();
 	if (!bDown && !Way.IsNearlyZero())
 	{
 		const FRotator Want(0, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)) + Look.Yaw, 0);
 		Turn = FMath::RInterpTo(Turn, Want, Seconds, 11);
 	}
-	SetActorLocationAndRotation(FVector(At, 0) + Aside, Turn);
+	float Up = 0;
+	if (bHops)
+	{
+		HopTook += Seconds;
+		Up = FMath::Sin(FMath::Min(1.f, HopTook / HopLasts) * PI) * HopHigh;
+	}
+	if (TrailLeft > 0 && (TrailLeft -= Seconds) <= 0) EndTrail();
+	SetActorLocationAndRotation(FVector(At, Up) + Aside, Turn);
 	if (UFighterAnim* A = Anim())
 	{
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
-		A->SetPace(!bDown && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f));
+		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f));
 	}
 }
 
@@ -82,47 +92,73 @@ void AFighter::Swing()
 	// a new blow may cut the end of the last one, never its middle
 	if (A->IsActing() && !Look.Swings.Contains(A->Action())) return;
 	A->PlayAction(Look.Swings[NextSwing++ % Look.Swings.Num()], 1.15f);
+	DrawTrail();
 }
 
-void AFighter::StartCast(float Seconds, bool bBig, int32 School)
+bool AFighter::Act(FName Spell)
+{
+	UFighterAnim* A = Anim();
+	const FFighterMove* Move = Look.Moves.Find(Spell);
+	if (!A || bDown || !Move || Move->Blows.IsEmpty()) return false;
+	const int32 i = NextBlow.FindOrAdd(Spell)++ % Move->Blows.Num();
+	constexpr float WindUp = 0.14f; // the rules say now, so only the end of the swing back is shown
+	A->PlayAction(Move->Blows[i], Move->Rates[i], false, false, FMath::Max(0.f, Move->Hits[i] - WindUp * Move->Rates[i]), Move->Untils[i]);
+	DrawTrail();
+	return true;
+}
+
+void AFighter::StartCast(FName Spell, float Seconds, int32 School)
 {
 	UFighterAnim* A = Anim();
 	if (!A || bDown) return;
+	if (Seconds <= 0) { if (!Act(Spell) && Look.Release) A->PlayAction(Look.Release, 1.2f); return; }
 	bCasting = true;
 	StopGlow();
-	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) 
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())
 	{
-		Glow = Fx->Glow(School, Body, Look.HandBone);
-		if (Look.bWeaves) OtherGlow = Fx->Glow(School, Body, TEXT("hand_l"));
+		if (!ArtOf(Spell)) Glow = Fx->Glow(School, Body, Look.HandBone); // a raider has a light of their own spell
+		if (Glow && Look.bWeaves) OtherGlow = Fx->Glow(School, Body, TEXT("hand_l"));
 	}
-	UAnimSequenceBase* Clip = bBig && Look.Slam ? Look.Slam : Look.Cast;
+	const FFighterMove* Move = Look.Moves.Find(Spell);
+	UAnimSequenceBase* Clip = Move && Move->Charge ? Move->Charge : Look.Cast;
 	if (!Clip) return;
-	if (bHeals && Look.Prayer && Seconds > 0)
-	{
-		constexpr float From = 0.8f, To = 4; // the arms go up, the ring lies down. After that they only stand
-		A->PlayAction(Look.Prayer, (To - From) / FMath::Max(Seconds, 0.6f), false, true, From);
-	}
-	else if (Clip == Look.Slam && Seconds > 0) A->PlayAction(Clip, FMath::Clamp(Clip->GetPlayLength() * 0.55f / Seconds, 0.3f, 2.f)); // lands with the spell
-	else if (Look.bWeaves && Seconds > 0) A->PlayAction(Clip, FMath::Clamp(Clip->GetPlayLength() / Seconds, 0.4f, 3.f), false, true);
+	if (Move && Move->Charge && Move->To > 0) A->PlayAction(Clip, FMath::Clamp((Move->To - Move->From) / Seconds, 0.12f, 3.f), false, true, Move->From, Move->To);
 	else A->PlayAction(Clip, 1, true);
 }
 
-void AFighter::EndCast(bool bReleased)
+void AFighter::EndCast(FName Spell, bool bReleased)
 {
+	if (!bCasting) return; // it had no cast, so the blow is already on its way
 	UFighterAnim* A = Anim();
-	const bool bSlamming = A && Look.Slam && A->Action() == Look.Slam;
 	bCasting = false;
 	StopGlow();
 	if (!A || bDown) return;
-	if (!bReleased) A->StopAction();
-	else if (!bSlamming) { if (Look.Release) A->PlayAction(Look.Release, 1.2f); else A->StopAction(); }
+	const FFighterMove* Move = Look.Moves.Find(Spell);
+	if (!bReleased || (Move && Move->Blows.IsEmpty())) A->StopAction();
+	else if (!Act(Spell)) { if (Look.Release) A->PlayAction(Look.Release, 1.2f); else A->StopAction(); }
 }
 
-void AFighter::Throw()
+void AFighter::Hop(float Seconds, float High) { HopTook = 0; HopLasts = Seconds; HopHigh = High; }
+
+void AFighter::DrawTrail()
 {
-	UFighterAnim* A = Anim();
-	if (!A || bDown || bCasting || !Look.bWeaves || Look.Swings.IsEmpty() || A->IsActing()) return; // the end of a cast has its own
-	A->PlayAction(Look.Swings[NextSwing++ % Look.Swings.Num()], 1.25f);
+	if (!Look.Trail || Look.Blades.Num() < 2) return;
+	if (Trails.IsEmpty())
+		for (int32 i = 0; i + 1 < Look.Blades.Num(); i += 2)
+			Trails.Add(UCascadeFunctionLibrary::SpawnEmitterAttached(Look.Trail, Body, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1), EAttachLocation::KeepRelativeOffset, false, EPSCPoolMethod::None));
+	for (int32 i = 0; i < Trails.Num(); i++)
+	{
+		if (!Trails[i]) continue;
+		Trails[i]->ActivateSystem(false);
+		if (TrailLeft <= 0) Trails[i]->BeginTrails(Look.Blades[i * 2], Look.Blades[i * 2 + 1], ETrailWidthMode_FromSecond, 0.45f); // only the tip, a whole blade looks like paper
+	}
+	TrailLeft = 0.42f;
+}
+
+void AFighter::EndTrail()
+{
+	TrailLeft = 0;
+	for (UParticleSystemComponent* One : Trails) if (One) One->EndTrails();
 }
 
 void AFighter::Hurt()
@@ -136,6 +172,7 @@ void AFighter::Fall()
 	if (bDown) return;
 	bDown = true;
 	StopGlow();
+	EndTrail();
 	if (UFighterAnim* A = Anim()) A->PlayAction(Look.Death, 1, false, true);
 }
 

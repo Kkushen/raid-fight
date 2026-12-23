@@ -4,6 +4,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Misc/App.h"
 #include "Engine/DecalActor.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -40,11 +41,12 @@ AFightDirector::AFightDirector()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, float StartAt, bool bWaits)
+bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, float StartAt, bool bWaits, int32 Difficulty, bool bGuild)
 {
-	Fight = MakeShareable(FRules::Start(BossName, 0, Size, Seed, bWaits).Release());
+	bOurs = bGuild;
+	Fight = MakeShareable((bGuild ? FRules::StartGuild(BossName, Difficulty, Seed, bWaits) : FRules::Start(BossName, Difficulty, Size, Seed, bWaits)).Release());
 	if (!Fight) return false;
-	Raiders = Size;
+	Raiders = Fight->Units.FilterByPredicate([](const RfUnit& U) { return U.Role < RoleBoss; }).Num();
 	bLesson = BossName == TEXT("brannoch");
 	if (bLesson) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
@@ -73,8 +75,9 @@ AFighter* AFightDirector::Bring(int32 Index)
 	const RfUnit& Unit = Fight->Units[Index];
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
 	const float Scale = Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
-	Fighter->Dress(LookFor(CastFor(FRules::Text(Unit.Kind), Unit.Role, Index)), Scale);
-	Fighter->bHeals = Unit.Role == RoleHealer;
+	int32 Same = 0; // the first of a class wears its own look, the next one another
+	for (int32 i = 0; i < Index; i++) if (Fight->Units[i].Kind == Unit.Kind) Same++;
+	Fighter->Dress(LookFor(CastFor(FRules::Text(Unit.Kind), Unit.Role, Same)), Scale);
 	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 5; // with few people, every frame of theirs counts
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
 	Fighter->Snap();
@@ -117,10 +120,10 @@ void AFightDirector::Tick(float Seconds)
 
 void AFightDirector::ShowEntrance(float Seconds)
 {
-	Quake = FMath::Max(0.f, Quake - Seconds * 1.6f);
+	Quake = FMath::Max(0.f, Quake - FMath::Min(FApp::GetDeltaTime(), 0.1) * 1.6f); // in real seconds: when a card slows the fight down, the shaking must not last with it
 	AFighter* Him = Find(BossId);
 	if (!Him) return;
-	if (Roar > 0 && (Roar -= Seconds) <= 0) Him->EndCast(true);
+	if (Roar > 0 && (Roar -= Seconds) <= 0) Him->EndCast(TEXT("great_roar"), true);
 	if (Entrance >= 1) return;
 	// The raid walks in, the ring wakes, and he leaps out of it.
 	constexpr float Leaves = 3.6f, Flies = 1.15f;
@@ -132,7 +135,7 @@ void AFightDirector::ShowEntrance(float Seconds)
 	Him->Aside = FVector::ZeroVector;
 	Quake = 1;
 	Roar = 2.4f;
-	Him->StartCast(0, false, 0);
+	Him->StartCast(TEXT("great_roar"), Roar, 0);
 	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())
 	{
 		Fx->Blast(0, Him->GetActorLocation() + FVector(0, 0, 5), 2.4f);
@@ -197,6 +200,7 @@ void AFightDirector::Step(bool bQuiet)
 {
 	if (Fight->State.Over) { PlaceAll(false); return; }
 	Fight->Step(bLead || bQuiet);
+	if (Fight->State.Over) Fallen = Fight->Finish();
 	if ((bLead || bQuiet) && Fight->Choice.Options.Num()) Fight->Choose(-1); // scripts do not ponder
 	if (bLead && !Fight->Engaged() && Now() > 9 && Fight->State.PullAt < 0) Fight->Pull();
 	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i);
@@ -217,21 +221,32 @@ void AFightDirector::Step(bool bQuiet)
 		if (Kind == EHappening::Raised && Target) Target->Rise();
 		if (bQuiet) continue;
 		OnHappening.Broadcast(Event);
+		const FName Spell(*FRules::Text(Event.Text));
+		if (Kind == EHappening::Launch) Flown.Add(Spell); // its hit comes with the missile
 		switch (Kind)
 		{
 			case EHappening::Swing: if (Source) Source->Swing(); break;
-			case EHappening::CastStart: if (Source) Source->StartCast(Event.Duration, FRules::Text(Event.Text) == TEXT("slam") || FRules::Text(Event.Text) == TEXT("boulder"), Event.School); break;
-			case EHappening::CastDone: if (Source) Source->EndCast(true); break;
-			case EHappening::CastCancelled: if (Source) Source->EndCast(false); break;
-			case EHappening::Interrupted: if (Target) Target->EndCast(false); break;
-			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 60) Target->Hurt(); break;
-			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;
-			case EHappening::Launch: if (Source) Source->Throw(); if (Source && Target && Fx) Fx->Shoot(Event.School, Source->Hand(), Target, Event.Duration); break;
-			case EHappening::SpellHit:
-				if (!Source || !Target || Source == Target) break;
-				if (Event.School == 0) Source->Swing(); else Source->Throw();
-				if (Fx && FVector::Dist2D(Source->GetActorLocation(), Target->GetActorLocation()) < 700) Fx->Hit(Event.School, FMath::Lerp(Source->Chest(), Target->Chest(), 0.6), 0.6f);
+			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (Fx) Fx->Gather(Spell, Source, Event.Duration); } break;
+			case EHappening::CastDone: if (Source) { Source->EndCast(Spell, true); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
+			case EHappening::CastCancelled: if (Source) { Source->EndCast(Spell, false); if (Fx) Fx->Scatter(Source); } break;
+			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) Target->EndCast(Spell, false); break;
+			case EHappening::Taunt: if (Source) Source->Act(TEXT("taunt")); break;
+			case EHappening::Defensive:
+				if (!Source) break;
+				Source->Act(TEXT("defence"));
+				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Fx) Fx->Begin(*(TEXT("defence:") + FRules::Text(Who->Kind)), Source, Event.Duration);
 				break;
+			case EHappening::Leap: if (Source && Event.Duration > 0.1f) Source->Hop(Event.Duration, 130); if (Source && Fx) Fx->Cast(Spell, Source); break;
+			case EHappening::Knockback: if (Target) Target->Hop(Event.Duration, 90); break;
+			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 12) Target->Hurt(); break;
+			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;
+			case EHappening::AuraApplied: if (Target && Fx && (Target == Source || Spell != TEXT("hold_the_dawn"))) Fx->Begin(Spell, Target, Event.Duration > 0 ? Event.Duration : 60); break;
+			case EHappening::AuraRemoved: if (Target && Fx) Fx->End(Spell, Target); break;
+			case EHappening::Launch:
+				if (Source && Source->IsCasting()) Source->Act(Spell); // one arrow of many
+				if (Source && Target && Fx) Fx->Shoot(Spell, Event.School, Source, Target, Event.Duration);
+				break;
+			case EHappening::SpellHit: if (Source && Target && Fx && !Flown.Contains(Spell)) Fx->Land(Spell, Event.School, Source, Target); break;
 			case EHappening::HazardImpact:
 				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx)
 					Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Zone->Radius / 5, 0.6f, 2.f));
@@ -243,12 +258,14 @@ void AFightDirector::Step(bool bQuiet)
 
 void AFightDirector::PlaceAll(bool bSnap)
 {
+	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
 	for (const RfUnit& Unit : Fight->Units)
 	{
 		AFighter* Fighter = Find(Unit.Id);
 		if (!Fighter) continue;
 		Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), Unit.Moving && !Fight->State.Over);
 		if (bSnap) Fighter->Snap();
+		if (Fx && Unit.MostCharges > 0) Fx->Charges(Fighter, Unit.Alive ? Unit.Charges : 0, Unit.Role == RoleTank ? FLinearColor(1, 0.62f, 0.16f) : FLinearColor(1, 0.26f, 0.03f));
 	}
 }
 

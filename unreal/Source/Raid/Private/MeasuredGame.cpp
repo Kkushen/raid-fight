@@ -18,12 +18,21 @@ AMeasuredGame::AMeasuredGame()
 	FParse::Value(Line, TEXT("-FightShot="), Shot);
 	FParse::Value(Line, TEXT("-FightWait="), Wait);
 	FParse::Value(Line, TEXT("-FightBench="), Bench);
+	FParse::Value(Line, TEXT("-FightFilm="), Film);
+	FParse::Value(Line, TEXT("-FightEvery="), Every);
 }
 
 void AMeasuredGame::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
 	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
+	if (Film > 0 && bRolls && Lived >= Wait + Filmed * Every)
+	{
+		if (Filmed == Film) { FPlatformMisc::RequestExit(false); return; }
+		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%ls_%02d.png"), *FPaths::GetBaseFilename(Shot, false), Filmed++), true, false);
+		return;
+	}
+	if (Film > 0) return;
 	if (!Shot.IsEmpty() && !bShotTaken && Lived >= Wait) { FScreenshotRequest::RequestScreenshot(Shot, true, false); bShotTaken = true; }
 	if (Bench > 0 && Lived >= Wait)
 	{

@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "FightDirector.h"
 #include "FightHud.h"
+#include "Fighter.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
@@ -54,12 +55,13 @@ void AFightCamera::Tick(float Seconds)
 	const FVector Middle = Director->Middle(&Reach);
 	// far enough to see everyone, without breathing along with every step
 	const float WantDistance = Fixed > 0 ? Fixed : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : Director->Arrived() ? 1.4f : 2.1f); // wide while they walk in
-	const FVector Want = Middle + FVector(0, 0, 110);
+	const FVector Want = Star ? Star->GetActorLocation() + FVector(0, 0, 100) : Middle + FVector(0, 0, 110);
+	if (Star) bSettled = false;
 	Focus = bSettled ? FMath::VInterpTo(Focus, Want, Seconds, 2.2f) : Want;
 	Distance = bSettled ? FMath::FInterpTo(Distance, WantDistance, Seconds, 2.5f) : WantDistance;
 	bSettled = true;
 	const FRotator Look(Pitch, Yaw, 0);
-	const float Shake = FMath::Square(Director->Shaking()) * 45, Beat = GetWorld()->GetRealTimeSeconds();
+	const float Shake = FMath::Square(Director->Shaking()) * 28, Beat = GetWorld()->GetRealTimeSeconds();
 	const FVector Jolt(FMath::Sin(Beat * 47) * Shake, FMath::Sin(Beat * 39 + 1) * Shake, FMath::Sin(Beat * 53 + 2) * Shake);
 	SetActorLocationAndRotation(Focus + Shift - Look.Vector() * Distance + Jolt, Look);
 }
@@ -96,9 +98,15 @@ void ARaidGame::BeginPlay()
 		if (AFightCamera* Eye = Cast<AFightCamera>(GetWorld()->GetFirstPlayerController()->GetPawn())) for (const FString& Part : Parts) Eye->Eye.Add(FCString::Atof(*Part));
 	}
 	if (Boss == TEXT("none")) return;
+	// the guild has five so far. A bigger raid still borrows people, and they keep nothing
+	int32 Difficulty = 0;
+	FParse::Value(Line, TEXT("-FightDifficulty="), Difficulty);
+	Difficulty = UGameplayStatics::GetIntOption(OptionsString, TEXT("Difficulty"), Difficulty);
+	const bool bGuild = Size == 5 && (UGameplayStatics::HasOption(OptionsString, TEXT("Guild")) || FParse::Param(Line, TEXT("FightGuild")));
+	if (bGuild && !FParse::Param(Line, TEXT("FightSeed")) && !FCString::Strifind(Line, TEXT("-FightSeed="))) Seed = FMath::RandRange(1, 1000000); // another evening, other loot
 	Director = GetWorld()->SpawnActor<AFightDirector>();
 	Director->bLead = IsMeasuring() || FParse::Param(Line, TEXT("FightLead"));
-	if (!Director->Begin(Boss, Size, Seed, At, !IsMeasuring() && At <= 0 && !FParse::Param(Line, TEXT("FightNow")))) { UE_LOGF(LogRaid, Error, "No fight."); return; }
+	if (!Director->Begin(Boss, Size, Seed, At, !IsMeasuring() && At <= 0 && !FParse::Param(Line, TEXT("FightNow")), Difficulty, bGuild)) { UE_LOGF(LogRaid, Error, "No fight."); return; }
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController())
 	{
 		if (ARaidCommander* Leader = Cast<ARaidCommander>(Player)) Leader->Director = Director;
@@ -109,6 +117,17 @@ void ARaidGame::BeginPlay()
 			Eye->Yaw = Yaw;
 			Eye->Pitch = Pitch;
 			Eye->Fixed = Far;
+			if (FString Of; FParse::Value(Line, TEXT("-FightOf="), Of))
+			{
+				bRolls = false;
+				Director->OnHappening.AddWeakLambda(this, [this, Eye, Of](const RfEvent& Event)
+				{
+					if (bRolls || !HasWaited() || FRules::Text(Event.Text) != Of || static_cast<EHappening>(Event.Kind) != EHappening::CastStart) return;
+					Eye->Star = Director->Find(Event.Source);
+					if (Eye->Star) Eye->Yaw += Eye->Star->Heading();
+					Roll();
+				});
+			}
 		}
 	}
 }

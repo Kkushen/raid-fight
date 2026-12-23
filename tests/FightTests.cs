@@ -38,7 +38,7 @@ public class FightTests(ITestOutputHelper output)
                 {
                     Assert.InRange(r.Hp, 0f, r.MaxHp);
                     Assert.True(r.Pos.Length() <= f.ArenaRadius + 0.01f);
-                    Assert.False(r.Moving && r.Casting is not null, $"{r.Name} casts while running");
+                    Assert.False(r.Moving && r.Casting is { Mobile: false }, $"{r.Name} casts while running");
                 }
             });
             Assert.True(f.Over, $"seed {seed} never ended");

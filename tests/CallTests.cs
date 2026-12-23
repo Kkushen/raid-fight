@@ -8,7 +8,7 @@ namespace Tests;
 public class CallTests(ITestOutputHelper output)
 {
     private static BossAbility At(float time, params Piece[] finish) => new(new SpellDef("test_cast", "Test Cast", School.Fire, 0.5f), time, 1e6f) { OnFinish = finish };
-    private static readonly Zone Fire = new("fire", "Fire", School.Fire, HazardShape.Circle, 3.4f) { Count = 9, Delay = 2f, Lasts = 3f, Damage = 100f, Burn = 50f };
+    private static readonly Zone Fire = new("fire", "Fire", School.Fire, HazardShape.Circle, 3.4f) { Count = 9, Delay = 2f, Lasts = 3f, Damage = 12f, Burn = 6f };
 
     /// <summary>Total avoidable damage over many fights, with a call so many seconds ahead of the fire, or none.</summary>
     private static float Burnt(float? ahead, Personality p)
@@ -75,7 +75,7 @@ public class CallTests(ITestOutputHelper output)
         (float Lost, float Flown) Try(bool call)
         {
             float lost = 0, flown = 0;
-            var f = new Fight(3, Sim.Boss(At(8f, new Repel(8f), new HitRaid("Boom", School.Storm, 100f))), Sim.Raid(10, Sim.Average));
+            var f = new Fight(3, Sim.Boss(At(8f, new Repel(8f), new HitRaid("Boom", School.Storm, 12f))), Sim.Raid(10, Sim.Average));
             Sim.Run(f, x =>
             {
                 if (call && x.Time >= 4f) x.Call(CallKind.Brace);

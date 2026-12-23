@@ -10,7 +10,7 @@ class UAnimSequenceBase;
 struct FFighterClip
 {
 	const UAnimSequenceBase* Clip = nullptr;
-	double Time = 0;
+	double Time = 0, Until = 0;
 	float Rate = 1, Weight = 0;
 	bool bLoop = false, bHold = false, bLegsFree = false, bLeaving = false;
 };
@@ -28,8 +28,8 @@ public:
 	void SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun, FName InSpine, double Offset);
 	void SetPace(float InPace, float InRunRate) { Pace = InPace; RunRate = InRunRate; }
 
-	/** Plays from the start. With bLoop it goes on until StopAction, with bHold it stays in its last pose. */
-	void PlayAction(UAnimSequenceBase* Clip, float Rate = 1, bool bLoop = false, bool bHold = false, double From = 0);
+	/** With bLoop it goes on until StopAction, with bHold it stays in its last pose. Until, if given, is where in the clip it ends. */
+	void PlayAction(UAnimSequenceBase* Clip, float Rate = 1, bool bLoop = false, bool bHold = false, double From = 0, double Until = 0);
 	void StopAction();
 	bool IsActing() const { return Actions.Num() > 0 && !Actions.Last().bLeaving; }
 	const UAnimSequenceBase* Action() const { return IsActing() ? Actions.Last().Clip : nullptr; }

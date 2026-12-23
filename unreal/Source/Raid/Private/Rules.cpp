@@ -2,6 +2,8 @@
 
 #include "HAL/PlatformProcess.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRules, Log, All);
@@ -29,6 +31,14 @@ namespace
 		rf_text_t Text = nullptr;
 		rf_error_t Error = nullptr;
 		rf_end_t End = nullptr;
+		rf_guild_open_t GuildOpen = nullptr;
+		rf_guild_fight_t GuildFight = nullptr;
+		rf_guild_finish_t GuildFinish = nullptr;
+		rf_guild_members_t GuildMembers = nullptr;
+		rf_guild_chest_t GuildChest = nullptr;
+		rf_guild_worn_t GuildWorn = nullptr;
+		rf_guild_gains_t GuildGains = nullptr;
+		rf_guild_give_t GuildGive = nullptr;
 		bool bReady = false;
 
 		FLibrary()
@@ -49,6 +59,8 @@ namespace
 			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
+			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
+			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
 		}
 
 		FString Why() const
@@ -73,7 +85,85 @@ TUniquePtr<FRules> FRules::Start(const FString& Boss, int32 Difficulty, int32 Si
 	return Rules;
 }
 
-FRules::~FRules() { Library().End(Handle); }
+TUniquePtr<FRules> FRules::StartGuild(const FString& Boss, int32 Difficulty, int32 Seed, bool bWaits)
+{
+	if (!FGuild::Open()) return nullptr;
+	const int32 Handle = Library().GuildFight(TCHAR_TO_UTF8(*Boss), Difficulty, Seed, bWaits ? 1 : 0);
+	if (Handle < 0) { UE_LOGF(LogRules, Error, "The guild's fight could not start: %ls", *Library().Why()); return nullptr; }
+	TUniquePtr<FRules> Rules(new FRules(Handle));
+	Rules->bGuild = true;
+	Rules->Read();
+	return Rules;
+}
+
+TArray<RfItem> FRules::Finish()
+{
+	TArray<RfItem> Items;
+	if (!bGuild || !Engaged()) return Items; // nobody pulled, so nothing happened
+	bGuild = false;
+	Items.SetNumZeroed(16);
+	const int32 Count = Library().GuildFinish(Handle, Items.GetData(), Items.Num());
+	if (Count < 0) UE_LOGF(LogRules, Error, "The guild could not book the fight: %ls", *Library().Why());
+	Items.SetNum(FMath::Max(0, Count));
+	return Items;
+}
+
+FRules::~FRules() { Finish(); Library().End(Handle); }
+
+// ---- the guild ----
+
+bool FGuild::Open()
+{
+	static bool bOpen = false;
+	if (bOpen || !Library().bReady) return bOpen;
+	FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Guild.json"));
+	FParse::Value(FCommandLine::Get(), TEXT("-Guild="), Path);
+	const int32 Answer = Library().GuildOpen(TCHAR_TO_UTF8(*Path));
+	if (Answer < 0) UE_LOGF(LogRules, Error, "The guild could not be opened: %ls", *Library().Why());
+	if (Answer == 2) UE_LOGF(LogRules, Warning, "The guild's file was damaged and is kept as .broken. A new guild begins.");
+	return bOpen = Answer >= 0;
+}
+
+namespace
+{
+	template <typename T, typename F> TArray<T> List(F Fill)
+	{
+		TArray<T> All;
+		if (!FGuild::Open()) return All;
+		All.SetNumZeroed(256);
+		const int32 Count = Fill(All.GetData(), All.Num());
+		if (Count < 0) UE_LOGF(LogRules, Error, "The guild does not answer: %ls", *Library().Why());
+		All.SetNum(FMath::Max(0, Count));
+		return All;
+	}
+}
+
+TArray<RfMember> FGuild::Members() { return List<RfMember>([](RfMember* Into, int32 Room) { return Library().GuildMembers(Into, Room); }); }
+TArray<RfItem> FGuild::Chest() { return List<RfItem>([](RfItem* Into, int32 Room) { return Library().GuildChest(Into, Room); }); }
+TArray<RfItem> FGuild::Worn(const FString& Member) { return List<RfItem>([&](RfItem* Into, int32 Room) { return Library().GuildWorn(TCHAR_TO_UTF8(*Member), Into, Room); }); }
+TArray<RfGain> FGuild::Gains(const FString& Item) { return List<RfGain>([&](RfGain* Into, int32 Room) { return Library().GuildGains(TCHAR_TO_UTF8(*Item), Into, Room); }); }
+
+bool FGuild::Give(const FString& Item, const FString& Member)
+{
+	const int32 Answer = Library().GuildGive(TCHAR_TO_UTF8(*Item), TCHAR_TO_UTF8(*Member));
+	if (Answer < 0) UE_LOGF(LogRules, Error, "The item could not be given: %ls", *Library().Why());
+	return Answer == 1;
+}
+
+FString FGuild::Says(const RfItem& Item)
+{
+	static const TCHAR* Mains[] = { TEXT("main stat"), TEXT("Strength"), TEXT("Agility"), TEXT("Intellect") };
+	static const TCHAR* Bonuses[] = { TEXT(""), TEXT("% crit"), TEXT("% toughness"), TEXT(" spirit") };
+	FString Text = FString::Printf(TEXT("+%d %ls"), Item.Power, Mains[FMath::Clamp(Item.Main, 0, 3)]);
+	if (Item.Bonus) Text += FString::Printf(TEXT(", +%d%ls"), Item.Amount, Bonuses[FMath::Clamp(Item.Bonus, 0, 3)]);
+	return Text;
+}
+
+const TCHAR* FGuild::Slot(int32 Slot)
+{
+	static const TCHAR* Names[] = { TEXT("Weapon"), TEXT("Upper armour"), TEXT("Lower armour"), TEXT("Ring"), TEXT("Trinket") };
+	return Names[FMath::Clamp(Slot, 0, 4)];
+}
 
 bool FRules::Step(bool bLead)
 {

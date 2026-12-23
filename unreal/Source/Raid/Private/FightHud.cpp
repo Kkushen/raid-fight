@@ -172,7 +172,20 @@ void AFightHud::DrawHUD()
 	}
 	if (Rules->State.Over)
 	{
-		Box(0, 288, Across, 160, FLinearColor(0, 0, 0, 0.5f));
+		const TArray<RfItem>& Drops = Director->Drops();
+		const float Deep = Drops.IsEmpty() ? 160 : 210 + Drops.Num() * 62;
+		Box(0, 288, Across, Deep, FLinearColor(0, 0, 0, Drops.IsEmpty() ? 0.5f : 0.72f));
+		for (int32 i = 0; i < Drops.Num(); i++)
+		{
+			const RfItem& Item = Drops[i];
+			constexpr float W = 560;
+			const float X = (Across - W) / 2, Y = 456 + i * 62;
+			const FLinearColor Colour = QualityColour(Item.Quality);
+			Box(X, Y, W, 54, Ink); Box(X, Y, 4, 54, Colour); Outline(X, Y, W, 54, 1, Faded(Colour, 0.6f));
+			Say(FRules::Text(Item.Name), X + 18, Y + 4, 16, Colour);
+			Say(FString::Printf(TEXT("%ls, %ls"), FGuild::Slot(Item.Slot), *FGuild::Says(Item)), X + 18, Y + 29, 12, Paper, 0, false);
+		}
+		if (Drops.Num()) Say(TEXT("It is in the chest in the lounge. Who gets it is up to you."), Across / 2, 456 + Drops.Num() * 62 + 6, 13, Dim, 0.5f, false);
 		Say(Rules->State.Won ? TEXT("Victory") : TEXT("The raid has fallen"), Across / 2, 300, 44, Rules->State.Won ? FLinearColor(1, 0.75f, 0.25f) : FLinearColor(0.8f, 0.1f, 0.05f), 0.5f);
 		Say(TEXT("Enter  Pull again        Backspace  Back to the lounge"), Across / 2, 370, 15, Paper, 0.5f);
 		if (Director->IsLesson()) Say(Rules->State.Won ? TEXT("Dodge, kick, brace: that is most of raid leading. The others are waiting on the war table.") : TEXT("That happens to everybody. Watch the list on the right and call a little earlier."), Across / 2, 412, 14, Gold, 0.5f);
@@ -191,6 +204,7 @@ void AFightHud::DrawBoss(const RfUnit& Boss)
 	Say(FString::Printf(TEXT("%.0f%%"), FMath::Max(0.f, Boss.Hp) / Boss.MaxHp * 100), Across / 2, 62, 12, Paper, 0.5f);
 	const int32 Gone = Rules->Clock();
 	Say(FString::Printf(TEXT("%d:%02d"), Gone / 60, Gone % 60), X + W + 16, 62, 12, Dim);
+	for (int32 n = 0; n < Boss.Poison; n++) Box(X + n * 13, 88, 10, 5, FLinearColor(0.35f, 0.95f, 0.12f)); // venom of the rogues
 	if (!Boss.Casting || Boss.CastEnd <= Boss.CastStart) return;
 	const float Beat = 0.75f + 0.25f * FMath::Sin(Clock * 12);
 	Bar(X + 90, 100, W - 180, 22, (Now - Boss.CastStart) / (Boss.CastEnd - Boss.CastStart), Boss.CanStop ? FLinearColor(0.12f, 0.42f, 0.85f) : FLinearColor(0.80f, 0.34f, 0.04f));
@@ -216,7 +230,14 @@ void AFightHud::DrawRaid()
 		Bar(X, Y, W, H, Who.Alive ? Part : 0, FLinearColor(Class.R * 0.42f, Class.G * 0.42f, Class.B * 0.42f));
 		Box(X, Y, 3, H, Who.Alive ? Class : Dim);
 		if (Who.Alive && Who.Shield > 0) Box(X, Y, W * FMath::Min(1.f, Who.Shield / Who.MaxHp), 4, FLinearColor(0.9f, 0.95f, 1, 0.8f));
-		if (Who.Alive && Who.Stress > 0.05f) Box(X, Y + H - 4, W * FMath::Min(1.f, Who.Stress), 4, FLinearColor(0.75f, 0.15f, 0.9f, 0.9f));
+		if (Who.Alive && Who.Stress > 0.05f) { const float Tall = H * FMath::Min(1.f, Who.Stress); Box(X + W + 1, Y + H - Tall, 3, Tall, FLinearColor(0.75f, 0.15f, 0.9f, 0.9f)); }
+		if (Who.Alive && Who.Resource)
+		{
+			static const FLinearColor Fuels[] = { Dim, FLinearColor(0.20f, 0.50f, 1), FLinearColor(1, 0.85f, 0.20f), FLinearColor(1, 0.48f, 0.18f) }; // mana, energy, focus
+			Box(X, Y + H - 4, W, 4, FLinearColor(0, 0, 0, 0.75f));
+			Box(X, Y + H - 4, W * FMath::Clamp(Who.Fuel / 100, 0.f, 1.f), 4, Fuels[FMath::Clamp(Who.Resource, 0, 3)]);
+		}
+		if (Who.Alive) for (int32 n = 0; n < Who.MostCharges; n++) Box(X + 10 + n * 9, Y + H - 11, 7, 4, n < Who.Charges ? FLinearColor(1, 0.82f, 0.35f) : FLinearColor(0, 0, 0, 0.55f));
 		if (Who.Alive && Part < 0.35f) Box(X, Y, W, H, Faded(Blood, 0.25f + 0.2f * FMath::Sin(Clock * 9)));
 		Say(FRules::Text(Who.Name), X + 9, Y + (bSmall ? 6 : 8), Fit(FRules::Text(Who.Name), bSmall ? 10 : 13, W - 30), Who.Alive ? Paper : Dim);
 		if (!Who.Alive) Say(Rules->State.Raises > 0 ? TEXT("raise") : TEXT("dead"), X + W - 6, Y + (bSmall ? 7 : 10), 10, Rules->State.Raises > 0 ? FLinearColor(0.4f, 1, 0.5f) : Dim, 1);

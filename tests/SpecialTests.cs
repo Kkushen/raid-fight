@@ -5,12 +5,13 @@ namespace Tests;
 
 public class SpecialTests
 {
-    private static Fight Start(int seed = 4, string boss = "morvane") => Sim.Run(new Fight(seed, Encounters.Get(boss), Roster.Generate(seed, 20)) { Rage = 1f }, until: 5f);
+    private static Fight Start(int seed = 4, string boss = "morvane", float until = 5f, Func<RaiderDef, RaiderDef>? change = null) =>
+        Sim.Run(new Fight(seed, Encounters.Get(boss), Roster.Generate(seed, 20).Select(change ?? (r => r))) { Rage = 1f }, until: until);
 
     [Fact]
     public void SavedSpecialsWaitForTheWord()
     {
-        Fight f = Start();
+        Fight f = Start(until: 0.1f);
         f.Issue(new Order(Groups.Everyone, OrderKind.Save, new Vector2(1, 0)));
         Sim.Run(f, until: 8f);
         Raider[] saving = f.Raiders.Where(r => r.Saves && r.Special >= 0).ToArray();
@@ -27,7 +28,8 @@ public class SpecialTests
     [Fact]
     public void OneRaiderUsesItOnWhoWasNamed()
     {
-        Fight f = Start();
+        Sim.AddProtector();
+        Fight f = Start(until: 0.1f, change: r => r.Role == Role.Healer ? r with { Class = "protector", Talents = [] } : r);
         f.Issue(new Order(Groups.Everyone, OrderKind.Save, new Vector2(1, 0)));
         Sim.Run(f, until: 20f);
         Raider healer = f.Raiders.First(r => r.Special >= 0 && r.Alive && r.Kit[r.Special].Use == Use.Rescue && r.Role == Role.Healer && r.ReadyAt(r.Special) <= f.Time);

@@ -9,16 +9,16 @@ public class SocialTests(ITestOutputHelper output)
     /// <summary>How much healing one raider gets from the only healer when three are hit alike, for a given bond.</summary>
     private static int HealedFirst(float bond)
     {
-        BossAbility hit = new(new SpellDef("hit", "Hit", School.Shadow, 0.5f), 2f, 12f) { OnFinish = [new HitRaid("Hit", School.Shadow, 330f)] };
+        BossAbility hit = new(new SpellDef("hit", "Hit", School.Shadow, 0.5f), 2f, 12f) { OnFinish = [new HitRaid("Hit", School.Shadow, 40f)] };
         int first = 0;
         for (int seed = 0; seed < 20; seed++)
         {
-            RaiderDef[] raid = Sim.Raid(5, Sim.Average, seed).Select((r, i) => r with { Id = $"r{i}", Class = i == 1 ? "lightbringer" : r.Class, MaxHp = i == 0 ? 1e6f : 800f }).ToArray();
+            RaiderDef[] raid = Sim.Raid(5, Sim.Average, seed).Select((r, i) => r with { Id = $"r{i}", MaxHp = i == 0 ? 1e6f : 100f }).ToArray();
             raid[1] = raid[1] with { Bonds = [new("r4", bond)] };
             string? chosen = null;
             Sim.Run(new Fight(seed, Sim.Boss(hit), raid), f =>
             {
-                foreach (FightEvent e in f.Events) if (e.Kind == EventKind.CastStart && e.SourceId == "r1" && e.Text is "greater_heal" or "quick_mend" && e.TargetId != "r1") chosen ??= e.TargetId;
+                foreach (FightEvent e in f.Events) if (e.Kind == EventKind.CastStart && e.SourceId == "r1" && e.Text is "rejuvenation" or "regrowth" && e.TargetId != "r1") chosen ??= e.TargetId;
             }, 9f);
             if (chosen == "r4") first++;
         }
@@ -56,9 +56,12 @@ public class SocialTests(ITestOutputHelper output)
     [Fact]
     public void FriendsWarnCoverPraiseAndGrieve()
     {
+        // Nobody protects others yet, so a class that does has to be made up.
+        Sim.AddProtector();
+        RaiderDef[] Protected(RaiderDef[] raid, float bond) => AllBonds(raid, bond).Select(r => r.Role == Role.Healer ? r with { Class = "protector", Talents = [] } : r).ToArray();
         foreach (string moment in new[] { Social.Warn, Social.Cover, Social.Praise, Social.Grieve })
         {
-            int friends = Count(moment, r => AllBonds(r, 0.8f)), strangers = Count(moment, r => AllBonds(r, 0f));
+            int friends = Count(moment, r => Protected(r, 0.8f)), strangers = Count(moment, r => Protected(r, 0f));
             output.WriteLine($"{moment}: friends {friends}, strangers {strangers}");
             Assert.True(friends > 0);
             Assert.Equal(0, strangers);

@@ -20,6 +20,8 @@ class RAID_API APaintedHud : public AHUD
 
 public:
 	static FLinearColor ClassColour(const FString& Class);
+	/** Green, blue, purple: how good an item is. */
+	static FLinearColor QualityColour(int32 Quality);
 	/** Changes the setting at this pixel, or closes the settings. False when they are to stay open. */
 	bool ClickOptions(const FVector2D& Pixel);
 

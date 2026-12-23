@@ -2,8 +2,27 @@ namespace RaidFight.Sim;
 
 using static School;
 
+/// <summary>What a class pays with. Mana lasts a fight, energy comes back by itself, focus has to be earned.</summary>
+public enum Resource { None, Mana, Energy, Focus }
+
+/// <summary>A class: its kit in order of preference, and three rows of two talents: style, weak spot, big change.</summary>
 public sealed record ClassDef(string Id, string Name, Role Role, float MaxHp, string Text, SpellDef[] Kit, TalentDef[][] Tree)
 {
+    public const float FullFuel = 100f;
+
+    /// <summary>At least this long between two abilities.</summary>
+    public float Pace { get; init; } = 1.5f;
+    public Resource Resource { get; init; }
+    public float StartsWith { get; init; } = FullFuel;
+    public float ComesBack { get; init; }        // a second
+    /// <summary>The second, small resource, if they have one, such as embers. Counted one by one, from 0.</summary>
+    public string Charges { get; init; } = "";
+    public int MostCharges { get; init; }
+    /// <summary>Their emergency defence: what it is called and how long it lasts.</summary>
+    public string Defence { get; init; } = "Defensive";
+    public float DefenceLasts { get; init; } = 6f;
+    public Quirk Quirks { get; init; }           // in their blood, without a talent
+
     public TalentDef Talent(string id)
     {
         foreach (TalentDef[] row in Tree)
@@ -13,10 +32,10 @@ public sealed record ClassDef(string Id, string Name, Role Role, float MaxHp, st
     }
 }
 
-/// <summary>Every class: its kit in order of preference, and three rows of three talents.</summary>
+/// <summary>Every class there is.</summary>
 public static class Classes
 {
-    private const float Bolt = 20f, Arrow = 34f;
+    private const float Bolt = 20f, Arrow = 34f, Close = SpellDef.MeleeRange;
 
     private static AuraDef Dot(string id, string name, School school, float duration, float every, float amount) =>
         new(id, name, school, duration) { Harmful = true, TickEvery = every, TickAmount = amount };
@@ -24,390 +43,191 @@ public static class Classes
     private static AuraDef Hot(string id, string name, School school, float duration, float every, float amount) =>
         new(id, name, school, duration) { TickEvery = every, TickAmount = amount };
 
-    private static AuraDef Guard(string id, string name, School school, float duration, float absorb) =>
-        new(id, name, school, duration) { Absorb = absorb };
-
     // ---- tanks ----------------------------------------------------------------------------
 
-    private static readonly ClassDef Warden = new("warden", "Warden", Role.Tank, 1500f, "Shield and stubbornness.",
+    private static readonly ClassDef Dawnguard = new("dawnguard", "Dawnguard", Role.Tank, 150f, "Every sword hit builds light, and light becomes a shield.",
     [
-        new("vigilance", "Vigilance", Holy, 0f, 45f, 22f) { Use = Use.Rescue, Aura = new("vigilance", "Vigilance", Holy, 6f) { DamageTaken = 0.55f } },
-        new("shield_block", "Shield Block", Physical, 0f, 13f) { Aim = Aim.Self, Use = Use.UnderAttack, Aura = Guard("shield_block", "Shield Block", Physical, 7f, 170f) },
-        new("shield_bash", "Shield Bash", Physical, 0f, 6f, 5f, 74f),
-        new("cleave", "Cleave", Physical, 0f, 0f, 5f, 44f) { Aim = Aim.Blast, Radius = 4f },
+        new("hold_the_dawn", "Hold the Dawn", Holy, 0f, 90f, 8f)
+            { IsHeal = true, Aim = Aim.Group, Targets = 40, Use = Use.RaidHit, Aura = new("hold_the_dawn", "Hold the Dawn", Holy, 6f) { DamageTaken = 0.75f } },
+        new("bulwark", "Bulwark", Holy, 0f, 45f) { Aim = Aim.Self, Use = Use.Endangered, Aura = new("bulwark", "Bulwark", Holy, 8f) { DamageTaken = 0.6f } },
+        new("shield_of_dawn", "Shield of Dawn", Holy)
+            { Aim = Aim.Self, Use = Use.UnderAttack, Spends = 3, Quick = true, Aura = new("shield_of_dawn", "Shield of Dawn", Holy, 4f) { Block = 4f } },
+        new("hallowed_ground", "Hallowed Ground", Holy, 0f, 8f) { Aim = Aim.Self, Aura = Hot("hallowed_ground", "Hallowed Ground", Holy, 8f, 1f, 2f) with { Field = 8f } },
+        new("thrown_light", "Thrown Light", Holy, 0f, 10f, 28f, 8f) { Aim = Aim.Chain, Targets = 3, Radius = 12f, Rest = 1f, Use = Use.Stray, ProjectileSpeed = Arrow },
+        new("sunstrike", "Sunstrike", Holy, 0f, 0f, Close, 6f) { Lights = 1 },
     ],
     [
         [
-            new("warden_slam", "Heavy Shield", "Shield Bash also raises a small shield.",
-                new Tweak("shield_bash", s => s with { CasterAura = Guard("heavy_shield", "Heavy Shield", Physical, 6f, 65f) })),
-            new("warden_thunder", "Thunderclap", "Learn Thunderclap: hits everything nearby and saps its strength.",
-                new Learn(new("thunderclap", "Thunderclap", Storm, 0f, 11f, 5f, 40f)
-                    { Aim = Aim.Blast, Radius = 8f, Aura = new("sapped", "Sapped", Storm, 8f) { Harmful = true, DamageDone = 0.88f } }, "shield_bash")),
-            new("warden_dash", "Light Plate", "Runs 30% faster.", new Habit(Quirk.Fleet)),
+            new("dawnguard_blade", "Burning Blade", "Sunstrike also hits a second enemy for 3.",
+                new Tweak("sunstrike", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 8f, Rest = 0.5f })),
+            new("dawnguard_answer", "Radiant Answer", "Every hit that Shield of Dawn blocks deals 1 damage back.",
+                new Tweak("shield_of_dawn", s => s with { Aura = s.Aura! with { Thorns = 1f } })),
         ],
         [
-            new("warden_laststand", "Last Stand", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
-            new("warden_rally", "Rallying Cry", "Learn Rallying Cry: shields the most hurt raiders when many are wounded.",
-                new Learn(new("rallying_cry", "Rallying Cry", Holy, 0f, 50f, 40f)
-                    { Aim = Aim.Group, Targets = 10, Use = Use.Wounds, Crowd = 3, Aura = Guard("rallying_cry", "Rallying Cry", Holy, 10f, 130f) })),
-            new("warden_line", "Hold the Line", "Defensive also covers everybody close by.", new Habit(Quirk.SharedDefense)),
+            new("dawnguard_charge", "Charge of Light", "Learn Charge of Light: jumps to an enemy far away.",
+                new Learn(new("charge_of_light", "Charge of Light", Holy, 0f, 20f) { Aim = Aim.Self, Use = Use.Far, Leap = Leap.Front }, "shield_of_dawn")),
+            new("dawnguard_braced", "Braced", "Bulwark is ready every 30 seconds.",
+                new Tweak("bulwark", s => s with { Cooldown = 30f })),
         ],
         [
-            new("warden_throw", "Hurled Shield", "Learn Hurled Shield: bounces between three enemies from any range.",
-                new Learn(new("hurled_shield", "Hurled Shield", Holy, 0f, 9f, 28f, 62f) { Aim = Aim.Chain, Targets = 3, Radius = 10f, ProjectileSpeed = Arrow }, "shield_bash")),
-            new("warden_vigil", "Eternal Vigil", "Defensive is ready in half the time.", new Habit(Quirk.QuickDefense)),
-            new("warden_guard", "Bodyguard", "Steps in front of the most hurt raider beside them.", new Habit(Quirk.Bodyguard)),
+            new("dawnguard_long", "Long Dawn", "Hold the Dawn lasts 10 seconds.",
+                new Tweak("hold_the_dawn", s => s with { Aura = s.Aura! with { Duration = 10f } })),
+            new("dawnguard_warm", "Warm Light", "Hold the Dawn also heals everybody inside for 15.",
+                new Tweak("hold_the_dawn", s => s with { Amount = 15f })),
         ],
-    ]);
-
-    private static readonly ClassDef Graveknight = new("graveknight", "Graveknight", Role.Tank, 1580f, "Drinks from what it hits.",
-    [
-        new("grave_grip", "Grave Grip", Shadow, 0f, 15f, 26f, 20f) { Use = Use.LooseAdd, Pull = true },
-        new("bone_armor", "Bone Armor", Shadow, 0f, 17f) { Aim = Aim.Self, Use = Use.UnderAttack, Aura = new("bone_armor", "Bone Armor", Shadow, 8f) { DamageTaken = 0.78f } },
-        new("death_strike", "Death Strike", Shadow, 0f, 5f, 5f, 78f) { Leech = 0.9f },
-        new("blood_plague", "Blood Plague", Shadow, 0f, 4f, 5f, 18f) { Aim = Aim.Blast, Radius = 6f, Use = Use.Missing, Aura = Dot("blood_plague", "Blood Plague", Shadow, 15f, 3f, 18f) },
-        new("reap", "Reap", Physical, 0f, 0f, 5f, 42f),
-    ],
-    [
-        [
-            new("graveknight_hunger", "Hunger", "Every hit gives back some health.", new Habit(Quirk.Vampiric)),
-            new("graveknight_reach", "Long Arm of Death", "Grave Grip is ready far more often and chills its victim.",
-                new Tweak("grave_grip", s => s with { Cooldown = 7f, Aura = new("grave_chill", "Grave Chill", Frost, 6f) { Harmful = true, Speed = 0.5f, DamageDone = 0.7f } })),
-            new("graveknight_sweep", "Wide Reaping", "Single hits splash onto a second enemy.", new Habit(Quirk.Sweeping)),
-        ],
-        [
-            new("graveknight_unburied", "Unburied", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
-            new("graveknight_shell", "Shed Bone", "Defensive also heals for 35%.", new Habit(Quirk.HealingDefense)),
-            new("graveknight_plague", "Festering Plague", "Blood Plague weakens whatever carries it.",
-                new Tweak("blood_plague", s => s with { Aura = s.Aura! with { DamageDone = 0.92f } })),
-        ],
-        [
-            new("graveknight_decay", "Defiled Ground", "Learn Defiled Ground: hits a crowd and heals for it.",
-                new Learn(new("defiled_ground", "Defiled Ground", Shadow, 0f, 10f, 5f, 48f) { Aim = Aim.Blast, Radius = 7f, Leech = 0.6f }, "death_strike")),
-            new("graveknight_vow", "Vow of Vengeance", "A raider's death enrages the Graveknight.", new Habit(Quirk.Avenger)),
-            new("graveknight_cold", "Cold Blood", "Stress never gets to them.", new Habit(Quirk.Unshaken)),
-        ],
-    ]);
-
-    // ---- melee ----------------------------------------------------------------------------
-
-    private static readonly ClassDef Reaver = new("reaver", "Reaver", Role.Melee, 950f, "Big axe, bigger opinions.",
-    [
-        new("bloodrage", "Bloodrage", Physical, 0f, 40f) { Aim = Aim.Self, Aura = new("bloodrage", "Bloodrage", Physical, 10f) { Haste = 1.35f } },
-        new("whirlwind", "Whirlwind", Physical, 0f, 6f, 5f, 82f) { Aim = Aim.Blast, Radius = 6f, Use = Use.Crowd },
-        new("rend", "Rend", Physical, 0f, 5f, 5f, 95f) { Aura = Dot("rend", "Rend", Physical, 6f, 2f, 22f) },
-        new("strike", "Strike", Physical, 0f, 0f, 5f, 88f),
-    ],
-    [
-        [
-            new("reaver_execute", "Executioner", "Learn Execute: a brutal blow against nearly dead enemies.",
-                new Learn(new("execute", "Execute", Physical, 0f, 4f, 5f, 210f) { Use = Use.Execute })),
-            new("reaver_wide", "Wide Swings", "Single hits splash onto a second enemy.", new Habit(Quirk.Sweeping)),
-            new("reaver_charge", "Hot Feet", "Runs 30% faster.", new Habit(Quirk.Fleet)),
-        ],
-        [
-            new("reaver_leech", "Bloodthirst", "Every hit gives back some health.", new Habit(Quirk.Vampiric)),
-            new("reaver_pummel", "Pummel", "Interrupts twice as often, from afar, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
-            new("reaver_refuse", "Too Angry to Die", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
-        ],
-        [
-            new("reaver_storm", "Bladestorm", "Whirlwind becomes a three second storm of steel, worth it on one target too.",
-                new Tweak("whirlwind", s => s with { Name = "Bladestorm", CastTime = 3f, TickEvery = 0.5f, Cooldown = 18f, Use = Use.Always, Amount = 66f })),
-            new("reaver_wounds", "Deep Wounds", "Rend stacks up to three times.",
-                new Tweak("rend", s => s with { Amount = 70f, Aura = s.Aura! with { MaxStacks = 3, Duration = 9f, TickAmount = 17f } })),
-            new("reaver_spoils", "Spoils", "An enemy's death readies every cooldown.", new Habit(Quirk.KillRush)),
-        ],
-    ]);
-
-    private static readonly ClassDef Shadowblade = new("shadowblade", "Shadowblade", Role.Melee, 860f, "Quick, quiet, usually behind you.",
-    [
-        new("shadow_dance", "Shadow Dance", Shadow, 0f, 32f) { Aim = Aim.Self, Aura = new("shadow_dance", "Shadow Dance", Shadow, 6f) { DamageDone = 1.5f } },
-        new("deadly_poison", "Deadly Poison", Nature, 0f, 0f, 5f, 30f) { Use = Use.Missing, Aura = Dot("deadly_poison", "Deadly Poison", Nature, 14f, 2f, 38f) },
-        new("eviscerate", "Eviscerate", Physical, 0f, 7f, 5f, 165f),
-        new("quick_stab", "Quick Stab", Physical, 0f, 0f, 5f, 72f),
-    ],
-    [
-        [
-            new("shadowblade_ambush", "Opening", "Quick Stab sometimes readies Eviscerate.",
-                new Tweak("quick_stab", s => s with { Primes = "eviscerate", PrimeChance = 0.2f })),
-            new("shadowblade_kick", "Dirty Tricks", "Interrupts twice as often, from afar, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
-            new("shadowblade_steps", "Light Steps", "Runs 30% faster.", new Habit(Quirk.Fleet)),
-        ],
-        [
-            new("shadowblade_vanish", "Not Today", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
-            new("shadowblade_feint", "Feint", "Defensive is ready in half the time.", new Habit(Quirk.QuickDefense)),
-            new("shadowblade_plague", "Contagion", "Poisons jump to another enemy when their victim dies.", new Habit(Quirk.Epidemic)),
-        ],
-        [
-            new("shadowblade_fan", "Fan of Knives", "Learn Fan of Knives: poisons a whole crowd.",
-                new Learn(new("fan_of_knives", "Fan of Knives", Physical, 0f, 4f, 5f, 48f)
-                    { Aim = Aim.Blast, Radius = 8f, Use = Use.Crowd, Aura = Dot("fan_poison", "Nicked", Nature, 8f, 2f, 20f) })),
-            new("shadowblade_marked", "Marked for Death", "Eviscerate opens the target up to everybody's hits.",
-                new Tweak("eviscerate", s => s with { Aura = new("exposed", "Exposed", Physical, 4f) { Harmful = true, DamageTaken = 1.06f } })),
-            new("shadowblade_spree", "Killing Spree", "An enemy's death readies every cooldown.", new Habit(Quirk.KillRush)),
-        ],
-    ]);
-
-    // ---- ranged ---------------------------------------------------------------------------
-
-    private static readonly ClassDef Pyromancer = new("pyromancer", "Pyromancer", Role.Ranged, 760f, "Solves problems with more fire.",
-    [
-        new("combustion", "Combustion", Fire, 0f, 45f) { Aim = Aim.Self, Aura = new("combustion", "Combustion", Fire, 9f) { DamageDone = 1.35f } },
-        new("pyroblast", "Pyroblast", Fire, 2.8f, 12f, 28f, 330f) { ProjectileSpeed = Bolt },
-        new("flame_wave", "Flame Wave", Fire, 1.5f, 8f, 28f, 120f) { Aim = Aim.Blast, Radius = 7f, Use = Use.Crowd },
-        new("fireball", "Fireball", Fire, 1.8f, 0f, 28f, 145f) { ProjectileSpeed = Bolt },
-    ],
-    [
-        [
-            new("pyromancer_streak", "Hot Streak", "Fireball sometimes makes the next Pyroblast instant.",
-                new Tweak("fireball", s => s with { Primes = "pyroblast", PrimeChance = 0.16f })),
-            new("pyromancer_ignite", "Ignite", "Fireballs set their target alight, stacking.",
-                new Tweak("fireball", s => s with { Amount = 125f, Aura = Dot("ignite", "Ignite", Fire, 6f, 1.5f, 6f) with { MaxStacks = 5 } })),
-            new("pyromancer_blink", "Blink Step", "Runs 30% faster.", new Habit(Quirk.Fleet)),
-        ],
-        [
-            new("pyromancer_barrier", "Blazing Barrier", "Learn Blazing Barrier: a fiery shield when hurt.",
-                new Learn(new("blazing_barrier", "Blazing Barrier", Fire, 0f, 22f) { Aim = Aim.Self, Use = Use.SelfHurt, Aura = Guard("blazing_barrier", "Blazing Barrier", Fire, 12f, 200f) })),
-            new("pyromancer_cauterize", "Cauterize", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
-            new("pyromancer_focus", "Eye of the Inferno", "Stress never gets to them.", new Habit(Quirk.Unshaken)),
-        ],
-        [
-            new("pyromancer_meteor", "Meteor", "Learn Meteor: slow, heavy, hits everything around the target.",
-                new Learn(new("meteor", "Meteor", Fire, 2.4f, 24f, 28f, 360f) { Aim = Aim.Blast, Radius = 7f, ProjectileSpeed = 14f }, "pyroblast")),
-            new("pyromancer_scorchrun", "Scorch", "Learn Scorch: a weak instant to throw while running.",
-                new Learn(new("searing_touch", "Searing Touch", Fire, 0f, 4f, 28f, 95f) { ProjectileSpeed = Arrow }, "fireball")),
-            new("pyromancer_wildfire", "Wildfire", "Fire left on an enemy jumps on when it dies, and Pyroblast always leaves some.",
-                new Habit(Quirk.Epidemic), new Tweak("pyroblast", s => s with { Aura = Dot("wildfire", "Wildfire", Fire, 10f, 2f, 16f) })),
-        ],
-    ]);
-
-    private static readonly ClassDef Ranger = new("ranger", "Ranger", Role.Ranged, 800f, "Two shots ahead of everybody.",
-    [
-        new("rapid_fire", "Rapid Fire", Physical, 2.4f, 20f, 28f, 74f) { TickEvery = 0.4f, ProjectileSpeed = Arrow },
-        new("serpent_sting", "Serpent Sting", Nature, 0f, 0f, 28f, 25f) { ProjectileSpeed = Arrow, Use = Use.Missing, Aura = Dot("serpent_sting", "Serpent Sting", Nature, 15f, 3f, 34f) },
-        new("volley", "Volley", Physical, 0.8f, 7f, 28f, 75f) { Aim = Aim.Blast, Radius = 7f, Use = Use.Crowd, ProjectileSpeed = Arrow },
-        new("aimed_shot", "Aimed Shot", Physical, 1.6f, 7f, 28f, 205f) { ProjectileSpeed = Arrow },
-        new("quick_shot", "Quick Shot", Physical, 0.5f, 0f, 28f, 78f) { ProjectileSpeed = Arrow },
-    ],
-    [
-        [
-            new("ranger_nimble", "Nimble", "Quick Shot is instant, so it can be fired on the run.",
-                new Tweak("quick_shot", s => s with { CastTime = 0f, Amount = 72f })),
-            new("ranger_steady", "Steady Hands", "Quick Shot sometimes readies Aimed Shot.",
-                new Tweak("quick_shot", s => s with { Primes = "aimed_shot", PrimeChance = 0.14f })),
-            new("ranger_stride", "Trail Stride", "Runs 30% faster.", new Habit(Quirk.Fleet)),
-        ],
-        [
-            new("ranger_silence", "Silencing Shot", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
-            new("ranger_mend", "Field Dressing", "Learn Field Dressing: patches themselves up when hurt.",
-                new Learn(new("field_dressing", "Field Dressing", Nature, 0f, 24f, Amount: 180f) { IsHeal = true, Aim = Aim.Self, Use = Use.SelfHurt })),
-            new("ranger_turtle", "Play Dead", "Defensive is ready in half the time.", new Habit(Quirk.QuickDefense)),
-        ],
-        [
-            new("ranger_ricochet", "Ricochet", "Aimed Shot bounces to two more enemies.",
-                new Tweak("aimed_shot", s => s with { Aim = Aim.Chain, Targets = 3, Radius = 9f, Amount = 215f })),
-            new("ranger_killshot", "Kill Shot", "Learn Kill Shot against nearly dead enemies.",
-                new Learn(new("kill_shot", "Kill Shot", Physical, 0f, 6f, 30f, 240f) { ProjectileSpeed = Arrow, Use = Use.Execute })),
-            new("ranger_mark", "Hunter's Mark", "Serpent Sting opens the target up to everybody's hits.",
-                new Tweak("serpent_sting", s => s with { Aura = s.Aura! with { DamageTaken = 1.03f } })),
-        ],
-    ]);
-
-    private static readonly ClassDef Frostweaver = new("frostweaver", "Frostweaver", Role.Ranged, 760f, "Patient, precise and cold.",
-    [
-        new("frozen_orb", "Frozen Orb", Frost, 1.2f, 18f, 28f, 210f) { ProjectileSpeed = 11f, Aim = Aim.Blast, Radius = 7f },
-        new("blizzard", "Blizzard", Frost, 3f, 9f, 28f, 48f) { Aim = Aim.Blast, Radius = 7f, TickEvery = 0.5f, Use = Use.Crowd },
-        new("ice_lance", "Ice Lance", Frost, 0f, 5f, 28f, 120f) { ProjectileSpeed = Arrow },
-        new("frostbolt", "Frostbolt", Frost, 1.7f, 0f, 28f, 142f) { ProjectileSpeed = Bolt },
-    ],
-    [
-        [
-            new("frostweaver_fingers", "Fingers of Frost", "Frostbolt sometimes readies Ice Lance.",
-                new Tweak("frostbolt", s => s with { Primes = "ice_lance", PrimeChance = 0.3f })),
-            new("frostweaver_split", "Splitting Ice", "Single hits splash onto a second enemy.", new Habit(Quirk.Sweeping)),
-            new("frostweaver_glide", "Ice Glide", "Runs 30% faster.", new Habit(Quirk.Fleet)),
-        ],
-        [
-            new("frostweaver_barrier", "Ice Barrier", "Learn Ice Barrier: a shield they keep for when it hurts.",
-                new Learn(new("ice_barrier", "Ice Barrier", Frost, 0f, 20f) { Aim = Aim.Self, Use = Use.SelfHurt, Aura = Guard("ice_barrier", "Ice Barrier", Frost, 14f, 190f) })),
-            new("frostweaver_block", "Ice Block", "Defensive also heals for 35%.", new Habit(Quirk.HealingDefense)),
-            new("frostweaver_counter", "Counterspell", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
-        ],
-        [
-            new("frostweaver_veins", "Icy Veins", "Learn Icy Veins: a burst of haste.",
-                new Learn(new("icy_veins", "Icy Veins", Frost, 0f, 45f) { Aim = Aim.Self, Aura = new("icy_veins", "Icy Veins", Frost, 12f) { Haste = 1.3f } })),
-            new("frostweaver_comet", "Comet", "Frozen Orb becomes one heavy comet on a single target.",
-                new Tweak("frozen_orb", s => s with { Name = "Comet", Aim = Aim.One, CastTime = 2f, Amount = 390f, ProjectileSpeed = 16f })),
-            new("frostweaver_brittle", "Brittle", "Ice Lance leaves the target brittle, stacking.",
-                new Tweak("ice_lance", s => s with { Aura = new("brittle", "Brittle", Frost, 11f) { Harmful = true, DamageTaken = 1.015f, MaxStacks = 3 } })),
-        ],
-    ]);
-
-    private static readonly ClassDef Hexweaver = new("hexweaver", "Hexweaver", Role.Ranged, 820f, "Let it wither. No rush.",
-    [
-        new("corruption", "Corruption", Shadow, 0f, 0f, 28f) { Use = Use.Missing, Aura = Dot("corruption", "Corruption", Shadow, 15f, 1.5f, 24f) },
-        new("agony", "Agony", Shadow, 0f, 0f, 28f) { Use = Use.Missing, Aura = Dot("agony", "Agony", Shadow, 18f, 2f, 28f) },
-        new("drain_life", "Drain Life", Shadow, 3f, 14f, 28f, 52f) { TickEvery = 0.5f, Leech = 0.5f },
-        new("shadow_bolt", "Shadow Bolt", Shadow, 2f, 0f, 28f, 112f) { ProjectileSpeed = Bolt },
-    ],
-    [
-        [
-            new("hexweaver_seed", "Seed of Ruin", "Learn Seed of Ruin: corrupts a whole crowd at once.",
-                new Learn(new("seed_of_ruin", "Seed of Ruin", Shadow, 1.4f, 9f, 28f, 90f)
-                    { Aim = Aim.Blast, Radius = 7f, Use = Use.Crowd, ProjectileSpeed = Bolt, Aura = Dot("ruin", "Ruin", Shadow, 9f, 1.5f, 14f) })),
-            new("hexweaver_spread", "Contagious Curses", "Curses jump to another enemy when their victim dies.", new Habit(Quirk.Epidemic)),
-            new("hexweaver_nightfall", "Nightfall", "Shadow Bolt sometimes readies Drain Life.",
-                new Tweak("shadow_bolt", s => s with { Primes = "drain_life", PrimeChance = 0.2f })),
-        ],
-        [
-            new("hexweaver_soulleech", "Soul Leech", "Every hit gives back some health.", new Habit(Quirk.Vampiric)),
-            new("hexweaver_pact", "Dark Pact", "Learn Dark Pact: a shield when hurt.",
-                new Learn(new("dark_pact", "Dark Pact", Shadow, 0f, 24f) { Aim = Aim.Self, Use = Use.SelfHurt, Aura = Guard("dark_pact", "Dark Pact", Shadow, 12f, 210f) })),
-            new("hexweaver_lock", "Spell Lock", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
-        ],
-        [
-            new("hexweaver_soulfire", "Soulfire", "Learn Soulfire: a very slow, very large bolt.",
-                new Learn(new("soulfire", "Soulfire", Fire, 3.2f, 16f, 28f, 350f) { ProjectileSpeed = 16f }, "drain_life")),
-            new("hexweaver_weakness", "Curse of Frailty", "Agony saps the strength of whatever carries it.",
-                new Tweak("agony", s => s with { Aura = s.Aura! with { DamageDone = 0.95f } })),
-            new("hexweaver_death", "Creeping Death", "Learn Haunt: an instant that can be thrown on the run and slows adds.",
-                new Learn(new("haunt", "Haunt", Shadow, 0f, 8f, 28f, 130f) { ProjectileSpeed = 15f, Aura = new("haunted", "Haunted", Shadow, 5f) { Harmful = true, Speed = 0.7f } }, "drain_life")),
-        ],
-    ]);
-
-    private static readonly ClassDef Stormcaller = new("stormcaller", "Stormcaller", Role.Ranged, 780f, "The weather is on our side today.",
-    [
-        new("flame_shock", "Flame Shock", Fire, 0f, 0f, 28f, 35f) { Use = Use.Missing, Aura = Dot("flame_shock", "Flame Shock", Fire, 14f, 2f, 22f) },
-        new("lava_burst", "Lava Burst", Fire, 1.6f, 8f, 28f, 235f) { ProjectileSpeed = Bolt },
-        new("chain_lightning", "Chain Lightning", Storm, 1.6f, 0f, 28f, 108f) { Aim = Aim.Chain, Targets = 4, Radius = 10f, Use = Use.Crowd },
-        new("lightning_bolt", "Lightning Bolt", Storm, 1.6f, 0f, 28f, 126f),
-    ],
-    [
-        [
-            new("stormcaller_surge", "Lava Surge", "Lightning sometimes makes Lava Burst instant.",
-                new Tweak("lightning_bolt", s => s with { Primes = "lava_burst", PrimeChance = 0.22f })),
-            new("stormcaller_shear", "Wind Shear", "Interrupts twice as often, and watches for casts unasked.", new Habit(Quirk.QuickKick)),
-            new("stormcaller_wolf", "Wind Runner", "Runs 30% faster.", new Habit(Quirk.Fleet)),
-        ],
-        [
-            new("stormcaller_shift", "Stone Skin", "Defensive also heals for 35%.", new Habit(Quirk.HealingDefense)),
-            new("stormcaller_surge_heal", "Kindred Tide", "Learn Kindred Tide: a shared heal when many are wounded.",
-                new Learn(new("kindred_tide", "Kindred Tide", Nature, 0f, 30f, 40f, 90f) { IsHeal = true, Aim = Aim.Group, Targets = 5, Use = Use.Wounds, Crowd = 3 })),
-            new("stormcaller_calm", "Eye of the Storm", "Stress never gets to them.", new Habit(Quirk.Unshaken)),
-        ],
-        [
-            new("stormcaller_overload", "Overload", "Lightning Bolt strikes a second, weaker time.",
-                new Tweak("lightning_bolt", s => s with { Then = new("overload", "Overload", Storm, Amount: 22f) })),
-            new("stormcaller_quake", "Earthquake", "Learn Earthquake: a long rumble under a crowd.",
-                new Learn(new("earthquake", "Earthquake", Nature, 0f, 14f, 28f, 30f)
-                    { Aim = Aim.Blast, Radius = 8f, Use = Use.Crowd, Aura = Dot("quake", "Quaking", Nature, 8f, 1f, 24f) with { Speed = 0.7f } })),
-            new("stormcaller_ascend", "Ascendance", "Learn Ascendance: a burst of haste.",
-                new Learn(new("ascendance", "Ascendance", Storm, 0f, 50f) { Aim = Aim.Self, Aura = new("ascendance", "Ascendance", Storm, 12f) { Haste = 1.3f } })),
-        ],
-    ]);
+    ])
+    {
+        Charges = "Resolve", MostCharges = 5, Defence = "Kneel",
+    };
 
     // ---- healers --------------------------------------------------------------------------
 
-    private static readonly ClassDef Lightbringer = new("lightbringer", "Lightbringer", Role.Healer, 820f, "Big, honest heals.",
-    [
-        new("guardian_light", "Guardian Light", Holy, 0f, 40f, 30f) { IsHeal = true, Use = Use.Rescue, Aura = new("guardian_light", "Guardian Light", Holy, 6f) { DamageTaken = 0.5f } },
-        new("quick_mend", "Quick Mend", Holy, 0.9f, 0f, 30f, 165f) { IsHeal = true, Use = Use.Critical },
-        new("prayer", "Prayer of Dawn", Holy, 2.2f, 11f, 30f, 135f) { IsHeal = true, Aim = Aim.Group, Targets = 5, Use = Use.Wounds, Crowd = 3 },
-        new("greater_heal", "Radiant Mend", Holy, 1.9f, 0f, 30f, 250f) { IsHeal = true, Use = Use.Hurt },
-        new("smite", "Smite", Holy, 1.7f, 0f, 28f, 60f) { ProjectileSpeed = Bolt },
-    ],
-    [
-        [
-            new("lightbringer_atonement", "Atonement", "Smite also heals the most hurt raider.",
-                new Tweak("smite", s => s with { Then = new("atonement", "Atonement", Holy, Amount: 70f) { IsHeal = true, Aim = Aim.Group } })),
-            new("lightbringer_shock", "Holy Shock", "Learn Holy Shock: an instant heal, even on the run.",
-                new Learn(new("holy_shock", "Holy Shock", Holy, 0f, 9f, 30f, 150f) { IsHeal = true, Use = Use.Hurt }, "quick_mend")),
-            new("lightbringer_wings", "Winged Boots", "Runs 30% faster.", new Habit(Quirk.Fleet)),
-        ],
-        [
-            new("lightbringer_grace", "Overflowing Light", "Healing past full becomes a shield.", new Habit(Quirk.Overflow)),
-            new("lightbringer_martyr", "Martyr", "Their death heals everybody else.", new Habit(Quirk.Martyr)),
-            new("lightbringer_calm", "Serenity", "Stress never gets to them.", new Habit(Quirk.Unshaken)),
-        ],
-        [
-            new("lightbringer_beacon", "Beacon", "Radiant Mend sends a second, smaller heal to whoever needs it most.",
-                new Tweak("greater_heal", s => s with { Amount = 235f, Then = new("beacon", "Beacon", Holy, Amount: 65f) { IsHeal = true, Aim = Aim.Group } })),
-            new("lightbringer_chorus", "Chorus", "Prayer of Dawn reaches three more raiders and leaves a glow.",
-                new Tweak("prayer", s => s with { Targets = 8, Aura = Hot("afterglow", "Afterglow", Holy, 6f, 2f, 14f) })),
-            new("lightbringer_twin", "Twin Guardians", "Guardian Light is ready twice as often.",
-                new Tweak("guardian_light", s => s with { Cooldown = 20f })),
-        ],
-    ]);
+    private static readonly AuraDef Rejuvenation = Hot("rejuvenation", "Rejuvenation", Nature, 10f, 1f, 2f);
 
-    private static readonly ClassDef Wildkeeper = new("wildkeeper", "Wildkeeper", Role.Healer, 840f, "Plants seeds before they are needed.",
+    private static readonly ClassDef Wildkeeper = new("wildkeeper", "Wildkeeper", Role.Healer, 100f, "Plants heals early and lets them grow.",
     [
-        new("ironbark", "Ironbark", Nature, 0f, 38f, 30f) { IsHeal = true, Use = Use.Rescue, Aura = new("ironbark", "Ironbark", Nature, 7f) { DamageTaken = 0.55f } },
-        new("swiftbloom", "Swiftbloom", Nature, 1.1f, 0f, 30f, 175f) { IsHeal = true, Use = Use.Critical },
-        new("lifebloom", "Lifebloom", Nature, 0f, 0f, 30f) { IsHeal = true, Use = Use.TankUpkeep, Aura = Hot("lifebloom", "Lifebloom", Nature, 14f, 1f, 26f) },
-        new("wild_growth", "Wild Growth", Nature, 0.8f, 10f, 30f, 25f) { IsHeal = true, Aim = Aim.Group, Targets = 5, Use = Use.Wounds, Crowd = 3, Aura = Hot("wild_growth", "Wild Growth", Nature, 7f, 1f, 17f) },
-        new("rejuvenation", "Rejuvenation", Nature, 0f, 0f, 30f, 25f) { IsHeal = true, Use = Use.Scratched, Aura = Hot("rejuvenation", "Rejuvenation", Nature, 12f, 1.5f, 24f) },
-        new("regrowth", "Regrowth", Nature, 1.7f, 0f, 30f, 200f) { IsHeal = true, Use = Use.Hurt },
-        new("wrath", "Wrath", Nature, 1.6f, 0f, 28f, 58f) { ProjectileSpeed = Bolt },
+        new("full_bloom", "Full Bloom", Nature, 0f, 90f) { IsHeal = true, Aim = Aim.Self, Use = Use.Wounds, Crowd = 3, Below = 0.6f, Aura = new("full_bloom", "Full Bloom", Nature, 8f) { Growth = 2f } },
+        new("lifebloom", "Lifebloom", Nature, 0f, 0f, 30f) { IsHeal = true, Cost = 2f, Use = Use.TankUpkeep, ProjectileSpeed = Bolt, Aura = Hot("lifebloom", "Lifebloom", Nature, 15f, 1f, 3f) with { OnlyOne = true } },
+        new("wild_growth", "Wild Growth", Nature, 1.5f, 10f, 30f) { IsHeal = true, Cost = 5f, Aim = Aim.Group, Targets = 6, Use = Use.Wounds, Crowd = 3, Below = 0.8f, Aura = Hot("wild_growth", "Wild Growth", Nature, 6f, 1f, 2f) },
+        new("regrowth", "Regrowth", Nature, 2f, 0f, 30f, 16f) { IsHeal = true, Cost = 3f, Use = Use.Hurt, Below = 0.6f, After = "rejuvenation" },
+        new("rejuvenation", "Rejuvenation", Nature, 0f, 0f, 30f) { IsHeal = true, Cost = 1f, Use = Use.Scratched, Aura = Rejuvenation },
+        new("thorn_dart", "Thorn Dart", Nature, 2f, 0f, 28f, 8f) { ProjectileSpeed = Bolt },
     ],
     [
         [
-            new("wildkeeper_germinate", "Germination", "Rejuvenation stacks twice.",
-                new Tweak("rejuvenation", s => s with { Aura = s.Aura! with { MaxStacks = 2, TickAmount = 20f } })),
-            new("wildkeeper_swiftmend", "Swiftmend", "Learn Swiftmend: a strong instant heal in an emergency.",
-                new Learn(new("swiftmend", "Swiftmend", Nature, 0f, 13f, 30f, 210f) { IsHeal = true, Use = Use.Critical })),
-            new("wildkeeper_dash", "Cat's Grace", "Runs 30% faster.", new Habit(Quirk.Fleet)),
+            new("wildkeeper_germinate", "Germination", "Rejuvenation can be on one person twice.",
+                new Tweak("rejuvenation", s => s with { Aura = s.Aura! with { MaxStacks = 2 } })),
+            new("wildkeeper_canopy", "Great Canopy", "Wild Growth reaches nine people.",
+                new Tweak("wild_growth", s => s with { Targets = 9 })),
         ],
         [
-            new("wildkeeper_overgrowth", "Overgrowth", "Healing past full becomes a shield.", new Habit(Quirk.Overflow)),
-            new("wildkeeper_grove", "Grove Ward", "Defensive also covers everybody close by.", new Habit(Quirk.SharedDefense)),
-            new("wildkeeper_rebirth", "Hibernate", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
-        ],
-        [
-            new("wildkeeper_canopy", "Great Canopy", "Wild Growth reaches three more raiders.",
-                new Tweak("wild_growth", s => s with { Targets = 8 })),
-            new("wildkeeper_thorns", "Thornbloom", "Lifebloom also toughens the tank's hide.",
+            new("wildkeeper_swiftmend", "Swiftmend", "Learn Swiftmend: uses up a Rejuvenation to heal 24 at once.",
+                new Learn(new("swiftmend", "Swiftmend", Nature, 0f, 12f, 30f, 24f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.6f, Eats = "rejuvenation" }, "lifebloom")),
+            new("wildkeeper_thorns", "Thornbloom", "Lifebloom also lowers the damage they take by 6%.",
                 new Tweak("lifebloom", s => s with { Aura = s.Aura! with { DamageTaken = 0.94f } })),
-            new("wildkeeper_moon", "Moonfire", "Learn Moonfire: a dot to throw between heals.",
-                new Learn(new("moonfire", "Moonfire", Arcane, 0f, 0f, 28f, 30f) { Use = Use.Missing, Aura = Dot("moonfire", "Moonfire", Arcane, 14f, 2f, 20f) }, "wrath")),
         ],
-    ]);
+        [
+            new("wildkeeper_seeds", "Seeds", "Full Bloom also puts Rejuvenation on the ten most hurt.",
+                new Tweak("full_bloom", s => s with { Then = new("seeds", "Seeds", Nature, Range: 40f) { IsHeal = true, Aim = Aim.Group, Targets = 10, Aura = Rejuvenation } })),
+            new("wildkeeper_roots", "Deep Roots", "Full Bloom lasts 14 seconds.",
+                new Tweak("full_bloom", s => s with { Aura = s.Aura! with { Duration = 14f } })),
+        ],
+    ])
+    {
+        Resource = Resource.Mana, ComesBack = 0.5f, Defence = "Bark",
+    };
 
-    private static readonly ClassDef Tidecaller = new("tidecaller", "Tidecaller", Role.Healer, 850f, "One wave, many wounds.",
+    // ---- melee ----------------------------------------------------------------------------
+
+    private static readonly AuraDef Venom = Dot("venom", "Poison", Nature, 10f, 2f, 1f) with { MaxStacks = 5 };
+
+    private static readonly ClassDef Shadowblade = new("shadowblade", "Shadowblade", Role.Melee, 90f, "Two blades, fast stabs, stacks of poison, then one big finish.",
     [
-        new("spirit_shell", "Spirit Shell", Frost, 0f, 36f, 30f) { IsHeal = true, Use = Use.Rescue, Aura = Guard("spirit_shell", "Spirit Shell", Frost, 9f, 330f) },
-        new("healing_surge", "Healing Surge", Nature, 1f, 0f, 30f, 170f) { IsHeal = true, Use = Use.Critical },
-        new("riptide", "Riptide", Frost, 0f, 7f, 30f, 95f) { IsHeal = true, Use = Use.Hurt, Aura = Hot("riptide", "Riptide", Frost, 9f, 1.5f, 15f) },
-        new("chain_heal", "Chain Heal", Nature, 1.9f, 0f, 30f, 165f) { IsHeal = true, Aim = Aim.Chain, Targets = 3, Radius = 13f, Use = Use.Wounds, Crowd = 2 },
-        new("healing_wave", "Healing Wave", Nature, 1.9f, 0f, 30f, 240f) { IsHeal = true, Use = Use.Hurt },
-        new("water_bolt", "Water Bolt", Frost, 1.6f, 0f, 28f, 58f) { ProjectileSpeed = Bolt },
+        new("shadow_dance", "Shadow Dance", Shadow, 0f, 45f) { Aim = Aim.Self, Use = Use.Dry, Below = 50f, Quick = true, Aura = new("shadow_dance", "Shadow Dance", Shadow, 8f) { Refuel = 2f } },
+        new("shadow_step", "Shadow Step", Shadow, 0f, 20f) { Aim = Aim.Self, Use = Use.Far, Quick = true, Leap = Leap.Behind },
+        new("eviscerate", "Eviscerate", Shadow, 0f, 0f, Close, 6f) { Cost = 30f, PerStack = 4f, Eats = "venom", Use = Use.Ripe, Patient = true },
+        new("twin_stab", "Twin Stab", Physical, 0f, 0f, Close, 7f) { Cost = 12f, Aura = Venom },
     ],
     [
         [
-            new("tidecaller_undertow", "Undertow", "Chain Heal jumps twice more.",
-                new Tweak("chain_heal", s => s with { Targets = 5 })),
-            new("tidecaller_waves", "Tidal Waves", "Riptide hastens the caster for a moment.",
-                new Tweak("riptide", s => s with { CasterAura = new("tidal_waves", "Tidal Waves", Frost, 5f) { Haste = 1.25f } })),
-            new("tidecaller_shear", "Current Runner", "Runs 30% faster.", new Habit(Quirk.Fleet)),
+            new("shadowblade_deep", "Deep Poison", "Poison goes up to 7 stacks.",
+                new Tweak("twin_stab", s => s with { Aura = s.Aura! with { MaxStacks = 7 } })),
+            new("shadowblade_quick", "Quick Hands", "Twin Stab costs 10 energy.",
+                new Tweak("twin_stab", s => s with { Cost = 10f })),
         ],
         [
-            new("tidecaller_reincarnate", "Reincarnation", "Once per fight a killing blow does not kill.", new Habit(Quirk.CheatDeath)),
-            new("tidecaller_deep", "Deep Waters", "Healing past full becomes a shield.", new Habit(Quirk.Overflow)),
-            new("tidecaller_still", "Still Waters", "Stress never gets to them.", new Habit(Quirk.Unshaken)),
+            new("shadowblade_knives", "Fan of Knives", "Learn Fan of Knives: damage and poison for every enemy nearby.",
+                new Learn(new("fan_of_knives", "Fan of Knives", Physical, 0f, 0f, Close, 5f) { Cost = 30f, Aim = Aim.Blast, Radius = 6f, Use = Use.Crowd, Aura = Venom }, "eviscerate")),
+            new("shadowblade_smoke", "Smoke Trail", "Shadow Step also halves the damage they take for 3 seconds.",
+                new Tweak("shadow_step", s => s with { Aura = new("smoke_trail", "Smoke Trail", Shadow, 3f) { DamageTaken = 0.5f } })),
         ],
         [
-            new("tidecaller_flood", "High Tide", "Learn High Tide: a long channel that washes over the whole group.",
-                new Learn(new("high_tide", "High Tide", Frost, 3f, 40f, 40f, 42f) { IsHeal = true, Aim = Aim.Group, Targets = 10, TickEvery = 0.75f, Use = Use.Wounds, Crowd = 4 })),
-            new("tidecaller_shell", "Coral Shell", "Healing Wave leaves a small shield.",
-                new Tweak("healing_wave", s => s with { Aura = Guard("coral_shell", "Coral Shell", Frost, 8f, 40f) })),
-            new("tidecaller_brine", "Brine Shock", "Water Bolt saps whatever it hits.",
-                new Tweak("water_bolt", s => s with { Aura = new("brine", "Brine", Frost, 8f) { Harmful = true, DamageDone = 0.94f } })),
+            new("shadowblade_marked", "Marked for Death", "After Eviscerate everybody deals 4% more to the target for 5 seconds.",
+                new Tweak("eviscerate", s => s with { Aura = new("marked", "Marked for Death", Shadow, 5f) { Harmful = true, DamageTaken = 1.04f } })),
+            new("shadowblade_long", "Long Dance", "Shadow Dance lasts 12 seconds.",
+                new Tweak("shadow_dance", s => s with { Aura = s.Aura! with { Duration = 12f } })),
         ],
-    ]);
+    ])
+    {
+        Pace = 1f, Resource = Resource.Energy, ComesBack = 10f, Defence = "Vanish", DefenceLasts = 3f, Quirks = Quirk.QuickKick,
+    };
 
-    public static readonly ClassDef[] All =
-        [Warden, Graveknight, Reaver, Shadowblade, Pyromancer, Ranger, Frostweaver, Hexweaver, Stormcaller, Lightbringer, Wildkeeper, Tidecaller];
+    // ---- ranged ---------------------------------------------------------------------------
 
-    private static readonly Dictionary<string, ClassDef> ById = All.ToDictionary(c => c.Id);
+    private static readonly ClassDef Pyromancer = new("pyromancer", "Pyromancer", Role.Ranged, 100f, "Slow fire spells that build up to an instant blast.",
+    [
+        new("combustion", "Combustion", Fire, 0f, 60f) { Aim = Aim.Self, Quick = true, Aura = new("combustion", "Combustion", Fire, 10f) { DamageDone = 1.5f, Price = 2f } },
+        new("draw_breath", "Draw Breath", Fire, 3f, 30f) { Aim = Aim.Self, Use = Use.Dry, Below = 15f, Gives = 30f },
+        new("flame_wave", "Flame Wave", Fire, 2f, 8f, 28f, 14f) { Cost = 4f, Aim = Aim.Blast, Radius = 7f, Use = Use.Crowd },
+        new("pyroblast", "Pyroblast", Fire, 0f, 0f, 28f, 30f) { Cost = 4f, Spends = 3, ProjectileSpeed = Bolt },
+        new("fireball", "Fireball", Fire, 2f, 0f, 28f, 14f) { Cost = 2f, Lights = 1, ProjectileSpeed = Bolt },
+        new("scorch", "Scorch", Fire, 0f, 0f, 28f, 4f) { Cost = 1f, Use = Use.OnTheRun, ProjectileSpeed = Arrow },
+    ],
+    [
+        [
+            new("pyromancer_fourth", "Fourth Ember", "Pyroblast needs 4 embers and hits for 44.",
+                new Tweak("pyroblast", s => s with { Spends = 4, Amount = 44f })),
+            new("pyromancer_ignite", "Ignite", "Fireball also burns for 1 a second, 4 seconds long.",
+                new Tweak("fireball", s => s with { Aura = Dot("ignite", "Ignite", Fire, 4f, 1f, 1f) })),
+        ],
+        [
+            new("pyromancer_steps", "Hot Steps", "Scorch hits for 8.",
+                new Tweak("scorch", s => s with { Amount = 8f })),
+            new("pyromancer_breath", "Deep Breath", "Draw Breath gives 45 mana.",
+                new Tweak("draw_breath", s => s with { Gives = 45f })),
+        ],
+        [
+            new("pyromancer_meteor", "Meteor", "Pyroblast hits everything within 7 metres.",
+                new Tweak("pyroblast", s => s with { Aim = Aim.Blast, Radius = 7f })),
+            new("pyromancer_long", "Long Burn", "Combustion lasts 14 seconds.",
+                new Tweak("combustion", s => s with { Aura = s.Aura! with { Duration = 14f } })),
+        ],
+    ])
+    {
+        Resource = Resource.Mana, ComesBack = 0.5f, Charges = "Embers", MostCharges = 3, Defence = "Heat Shield",
+    };
+
+    private static readonly AuraDef Sting = Dot("serpent_sting", "Serpent Sting", Nature, 15f, 1f, 1f);
+
+    private static readonly ClassDef Ranger = new("ranger", "Ranger", Role.Ranged, 90f, "Builds focus on the move and spends it standing still.",
+    [
+        new("leap_back", "Leap Back", Physical, 0f, 20f) { Aim = Aim.Self, IsHeal = true, Use = Use.Danger, Leap = Leap.Away },
+        new("rapid_fire", "Rapid Fire", Physical, 3f, 45f, 28f, 5f) { TickEvery = 0.375f, Mobile = true, ProjectileSpeed = Arrow },
+        new("serpent_sting", "Serpent Sting", Nature, 0f, 0f, 28f, 3f) { Cost = 10f, Use = Use.Missing, ProjectileSpeed = Arrow, Aura = Sting },
+        new("volley", "Volley", Physical, 0f, 6f, 28f, 10f) { Cost = 30f, Aim = Aim.Blast, Radius = 7f, Use = Use.Crowd },
+        new("aimed_shot", "Aimed Shot", Physical, 2f, 0f, 28f, 28f) { Cost = 35f, ProjectileSpeed = Arrow },
+        new("quick_shot", "Quick Shot", Physical, 0f, 0f, 28f, 11f) { Gives = 10f, ProjectileSpeed = Arrow },
+    ],
+    [
+        [
+            new("ranger_ricochet", "Ricochet", "Aimed Shot bounces to two more enemies for half.",
+                new Tweak("aimed_shot", s => s with { Aim = Aim.Chain, Targets = 3, Radius = 10f, Rest = 0.5f })),
+            new("ranger_steady", "Steady Hands", "After 3 seconds of standing still, Aimed Shot costs 25 focus.",
+                new Tweak("aimed_shot", s => s with { SteadyCost = 25f })),
+        ],
+        [
+            new("ranger_killer", "Killer's Eye", "Rapid Fire hits 50% harder below 30% health.",
+                new Tweak("rapid_fire", s => s with { Finisher = 1.5f })),
+            new("ranger_dressing", "Field Dressing", "Leap Back also heals the Ranger for 20.",
+                new Tweak("leap_back", s => s with { Amount = 20f })),
+        ],
+        [
+            new("ranger_mark", "Hunter's Mark", "Everybody deals 3% more to an enemy with Serpent Sting.",
+                new Tweak("serpent_sting", s => s with { Aura = s.Aura! with { DamageTaken = 1.03f } })),
+            new("ranger_quiver", "Full Quiver", "Rapid Fire also fills focus.",
+                new Tweak("rapid_fire", s => s with { Gives = 100f })),
+        ],
+    ])
+    {
+        Resource = Resource.Focus, StartsWith = 50f, Defence = "Low Profile",
+    };
+
+    public static readonly ClassDef[] All = [Dawnguard, Wildkeeper, Shadowblade, Pyromancer, Ranger];
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ClassDef> ById = new(All.Select(c => KeyValuePair.Create(c.Id, c)));
+
+    /// <summary>One more class that nobody meets by chance. For trying things out.</summary>
+    public static void Add(ClassDef cls) => ById[cls.Id] = cls;
 
     public static ClassDef Get(string id) =>
         ById.TryGetValue(id, out ClassDef? c) ? c : throw new ArgumentException($"There is no class '{id}'.");

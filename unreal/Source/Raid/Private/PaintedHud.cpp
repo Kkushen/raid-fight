@@ -34,14 +34,18 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 	static const TMap<FString, FLinearColor> Known = [] {
 		TMap<FString, FLinearColor> Map;
 		const TCHAR* All[][2] = {
-			{ TEXT("warden"), TEXT("4aa3ff") }, { TEXT("reaver"), TEXT("e0452f") }, { TEXT("pyromancer"), TEXT("ff8a3c") }, { TEXT("ranger"), TEXT("7ddc5a") },
-			{ TEXT("lightbringer"), TEXT("ffe08a") }, { TEXT("graveknight"), TEXT("8fd0c0") }, { TEXT("shadowblade"), TEXT("c98bff") }, { TEXT("frostweaver"), TEXT("6fd6ff") },
-			{ TEXT("hexweaver"), TEXT("b06ae0") }, { TEXT("stormcaller"), TEXT("5a86ff") }, { TEXT("wildkeeper"), TEXT("ff9d45") }, { TEXT("tidecaller"), TEXT("35d6c0") } };
+			{ TEXT("dawnguard"), TEXT("ffd766") }, { TEXT("wildkeeper"), TEXT("6fdc4f") }, { TEXT("shadowblade"), TEXT("c98bff") }, { TEXT("pyromancer"), TEXT("ff7a3c") }, { TEXT("ranger"), TEXT("4fc8c0") } };
 		for (const auto& One : All) Map.Add(One[0], FLinearColor(FColor::FromHex(One[1])));
 		return Map;
 	}();
 	const FLinearColor* Found = Known.Find(Class);
 	return Found ? *Found : FLinearColor(0.7f, 0.7f, 0.7f);
+}
+
+FLinearColor APaintedHud::QualityColour(int32 Quality)
+{
+	static const TCHAR* All[] = { TEXT("b8b2a4"), TEXT("5fd84a"), TEXT("4f9dff"), TEXT("c070ff"), TEXT("ffa030") };
+	return FLinearColor(FColor::FromHex(All[FMath::Clamp(Quality, 0, 4)]));
 }
 
 void APaintedHud::Box(float X, float Y, float W, float H, const FLinearColor& Colour)

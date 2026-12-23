@@ -18,17 +18,24 @@ public enum Use
     Always,      // filler, or simply whenever it is ready
     Missing,     // the target does not carry its aura (dots)
     Crowd,       // at least Crowd enemies would be hit
-    Execute,     // the target is nearly dead
-    LooseAdd,    // an add is chewing on somebody who is not a tank
+    Ripe,        // the target carries all the stacks that the spell eats
+    Stray,       // an add is chewing on somebody who is not a tank, or the target is out of reach
+    Far,         // the target is a run away
+    Dry,         // running out of what they pay with: below Below
+    OnTheRun,    // only while running
+    Danger,      // never by itself: used to get out of something
     UnderAttack, // an enemy is hitting the caster
-    SelfHurt,    // the caster is below 60%
-    Critical,    // heal: somebody is about to die
-    Hurt,        // heal: somebody is missing a fair chunk
+    Endangered,  // a big hit is about to land on the caster, or they are below 40%
+    RaidHit,     // everybody is about to be hit hard, or half the group already was
+    Hurt,        // heal: somebody is below Below
     Scratched,   // heal: somebody lacks its aura and is not full
     TankUpkeep,  // heal: the tank does not carry its aura
-    Wounds,      // heal: at least Crowd raiders are hurt
+    Wounds,      // heal: at least Crowd raiders are below Below
     Rescue,      // a protective cooldown for somebody else in mortal danger
 }
+
+/// <summary>Spells that carry their caster somewhere.</summary>
+public enum Leap { None, Front, Behind, Away }
 
 /// <summary>What a boss cast means to the people it is aimed at.</summary>
 public enum Danger { None, TankHit, RaidHit }
@@ -46,6 +53,13 @@ public sealed record AuraDef(string Id, string Name, School School, float Durati
     public float HealingDone { get; init; } = 1f;
     public float Haste { get; init; } = 1f;
     public float Speed { get; init; } = 1f;
+    public float Block { get; init; }            // taken off every single hit
+    public float Thorns { get; init; }           // dealt back for every hit that Block took something from
+    public float Growth { get; init; } = 1f;     // the carrier's heals over time work this much faster
+    public float Refuel { get; init; } = 1f;     // what the carrier pays with comes back this much faster
+    public float Price { get; init; } = 1f;      // and spells cost this much more
+    public float Field { get; init; }            // stays where it was cast, and its ticks hurt every enemy within this many metres
+    public bool OnlyOne { get; init; }           // on one unit at a time for each caster
 
     /// <summary>Ticking auras belong to their caster, so two casters can each keep one up.</summary>
     internal bool PerSource => TickAmount > 0f;
@@ -72,10 +86,23 @@ public sealed record SpellDef(
     public AuraDef? CasterAura { get; init; }    // gained by the caster each time it lands
     public float TickEvery { get; init; }        // above 0 the cast is a channel that lands this often
     public float Leech { get; init; }            // share of the damage returned as health
-    public bool Pull { get; init; }              // drags the enemy to the caster and keeps its attention
     public SpellDef? Then { get; init; }         // a follow-up that goes off when this lands
-    public string? Primes { get; init; }         // may make another spell instant and ready
-    public float PrimeChance { get; init; }
+    public float Rest { get; init; } = 0.75f;    // chains: how hard each further target is hit, against the first
+    public float Finisher { get; init; } = 1f;   // hits this much harder below 30% health
+    public Leap Leap { get; init; }
+
+    public float Cost { get; init; }
+    public float SteadyCost { get; init; }       // the cost after 3 seconds without a step, if above 0
+    public float Gives { get; init; }            // of what they pay with, when the cast is done
+    public int Lights { get; init; }             // charges gained when it lands
+    public int Spends { get; init; }             // charges needed and used up
+    public string? Eats { get; init; }           // needs the caster's aura of this id on the target, and uses it up
+    public float PerStack { get; init; }         // extra damage for each stack eaten
+    public string? After { get; init; }          // waits until the target carries this aura, unless it is urgent
+    public float Below { get; init; } = 1f;      // see Use
+    public bool Patient { get; init; }           // when it is wanted but cannot be paid yet, they wait for it
+    public bool Quick { get; init; }             // hardly takes any time: something else can follow at once
+    public bool Mobile { get; init; }            // can be cast while running
 
     public bool Projectile => ProjectileSpeed > 0f;
     public bool Channel => TickEvery > 0f;

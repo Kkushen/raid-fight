@@ -6,7 +6,7 @@
 
 /**
  * A game that can be looked at from the command line: -FightShot=file.png -FightWait=4 takes a picture after four
- * seconds, -FightBench=20 measures for twenty. Both write to the log and close the game.
+ * seconds, with -FightFilm=8 -FightEvery=0.2 eight of them. -FightBench=20 measures for twenty seconds. Both write to the log and close the game.
  */
 UCLASS(Abstract)
 class RAID_API AMeasuredGame : public AGameModeBase
@@ -21,6 +21,10 @@ protected:
 	/** What is going on, for the log. */
 	virtual FString Doing() const { return FString(); }
 	bool IsMeasuring() const { return Bench > 0; }
+	bool HasWaited() const { return Lived >= Wait; }
+	/** The film starts now, or with -FightWait if nobody calls this. */
+	void Roll() { Wait = Lived; bRolls = true; }
+	bool bRolls = true;
 
 private:
 	void Report();
@@ -29,4 +33,6 @@ private:
 	FString Shot;
 	float Lived = 0, Wait = 4, Bench = 0;
 	bool bShotTaken = false;
+	int32 Film = 0, Filmed = 0;
+	float Every = 0.2f;
 };

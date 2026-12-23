@@ -2,6 +2,8 @@
 
 #include "Animation/AnimSequenceBase.h"
 #include "Engine/SkeletalMesh.h"
+#include "Moves.h"
+#include "Particles/ParticleSystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLooks, Log, All);
 
@@ -25,7 +27,9 @@ namespace
 		float RunSpeed;
 		const TCHAR* Rest = nullptr;
 		bool bWeaves = false;
-		const TCHAR* Prayer = nullptr;
+		const TCHAR* Trail = nullptr;   // from the particles of the hero
+		TArray<const TCHAR*> Blades;
+		const TCHAR* Launcher = nullptr;
 	};
 
 	const TArray<FHero>& Heroes()
@@ -36,31 +40,54 @@ namespace
 					{ TEXT("Novaborn"), TEXT("Skins/Novaborn/Meshes/Greystone_Novaborn") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Greystone_Tough") },
 					{ TEXT("WhiteTiger"), TEXT("Skins/WhiteTiger/Meshes/Greystone_WhiteTiger") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Attack_RMB"), TEXT("Ability_E"), TEXT("HitReact_Front"), TEXT("Death"),
-				{ TEXT("Attack_PrimaryA"), TEXT("Attack_PrimaryB"), TEXT("Attack_PrimaryC") }, 600 },
+				{ TEXT("Attack_PrimaryA"), TEXT("Attack_PrimaryB"), TEXT("Attack_PrimaryC") }, 600, nullptr, false,
+				TEXT("Greystone/Skins/Novaborn/P_Greystone_Novaborn_Primary_Trails"), { TEXT("FX_Sword_Bottom"), TEXT("FX_Sword_Top") } },
 			{ TEXT("Gideon"), {
 					{ TEXT("Plain"), TEXT("Meshes/Gideon") }, { TEXT("Inquisitor"), TEXT("Skins/Inquisitor/Meshes/Gideon_Inquisitor") },
 					{ TEXT("Mephisto"), TEXT("Skins/Mephisto/Meshes/Gideon_Mephisto") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Gideon_Tough") },
 					{ TEXT("Undertow"), TEXT("Skins/Undertow/Meshes/Gideon_Undertow") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("BlackHole_Loop"), TEXT("Primary_Attack_A_Medium"), TEXT("Burden"), TEXT("HitReact_Front"), TEXT("Death_Fwd"),
-				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium") }, 600, TEXT("Idle_Relaxed"), true, TEXT("Recall") },
+				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium") }, 600, TEXT("Idle_Relaxed"), true },
 			{ TEXT("Grux"), {
 					{ TEXT("Plain"), TEXT("Meshes/Grux") }, { TEXT("Warchief"), TEXT("Skins/Tier_1/War_Chief/Meshes/GruxWarchief") },
 					{ TEXT("Molten"), TEXT("Skins/Tier_2/Grux_Beetle_Molten/Meshes/GruxMolten") }, { TEXT("Red"), TEXT("Skins/Tier_2/Grux_Beetle_Red/Meshes/GruxBeetleRed") },
 					{ TEXT("Qilin"), TEXT("Skins/Tier_2/Grux_Qilin/Meshes/GruxQilin") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Ultimate_Roar"), TEXT("Cast"), TEXT("DoublePain"), TEXT("HitReact_Front"), TEXT("Death_A"),
-				{ TEXT("PrimaryAttack_LA"), TEXT("PrimaryAttack_RA"), TEXT("PrimaryAttack_LB"), TEXT("PrimaryAttack_RB") }, 600 },
+				{ TEXT("PrimaryAttack_LA"), TEXT("PrimaryAttack_RA"), TEXT("PrimaryAttack_LB"), TEXT("PrimaryAttack_RB") }, 600, nullptr, false,
+				TEXT("Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
+			{ TEXT("Kallari"), {
+					{ TEXT("Plain"), TEXT("Meshes/Kallari") }, { TEXT("DeathLotus"), TEXT("Skins/DeathLotus/Meshes/Kallari_DeathLotus") },
+					{ TEXT("RedDeath"), TEXT("Skins/RedDeath/Meshes/Kallari_RedDeath") }, { TEXT("Rogue"), TEXT("Skins/Rogue/Meshes/Kallari_Rogue") },
+					{ TEXT("Tough"), TEXT("Skins/Tough/Meshes/Kallari_Tough") }, { TEXT("Wasteland"), TEXT("Skins/Wasteland/Meshes/Kallari_Wasteland") } },
+				TEXT("Idle_Combat_NonAdditive"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Attack01"), TEXT("Ability_Ultimate"), TEXT("HitReact_Front"), TEXT("Death_A"),
+				{ TEXT("Attack_Melee_A"), TEXT("Attack_Melee_B"), TEXT("Attack_Melee_C") }, 600, TEXT("Idle"), false,
+				TEXT("Kallari/Abilities/Primary/FX/P_Kallari_Primary_Trail"), { TEXT("FX_Trail_R01"), TEXT("FX_Trail_R02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
+			{ TEXT("Sparrow"), {
+					{ TEXT("Plain"), TEXT("Meshes/Sparrow") }, { TEXT("AutumnFire"), TEXT("Skins/AutumnFire/Meshes/Sparrow_AutumnFire") },
+					{ TEXT("Monarch"), TEXT("Skins/Monarch/Meshes/Sparrow_Monarch") }, { TEXT("Raven"), TEXT("Skins/Raven/Meshes/Sparrow_Raven") },
+					{ TEXT("Rogue"), TEXT("Skins/Rogue/Meshes/Sparrow_Rogue") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Sparrow_Tough") },
+					{ TEXT("Zechin"), TEXT("Skins/ZechinHuntress/Meshes/Sparrow_ZechinHuntress") } },
+				TEXT("idle"), TEXT("Jog_Fwd"), TEXT("RMB_Drawback"), TEXT("RMB_Fire"), TEXT("R_Ability_Slow_Fire"), TEXT("HitReact_Fwd"), TEXT("Death_Fwd"),
+				{ TEXT("Primary_Fire_Fast"), TEXT("Primary_Fire_Med") }, 600, TEXT("idle_relaxed"), false, nullptr, {}, TEXT("Arrow") },
+			{ TEXT("Fey"), {
+					{ TEXT("Plain"), TEXT("Meshes/Fey_GDC") }, { TEXT("AutumnKeeper"), TEXT("Skins/AutumnKeeper/Meshes/Fey_AutumnKeeper") },
+					{ TEXT("Frostbloom"), TEXT("Skins/Frostbloom/Meshes/Fey_Frostbloom") }, { TEXT("Nightshade"), TEXT("Skins/Nightshade/Meshes/Fey_Nightshade") },
+					{ TEXT("Opaline"), TEXT("Skins/Opaline/Meshes/Fey_Opaline") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Ability_LMB_A_Medium"), TEXT("Ability_R"), TEXT("HitReact_Fwd"), TEXT("Death_Fwd"),
+				{ TEXT("Ability_LMB_A_Medium"), TEXT("Ability_LMB_B_Medium") }, 600 },
 		};
 		return All;
 	}
 
-	/** Several entries means variety within the class. Classes share heroes until more of them move in. */
+	/** The first is how the class looks. The others are for a second and third raider of it. */
 	const TMap<FString, TArray<const TCHAR*>>& Cast()
 	{
 		static const TMap<FString, TArray<const TCHAR*>> All = {
-			{ TEXT("warden"), { TEXT("Greystone/Plain"), TEXT("Greystone/WhiteTiger") } }, { TEXT("graveknight"), { TEXT("Greystone/Dragonlord") } },
-			{ TEXT("reaver"), { TEXT("Greystone/Tough") } }, { TEXT("shadowblade"), { TEXT("Greystone/Novaborn") } },
-			{ TEXT("lightbringer"), { TEXT("Gideon/Inquisitor"), TEXT("Gideon/Plain") } },
-			{ TEXT("pyromancer"), { TEXT("Gideon/Tough"), TEXT("Gideon/Mephisto") } },
+			{ TEXT("dawnguard"), { TEXT("Greystone/Tough"), TEXT("Greystone/WhiteTiger"), TEXT("Greystone/Plain") } },
+			{ TEXT("wildkeeper"), { TEXT("Fey/Plain"), TEXT("Fey/AutumnKeeper"), TEXT("Fey/Opaline") } },
+			{ TEXT("shadowblade"), { TEXT("Kallari/Rogue"), TEXT("Kallari/Tough"), TEXT("Kallari/Plain") } },
+			{ TEXT("pyromancer"), { TEXT("Gideon/Tough"), TEXT("Gideon/Mephisto"), TEXT("Gideon/Inquisitor") } },
+			{ TEXT("ranger"), { TEXT("Sparrow/Rogue"), TEXT("Sparrow/Zechin"), TEXT("Sparrow/AutumnFire"), TEXT("Sparrow/Raven") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 		};
@@ -102,7 +129,18 @@ FFighterLook LoadLook(FName Part)
 	if (Hero->Rest) Look.Rest = Move(Hero->Rest);
 	Look.RunSpeed = Hero->RunSpeed;
 	Look.bWeaves = Hero->bWeaves;
-	if (Hero->Prayer) Look.Prayer = Move(Hero->Prayer);
+	const FString Sparks = FString::Printf(TEXT("/Game/Paragon%ls/FX/Particles"), Hero->Name);
+	if (Hero->Trail) Look.Trail = Load<UParticleSystem>(Sparks / Hero->Trail);
+	for (const TCHAR* Blade : Hero->Blades) Look.Blades.Add(Blade);
+	if (Hero->Launcher) Look.Launcher = Hero->Launcher;
+	for (const FMoveRow& Row : MovesOf(Hero->Name))
+	{
+		FFighterMove& One = Look.Moves.Add(Row.Spell);
+		if (Row.Charge) One.Charge = Move(Row.Charge);
+		One.From = Row.From; One.To = Row.To;
+		for (const FBlow& Blow : Row.Blows)
+			if (UAnimSequenceBase* Clip = Move(Blow.Clip)) { One.Blows.Add(Clip); One.Hits.Add(Blow.Hit); One.Untils.Add(Blow.Until); One.Rates.Add(Blow.Rate); }
+	}
 	return Look;
 }
 

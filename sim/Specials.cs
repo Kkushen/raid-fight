@@ -8,7 +8,6 @@ public sealed partial class Fight
     private const float SpecialPatience = 8f, RaisePatience = 14f, RaiseAgain = 150f;
 
     private static readonly SpellDef RaiseSpell = new("raise", "Raise", School.Holy, 2f);
-    private static readonly HashSet<string> Raisers = ["graveknight", "hexweaver"]; // besides every healer
 
     private float _raiseBackAt = float.MaxValue;
 
@@ -18,7 +17,7 @@ public sealed partial class Fight
     /// <summary>When the next one returns, or 0 if none is missing.</summary>
     public float RaiseBackAt => Raises < MostRaises ? _raiseBackAt : 0f;
 
-    public static bool CanRaise(Raider r) => r.Role == Role.Healer || Raisers.Contains(r.Def.Class);
+    public static bool CanRaise(Raider r) => r.Role == Role.Healer;
 
     /// <summary>The kit's longest cooldown, as an index, or -1.</summary>
     internal static int SpecialOf(IReadOnlyList<SpellDef> kit)
@@ -55,7 +54,7 @@ public sealed partial class Fight
     {
         if (Time >= r.SpecialUntil || Time < r.KitReadyAt[r.Special] || r.Raising is not null) return;
         SpellDef spell = r.Kit[r.Special];
-        if (r.Moving && (spell.CastTime > 0f || spell.Channel)) return;
+        if (r.Moving && spell.CastTime > 0f && !spell.Mobile) return;
         if (SpecialTarget(r, spell) is not Unit target) return;
         r.SpecialUntil = 0f;
         CancelCast(r);
@@ -64,7 +63,7 @@ public sealed partial class Fight
 
     private Unit? SpecialTarget(Raider r, SpellDef spell)
     {
-        if (spell.Aim is Aim.Self or Aim.Group || spell.Use is Use.UnderAttack or Use.SelfHurt) return r;
+        if (spell.Aim is Aim.Self or Aim.Group || spell.Use is Use.UnderAttack) return r;
         if (spell.IsHeal || spell.Use == Use.Rescue)
         {
             if (r.SpecialTarget is Raider { Alive: true } wanted && (wanted != r || spell.IsHeal)) return wanted;

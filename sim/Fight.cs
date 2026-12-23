@@ -69,12 +69,15 @@ public sealed partial class Fight
 
     private void AddRaider(RaiderDef def, int index)
     {
-        (SpellDef[] kit, Quirk quirks) = Talents.Apply(Classes.Get(def.Class), def.Talents);
+        ClassDef cls = Classes.Get(def.Class);
+        (SpellDef[] kit, Quirk quirks) = Talents.Apply(cls, def.Talents);
         var raider = new Raider
         {
             Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
             Power = def.Power, DamageDoneMod = def.Power, HealingDoneMod = def.Power,
             Crit = def.Stats.Crit / 100f, Toughness = 1f - def.Stats.Toughness / 100f, DamageTakenMod = 1f - def.Stats.Toughness / 100f,
+            Class = cls, Fuel = cls.Resource == Resource.None ? 0f : cls.StartsWith,
+            ComesBack = cls.ComesBack + (cls.Resource == Resource.Mana ? def.Stats.ManaPerSecond : 0f), MostCharges = Math.Max(cls.MostCharges, kit.Max(s => s.Spends)),
             Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = SpecialOf(kit), Morale = def.Morale,
         };
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");
@@ -138,7 +141,7 @@ public sealed partial class Fight
             who.Moving = false;
             return true;
         }
-        if (who.Casting is not null) CancelCast(who);
+        if (who.Casting is { Mobile: false }) CancelCast(who);
         who.Moving = true;
         who.Facing = d / dist;
         who.Pos = ClampToArena(who.Pos + d / dist * MathF.Min(speed * Dt, dist));

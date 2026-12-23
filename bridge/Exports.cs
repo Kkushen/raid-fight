@@ -18,6 +18,8 @@ public struct RfUnit
     public float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DamageDone;
     public int Special, Saves;
     public float SpecialAt, SpecialCool;
+    public int Resource, Charges, MostCharges, Poison;
+    public float Fuel;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -141,8 +143,9 @@ public static unsafe partial class Exports
             {
                 Stress = r.Stress, InterruptAt = r.InterruptReadyAt, DefensiveAt = r.DefensiveReadyAt, TauntAt = r.TauntReadyAt, DamageDone = r.DamageDone, Harm = Worst(r),
                 Special = r.Special < 0 ? 0 : Number(r.Kit[r.Special].Name), SpecialAt = r.Special < 0 ? 0 : r.ReadyAt(r.Special), SpecialCool = r.Special < 0 ? 0 : r.Kit[r.Special].Cooldown, Saves = r.Saves ? 1 : 0,
+                Resource = (int)r.Class.Resource, Charges = r.Charges, MostCharges = r.MostCharges, Fuel = r.Fuel,
             };
-            foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101);
+            foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101) with { Poison = e.FindAura("venom")?.Stacks ?? 0 };
             return n;
         }
         catch (Exception e) { return Fail(e); }

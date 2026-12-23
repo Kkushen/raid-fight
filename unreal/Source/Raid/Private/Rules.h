@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "RaidRules.h"
+#include "GuildRules.h"
 
 // These follow the enums of the same meaning in sim/. BridgeTests checks that the numbers match.
 enum class EOrder : int32 { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt, TurnBoss, DragBoss, Shift, GetIn, GetOut, Behind, Hold, Home, Burn, PlaySafe, HealUp, Calm, Hype, Special, Save, Raise };
@@ -11,7 +12,7 @@ enum class EHappening : int32
 {
 	CastStart, CastDone, CastCancelled, Interrupted, Launch, Damage, Heal, Swing,
 	HazardSpawn, HazardImpact, Death, Callout, OrderFollowed, Defensive, AddSpawn, Phase, Victory, Wipe,
-	SpellHit, AuraApplied, AuraRemoved, Absorb, Knockback, Taunt, Soaked, Social, Called, Countdown, Raised
+	SpellHit, AuraApplied, AuraRemoved, Absorb, Knockback, Taunt, Soaked, Social, Called, Countdown, Raised, Leap, Blocked
 };
 constexpr int32 RoleTank = 0, RoleHealer = 1, RoleBoss = 100, RoleAdd = 101;
 
@@ -37,6 +38,10 @@ class FRules
 public:
 	/** Null if the library is missing or refuses; the reason is in the log. */
 	static TUniquePtr<FRules> Start(const FString& Boss, int32 Difficulty, int32 Size, int32 Seed, bool bWaits = false);
+	/** With the guild's own five and what they wear. */
+	static TUniquePtr<FRules> StartGuild(const FString& Boss, int32 Difficulty, int32 Seed, bool bWaits);
+	/** Ends the fight for the guild: loot, moods, kills. Walking out of a pulled fight counts as a wipe. Answers the new items, once. */
+	TArray<RfItem> Finish();
 	~FRules();
 
 	/** One twentieth of a second. False once the fight is over. With bLead, a script gives the orders. */
@@ -75,4 +80,21 @@ private:
 	void Read();
 	void ReadComing();
 	int32 Handle;
+	bool bGuild = false;     // and not booked yet
+};
+
+/** The five between fights: who they are, what they wear, and the chest. Every change is saved at once. */
+struct FGuild
+{
+	/** Loads the guild or founds one. -Guild=file uses another file, for trying things out. */
+	static bool Open();
+	static TArray<RfMember> Members();
+	static TArray<RfItem> Chest();
+	static TArray<RfItem> Worn(const FString& Member);
+	/** What an item from the chest would mean for each of Members. */
+	static TArray<RfGain> Gains(const FString& Item);
+	static bool Give(const FString& Item, const FString& Member);
+	/** "+1 Strength, +2% crit" */
+	static FString Says(const RfItem& Item);
+	static const TCHAR* Slot(int32 Slot);
 };

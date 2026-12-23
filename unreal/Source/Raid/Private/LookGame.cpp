@@ -10,9 +10,11 @@
 #include "Engine/Font.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Looks.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Particles/ParticleSystem.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
@@ -44,6 +46,12 @@ void ALookGame::BeginPlay()
 		Wear(Outfits.IndexOfByKey(FName(*At)));
 		Play(Clips.IndexOfByPredicate([&](const FString& Path) { return FPaths::GetBaseFilename(Path) == Which; }));
 	}
+	// -LookSheet=Hero/Skin,Animation,Animation... lays out each one as a row of poses
+	if (FString Sheet; FParse::Value(FCommandLine::Get(), TEXT("-LookSheet="), Sheet, false)) LayOut(Sheet);
+	// -LookLine=Hero/Skin,Hero/Skin... stands them side by side
+	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookLine="), Line, false)) LineUp(Line);
+	// -LookFx=/Game/Some/Effect,/Game/Other/Effect... sets effects off next to each other, again and again
+	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookFx="), Line, false)) SetOff(Line);
 	if (FString Shot; FParse::Value(FCommandLine::Get(), TEXT("-LookShot="), Shot))
 	{
 		FTimerHandle Take, Quit;
@@ -51,6 +59,75 @@ void ALookGame::BeginPlay()
 		GetWorldTimerManager().SetTimer(Quit, FTimerDelegate::CreateLambda([] { FPlatformMisc::RequestExit(false); }), 25, false);
 	}
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->bShowMouseCursor = true;
+}
+
+void ALookGame::LayOut(const FString& Sheet)
+{
+	constexpr int32 Poses = 10;
+	TArray<FString> Parts;
+	Sheet.ParseIntoArray(Parts, TEXT(","));
+	const FFighterLook Look = LoadLook(*Parts[0]);
+	const FString Hero = Parts[0].Left(Parts[0].Find(TEXT("/")));
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	for (int32 Row = 1; Row < Parts.Num(); Row++)
+	{
+		UAnimSequence* Moves = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls/Animations/%ls.%ls"), *Hero, *Hero, *Parts[Row], *Parts[Row]));
+		if (!Moves) { UE_LOGF(LogTemp, Warning, "LogLooks: no %ls", *Parts[Row]); continue; }
+		for (int32 i = 0; i < Poses; i++)
+		{
+			ASkeletalMeshActor* One = GetWorld()->SpawnActor<ASkeletalMeshActor>(FVector(0, (i - (Poses - 1) / 2.f) * 330, 3000 + (Parts.Num() / 2.f - Row) * 270), FRotator(0, 40, 0));
+			USkeletalMeshComponent* Body = One->GetSkeletalMeshComponent();
+			Body->SetMobility(EComponentMobility::Movable);
+			Body->bDisableMorphTarget = true;
+			Body->SetSkeletalMesh(Look.Mesh);
+			Body->PlayAnimation(Moves, false);
+			Body->SetPosition(Moves->GetPlayLength() * i / Poses, false);
+			Body->SetPlayRate(0);
+		}
+	}
+}
+
+void ALookGame::LineUp(const FString& Line)
+{
+	TArray<FString> Parts;
+	Line.ParseIntoArray(Parts, TEXT(","));
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	constexpr float Room = 170;
+	SheetFrom = FVector(-FMath::Max(3.f, Parts.Num() + 0.4f) * Room * 1.2f, 0, 105);
+	for (int32 i = 0; i < Parts.Num(); i++)
+	{
+		const FFighterLook Look = LoadLook(*Parts[i]);
+		ASkeletalMeshActor* One = GetWorld()->SpawnActor<ASkeletalMeshActor>(FVector(0, (i - (Parts.Num() - 1) / 2.f) * Room, 0), FRotator(0, 75, 0));
+		USkeletalMeshComponent* Body = One->GetSkeletalMeshComponent();
+		Body->SetMobility(EComponentMobility::Movable);
+		Body->bDisableMorphTarget = true;
+		Body->SetSkeletalMesh(Look.Mesh);
+		if (Look.Mesh && Look.Idle) Body->PlayAnimation(Look.Rest ? Look.Rest : Look.Idle, true);
+	}
+}
+
+void ALookGame::SetOff(const FString& Line)
+{
+	TArray<FString> Parts;
+	Line.ParseIntoArray(Parts, TEXT(","));
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	SheetFrom = FVector(-2500, 0, 2200);
+	SheetPitch = -40;
+	float Age = 0.35f;
+	FParse::Value(FCommandLine::Get(), TEXT("-LookAge="), Age);
+	constexpr int32 Row = 5;
+	for (int32 i = 0; i < Parts.Num(); i++)
+	{
+		UParticleSystem* What = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%ls.%ls"), *Parts[i], *FPaths::GetBaseFilename(Parts[i])));
+		if (!What) { UE_LOGF(LogTemp, Warning, "LogLooks: no %ls", *Parts[i]); continue; }
+		const FVector Where(900 - i / Row * 620, (i % Row - (Row - 1) / 2.f) * 540, 40);
+		FTimerHandle Again;
+		// the picture is taken after 8 seconds
+		GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this, What, Where] { UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), What, Where); }), 2, true, 8 - Age - 6);
+	}
 }
 
 void ALookGame::Wear(int32 Index)
@@ -115,6 +192,7 @@ void ALookHud::DrawHUD()
 	APlayerController* Player = GetOwningPlayerController();
 	if (!Game || !Player || !Canvas) return;
 	Unit = Canvas->SizeY / 1080.f;
+	if (Game->bSheet) return;
 	const float Wide = Canvas->SizeX / Unit;
 	float X = -1, Y = -1;
 	Player->GetMousePosition(X, Y);
@@ -189,6 +267,7 @@ void ALookCamera::Tick(float Seconds)
 		if (Player->WasInputKeyJustPressed(EKeys::MouseScrollDown)) Distance *= 1.14f;
 		Distance = FMath::Clamp(Distance, 90.f, 1500.f);
 	}
+	if (Game->bSheet) { SetActorLocationAndRotation(Game->SheetFrom, FRotator(Game->SheetPitch, 0, 0)); return; }
 	const FRotator Look(Pitch, Yaw, 0);
 	SetActorLocationAndRotation(FVector(0, 0, FMath::GetMappedRangeValueClamped(FVector2D(90, 500), FVector2D(160, 105), Distance)) - Look.Vector() * Distance, Look);
 }

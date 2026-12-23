@@ -28,6 +28,7 @@ public sealed partial class Fight
         if (who.Casting is null) return;
         Emit(EventKind.CastCancelled, who.Id, text: who.Casting.Id, school: who.Casting.School);
         ForgetPromisedHeal(who);
+        if (who is Raider { CastIndex: >= 0 } r && !who.Casting.Channel) r.KitReadyAt[r.CastIndex] = 0f; // it never happened
         who.Casting = null;
     }
 
@@ -42,19 +43,18 @@ public sealed partial class Fight
     private void CastSpell(Raider r, int kitIndex, Unit target)
     {
         SpellDef spell = r.Kit[kitIndex];
-        bool primed = r.Primed == spell.Id && !spell.Channel;
-        float castTime = primed ? 0f : spell.CastTime / r.HasteMod;
-        if (r.Primed == spell.Id) r.Primed = null;
-
+        float castTime = spell.CastTime / r.HasteMod;
+        r.CastIndex = kitIndex;
         r.KitReadyAt[kitIndex] = Time + spell.Cooldown;
         // Personality shows in the pause between actions: rivals hurry, the disheartened dawdle.
         float pause = Roll() * 0.25f * (r.Racing ? 0.4f : 1f) + MathF.Max(0f, 0.5f - r.Morale) * 0.35f;
-        r.NextActionAt = Time + MathF.Max(1.3f / r.HasteMod, castTime) + pause;
+        r.NextActionAt = Time + (spell.Quick ? 0.4f : MathF.Max(r.Class.Pace / r.HasteMod, castTime) + pause);
 
         BeginCast(r, spell, target, castTime);
         if (spell.Channel)
         {
             r.NextChannelTickAt = Time + spell.TickEvery / r.HasteMod;
+            Pay(r, spell);
         }
         else if (castTime <= 0f)
         {
@@ -100,8 +100,41 @@ public sealed partial class Fight
         ForgetPromisedHeal(r);
         r.Casting = null;
         Emit(EventKind.CastDone, r.Id, r.CastTargetId, spell.Id, school: spell.School);
-        if (spell == RaiseSpell) GetUp(r);
-        else Release(r, spell, r.CastTarget!);
+        if (spell == RaiseSpell) { GetUp(r); return; }
+        Pay(r, spell);
+        if (spell.Leap != Leap.None) Jump(r, spell);
+        Release(r, spell, r.CastTarget!);
+    }
+
+    private float CostOf(Raider r, SpellDef spell) =>
+        (spell.SteadyCost > 0f && Time - r.StillSince >= 3f ? spell.SteadyCost : spell.Cost) * r.PriceMod;
+
+    private bool CanPay(Raider r, SpellDef spell) => r.Fuel >= CostOf(r, spell) && r.Charges >= spell.Spends;
+
+    private void Pay(Raider r, SpellDef spell)
+    {
+        r.Fuel = Math.Clamp(r.Fuel - CostOf(r, spell) + spell.Gives, 0f, ClassDef.FullFuel);
+        r.Charges = Math.Max(0, r.Charges - spell.Spends);
+    }
+
+    private Vector2 WhereToJump(Raider r, SpellDef spell, Enemy e)
+    {
+        Vector2 side = spell.Leap == Leap.Behind ? -e.Facing : Geometry.DirectionOr(r.Pos - e.Pos, e.Facing);
+        return ClampToArena(e.Pos + side * (e.Reach - 0.4f + r.SlotDepth));
+    }
+
+    /// <summary>Front and Behind go to the enemy they are busy with, Away goes where <see cref="AvoidDanger"/> wants to be.</summary>
+    private void Jump(Raider r, SpellDef spell)
+    {
+        Vector2 from = r.Pos, to = spell.Leap == Leap.Away ? ClampToArena(r.Escape ?? r.Pos - r.Facing * 8f) : WhereToJump(r, spell, PickEnemy(r));
+        float far = Vector2.Distance(from, to);
+        if (far < 0.1f) return;
+        float airtime = spell.Leap == Leap.Behind ? Dt : 0.4f;
+        r.KnockVelocity = (to - from) / airtime;
+        r.KnockedUntil = Time + airtime - Dt * 0.5f;
+        r.Escape = null;
+        r.Facing = (spell.Leap == Leap.Away ? from - to : to - from) / far;
+        Emit(EventKind.Leap, r.Id, text: spell.Id, amount: far, duration: airtime, school: spell.School);
     }
 
     private void Release(Raider r, SpellDef spell, Unit target)
@@ -155,7 +188,7 @@ public sealed partial class Fight
                 break;
         }
         if (spell.CasterAura is not null && by.Alive) ApplyAura(by, spell.CasterAura, by);
-        if (spell.Primes is not null && Roll() < spell.PrimeChance) Prime(by, spell.Primes);
+        by.Charges = Math.Min(by.MostCharges, by.Charges + spell.Lights);
         if (spell.Then is SpellDef then)
         {
             if (then.Aim == Aim.Group || then.Aim == Aim.Self) Land(by, then, by);
@@ -179,7 +212,7 @@ public sealed partial class Fight
             Vector2 from = at.Pos;
             hit |= 1UL << SlotOf(at);
             LandOn(by, spell, at, strength);
-            strength *= 0.75f;
+            strength = spell.Rest;
             at = spell.IsHeal ? NextHurt(from, spell.Radius, hit) : NextEnemy(from, spell.Radius, hit);
         }
     }
@@ -233,47 +266,40 @@ public sealed partial class Fight
     private void LandOn(Raider by, SpellDef spell, Unit target, float strength)
     {
         Emit(EventKind.SpellHit, by.Id, target.Id, spell.Id, school: spell.School);
-        if (spell.Amount > 0f)
+        float amount = spell.Amount * strength;
+        if (spell.Eats is not null) amount += spell.PerStack * Eat(target, spell.Eats, by);
+        if (spell.Finisher > 1f && target.HpFraction < 0.3f) amount *= spell.Finisher;
+        if (amount > 0f)
         {
-            float amount = spell.Amount * strength * (0.9f + Roll() * 0.2f);
             if (target is Raider friend) Heal(friend, amount, by, spell.Name, spell.School);
             else Strike(by, spell, (Enemy)target, amount);
         }
         if (!target.Alive) return;
         if (spell.Aura is not null) ApplyAura(target, spell.Aura, by);
-        if (spell.Pull && target is Enemy { IsBoss: false } dragged)
-        {
-            Vector2 toward = Geometry.DirectionOr(dragged.Pos - by.Pos, by.Facing);
-            Emit(EventKind.Knockback, by.Id, dragged.Id, spell.Id, Vector2.Distance(dragged.Pos, by.Pos), Dt);
-            dragged.Pos = by.Pos + toward * dragged.Reach;
-            dragged.Target = by;
-            Emit(EventKind.Taunt, by.Id, dragged.Id);
-        }
+    }
+
+    /// <summary>Uses up the caster's own aura. Returns how many stacks it had.</summary>
+    private int Eat(Unit from, string aura, Raider by)
+    {
+        int i = from.Auras.FindIndex(a => a.Def.Id == aura && a.Source == by);
+        if (i < 0) return 0;
+        int stacks = from.Auras[i].Stacks;
+        RemoveAura(from, i);
+        RefreshMods(from);
+        return stacks;
     }
 
     private void Strike(Raider by, SpellDef spell, Enemy target, float amount)
     {
-        Vector2 at = target.Pos;
         float dealt = Hurt(target, amount, by, spell.Name, spell.School);
         if (spell.Leech > 0f && by.Alive) Heal(by, dealt * spell.Leech, by, spell.Name, spell.School);
-        // A tank who hits a stray add gets its attention.
-        if (by.Role == Role.Tank && target is { Alive: true, IsBoss: false, Def.Fixates: false, Target: not { Role: Role.Tank } }) target.Target = by;
-        if (by.Has(Quirk.Sweeping) && spell.Aim == Aim.One)
-        {
-            ulong self = 1UL << (Enemies.IndexOf(target) & 63);
-            if (NextEnemy(at, 7f, self) is Enemy other) Hurt(other, amount * 0.5f, by, spell.Name, spell.School);
-        }
+        Attract(by, target);
     }
 
-    private void Prime(Raider r, string spellId)
+    /// <summary>A tank who hits a stray add gets its attention.</summary>
+    private static void Attract(Raider by, Enemy target)
     {
-        for (int i = 0; i < r.Kit.Count; i++)
-        {
-            if (r.Kit[i].Id != spellId) continue;
-            r.Primed = spellId;
-            r.KitReadyAt[i] = 0f;
-            return;
-        }
+        if (by.Role == Role.Tank && target is { Alive: true, IsBoss: false, Def.Fixates: false, Target: not { Role: Role.Tank } }) target.Target = by;
     }
 
     // ---- damage and healing ---------------------------------------------------------------
@@ -289,7 +315,7 @@ public sealed partial class Fight
         {
             if (raider.Role == Role.Tank) amount *= 0.55f;
             if (Time < raider.DefensiveUntil) amount *= 0.4f;
-            amount = ShareWithBodyguard(raider, amount, source, what, school);
+            if (raider.Block > 0f) amount -= BlockSome(raider, amount, source);
         }
         if (target.Shield > 0f) amount = SoakIntoShields(target, amount);
         if (raider is not null)
@@ -330,19 +356,12 @@ public sealed partial class Fight
         return amount;
     }
 
-    private float ShareWithBodyguard(Raider victim, float amount, Unit? source, string what, School school)
+    private float BlockSome(Raider raider, float amount, Unit? source)
     {
-        foreach (Raider guard in Raiders)
-        {
-            if (guard == victim || !guard.Has(Quirk.Bodyguard) || !guard.Alive || guard.HpFraction < 0.35f || victim.HpFraction > 0.6f) continue;
-            if (Vector2.DistanceSquared(guard.Pos, victim.Pos) > 64f) continue;
-            float share = amount * 0.25f;
-            float real = MathF.Min(share, guard.Hp - 1f);
-            guard.Hp -= real;
-            Emit(EventKind.Damage, source?.Id ?? guard.Id, guard.Id, what, real, school: school);
-            return amount - share;
-        }
-        return amount;
+        float blocked = MathF.Min(amount, raider.Block);
+        Emit(EventKind.Blocked, source?.Id ?? raider.Id, raider.Id, amount: blocked);
+        if (raider.Thorns > 0f && source is Enemy attacker) Hurt(attacker, raider.Thorns, raider, "Radiant Answer", School.Holy);
+        return blocked;
     }
 
     private void Heal(Raider target, float amount, Raider healer, string what, School school)
@@ -370,6 +389,7 @@ public sealed partial class Fight
 
     private Aura ApplyAura(Unit target, AuraDef def, Unit source)
     {
+        if (def.OnlyOne) TakeBack(def, source, target);
         Aura? aura = null;
         foreach (Aura a in target.Auras)
         {
@@ -382,14 +402,27 @@ public sealed partial class Fight
         }
         else
         {
-            aura.Stacks = Math.Min(def.MaxStacks, aura.Stacks + 1);
+            aura.Stacks = Math.Max(aura.Stacks, Math.Min(def.MaxStacks, aura.Stacks + 1)); // another spell may allow fewer
         }
         aura.AppliedAt = Time;
+        aura.Spot = target.Pos;
         aura.ExpiresAt = Time + def.Duration;
         aura.AbsorbLeft = MathF.Max(aura.AbsorbLeft, def.Absorb * source.Power);
         RefreshMods(target);
         Emit(EventKind.AuraApplied, source.Id, target.Id, def.Id, aura.Stacks, def.Duration, school: def.School);
         return aura;
+    }
+
+    private void TakeBack(AuraDef def, Unit source, Unit except)
+    {
+        foreach (Raider r in Raiders)
+        {
+            if (r == except) continue;
+            int i = r.Auras.FindIndex(a => a.Def.Id == def.Id && a.Source == source);
+            if (i < 0) continue;
+            RemoveAura(r, i);
+            RefreshMods(r);
+        }
     }
 
     private void RemoveAura(Unit unit, int index)
@@ -401,10 +434,17 @@ public sealed partial class Fight
 
     private static void RefreshMods(Unit unit)
     {
-        float done = 1f, taken = 1f, healing = 1f, haste = 1f, speed = 1f, shield = 0f;
-        foreach (Aura a in unit.Auras)
+        float done = 1f, taken = 1f, healing = 1f, haste = 1f, speed = 1f, shield = 0f, growth = 1f, refuel = 1f, price = 1f, block = 0f, thorns = 0f;
+        for (int n = 0; n < unit.Auras.Count; n++)
         {
+            Aura a = unit.Auras[n];
             AuraDef d = a.Def;
+            growth *= d.Growth;
+            refuel *= d.Refuel;
+            price *= d.Price;
+            block += d.Block;
+            thorns += d.Thorns;
+            if (d.PerSource && d.DamageTaken != 1f && unit.Auras.FindIndex(x => x.Def.Id == d.Id) < n) continue; // a mark counts once, whoever left it
             for (int i = 0; i < a.Stacks; i++)
             {
                 done *= d.DamageDone;
@@ -417,6 +457,7 @@ public sealed partial class Fight
         }
         (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power, taken * unit.Toughness, healing * unit.Power);
         (unit.HasteMod, unit.SpeedMod, unit.Shield) = (haste, speed, shield);
+        (unit.GrowthMod, unit.RefuelMod, unit.PriceMod, unit.Block, unit.Thorns) = (growth, refuel, price, block, thorns);
     }
 
     private void StepAuras()
@@ -433,9 +474,10 @@ public sealed partial class Fight
             Aura a = unit.Auras[i];
             if (a.Def.TickAmount > 0f && Time >= a.NextTickAt)
             {
-                a.NextTickAt += a.Def.TickEvery;
+                a.NextTickAt += a.Def.TickEvery / (a.Def.Harmful ? 1f : a.Source!.GrowthMod);
                 float amount = a.Def.TickAmount * a.Stacks;
-                if (a.Def.Harmful) Hurt(unit, amount * (unit is Raider ? _tuning.Mechanics : 1f), a.Source, a.Def.Name, a.Def.School);
+                if (a.Def.Field > 0f) BurnTheField(a, amount);
+                else if (a.Def.Harmful) Hurt(unit, amount * (unit is Raider ? _tuning.Mechanics : 1f), a.Source, a.Def.Name, a.Def.School);
                 else if (unit is Raider friend && a.Source is Raider healer) Heal(friend, amount, healer, a.Def.Name, a.Def.School);
                 if (!unit.Alive) return;
                 i = unit.Auras.IndexOf(a); // the tick may have broken a shield earlier in the list
@@ -447,9 +489,19 @@ public sealed partial class Fight
         if (changed) RefreshMods(unit);
     }
 
-    // ---- death ----------------------------------------------------------------------------
+    private void BurnTheField(Aura field, float amount)
+    {
+        var by = (Raider)field.Source!;
+        for (int i = 0; i < Enemies.Count; i++)
+        {
+            Enemy e = Enemies[i];
+            if (!e.Alive || !InBlast(field.Spot, field.Def.Field, e)) continue;
+            Hurt(e, amount, by, field.Def.Name, field.Def.School);
+            Attract(by, e);
+        }
+    }
 
-    private static readonly AuraDef Vengeance = new("vengeance", "Vengeance", School.Physical, 12f) { Haste = 1.2f, DamageDone = 1.15f };
+    // ---- death ----------------------------------------------------------------------------
 
     private void Die(Unit unit)
     {
@@ -466,7 +518,6 @@ public sealed partial class Fight
         CancelCast(unit);
         unit.Moving = false;
         if (unit is Raider gone) { gone.Raising = null; gone.SpecialUntil = 0f; }
-        if (unit is Enemy enemy) PassOnDots(enemy);
         for (int i = unit.Auras.Count - 1; i >= 0; i--) RemoveAura(unit, i);
         RefreshMods(unit);
         Emit(EventKind.Death, unit.Id);
@@ -474,28 +525,11 @@ public sealed partial class Fight
         if (unit is Raider fallen)
         {
             Mourn(fallen);
-            foreach (Raider r in Raiders)
-            {
-                if (!r.Alive) continue;
-                if (r.Has(Quirk.Avenger)) ApplyAura(r, Vengeance, r);
-                if (fallen.Has(Quirk.Martyr)) Heal(r, r.MaxHp * 0.3f, fallen, "Martyr", School.Holy);
-            }
             return;
         }
         foreach (Raider r in Raiders)
         {
             if (r.Alive && r.Has(Quirk.KillRush)) Array.Clear(r.KitReadyAt);
-        }
-    }
-
-    private void PassOnDots(Enemy dead)
-    {
-        for (int i = 0; i < dead.Auras.Count; i++)
-        {
-            Aura a = dead.Auras[i];
-            if (a.Def.TickAmount <= 0f || a.Source is not Raider owner || !owner.Has(Quirk.Epidemic)) continue;
-            ulong self = 1UL << (Enemies.IndexOf(dead) & 63);
-            if (NextEnemy(dead.Pos, 14f, self) is Enemy next) ApplyAura(next, a.Def, owner);
         }
     }
 }

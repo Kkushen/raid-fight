@@ -97,6 +97,24 @@ public unsafe class FiveTests(ITestOutputHelper output)
         Assert.Contains(ring, g.Unclaimed);
     }
 
+    [Theory]
+    [InlineData(Difficulty.Heroic, 1.05f)]
+    [InlineData(Difficulty.Mythic, 1.10f)]
+    public void EachStepWantsTheGearFromTheOneBefore(Difficulty difficulty, float gear)
+    {
+        int Wins(float power) => Enumerable.Range(0, 30).AsParallel().Count(seed =>
+        {
+            var f = new Fight(seed, Encounters.Brannoch.At(difficulty), Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power }));
+            var leader = new Leader(seed);
+            while (!f.Over && f.Time < 500f) { f.Step(); leader.Lead(f); }
+            return f.Won;
+        });
+        int bare = Wins(gear - 0.05f), ready = Wins(gear);
+        output.WriteLine($"{difficulty}: {bare} of 30 with the gear from two steps before, {ready} with the right one");
+        Assert.InRange(ready, 15, 29);
+        Assert.True(bare < ready / 2);
+    }
+
     [Fact]
     public void LosingNeverSpirals()
     {
@@ -119,7 +137,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
             float dealt = 0, taken = 0;
             for (int seed = 0; seed < 40; seed++)
             {
-                var f = new Fight(seed, Sim.Boss(new BossAbility(new SpellDef("ache", "Ache", School.Arcane, 0f), 2f, 5f) { OnFinish = [new HitRaid("Ache", School.Arcane, 50f)] }), Sim.Raid(5, Sim.Average).Select(r => r with { Stats = stats }));
+                var f = new Fight(seed, Sim.Boss(new BossAbility(new SpellDef("ache", "Ache", School.Arcane, 0f), 2f, 5f) { OnFinish = [new HitRaid("Ache", School.Arcane, 5f)] }), Sim.Raid(5, Sim.Average).Select(r => r with { Stats = stats }));
                 while (f.Time < 60f)
                 {
                     f.Step();

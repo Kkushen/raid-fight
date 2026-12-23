@@ -16,25 +16,25 @@ public static class Encounters
     /// answers it, and each part of the fight adds one. A mistake hurts, it does not end the evening.
     /// </summary>
     public static readonly EncounterDef Brannoch = new("brannoch", "Brannoch, the Gatebreaker", "Every Raid Starts Somewhere", "stone",
-        new("brannoch", "Brannoch, the Gatebreaker", "brute", 21000f)
+        new("brannoch", "Brannoch, the Gatebreaker", "brute", 2625f)
         {
-            Speed = 2.4f, Reach = 3.8f, MeleeDamage = 85f, SwingEvery = 2.6f,
+            Speed = 2.4f, Reach = 3.8f, MeleeDamage = 10.5f, SwingEvery = 2.6f,
             Abilities =
             [
                 Boulder(9f, 17f) with { UntilPhase = 0 },
                 Boulder(20f, 34f) with { FromPhase = 1, UntilPhase = 1 },
-                new(new("war_chant", "War Chant", Physical, 5f) { Interruptible = true, Danger = Danger.RaidHit }, 7f, 34f)
+                new(new("war_chant", "War Chant", Physical, 5f) { Interruptible = true, Danger = Danger.RaidHit }, 9f, 34f)
                 {
-                    FromPhase = 1, UntilPhase = 1, Holds = 9f, OnFinish = [new HitRaid("War Chant", Physical, 240f)],
+                    FromPhase = 1, UntilPhase = 1, Holds = 9f, OnFinish = [new HitRaid("War Chant", Physical, 30f)],
                 },
-                new(new("great_roar", "Great Roar", Physical, 4f), 7f, 48f)
+                new(new("great_roar", "Great Roar", Physical, 4f) { Danger = Danger.RaidHit }, 9f, 48f)
                 {
-                    FromPhase = 2, Holds = 9f, OnFinish = [new HitRaid("Great Roar", Physical, 275f)],
+                    FromPhase = 2, Holds = 9f, OnFinish = [new HitRaid("Great Roar", Physical, 34f)],
                 },
                 Boulder(23f, 48f) with { FromPhase = 2 },
                 new(new("war_chant", "War Chant", Physical, 5f) { Interruptible = true, Danger = Danger.RaidHit }, 39f, 48f)
                 {
-                    FromPhase = 2, Holds = 9f, OnFinish = [new HitRaid("War Chant", Physical, 240f)],
+                    FromPhase = 2, Holds = 9f, OnFinish = [new HitRaid("War Chant", Physical, 30f)],
                 },
             ],
         })
@@ -48,37 +48,38 @@ public static class Encounters
         ],
         Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
         EnrageAt = 420f,
+        Hardnesses = [1f, 1.15f, 1.22f], // heroic wants about three normal pieces on everybody, mythic most of a heroic set
         IsLesson = true,
-        Tuning = [new(2.6f, 2.6f, 1f, 2.8f), new(1.9f, 1f, 1f, 1f), new(4.2f, 1f, 1f, 1f), new(8.5f, 1f, 1f, 1f)],
+        Tuning = [new(2.1f, 2.6f, 1f, 2.8f), new(4.4f, 2.6f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
     };
 
     private static BossAbility Boulder(float first, float every) => new(new("boulder", "Boulder Toss", Physical, 1.6f), first, every)
     {
         Holds = 9f,
-        OnFinish = [new Zone("boulder", "Boulder Toss", Physical, HazardShape.Circle, 4.4f) { Delay = 3.2f, Damage = 250f }],
+        OnFinish = [new Zone("boulder", "Boulder Toss", Physical, HazardShape.Circle, 4.4f) { Delay = 3.2f, Damage = 31f }],
     };
 
     // ---- Morvane: dodge the fire, kick the scorch, kill the cinderlings -----------------------
 
-    private static readonly EnemyDef Cinderling = new("cinderling", "Cinderling", "cinderling", 850f)
+    private static readonly EnemyDef Cinderling = new("cinderling", "Cinderling", "cinderling", 106f)
     {
-        Speed = 3.4f, MeleeDamage = 48f, Scale = 0.45f,
+        Speed = 3.4f, MeleeDamage = 6f, Scale = 0.45f,
     };
 
     public static readonly EncounterDef Morvane = new("morvane", "Morvane, the Ashbound", "Warden of the Cinder Gate", "ember",
-        new("morvane", "Morvane, the Ashbound", "golem", 21000f)
+        new("morvane", "Morvane, the Ashbound", "golem", 2625f)
         {
-            Speed = 3f, Reach = 4.2f, MeleeDamage = 108f, SwingEvery = 1.9f,
+            Speed = 3f, Reach = 4.2f, MeleeDamage = 13.5f, SwingEvery = 1.9f,
             Abilities =
             [
                 new(new("scorch", "Soul Scorch", Fire, 3.2f) { Interruptible = true, Danger = Danger.RaidHit }, 21f, 22f)
                 {
-                    OnFinish = [new HitRaid("Soul Scorch", Fire, 330f)],
+                    OnFinish = [new HitRaid("Soul Scorch", Fire, 41f)],
                 },
                 new(new("slam", "Cinder Slam", Fire, 2.4f), 8f, 13f)
                 {
                     Target = TargetRule.CurrentTank,
-                    OnStart = [new Zone("slam", "Cinder Slam", Fire, HazardShape.Cone, 14f) { Place = Place.Aimed, Target = TargetRule.CurrentTank, HalfAngle = 0.62f, WithCast = true, Damage = 420f }],
+                    OnStart = [new Zone("slam", "Cinder Slam", Fire, HazardShape.Cone, 14f) { Place = Place.Aimed, Target = TargetRule.CurrentTank, HalfAngle = 0.62f, WithCast = true, Damage = 52f }],
                 },
                 new(new("embers", "Falling Embers", Fire, 1.2f), 14f, 15f)
                 {
@@ -90,7 +91,7 @@ public static class Encounters
                     FromPhase = 3,
                     OnFinish = [Embers(new(4, 7, 12, 20))],
                 },
-                Pulse("heat_wave", "Heat Wave", Fire, 108f, 4f, 6f),
+                Pulse("heat_wave", "Heat Wave", Fire, 13.5f, 4f, 6f),
             ],
         })
     {
@@ -109,41 +110,41 @@ public static class Encounters
             new(0.25f, "Morvane burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(1.99f, 1.8f, 0.95f, 1f), new(2.96f, 2.4f, 1.83f, 1.2f), new(6.69f, 2.4f, 2.22f, 1.4f), new(12.85f, 2.4f, 2.59f, 1.5f)],
+        Tuning = [new(2f, 1.84f, 0.85f, 0.95f), new(2.74f, 2.18f, 1.57f, 0.99f), new(7.11f, 1.81f, 1.84f, 1.13f), new(13.51f, 1.81f, 1.84f, 1.13f)],
     };
 
     private static Zone Embers(BySize count) => new("embers", "Falling Embers", Fire, HazardShape.Circle, 3.4f)
     {
-        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 260f, Burn = 85f,
+        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 32f, Burn = 10.5f,
     };
 
     // ---- Ysolde: together for one mark, apart for the other ----------------------------------
 
     private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 4.4f) { Harmful = true };
     private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
-    private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 6f };
+    private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
     public static readonly EncounterDef Ysolde = new("ysolde", "Ysolde, the Hoarfrost Queen", "She Who Outlasts", "frost",
-        new("ysolde", "Ysolde, the Hoarfrost Queen", "witch", 20000f)
+        new("ysolde", "Ysolde, the Hoarfrost Queen", "witch", 2500f)
         {
-            Speed = 3.2f, Reach = 3.4f, MeleeDamage = 96f, SwingEvery = 1.7f,
+            Speed = 3.2f, Reach = 3.4f, MeleeDamage = 12f, SwingEvery = 1.7f,
             Abilities =
             [
                 new(new("glacial_hymn", "Glacial Hymn", Frost, 3f) { Interruptible = true, Danger = Danger.RaidHit }, 24f, 26f)
                 {
-                    OnFinish = [new HitRaid("Glacial Hymn", Frost, 240f) { Aura = Chill }],
+                    OnFinish = [new HitRaid("Glacial Hymn", Frost, 30f) { Aura = Chill }],
                 },
                 new(new("whiteout", "Whiteout", Frost, 3.1f), 6f, 34f)
                 {
                     FromPhase = 1,
-                    OnStart = [new Zone("whiteout", "Whiteout", Frost, HazardShape.Ring, 60f) { Place = Place.OnCaster, InnerRadius = 9f, WithCast = true, Lasts = 5f, Damage = 220f, Burn = 90f }],
+                    OnStart = [new Zone("whiteout", "Whiteout", Frost, HazardShape.Ring, 60f) { Place = Place.OnCaster, InnerRadius = 9f, WithCast = true, Lasts = 5f, Damage = 28f, Burn = 11f }],
                 },
                 new(new("shared_winter", "Shared Winter", Frost, 1f), 16f, 31f)
                 {
                     Holds = 7f,
                     OnFinish = [new Zone("shared_winter", "Shared Winter", Frost, HazardShape.Circle, 4.5f)
                     {
-                        Place = Place.Carried, Delay = 7f, Damage = 900f, MissDamage = 420f, Soak = true, SoakNeeded = new(3, 7, 15, 30), Mark = SharedWinter,
+                        Place = Place.Carried, Delay = 7f, Damage = 112f, MissDamage = 52f, Soak = true, SoakNeeded = new(3, 7, 15, 30), Mark = SharedWinter,
                     }],
                 },
                 new(new("rime_brand", "Rime Brand", Frost, 1f), 9f, 23f)
@@ -151,17 +152,17 @@ public static class Encounters
                     Holds = 3.5f,
                     OnFinish = [new Zone("rime_brand", "Rime Brand", Frost, HazardShape.Circle, 4.6f)
                     {
-                        Place = Place.Carried, Count = new(2, 3, 5, 8), Delay = 4.4f, Damage = 230f, Mark = RimeBrand,
+                        Place = Place.Carried, Count = new(2, 3, 5, 8), Delay = 4.4f, Damage = 29f, Mark = RimeBrand,
                     }],
                 },
                 new(new("shatterline", "Shatterline", Frost, 1.2f), 13f, 12f)
                 {
                     OnFinish = [new Zone("shatterline", "Shatterline", Frost, HazardShape.Line, 45f)
                     {
-                        Place = Place.Aimed, Count = new(2, 3, 5, 7), HalfWidth = 1.1f, Delay = 2f, Lasts = 5f, Damage = 230f, Burn = 70f,
+                        Place = Place.Aimed, Count = new(2, 3, 5, 7), HalfWidth = 1.1f, Delay = 2f, Lasts = 5f, Damage = 29f, Burn = 9f,
                     }],
                 },
-                Pulse("biting_cold", "Biting Cold", Frost, 100f, 4f, 6f),
+                Pulse("biting_cold", "Biting Cold", Frost, 12.5f, 4f, 6f),
             ],
         })
     {
@@ -180,19 +181,19 @@ public static class Encounters
             new(0.25f, "Ysolde stops being polite!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.05f, 1.6f, 0.67f, 1f), new(3.59f, 2.0f, 2.76f, 1.2f), new(7.9f, 2.2f, 2.68f, 1.4f), new(13.29f, 2.4f, 3.13f, 1.5f)],
+        Tuning = [new(2.1f, 1.24f, 0.6f, 0.74f), new(3.41f, 1.64f, 2.16f, 0.68f), new(8.01f, 1.81f, 1.94f, 1.5f), new(15.22f, 1.81f, 1.94f, 1.5f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------
 
-    private static readonly EnemyDef Boneling = new("boneling", "Boneling", "skeleton", 520f)
+    private static readonly EnemyDef Boneling = new("boneling", "Boneling", "skeleton", 65f)
     {
-        Speed = 3.1f, MeleeDamage = 44f, Scale = 0.6f, Fixates = true,
+        Speed = 3.1f, MeleeDamage = 5.5f, Scale = 0.6f, Fixates = true,
     };
 
-    private static readonly EnemyDef Gravecaller = new("gravecaller", "Gravecaller", "skeleton_mage", 780f)
+    private static readonly EnemyDef Gravecaller = new("gravecaller", "Gravecaller", "skeleton_mage", 98f)
     {
-        Speed = 2.4f, MeleeDamage = 30f, Scale = 0.75f,
+        Speed = 2.4f, MeleeDamage = 4f, Scale = 0.75f,
         Abilities =
         [
             new(new("dark_mending", "Dark Mending", Shadow, 3.4f) { Interruptible = true }, 6f, 9f)
@@ -205,15 +206,15 @@ public static class Encounters
     private static readonly AuraDef Crushed = new("crushed", "Crushed Armor", Physical, 10f) { Harmful = true, DamageTaken = 1.2f };
 
     public static readonly EncounterDef Gravemaw = new("gravemaw", "Gravemaw, the Bone Colossus", "Every Grave at Once", "crypt",
-        new("gravemaw", "Gravemaw, the Bone Colossus", "colossus", 20000f)
+        new("gravemaw", "Gravemaw, the Bone Colossus", "colossus", 2500f)
         {
-            Speed = 2.6f, Reach = 5f, MeleeDamage = 125f, SwingEvery = 2.3f, Scale = 1.3f,
+            Speed = 2.6f, Reach = 5f, MeleeDamage = 15.5f, SwingEvery = 2.3f, Scale = 1.3f,
             Abilities =
             [
                 new(new("bonecrusher", "Bonecrusher", Physical, 2.6f) { Danger = Danger.TankHit }, 11f, 19f)
                 {
                     Target = TargetRule.CurrentTank,
-                    OnFinish = [new HitTarget("Bonecrusher", Physical, 1150f) { Aura = Crushed }],
+                    OnFinish = [new HitTarget("Bonecrusher", Physical, 144f) { Aura = Crushed }],
                 },
                 new(new("raise_dead", "Raise Dead", Shadow, 1.8f), 15f, 42f)
                 {
@@ -223,14 +224,14 @@ public static class Encounters
                 {
                     OnFinish = [new Zone("grave_pact", "Grave Pact", Shadow, HazardShape.Circle, 3f)
                     {
-                        Place = Place.Open, Count = new(1, 2, 3, 5), Delay = 6f, Damage = 420f, MissDamage = 330f, Soak = true, SoakNeeded = new(2, 2, 3, 4),
+                        Place = Place.Open, Count = new(1, 2, 3, 5), Delay = 6f, Damage = 52f, MissDamage = 41f, Soak = true, SoakNeeded = new(2, 2, 3, 4),
                     }],
                 },
                 new(new("bone_spikes", "Bone Spikes", Physical, 0.9f), 7f, 11f)
                 {
-                    OnFinish = [new Zone("bone_spikes", "Bone Spikes", Physical, HazardShape.Circle, 2.8f) { Count = new(3, 5, 9, 16), Delay = 1.9f, Damage = 230f }],
+                    OnFinish = [new Zone("bone_spikes", "Bone Spikes", Physical, HazardShape.Circle, 2.8f) { Count = new(3, 5, 9, 16), Delay = 1.9f, Damage = 29f }],
                 },
-                Pulse("grave_wind", "Grave Wind", Shadow, 95f, 4f, 6f),
+                Pulse("grave_wind", "Grave Wind", Shadow, 12f, 4f, 6f),
             ],
         })
     {
@@ -249,7 +250,7 @@ public static class Encounters
             new(0.2f, "Gravemaw begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,
-        Tuning = [new(1.71f, 1.6f, 1.26f, 1f), new(3.2f, 1.6f, 2.51f, 1.2f), new(6.94f, 2.2f, 1.34f, 1.4f), new(14.07f, 2.0f, 1.95f, 1.5f)],
+        Tuning = [new(1.37f, 1.73f, 0.85f, 0.65f), new(3.01f, 1.23f, 1.69f, 1.32f), new(6.28f, 1.61f, 0.85f, 1.44f), new(11.93f, 1.61f, 0.85f, 1.44f)],
     };
 
     // ---- Voltharax: keep moving, keep swapping -----------------------------------------------
@@ -257,14 +258,14 @@ public static class Encounters
     private static readonly AuraDef StaticCharge = new("static_charge", "Static Charge", Storm, 22f) { Harmful = true, MaxStacks = 7, DamageTaken = 1.15f };
 
     public static readonly EncounterDef Voltharax = new("voltharax", "Voltharax, the Hollow Storm", "What the Sky Threw Away", "storm",
-        new("voltharax", "Voltharax, the Hollow Storm", "drake", 19500f)
+        new("voltharax", "Voltharax, the Hollow Storm", "drake", 2438f)
         {
-            Speed = 3.4f, Reach = 4.4f, MeleeDamage = 88f, SwingEvery = 1.6f, Scale = 1.15f,
+            Speed = 3.4f, Reach = 4.4f, MeleeDamage = 11f, SwingEvery = 1.6f, Scale = 1.15f,
             Abilities =
             [
                 new(new("tempest_call", "Tempest Call", Storm, 3f) { Interruptible = true, Danger = Danger.RaidHit }, 27f, 25f)
                 {
-                    OnFinish = [new HitRaid("Tempest Call", Storm, 290f)],
+                    OnFinish = [new HitRaid("Tempest Call", Storm, 36f)],
                 },
                 new(new("arc_sweep", "Arc Sweep", Storm, 1.6f), 18f, 33f)
                 {
@@ -280,23 +281,23 @@ public static class Encounters
                 {
                     OnFinish = [new Zone("thunder_ring", "Thunder Ring", Storm, HazardShape.Ring, 5.2f)
                     {
-                        Place = Place.OnCaster, InnerRadius = 3.2f, GrowSpeed = 5f, Gaps = 3, HalfAngle = 0.42f, Delay = 1.6f, Lasts = 6f, Damage = 260f,
+                        Place = Place.OnCaster, InnerRadius = 3.2f, GrowSpeed = 5f, Gaps = 3, HalfAngle = 0.42f, Delay = 1.6f, Lasts = 6f, Damage = 32f,
                     }],
                 },
                 new(new("repulse", "Repulse", Storm, 2.2f), 9f, 29f)
                 {
                     FromPhase = 1,
-                    OnFinish = [new Repel(8f), new HitRaid("Repulse", Storm, 70f), new Zone("void_pool", "Void Pool", Shadow, HazardShape.Circle, 3f)
+                    OnFinish = [new Repel(8f), new HitRaid("Repulse", Storm, 9f), new Zone("void_pool", "Void Pool", Shadow, HazardShape.Circle, 3f)
                     {
-                        Count = new(2, 4, 7, 12), Delay = 2.2f, Lasts = 7f, Damage = 180f, Burn = 70f,
+                        Count = new(2, 4, 7, 12), Delay = 2.2f, Lasts = 7f, Damage = 22f, Burn = 9f,
                     }],
                 },
                 new(new("static_charge", "Static Charge", Storm, 0.8f), 6f, 7f)
                 {
                     Target = TargetRule.CurrentTank,
-                    OnFinish = [new HitTarget("Static Charge", Storm, 90f) { Aura = StaticCharge, SoloAura = StaticCharge with { Duration = 6f, DamageTaken = 1.35f } }],
+                    OnFinish = [new HitTarget("Static Charge", Storm, 11f) { Aura = StaticCharge, SoloAura = StaticCharge with { Duration = 6f, DamageTaken = 1.35f } }],
                 },
-                Pulse("discharge", "Discharge", Storm, 105f, 4f, 6f),
+                Pulse("discharge", "Discharge", Storm, 13f, 4f, 6f),
             ],
         })
     {
@@ -315,12 +316,12 @@ public static class Encounters
             new(0.3f, "The storm splits in two!") { Pace = 0.85f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.13f, 2.0f, 1.57f, 1f), new(3.98f, 2.0f, 2.76f, 1.2f), new(8.92f, 2.2f, 2.59f, 1.4f), new(15.24f, 2.4f, 2.94f, 1.5f)],
+        Tuning = [new(2.27f, 1.66f, 1.15f, 1.29f), new(4.24f, 1.85f, 1.69f, 1.46f), new(7.84f, 2.01f, 1.76f, 1.53f), new(14.9f, 2.01f, 1.76f, 1.53f)],
     };
 
     private static Zone Beam(int count) => new("arc_sweep", "Arc Sweep", Storm, HazardShape.Line, 45f)
     {
-        Place = Place.OnCaster, Count = count, HalfWidth = 0.9f, TurnRate = 0.32f, Delay = 1.6f, Lasts = 8f, Damage = 120f, Burn = 240f,
+        Place = Place.OnCaster, Count = count, HalfWidth = 0.9f, TurnRate = 0.32f, Delay = 1.6f, Lasts = 8f, Damage = 15f, Burn = 30f,
     };
 
     /// <summary>The bosses of a season, in the order they are met.</summary>

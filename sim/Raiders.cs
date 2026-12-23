@@ -10,6 +10,8 @@ public sealed partial class Fight
     private void StepRaider(Raider r)
     {
         r.Stress = MathF.Max(0f, r.Stress - 0.06f * Dt);
+        r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + r.ComesBack * r.RefuelMod * Dt);
+        if (r.Moving) r.StillSince = Time;
         if (Time < r.KnockedUntil + Dt * 0.5f)
         {
             r.Moving = true;
@@ -89,12 +91,30 @@ public sealed partial class Fight
             if (spot == r.Pos) return false; // nowhere better: carry on and hope
             r.Escape = spot;
             r.OrderedSpot = null;
+            if (LeapOut(r, spot)) return true;
             if (r.Stress > 0.45f && r.Def.Personality.Composure < 0.5f) Say(r, Moment.Panic);
             else if (Roll() < 0.2f) Say(r, Moment.Dodge);
         }
 
         if (!MoveToward(r, r.Escape!.Value, SpeedOf(r))) return true;
         r.Escape = null;
+        return false;
+    }
+
+    /// <summary>Those who can jump do, unless the way out is only a step.</summary>
+    private bool LeapOut(Raider r, Vector2 spot)
+    {
+        if (Vector2.DistanceSquared(r.Pos, spot) < 4f || Time < r.KnockedUntil) return false;
+        for (int i = 0; i < r.Kit.Count; i++)
+        {
+            if (r.Kit[i].Leap != Leap.Away || Time < r.KitReadyAt[i]) continue;
+            Vector2 far = ClampToArena(r.Pos + Vector2.Normalize(spot - r.Pos) * 8f);
+            float score = 0f;
+            r.Escape = IsClear(r, far, ref score) && score == 0f ? far : spot;
+            CancelCast(r);
+            CastSpell(r, i, r);
+            return true;
+        }
         return false;
     }
 
@@ -321,18 +341,11 @@ public sealed partial class Fight
 
     private bool TryDefensive(Raider r)
     {
-        const float lasts = 6f;
+        float lasts = r.Class.DefenceLasts;
         if (Time < r.DefensiveReadyAt) return false;
         r.DefensiveReadyAt = Time + (r.Has(Quirk.QuickDefense) ? 22f : 45f);
         GiveDefensive(r, lasts);
         if (r.Has(Quirk.HealingDefense)) Heal(r, r.MaxHp * 0.35f, r, "Second Wind", School.Nature);
-        if (r.Has(Quirk.SharedDefense))
-        {
-            foreach (Raider o in Raiders)
-            {
-                if (o != r && o.Alive && Vector2.DistanceSquared(o.Pos, r.Pos) < 64f) GiveDefensive(o, lasts * 0.6f);
-            }
-        }
         return true;
     }
 
@@ -647,19 +660,16 @@ public sealed partial class Fight
     // What a healer sees when looking over the raid, refreshed by Triage.
     private Raider? _worst;
     private float _worstFraction;
-    private int _wounded;
 
     private void Triage(Raider healer)
     {
         _worst = null;
-        _wounded = 0;
         float best = float.MaxValue;
         bool attentive = healer.Def.Personality.Awareness > 0.5f; // sees what others are already healing
         foreach (Raider o in Raiders)
         {
             if (!o.Alive) continue;
             float fraction = (o.Hp + (attentive ? o.IncomingHeal * 0.8f : 0f)) / o.MaxHp;
-            if (fraction < 0.75f) _wounded++;
             bool tank = o.Role == Role.Tank;
             if (fraction >= (tank ? 0.88f : 0.8f)) continue;
             if (Vector2.DistanceSquared(o.Pos, healer.Pos) > 30f * 30f) continue;
@@ -678,9 +688,11 @@ public sealed partial class Fight
         {
             SpellDef spell = kit[i];
             if (Time < r.KitReadyAt[i] || (r.Saves && i == r.Special)) continue;
-            if (onTheRun && (spell.CastTime > 0f || spell.Channel) && r.Primed != spell.Id) continue;
-            if (onTheRun && spell.Channel) continue;
+            if (onTheRun ? spell.CastTime > 0f && !spell.Mobile : spell.Use == Use.OnTheRun) continue;
+            bool affordable = CanPay(r, spell);
+            if (!affordable && !spell.Patient) continue;
             if (WhoFor(r, spell, enemy) is not Unit target) continue;
+            if (!affordable) return false;
             CastSpell(r, i, target);
             return true;
         }
@@ -695,32 +707,40 @@ public sealed partial class Fight
             case Use.UnderAttack:
                 foreach (Enemy e in Enemies) if (e.Alive && e.Target == r) return r;
                 return null;
-            case Use.SelfHurt:
-                return r.HpFraction < 0.6f ? r : null;
+            case Use.Endangered:
+                return r.HpFraction < 0.4f || (Boss.Casting is { Danger: Danger.TankHit } && Boss.CastTarget == r && Boss.CastEndsAt - Time < 1.5f) ? r : null;
+            case Use.RaidHit:
+                return (Boss.Casting is { Danger: Danger.RaidHit } && Boss.CastEndsAt - Time < 1f) || Wounded(0.5f) * 2 > Raiders.Count ? r : null;
             case Use.Wounds:
-                if (r.Role != Role.Healer) CountWounded();
-                return _wounded < spell.Crowd ? null : spell.Aim == Aim.Chain ? _worst : r;
-            case Use.Critical:
-                return _worst is not null && _worstFraction < 0.45f ? _worst : null;
+                return Wounded(spell.Below) < spell.Crowd ? null : spell.Aim == Aim.Chain ? _worst : r;
             case Use.Hurt:
-                return _worst;
+                if (_worst is null || _worstFraction >= spell.Below || (spell.Eats is not null && !CarriesAny(_worst, spell.Eats, r))) return null;
+                return spell.After is null || _worstFraction < 0.35f || CarriesAny(_worst, spell.After, r) ? _worst : null;
+            case Use.Dry:
+                return r.Fuel < spell.Below ? r : null;
+            case Use.Danger:
+                return null;
+            case Use.Far:
+                float run = MeleeReach(enemy) + 2f, away = Vector2.DistanceSquared(r.Pos, enemy.Pos);
+                return away > run * run && away < 784f && !SpotIsDangerous(r, WhereToJump(r, spell, enemy)) ? r : null;
             case Use.Scratched:
                 return WhoLacks(r, spell);
             case Use.TankUpkeep:
-                return Boss.Target is { Alive: true, Role: Role.Tank } tank && !Carries(tank, spell.Aura!, r) ? tank : null;
+                return Boss.Target is { Alive: true, Role: Role.Tank } tank && tank.HpFraction < 0.97f && !Carries(tank, spell.Aura!, r) ? tank : null;
             case Use.Rescue:
                 return WhoNeedsRescue(r, spell);
-            case Use.LooseAdd:
+            case Use.Stray:
                 foreach (Enemy e in Enemies)
                 {
                     if (!e.IsBoss && e.Alive && !e.Def.Fixates && e.Target is { Role: not Role.Tank } && InRange(r, spell, e)) return e;
                 }
-                return null;
+                if (InMelee(r, enemy)) return null;
+                break;
             case Use.Missing:
                 if (Carries(enemy, spell.Aura!, r)) return null;
                 break;
-            case Use.Execute:
-                if (enemy.HpFraction > 0.35f) return null;
+            case Use.Ripe:
+                if (!enemy.Auras.Exists(a => a.Def.Id == spell.Eats && a.Source == r && a.Stacks >= a.Def.MaxStacks)) return null;
                 break;
             case Use.Crowd:
                 int hit = 0;
@@ -728,15 +748,21 @@ public sealed partial class Fight
                 if (hit < spell.Crowd) return null;
                 break;
         }
+        if (spell.Aura is { Field: > 0f } field) return InBlast(r.Pos, field.Field * 0.7f, enemy) ? r : null;
         if (spell.Aim == Aim.Self) return enemy.IsBoss ? r : null; // save the big cooldowns for the boss
         return InRange(r, spell, enemy) ? enemy : null;
     }
 
-    private void CountWounded()
+    private int Wounded(float below)
     {
-        _wounded = 0;
-        foreach (Raider o in Raiders) if (o.Alive && o.HpFraction < 0.6f) _wounded++;
+        int n = 0;
+        foreach (Raider o in Raiders) if (o.Alive && o.HpFraction < below) n++;
+        return n;
     }
+
+    private static bool CarriesAny(Unit unit, string aura, Raider by) => unit.Auras.Exists(a => a.Def.Id == aura && a.Source == by);
+
+    private static bool InMelee(Raider r, Enemy e) => Vector2.DistanceSquared(r.Pos, e.Pos) <= MeleeReach(e) * MeleeReach(e);
 
     private static bool InRange(Raider r, SpellDef spell, Enemy e)
     {

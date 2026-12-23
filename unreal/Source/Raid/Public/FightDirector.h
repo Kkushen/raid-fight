@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Fighter.h"
 #include "GameFramework/Actor.h"
+#include "GuildRules.h"
 #include "FightDirector.generated.h"
 
 class ADecalActor;
@@ -44,7 +45,11 @@ public:
 	AFightDirector();
 	virtual void Tick(float Seconds) override;
 
-	bool Begin(const FString& Boss, int32 Size, int32 Seed, float StartAt, bool bWaits);
+	/** With bGuild the guild's own five fight, and what falls is theirs. */
+	bool Begin(const FString& Boss, int32 Size, int32 Seed, float StartAt, bool bWaits, int32 Difficulty = 0, bool bGuild = false);
+	/** What fell, once the fight is won. */
+	const TArray<RfItem>& Drops() const { return Fallen; }
+	bool IsGuild() const { return bOurs; }
 
 	const FRules* Rules() const { return Fight.Get(); }
 	const AFighter* Boss() const;
@@ -98,6 +103,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZonePaint;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Boulder;
 	int32 Raiders = 0, BossId = 0, Phase = 0;
+	TArray<RfItem> Fallen;
+	bool bOurs = false;
 	bool bLesson = false;
 	float Waiting = 0;
 
@@ -110,4 +117,5 @@ private:
 	float Entrance = 1, Quake = 0, Roar = 0;   // Entrance: 0 inside the ring, 1 landed
 
 	TArray<FString> Lately;
+	TSet<FName> Flown; // spells that travel
 };

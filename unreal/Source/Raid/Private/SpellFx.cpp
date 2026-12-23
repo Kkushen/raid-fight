@@ -1,10 +1,15 @@
 #include "SpellFx.h"
 
 #include "CascadeFunctionLibrary.h"
+#include "Components/DecalComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Fighter.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
+#include "SpellArt.h"
 
 namespace
 {
@@ -39,24 +44,55 @@ void USpellFx::OnWorldBeginPlay(UWorld& World)
 		FSpellLook& Look = Schools.AddDefaulted_GetRef();
 		Look.Hands = Load(Path[0]); Look.Missile = Load(Path[1]); Look.Hit = Load(Path[2]); Look.Blast = Load(Path[3]);
 	}
+	auto Paint = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Raid/%ls.%ls"), Name, Name)); };
+	ShellPaint = Paint(TEXT("M_Shell")); RunePaint = Paint(TEXT("M_Rune")); OrbPaint = Paint(TEXT("M_Orb")); TailPaint = Paint(TEXT("M_Tail"));
+	Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+	for (const FSpellArt& Art : AllArt()) for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self }) if (What) Known.FindOrAdd(What) = Load(What); // now, not in the middle of a fight
+	Stage = World.SpawnActor<AActor>();
+	USceneComponent* Root = NewObject<USceneComponent>(Stage);
+	Stage->SetRootComponent(Root);
+	Root->RegisterComponent();
 }
+
+// ---- lights that are used again ----
+
+FSpellGlow USpellFx::Take(UStaticMesh* Mesh, UMaterialInterface* Paint, const FLinearColor& Colour)
+{
+	FSpellGlow Glow;
+	if (!Mesh || !Paint || !Stage) return Glow;
+	const int32 Free = Spare.IndexOfByPredicate([&](const FSpellGlow& G) { return G.Mesh && G.Mesh->GetStaticMesh() == Mesh && G.Paint && G.Paint->Parent == Paint; });
+	if (Free != INDEX_NONE) { Glow = Spare[Free]; Spare.RemoveAtSwap(Free); }
+	else
+	{
+		Glow.Mesh = NewObject<UStaticMeshComponent>(Stage);
+		Glow.Mesh->SetStaticMesh(Mesh);
+		Glow.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Glow.Mesh->SetCastShadow(false);
+		Glow.Mesh->SetReceivesDecals(false);
+		Glow.Paint = UMaterialInstanceDynamic::Create(Paint, this);
+		Glow.Mesh->SetMaterial(0, Glow.Paint);
+		Glow.Mesh->RegisterComponent();
+	}
+	Glow.Paint->SetVectorParameterValue(TEXT("Colour"), Colour);
+	Glow.Mesh->SetVisibility(true);
+	return Glow;
+}
+
+void USpellFx::Give(FSpellGlow& Glow)
+{
+	if (!Glow.Mesh) return;
+	Glow.Mesh->SetVisibility(false);
+	Spare.Add(Glow);
+	Glow = FSpellGlow();
+}
+
+// ---- bursts ----
 
 UParticleSystemComponent* USpellFx::Glow(int32 School, USceneComponent* On, FName Bone)
 {
 	if (!Schools.IsValidIndex(School) || !Schools[School].Hands) return nullptr;
 	return UCascadeFunctionLibrary::SpawnEmitterAttached(Schools[School].Hands, On, Bone, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1), EAttachLocation::KeepRelativeOffset, true, EPSCPoolMethod::None);
-}
-
-void USpellFx::Shoot(int32 School, const FVector& From, const AActor* Target, float Takes)
-{
-	if (!Schools.IsValidIndex(School) || !Schools[School].Missile || !Target) return;
-	FSpellFlight& Flight = Flights.AddDefaulted_GetRef();
-	Flight.From = From;
-	Flight.To = Target->GetActorLocation();
-	Flight.Target = Target;
-	Flight.Takes = FMath::Max(0.05f, Takes);
-	Flight.School = School;
-	Flight.Missile = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Schools[School].Missile, FTransform(From), false, EPSCPoolMethod::ManualRelease);
 }
 
 void USpellFx::Burst(UParticleSystem* What, const FVector& Where, float Size)
@@ -65,25 +101,210 @@ void USpellFx::Burst(UParticleSystem* What, const FVector& Where, float Size)
 	UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), What, FTransform(FRotator::ZeroRotator, Where, FVector(Size)), true, EPSCPoolMethod::AutoRelease);
 }
 
+void USpellFx::Burst(const TCHAR* What, const FVector& Where, float Size)
+{
+	if (!What) return;
+	TObjectPtr<UParticleSystem>& Found = Known.FindOrAdd(What);
+	if (!Found) Found = Load(What);
+	Burst(Found, Where, Size);
+}
+
 void USpellFx::Hit(int32 School, const FVector& Where, float Size) { if (Schools.IsValidIndex(School)) Burst(Schools[School].Hit, Where, Size); }
 void USpellFx::Blast(int32 School, const FVector& Where, float Size) { if (Schools.IsValidIndex(School)) Burst(Schools[School].Blast, Where, Size); }
+
+void USpellFx::Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet)
+{
+	const FSpellArt* Art = ArtOf(Spell);
+	if (!Art) { Hit(School, Chest, 0.6f); return; }
+	Burst(Art->Hit, Chest, Art->HitSize);
+	Burst(Art->Ground, Feet + FVector(0, 0, 5), Art->GroundSize);
+}
+
+void USpellFx::Gather(FName Spell, const AFighter* By, float Seconds)
+{
+	const FSpellArt* Art = ArtOf(Spell);
+	if (!Art || !By || Art->Missile == EMissile::None || Seconds < 0.3f) return;
+	Scatter(By);
+	FSpellGather& One = Gathers.AddDefaulted_GetRef();
+	One.Light = Take(Ball, OrbPaint, Art->Colour);
+	if (One.Light.Paint) One.Light.Paint->SetScalarParameterValue(TEXT("Power"), 1.5f);
+	One.By = By; One.Takes = Seconds; One.Size = Art->Size * (Art->Missile == EMissile::Orb ? 0.34f : 0.16f);
+}
+
+void USpellFx::Scatter(const AFighter* By)
+{
+	for (int32 i = Gathers.Num() - 1; i >= 0; i--) if (Gathers[i].By == By) { Give(Gathers[i].Light); Gathers.RemoveAtSwap(i); }
+}
+
+void USpellFx::Cast(FName Spell, const AFighter* By)
+{
+	const FSpellArt* Art = ArtOf(Spell);
+	if (!Art || !By) return;
+	Burst(Art->Self, By->GetActorLocation() + FVector(0, 0, 10), Art->SelfSize);
+	if (!Art->bLasts && (Art->Rune > 0 || Art->Shell > 0)) Begin(Spell, By, 0.9f);
+}
+
+void USpellFx::Land(FName Spell, int32 School, const AFighter* By, const AFighter* Target)
+{
+	if (!Target) return;
+	const FSpellArt* Art = ArtOf(Spell);
+	if (Art && Art->Missile != EMissile::None && By && By != Target) { Shoot(Spell, School, By, Target, 0.22f); return; } // the rules let it land at once, the eye wants to follow it
+	const FVector Chest = By && By != Target ? FMath::Lerp(By->Chest(), Target->Chest(), 0.72) : Target->Chest();
+	Arrive(Spell, School, Chest, Target->GetActorLocation());
+}
+
+// ---- missiles ----
+
+void USpellFx::Shoot(FName Spell, int32 School, const AFighter* By, const AFighter* Target, float Takes)
+{
+	if (!By || !Target) return;
+	const FSpellArt* Art = ArtOf(Spell);
+	const bool bOwn = Art && Art->Missile != EMissile::None;
+	if (!bOwn && (!Schools.IsValidIndex(School) || !Schools[School].Missile)) return;
+	FSpellFlight& Flight = Flights.AddDefaulted_GetRef();
+	Flight.From = By->Hand();
+	Flight.To = Target->Chest();
+	Flight.Target = Target;
+	Flight.Takes = FMath::Max(0.05f, Takes);
+	Flight.School = School;
+	Flight.Spell = Spell;
+	if (!bOwn) { Flight.Missile = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Schools[School].Missile, FTransform(Flight.From), false, EPSCPoolMethod::ManualRelease); return; }
+	Flight.Body = Take(Ball, OrbPaint, Art->Colour);
+	Flight.Tail = Take(Cone, TailPaint, Art->Colour);
+	if (Flight.Body.Paint) Flight.Body.Paint->SetScalarParameterValue(TEXT("Power"), Art->Missile == EMissile::Orb ? 1.5f : 3);
+	const float Size = Art->Size;
+	if (Flight.Body.Mesh) Flight.Body.Mesh->SetWorldScale3D(Art->Missile == EMissile::Arrow ? FVector(1.1, 0.07, 0.07) * Size : Art->Missile == EMissile::Disc ? FVector(0.75, 0.75, 0.14) * Size : FVector(0.34) * Size);
+	if (Flight.Tail.Mesh) Flight.Tail.Mesh->SetWorldScale3D(Art->Missile == EMissile::Arrow ? FVector(0.10, 0.10, 1.9) * Size : Art->Missile == EMissile::Disc ? FVector(0.6, 0.12, 1.4) * Size : FVector(0.32, 0.32, 1.6) * Size);
+}
+
+// ---- what stays for a while ----
+
+void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
+{
+	const FSpellArt* Art = ArtOf(Spell);
+	if (!Art || !On || !Stage || (Art->Rune <= 0 && Art->Shell <= 0)) return;
+	if (FSpellStay* Old = Stays.FindByPredicate([&](const FSpellStay& S) { return S.Spell == Spell && S.On == On && !S.bStays; })) { Old->Ends = Old->Age + Seconds; return; } // it only goes on
+	FSpellStay& Stay = Stays.AddDefaulted_GetRef();
+	Stay.Spell = Spell; Stay.On = On; Stay.Ends = Seconds; Stay.bStays = Art->bStays;
+	Stay.Where = On->GetActorLocation() * FVector(1, 1, 0);
+	if (Art->Shell > 0)
+	{
+		Stay.Shell = Take(Ball, ShellPaint, Art->Colour);
+		if (Stay.Shell.Paint)
+		{
+			Stay.Shell.Paint->SetScalarParameterValue(TEXT("Front"), Art->bWall ? 1 : 0);
+			Stay.Shell.Paint->SetScalarParameterValue(TEXT("Cut"), Art->Shell > 3 ? 1 : 0);
+		}
+	}
+	if (Art->Rune > 0 && RunePaint)
+	{
+		Stay.RunePaint = UMaterialInstanceDynamic::Create(RunePaint, this);
+		Stay.RunePaint->SetVectorParameterValue(TEXT("Colour"), Art->Colour);
+		Stay.RunePaint->SetScalarParameterValue(TEXT("Metres"), Art->Rune);
+		Stay.Rune = NewObject<UDecalComponent>(Stage);
+		Stay.Rune->DecalSize = FVector(120, Art->Rune * 100, Art->Rune * 100);
+		Stay.Rune->SetDecalMaterial(Stay.RunePaint);
+		Stay.Rune->RegisterComponent();
+		Stay.Rune->SetWorldLocationAndRotation(Stay.Where, FRotator(-90, 0, 0));
+	}
+}
+
+void USpellFx::End(FName Spell, const AFighter* On)
+{
+	for (FSpellStay& Stay : Stays) if (Stay.Spell == Spell && Stay.On == On) Stay.Ends = FMath::Min(Stay.Ends, Stay.Age);
+}
+
+void USpellFx::Drop(FSpellStay& Stay)
+{
+	Give(Stay.Shell);
+	if (Stay.Rune) Stay.Rune->DestroyComponent();
+}
+
+void USpellFx::Charges(const AFighter* On, int32 Count, const FLinearColor& Colour)
+{
+	if (!On || (Count <= 0 && !Saved.Contains(On))) return;
+	FSpellCharges& Mine = Saved.FindOrAdd(On);
+	while (Mine.Lights.Num() > Count) { Give(Mine.Lights.Last()); Mine.Lights.Pop(); }
+	while (Mine.Lights.Num() < Count)
+	{
+		Mine.Lights.Add(Take(Ball, OrbPaint, Colour));
+		if (UStaticMeshComponent* Mesh = Mine.Lights.Last().Mesh) { Mesh->SetWorldScale3D(FVector(0.15)); Mine.Lights.Last().Paint->SetScalarParameterValue(TEXT("Power"), 1.1f); }
+	}
+}
 
 void USpellFx::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
 	Bursts = 0;
+	Clock += Seconds;
 	for (int32 i = Flights.Num() - 1; i >= 0; i--)
 	{
 		FSpellFlight& Flight = Flights[i];
 		Flight.Gone += Seconds;
-		if (const AFighter* Fighter = Cast<AFighter>(Flight.Target.Get())) Flight.To = Fighter->Chest();
+		FVector Feet = Flight.To * FVector(1, 1, 0);
+		if (const AFighter* Fighter = ::Cast<AFighter>(Flight.Target.Get())) { Flight.To = Fighter->Chest(); Feet = Fighter->GetActorLocation(); }
 		const float Part = FMath::Min(1.f, Flight.Gone / Flight.Takes);
 		FVector At = FMath::Lerp(Flight.From, Flight.To, (double)Part);
 		At.Z += FMath::Sin(Part * PI) * FVector::Dist(Flight.From, Flight.To) * 0.05f;
-		if (Flight.Missile) Flight.Missile->SetWorldLocationAndRotation(At, (Flight.To - Flight.From).Rotation());
+		const FRotator Way = (Flight.To - Flight.From).Rotation();
+		if (Flight.Missile) Flight.Missile->SetWorldLocationAndRotation(At, Way);
+		const FSpellArt* Art = ArtOf(Flight.Spell);
+		if (Flight.Body.Mesh) Flight.Body.Mesh->SetWorldLocationAndRotation(At, Art && Art->Missile == EMissile::Disc ? FRotator(0, Clock * 1400, 18) : Way);
+		if (Flight.Tail.Mesh) // a cone points up, and here it has to point back
+		{
+			const FQuat Back = FRotationMatrix::MakeFromZX(-Way.Vector(), Way.Quaternion().GetRightVector()).ToQuat();
+			const float Long = Flight.Tail.Mesh->GetComponentScale().Z * 50 * FMath::Min(1.f, Part * 4);
+			Flight.Tail.Mesh->SetWorldLocationAndRotation(At - Way.Vector() * Long, Back);
+			Flight.Tail.Paint->SetScalarParameterValue(TEXT("Power"), 2 * FMath::Min(1.f, Part * 5));
+		}
 		if (Part < 1) continue;
 		if (Flight.Missile) { Flight.Missile->DeactivateSystem(); Flight.Missile->ReleaseToPool(); }
-		Hit(Flight.School, Flight.To);
+		Give(Flight.Body); Give(Flight.Tail);
+		Arrive(Flight.Spell, Flight.School, Flight.To, Feet);
 		Flights.RemoveAtSwap(i);
 	}
+	TSet<const AFighter*, DefaultKeyFuncs<const AFighter*>, TInlineSetAllocator<32>> Covered;
+	for (int32 i = Stays.Num() - 1; i >= 0; i--)
+	{
+		FSpellStay& Stay = Stays[i];
+		Stay.Age += Seconds;
+		constexpr float Fading = 0.35f;
+		const AFighter* On = Stay.On.Get();
+		if (On && On->IsDown() && !Stay.bStays) Stay.Ends = FMath::Min(Stay.Ends, Stay.Age);
+		if (Stay.Age >= Stay.Ends + Fading || !On) { Drop(Stay); Stays.RemoveAt(i); continue; }
+		if (!Stay.bStays) Stay.Where = On->GetActorLocation();
+		const FSpellArt* Art = ArtOf(Stay.Spell);
+		const float Grown = FMath::InterpEaseOut(0.f, 1.f, FMath::Min(1.f, Stay.Age / 0.3f), 2.f), Fade = FMath::Clamp((Stay.Ends + Fading - Stay.Age) / Fading, 0.f, 1.f);
+		if (Stay.Shell.Mesh && Art)
+		{
+			const bool bDome = Art->Shell > 3;
+			Stay.Shell.Mesh->SetWorldLocationAndRotation(bDome ? Stay.Where : On->GetActorLocation() + FVector(0, 0, On->Height() * 0.5f), FRotator(0, bDome ? 0 : On->Heading(), 0));
+			Stay.Shell.Mesh->SetWorldScale3D(FVector(Art->Shell * 2 * (bDome ? Grown : 0.8f + 0.2f * Grown)));
+			Stay.Shell.Paint->SetScalarParameterValue(TEXT("Fade"), Fade * Grown * Art->Strength * (bDome ? 1 : 1 + 2 * FMath::Exp(-Stay.Age * 3)) * (Covered.Contains(On) && !bDome ? 0 : 1));
+			if (!bDome) Covered.Add(On); // several around one raider hide them, the newest is enough
+		}
+		if (Stay.Rune)
+		{
+			if (!Stay.bStays) Stay.Rune->SetWorldLocation(Stay.Where * FVector(1, 1, 0));
+			Stay.RunePaint->SetScalarParameterValue(TEXT("Grow"), Grown);
+			Stay.RunePaint->SetScalarParameterValue(TEXT("Fade"), Fade * (Art ? Art->Strength : 1));
+		}
+	}
+	for (int32 i = Gathers.Num() - 1; i >= 0; i--)
+	{
+		FSpellGather& One = Gathers[i];
+		One.Age += Seconds;
+		const AFighter* By = One.By.Get();
+		if (!By || By->IsDown() || One.Age > One.Takes + 0.5f) { Give(One.Light); Gathers.RemoveAtSwap(i); continue; }
+		if (!One.Light.Mesh) continue;
+		One.Light.Mesh->SetWorldLocation(By->Hand());
+		One.Light.Mesh->SetWorldScale3D(FVector(One.Size * FMath::Min(1.f, 0.2f + 0.8f * One.Age / One.Takes)));
+	}
+	for (auto& Pair : Saved)
+		for (int32 i = 0; i < Pair.Value.Lights.Num(); i++)
+			if (UStaticMeshComponent* Mesh = Pair.Value.Lights[i].Mesh; Mesh && Pair.Key)
+			{
+				const double Angle = Clock * 1.9 + i * UE_DOUBLE_TWO_PI / Pair.Value.Lights.Num();
+				Mesh->SetWorldLocation(Pair.Key->GetActorLocation() + FVector(FMath::Cos(Angle) * 62, FMath::Sin(Angle) * 62, Pair.Key->Height() * 0.62f + FMath::Sin(Clock * 2.6 + i) * 9));
+			}
 }

@@ -6,7 +6,7 @@ namespace Tests;
 /// <summary>Shared ways to set up and run fights.</summary>
 internal static class Sim
 {
-    public static readonly int[] Sizes = [5, 10, 20, 40];
+    public static readonly int[] Sizes = [5, 10, 20, 40], Balanced = [5, 10, 20]; // raids stop at 20 for now
     public static readonly Personality Sharp = new(0.95f, 0.1f, 0.95f, 0.95f), Sloppy = new(0.1f, 0.95f, 0.1f, 0.2f), Average = new(0.6f, 0.4f, 0.6f, 0.6f);
 
     public static IEnumerable<object[]> Bosses => Encounters.All.Select(e => new object[] { e.Id });
@@ -16,6 +16,10 @@ internal static class Sim
         while (!f.Over && f.Time < until) { f.Step(); each?.Invoke(f); }
         return f;
     }
+
+    /// <summary>A healer, "protector", who does nothing but shield whoever is in danger.</summary>
+    public static void AddProtector() => Classes.Add(new("protector", "Protector", Role.Healer, 100f, "",
+        [new("cover", "Cover", School.Holy, 0f, 20f, 30f) { IsHeal = true, Use = Use.Rescue, Aura = new("cover", "Cover", School.Holy, 6f) { DamageTaken = 0.5f } }], []));
 
     /// <summary>A boss that only does what the test asks. It hardly scratches anybody by itself.</summary>
     public static EncounterDef Boss(params BossAbility[] abilities) => Boss(1e6f, abilities);

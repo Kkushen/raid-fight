@@ -1,0 +1,70 @@
+#include "Moves.h"
+
+#define C(Name) TEXT(Name)
+
+const TArray<FMoveRow>& MovesOf(const FString& Hero)
+{
+	static const TMap<FString, TArray<FMoveRow>> All = {
+		{ C("Greystone"), {
+			{ C("sunstrike"), { { C("Attack_PrimaryA"), 0.38f }, { C("Attack_PrimaryB"), 0.39f }, { C("Attack_PrimaryC"), 0.63f, 0, 1.3f } } },
+			{ C("shield_of_dawn"), { { C("Ability_Q"), 0.20f } } },
+			{ C("hallowed_ground"), { { C("Ultimate_Part1"), 0.50f, 1.6f, 1.25f } } },
+			{ C("thrown_light"), { { C("Attack_B_Med"), 0.28f }, { C("Attack_D_Med"), 0.28f } } },
+			{ C("bulwark"), { { C("Deflect_InPlace"), 0.15f } } },
+			{ C("hold_the_dawn"), { { C("Ultimate_Part2"), 0.45f, 2.2f, 1.1f } } },
+			{ C("charge_of_light"), { { C("Ability_R"), 0.75f } } },
+			{ C("taunt"), { { C("Emote_Taunt_SwordPoint_T1"), 0.40f, 1.9f, 1.3f } } },
+			{ C("kick"), { { C("Ability_E"), 0.58f, 0, 1.4f } } },
+			{ C("defence"), { { C("Deflect_InPlace"), 0.15f } } } } },
+		{ C("Fey"), {
+			{ C("rejuvenation"), { { C("Ability_LMB_B_Fast"), 0.18f }, { C("Ability_LMB_A_Fast"), 0.13f } } },
+			{ C("lifebloom"), { { C("Ability_E"), 0.13f } } },
+			{ C("wild_growth"), { { C("Ability_R"), 0.10f, 1.5f, 1.2f } }, C("Ability_R_Intro"), 0, 1.1f },
+			{ C("regrowth"), { { C("Cast"), 0.12f } }, C("Ability_E_Intro"), 0, 0.7f },
+			{ C("thorn_dart"), { { C("Ability_LMB_A_Medium"), 0.13f }, { C("Ability_LMB_B_Medium"), 0.18f } }, C("Ability_RMB_Intro"), 0, 0.85f },
+			{ C("full_bloom"), { { C("Ability_Q"), 0.20f, 0, 1.0f } } },
+			{ C("swiftmend"), { { C("Ability_LMB_B_Medium"), 0.18f } } },
+			{ C("kick"), { { C("Ability_LMB_A_Fast"), 0.13f } } },
+			{ C("defence"), { { C("Cast"), 0.12f } } } } },
+		{ C("Kallari"), {
+			{ C("twin_stab"), { { C("Attack_Melee_A"), 0.23f }, { C("Attack_Melee_B"), 0.28f }, { C("Attack_Melee_C"), 0.28f }, { C("Attack_GuardBreak_A"), 0.39f, 0, 1.3f } } },
+			{ C("eviscerate"), { { C("Ability_Ultimate"), 0.48f, 0, 1.2f } } },
+			{ C("fan_of_knives"), { { C("Attack_GuardBreak_C"), 0.36f } } },
+			{ C("shadow_step"), { { C("Attack_Melee_C_Dash"), 0.30f } } },
+			{ C("shadow_dance"), { { C("Cast"), 0.13f } } },
+			{ C("kick"), { { C("Attack01"), 0.24f } } },
+			{ C("defence"), { { C("Evade_Bwd_Start"), 0.15f, 1.0f, 1.3f } } } } },
+		{ C("Gideon"), {
+			{ C("fireball"), { { C("Primary_Attack_A_Medium"), 0.13f }, { C("Primary_Attack_B_Medium"), 0.13f }, { C("Primary_Attack_C_Medium"), 0.13f } }, C("RMB_Intro"), 0, 0.9f },
+			{ C("pyroblast"), { { C("portal_blast_medium"), 0.28f } } },
+			{ C("flame_wave"), { { C("Cosmic_Rift"), 0.63f, 0, 1.3f } }, C("Cosmic_Rift"), 0, 0.40f },
+			{ C("scorch"), { { C("Cast"), 0.13f }, { C("portal_blast_fast"), 0.28f } } },
+			{ C("draw_breath"), {}, C("Recall"), 0.8f, 4.0f },
+			{ C("combustion"), { { C("RMB_Cast"), 0.40f, 1.4f, 1.2f } } },
+			{ C("kick"), { { C("Primary_Attack_C_Medium"), 0.13f } } },
+			{ C("defence"), { { C("Torn_Space"), 0.20f } } } } },
+		{ C("Sparrow"), { // her clips begin with the arrow leaving, then she reaches for the next
+			{ C("quick_shot"), { { C("Primary_Fire_Fast"), 0 }, { C("Primary_Fire_Med"), 0, 0, 1.25f } } },
+			{ C("aimed_shot"), { { C("RMB_Fire"), 0, 0, 1.4f } }, C("RMB_Drawback"), 0, 1.3f },
+			{ C("serpent_sting"), { { C("R_Ability_Med_Fire"), 0 } } },
+			{ C("volley"), { { C("Q_Ability"), 0.36f, 0, 1.2f } } },
+			{ C("rapid_fire"), { { C("R_Ability_Fast_Fire"), 0, 0, 1.6f } }, C("RMB_Loop") },
+			{ C("leap_back"), { { C("Knock_Bwd"), 0.10f, 0.75f, 1 } } },
+			{ C("kick"), { { C("Primary_Fire_Fast"), 0 } } },
+			{ C("defence"), { { C("Cast"), 0.13f } } } } },
+		{ C("Grux"), {
+			{ C("great_roar"), {}, C("Ultimate_Roar") },
+			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },
+			{ C("boulder"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },
+			{ C("bone_spikes"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },
+			{ C("thunder_ring"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },
+			{ C("slam"), { { C("DoublePain"), 0.43f, 0, 0.9f } }, C("DoublePain"), 0, 0.30f },
+			{ C("bonecrusher"), { { C("DoublePain"), 0.43f, 0, 0.9f } }, C("DoublePain"), 0, 0.30f },
+			{ C("shatterline"), { { C("DoublePain"), 0.43f, 0, 0.9f } }, C("DoublePain"), 0, 0.30f },
+			{ C("arc_sweep"), { { C("PrimaryAttack_RA"), 0.35f, 0, 0.9f } }, C("PrimaryAttack_RA"), 0, 0.22f } } },
+	};
+	static const TArray<FMoveRow> None;
+	const TArray<FMoveRow>* Found = All.Find(Hero);
+	return Found ? *Found : None;
+}
+#undef C

@@ -49,21 +49,18 @@ public static class Loot
     /// <summary>The one main stat a class uses.</summary>
     public static MainStat MainOf(string classId, Role role) => classId switch
     {
-        "reaver" => MainStat.Strength,
-        "ranger" or "wolfcaller" => MainStat.Agility,
+        "ranger" => MainStat.Agility,
         _ => role switch { Role.Tank => MainStat.Strength, Role.Melee => MainStat.Agility, _ => MainStat.Intellect },
     };
 
     /// <summary>The bonus a class gets most out of. Everybody can use the others too, this only decides who is said to gain most.</summary>
     public static Bonus Favourite(string classId, Role role) => classId switch
     {
-        "painbearer" => Bonus.Toughness,
-        "wildkeeper" or "wardsinger" or "hexweaver" => Bonus.Spirit,
-        _ => role == Role.Tank ? Bonus.Toughness : Bonus.Crit,
+        _ => role switch { Role.Tank => Bonus.Toughness, Role.Healer => Bonus.Spirit, _ => Bonus.Crit },
     };
 
-    /// <summary>What bosses drop. Spirit joins as soon as spells cost mana: until then it would do nothing.</summary>
-    private static readonly Bonus[] Dropping = [Bonus.Crit, Bonus.Toughness];
+    /// <summary>What bosses drop.</summary>
+    private static readonly Bonus[] Dropping = [Bonus.Crit, Bonus.Toughness, Bonus.Spirit];
 
     /// <summary>How much an item is worth to somebody, for comparing two of them.</summary>
     public static int Worth(Item i, Member to) =>
@@ -131,7 +128,7 @@ public static class Loot
             (string name, Quirk boon) = set.Trinkets[rng.Next(set.Trinkets.Length)];
             return new Item(id, name, slot, Quality.Epic, level, MainStat.Any) { Boon = boon, From = from };
         }
-        Bonus bonus = slot == Slot.Ring || rng.NextDouble() < BonusChance ? Dropping[rng.Next(Dropping.Length)] : Bonus.None;
+        Bonus bonus = slot == Slot.Ring || rng.NextDouble() < BonusChance ? Dropping[rng.Next(main is MainStat.Strength or MainStat.Agility ? 2 : Dropping.Length)] : Bonus.None; // only casters have a use for spirit
         string named = slot == Slot.Ring ? set.Rings[rng.Next(set.Rings.Length)]
             : (slot switch { Slot.Weapon => set.Weapons, Slot.Upper => set.Uppers, _ => set.Lowers })[(int)main - 1];
         return new Item(id, named, slot, bonus == Bonus.None ? Quality.Uncommon : Quality.Rare, level, slot == Slot.Ring ? MainStat.Any : main)

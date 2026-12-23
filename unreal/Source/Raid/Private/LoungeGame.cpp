@@ -20,8 +20,21 @@ DEFINE_LOG_CATEGORY_STATIC(LogLounge, Log, All);
 
 namespace
 {
-	constexpr int32 RaidSize = 20, RaidSeed = 7; // the same raid that ARaidGame leads into the fight
+	constexpr int32 RaidSize = 5;
+	const TCHAR* Difficulties[] = { TEXT("Normal"), TEXT("Heroic"), TEXT("Mythic") };
 	const TCHAR* Roles[] = { TEXT("Tank"), TEXT("Healer"), TEXT("Melee"), TEXT("Ranged") };
+
+	/** What somebody says when they get something. */
+	FString Thank(const FString& Temper, bool bBetter)
+	{
+		if (!bBetter) return TEXT("If you say so. I liked my old one.");
+		static const TMap<FString, const TCHAR*> All = {
+			{ TEXT("Rock"), TEXT("Good.") }, { TEXT("Perfectionist"), TEXT("I had already worked out that it should be mine.") }, { TEXT("Brawler"), TEXT("Ha! Now where is that boss?") },
+			{ TEXT("Diva"), TEXT("Finally. Did everybody see that?") }, { TEXT("Nervous wreck"), TEXT("For me? Are you sure? I'll be careful with it.") }, { TEXT("Hothead"), TEXT("Let me try it. Now.") },
+			{ TEXT("Joker"), TEXT("I'll name it after you. No refunds.") }, { TEXT("Newcomer"), TEXT("My first real one! Thank you!") }, { TEXT("Meter-watcher"), TEXT("This is going to look good in the numbers.") } };
+		const TCHAR* const* Found = All.Find(Temper);
+		return Found ? *Found : TEXT("Thank you. I'll make it count.");
+	}
 
 	/** What somebody says when the raid leader comes over. */
 	FString Line(const FString& Temper)
@@ -47,9 +60,9 @@ namespace
 }
 
 const ALoungeGame::FGoal ALoungeGame::Bosses[5] = {
-	{ TEXT("brannoch"), TEXT("Brannoch, the Gatebreaker"), TEXT("5 raiders. Slow and forgiving, start here"), 5 },
-	{ TEXT("morvane"), TEXT("Morvane, the Ashbound"), TEXT("20 raiders"), 20 }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen"), TEXT("20 raiders"), 20 },
-	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders"), 20 } };
+	{ TEXT("brannoch"), TEXT("Brannoch, the Gatebreaker"), TEXT("Your five. Slow and forgiving, start here"), 5 },
+	{ TEXT("morvane"), TEXT("Morvane, the Ashbound"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen"), TEXT("20 raiders, borrowed for now"), 20 },
+	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders, borrowed for now"), 20 } };
 
 // ---- the room ----
 
@@ -77,19 +90,17 @@ void ALoungeGame::BeginPlay()
 	}
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty()) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
 
-	Rules = MakeShareable(FRules::Start(Bosses[1].Id, 0, RaidSize, RaidSeed, true).Release());
+	Rules = MakeShareable(FRules::StartGuild(Bosses[0].Id, 0, 1, true).Release());
 	if (!Rules) return;
+	Reread();
 	Persons = Rules->People();
 	// centimetres, then where they look. Between its two places somebody walks in a straight line, so nothing may stand there.
 	Guests = {
 		{ 0, { { -170, -330 }, { -170, -330 } }, { { 0.4f, -1 }, { 0.4f, -1 } } },
+		{ 1, { { -110, 70 }, { -110, 70 } }, { { 1, -0.1f }, { 1, -0.1f } } },
+		{ 2, { { 262, 120 }, { 200, 380 } }, { { 1, -0.35f }, { -0.7f, -0.6f } } },
 		{ 3, { { 130, -300 }, { 130, -300 } }, { { -1, -0.1f }, { -1, -0.1f } } },
-		{ 1, { { -400, 200 }, { -170, 330 } }, { { -1, -0.8f }, { 1, -0.3f } } },
-		{ 9, { { 262, 120 }, { 200, 380 } }, { { 1, -0.35f }, { -0.7f, -0.6f } } },
-		{ 12, { { 500, 285 }, { 500, 285 } }, { { 0.1f, -1 }, { 0.1f, -1 } } },
-		{ 16, { { 80, 30 }, { 80, 30 } }, { { -1, 0.2f }, { -1, 0.2f } } },
-		{ 7, { { -110, 70 }, { -110, 70 } }, { { 1, -0.1f }, { 1, -0.1f } } },
-		{ 18, { { -640, -330 }, { -400, -120 } }, { { 0.3f, -1 }, { 1, 0.2f } } },
+		{ 4, { { -400, 200 }, { -170, 330 } }, { { -1, -0.8f }, { 1, -0.3f } } },
 	};
 	TMap<FString, int32> Seen;
 	TArray<int32> Picks;
@@ -108,6 +119,27 @@ void ALoungeGame::BeginPlay()
 		Body->Snap();
 		Bodies.Add(Body);
 	}
+}
+
+void ALoungeGame::Reread()
+{
+	Members = FGuild::Members();
+	Chest = FGuild::Chest();
+	Worn.Reset();
+	for (const RfMember& One : Members) Worn.Add(FGuild::Worn(FRules::Text(One.Id)));
+	Picked = FMath::Clamp(Picked, 0, FMath::Max(0, Chest.Num() - 1));
+	Above0 = FMath::Clamp(Above0, 0, FMath::Max(0, Chest.Num() - ChestRows));
+	Gains = Chest.IsEmpty() ? TArray<RfGain>() : FGuild::Gains(FRules::Text(Chest[Picked].Id));
+}
+
+void ALoungeGame::Give(int32 To)
+{
+	if (!Chest.IsValidIndex(Picked) || !Members.IsValidIndex(To)) return;
+	const bool bBetter = Gains.IsValidIndex(To) && Gains[To].Gain > 0;
+	const FString Who = FRules::Text(Members[To].Name), What = FRules::Text(Chest[Picked].Name);
+	if (!FGuild::Give(FRules::Text(Chest[Picked].Id), FRules::Text(Members[To].Id))) return;
+	Thanks = FString::Printf(TEXT("%ls takes %ls. \u201C%ls\u201D"), *Who, *What, *Thank(Persons.IsValidIndex(To) ? FRules::Text(Persons[To].Temper) : FString(), bBetter));
+	Reread();
 }
 
 void ALoungeGame::Tick(float Seconds)
@@ -186,7 +218,7 @@ void ALoungeGame::SetOut()
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
-		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d"), Bosses[Boss].Id, Bosses[Boss].Size));
+		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d%ls"), Bosses[Boss].Id, Bosses[Boss].Size, Bosses[Boss].Size == 5 ? Difficulty : 0, Bosses[Boss].Size == 5 ? TEXT("?Guild") : TEXT("")));
 	}), 0.75f, false);
 }
 
@@ -221,8 +253,14 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	}
 	for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
+	if (Opened == EPlace::Loot)
+	{
+		const int32 By = (WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0);
+		Game->Above0 = FMath::Clamp(Game->Above0 + By, 0, FMath::Max(0, Game->Chest.Num() - ALoungeGame::ChestRows));
+	}
 	if (Opened == EPlace::War)
 	{
+		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
 		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 		for (int32 i = 0; i < 5; i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
 		if (WasInputKeyJustPressed(EKeys::Enter)) Game->SetOut();
@@ -287,29 +325,92 @@ bool ALoungeHud::Row(float X, float Y, float W, float H, bool bChosen, TFunction
 
 void ALoungeHud::DrawRoster()
 {
-	const TArray<RfPerson>& People = Game->People();
-	Page(TEXT("Roster"), FString::Printf(TEXT("%d raiders. Click one to see more."), People.Num()), false, 720, 860);
-	static const float Columns[] = { 44, 220, 380, 500 };
-	static const TCHAR* Heads[] = { TEXT("Name"), TEXT("Class"), TEXT("Role"), TEXT("Character") };
-	for (int32 i = 0; i < 4; i++) Say(Heads[i], PX + Columns[i], PY + 108, 10, Faded(Dim, Shown));
-	for (int32 i = 0; i < People.Num(); i++)
+	Page(TEXT("Roster"), TEXT("Your guild. Click somebody to see more."), false, 780, 540);
+	static const float Columns[] = { 48, 230, 420, 590, 716 };
+	static const TCHAR* Heads[] = { TEXT("Name"), TEXT("Class"), TEXT("Character"), TEXT("Mood"), TEXT("Gear") };
+	for (int32 i = 0; i < 5; i++) Say(Heads[i], PX + Columns[i], PY + 108, 10, Faded(Dim, Shown), i == 4 ? 1 : 0);
+	for (int32 i = 0; i < Game->Members.Num(); i++)
 	{
-		const RfUnit& Who = Game->Raid()->Units[i];
-		const float Y = PY + 134 + i * 34.5f;
-		const FString Class = FRules::Text(Who.Kind);
+		const RfMember& Who = Game->Members[i];
+		const float Y = PY + 134 + i * 74;
+		const FString Class = FRules::Text(Who.Class);
 		const FLinearColor Colour = Faded(ClassColour(Class), Shown);
-		Row(PX + 32, Y, PW - 64, 32, false, [this, i] { Player->Open((EPlace)((int32)EPlace::Raider + i)); });
-		Box(PX + 32, Y + 4, 4, 24, Colour);
-		Say(FRules::Text(Who.Name), PX + Columns[0], Y + 5, 12, Faded(Paper, Shown));
-		Say(Pretty(Class), PX + Columns[1], Y + 6, 11, Colour);
-		Say(Roles[FMath::Clamp(Who.Role, 0, 3)], PX + Columns[2], Y + 6, 11, Faded(Dim, Shown), 0, false);
-		Say(FRules::Text(People[i].Temper), PX + Columns[3], Y + 6, 11, Faded(Paper, Shown), 0, false);
+		Row(PX + 32, Y, PW - 64, 66, false, [this, i] { Player->Open((EPlace)((int32)EPlace::Raider + i)); });
+		Box(PX + 32, Y + 6, 4, 54, Colour);
+		Say(FRules::Text(Who.Name), PX + Columns[0], Y + 19, 15, Faded(Paper, Shown));
+		Say(Pretty(Class), PX + Columns[1], Y + 11, 13, Colour);
+		Say(Roles[FMath::Clamp(Who.Role, 0, 3)], PX + Columns[1], Y + 34, 11, Faded(Dim, Shown), 0, false);
+		if (Game->People().IsValidIndex(i)) Say(FRules::Text(Game->People()[i].Temper), PX + Columns[2], Y + 21, 13, Faded(Paper, Shown), 0, false);
+		Say(Who.Mood < 0.4f ? TEXT("Unhappy") : Who.Mood > 0.7f ? TEXT("Happy") : TEXT("Fine"), PX + Columns[3], Y + 21, 13, Faded(Who.Mood < 0.4f ? FLinearColor(1, 0.35f, 0.2f) : Who.Mood > 0.7f ? FLinearColor(0.45f, 0.9f, 0.35f) : Paper, Shown), 0, false);
+		Say(FString::Printf(TEXT("+%d%%"), Who.Power), PX + Columns[4], Y + 18, 15, Faded(Gold, Shown), 1);
 	}
+}
+
+void ALoungeHud::DrawChest()
+{
+	const TArray<RfItem>& Chest = Game->Chest;
+	Page(TEXT("Loot"), TEXT("Pick a piece, then the raider who gets it. It can be passed on later."), true, 1180, 850);
+	// left: what is in it
+	constexpr float List = 420;
+	for (int32 n = 0; n < ALoungeGame::ChestRows && Game->Above0 + n < Chest.Num(); n++)
+	{
+		const int32 i = Game->Above0 + n;
+		const RfItem& Item = Chest[i];
+		const float X = PX + 32, Y = PY + 116 + n * 70;
+		const FLinearColor Colour = Faded(QualityColour(Item.Quality), Shown);
+		Row(X, Y, List, 62, i == Game->Picked, [this, i] { Game->Pick(i); });
+		Box(X, Y, 4, 62, Colour);
+		Say(FRules::Text(Item.Name), X + 18, Y + 8, Fit(FRules::Text(Item.Name), 14, List - 30), Colour);
+		Say(FString::Printf(TEXT("%ls, %ls"), FGuild::Slot(Item.Slot), *FGuild::Says(Item)), X + 18, Y + 34, 11, Faded(Dim, Shown), 0, false);
+	}
+	if (Chest.Num() > ALoungeGame::ChestRows) Say(FString::Printf(TEXT("%d to %d of %d, scroll for more"), Game->Above0 + 1, FMath::Min(Chest.Num(), Game->Above0 + ALoungeGame::ChestRows), Chest.Num()), PX + 32, PY + 116 + ALoungeGame::ChestRows * 70, 10, Faded(Dim, Shown), 0, false);
+	Box(PX + List + 56, PY + 116, 1, PH - 200, Faded(Edge, Shown * 0.5f));
+	// right: the piece, and what it means for everybody
+	const RfItem& Item = Chest[Game->Picked];
+	const float X = PX + List + 82, W = PW - List - 114;
+	const FLinearColor Colour = Faded(QualityColour(Item.Quality), Shown);
+	Say(FRules::Text(Item.Name), X, PY + 112, Fit(FRules::Text(Item.Name), 24, W), Colour);
+	Say(FGuild::Slot(Item.Slot), X, PY + 152, 13, Faded(Dim, Shown), 0, false);
+	Say(FGuild::Says(Item), X, PY + 178, 15, Faded(Paper, Shown));
+	if (Item.Text) Tell(FRules::Text(Item.Text), X, PY + 206, W, 13, Faded(FLinearColor(0.45f, 0.9f, 0.4f), Shown));
+	int32 Most = 0, Same = 0;
+	for (const RfGain& Gain : Game->Gains) if (Gain.CanWear) Most = FMath::Max(Most, Gain.Gain);
+	for (const RfGain& Gain : Game->Gains) if (Gain.CanWear && Gain.Gain == Most) Same++;
+	for (int32 i = 0; i < Game->Members.Num() && i < Game->Gains.Num(); i++)
+	{
+		const RfMember& Who = Game->Members[i];
+		const RfGain& Gain = Game->Gains[i];
+		const float Y = PY + 262 + i * 98, Tall = 90;
+		const bool bCan = Gain.CanWear != 0;
+		if (bCan) Row(X, Y, W, Tall, false, [this, i] { Game->Give(i); });
+		const FBox2D Where(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + Tall) * Unit);
+		const bool bOver = bCan && Where.IsInside(Player->Mouse);
+		const float Lit = Shown * (bCan ? 1 : 0.35f);
+		Outline(X, Y, W, Tall, bOver ? 2 : 1, Faded(bOver ? Gold : Edge, Lit));
+		Box(X, Y, 4, Tall, Faded(ClassColour(FRules::Text(Who.Class)), Lit));
+		Say(FRules::Text(Who.Name), X + 20, Y + 10, 16, Faded(ClassColour(FRules::Text(Who.Class)), Lit));
+		if (bCan && Gain.Gain == Most && Most > 0 && Same < 3) Say(TEXT("gains most"), X + 32 + Wide(FRules::Text(Who.Name), 16), Y + 14, 11, Faded(Gold, Lit));
+		const RfItem* Old = Game->Worn[i].FindByPredicate([&](const RfItem& Has) { return Has.Slot == Item.Slot; });
+		Say(!bCan ? FString(TEXT("Cannot use it")) : Old ? FString::Printf(TEXT("Wears %ls, %ls"), *FRules::Text(Old->Name), *FGuild::Says(*Old)) : FString(TEXT("Wears nothing there yet")), X + 20, Y + 36, 11, Faded(Dim, Shown * (bCan ? 1 : 0.6f)), 0, false);
+		if (!bCan) continue;
+		float At = X + 20;
+		auto Change = [&](int32 By, const TCHAR* Of)
+		{
+			if (!By) return;
+			const FString Text = FString::Printf(TEXT("%+d%ls"), By, Of);
+			Say(Text, At, Y + 60, 13, Faded(By > 0 ? FLinearColor(0.45f, 0.95f, 0.35f) : FLinearColor(1, 0.35f, 0.2f), Shown));
+			At += Wide(Text, 13) + 18;
+		};
+		Change(Gain.Power, TEXT("% damage, healing and health")); Change(Gain.Crit, TEXT("% crit")); Change(Gain.Toughness, TEXT("% toughness")); Change(Gain.Spirit, TEXT(" spirit"));
+		if (At == X + 20) Say(TEXT("Changes nothing"), At, Y + 60, 13, Faded(Dim, Shown));
+		if (bOver) Say(TEXT("Give"), X + W - 18, Y + 10, 16, Faded(Gold, Shown), 1);
+	}
+	if (!Game->Thanks.IsEmpty()) Say(Game->Thanks, PX + 32, PY + PH - 44, Fit(Game->Thanks, 13, PW - 64), Faded(Gold, Shown), 0, false);
 }
 
 void ALoungeHud::DrawWar()
 {
-	Page(TEXT("War table"), TEXT("Choose where the raid goes tonight."), true, 620, 640);
+	Page(TEXT("War table"), TEXT("Choose where the raid goes tonight. Harder fights carry better loot."), true, 620, 700);
 	for (int32 i = 0; i < 5; i++)
 	{
 		const float Y = PY + 122 + i * 76;
@@ -318,6 +419,14 @@ void ALoungeHud::DrawWar()
 		Say(Game->Bosses[i].Name, PX + 88, Y + 9, 16, Faded(Paper, Shown));
 		Say(Game->Bosses[i].Note, PX + 88, Y + 38, 11, Faded(Game->Bosses[i].Size == 5 ? Gold : Dim, Shown), 0, false);
 	}
+	if (Game->Bosses[Game->Boss].Size == 5)
+		for (int32 i = 0; i < 3; i++)
+		{
+			const float X = PX + 32 + i * ((PW - 64) / 3), Y = PY + PH - 156, W = (PW - 64) / 3 - 8;
+			Row(X, Y, W, 40, Game->Difficulty == i, [this, i] { Game->Difficulty = i; });
+			if (Game->Difficulty != i) Outline(X, Y, W, 40, 1, Faded(Edge, Shown));
+			Say(Difficulties[i], X + W / 2, Y + 9, 13, Faded(Game->Difficulty == i ? Paper : Dim, Shown), 0.5f);
+		}
 	const float X = PX + 32, Y = PY + PH - 100, W = PW - 64;
 	const bool bOver = Row(X, Y, W, 64, false, [this] { Game->SetOut(); });
 	Box(X, Y, W, 64, Faded(bOver ? FLinearColor(0.75f, 0.20f, 0.05f) : FLinearColor(0.52f, 0.10f, 0.03f), Shown));
@@ -329,7 +438,7 @@ void ALoungeHud::DrawWar()
 void ALoungeHud::DrawRaider(const RfUnit& Who, const RfPerson& Person)
 {
 	const FString Class = FRules::Text(Who.Kind), Temper = FRules::Text(Person.Temper);
-	Page(FRules::Text(Who.Name), FString::Printf(TEXT("%ls, %ls"), *Pretty(Class), *FString(Roles[FMath::Clamp(Who.Role, 0, 3)]).ToLower()), false, 520, 520);
+	Page(FRules::Text(Who.Name), FString::Printf(TEXT("%ls, %ls"), *Pretty(Class), *FString(Roles[FMath::Clamp(Who.Role, 0, 3)]).ToLower()), false, 560, 780);
 	Box(PX, PY, 6, PH, Faded(ClassColour(Class), Shown));
 	Say(Temper, PX + 32, PY + 112, 15, Faded(ClassColour(Class), Shown));
 	// their own words, on as many lines as they need
@@ -353,20 +462,36 @@ void ALoungeHud::DrawRaider(const RfUnit& Who, const RfPerson& Person)
 		Say(FString::Printf(TEXT("%.0f"), Traits[i].Value * 100), PX + PW - 34, At - 2, 12, Faded(Paper, Shown), 1);
 	}
 	if (Who.Special) { Say(TEXT("Special"), PX + 32, PY + 442, 12, Faded(Dim, Shown)); Say(FRules::Text(Who.Special), PX + 170, PY + 441, 13, Faded(Gold, Shown)); }
+	// what they wear
+	const int32 Index = Game->Members.IndexOfByPredicate([&](const RfMember& M) { return FRules::Text(M.Name) == FRules::Text(Who.Name); });
+	if (Index == INDEX_NONE) return;
+	const RfMember& Mine = Game->Members[Index];
+	Box(PX + 32, PY + 482, PW - 64, 1, Faded(Edge, Shown * 0.7f));
+	Say(TEXT("Gear"), PX + 32, PY + 494, 15, Faded(Gold, Shown));
+	Say(FString::Printf(TEXT("+%d%% to everything, %d%% crit, %d%% toughness, %d spirit"), Mine.Power, Mine.Crit, Mine.Toughness, Mine.Spirit), PX + PW - 34, PY + 498, 11, Faded(Dim, Shown), 1, false);
+	for (int32 Slot = 0; Slot < 5; Slot++)
+	{
+		const float At = PY + 530 + Slot * 44;
+		const RfItem* Has = Game->Worn[Index].FindByPredicate([&](const RfItem& Item) { return Item.Slot == Slot; });
+		Say(FGuild::Slot(Slot), PX + 32, At + 6, 11, Faded(Dim, Shown), 0, false);
+		Say(Has ? FRules::Text(Has->Name) : FString(TEXT("Nothing")), PX + 170, At, 13, Faded(Has ? QualityColour(Has->Quality) : Dim, Shown), 0, Has != nullptr);
+		if (Has) Say(FGuild::Says(*Has), PX + 170, At + 20, 10, Faded(Dim, Shown), 0, false);
+	}
 }
 
 void ALoungeHud::DrawEmpty(EPlace What)
 {
 	const bool bLoot = What == EPlace::Loot;
 	Page(bLoot ? TEXT("Loot") : TEXT("Notice board"), bLoot ? TEXT("What the raid brought home.") : TEXT("News, and people looking for a guild."), bLoot, 560, 300);
-	Say(bLoot ? TEXT("The chest is empty.") : TEXT("Nothing on the board yet."), PX + PW / 2, PY + 160, 16, Faded(Paper, Shown), 0.5f, false);
+	Say(bLoot ? Game->Thanks.IsEmpty() ? *FString(TEXT("The chest is empty. Bosses carry what goes in here.")) : *Game->Thanks : TEXT("Nothing on the board yet."), PX + PW / 2, PY + 160, 16, Faded(Paper, Shown), 0.5f, false);
 }
 
 void ALoungeHud::DrawNames()
 {
 	// all keys along the bottom, so that nobody has to search the room
 	float W = 0;
-	for (const FThing& Thing : Game->Things) W += Wide(Thing.Name, 13) + 74;
+	const FString Loot = Game->Chest.Num() ? FString::Printf(TEXT("Loot (%d)"), Game->Chest.Num()) : FString(TEXT("Loot"));
+	for (const FThing& Thing : Game->Things) W += Wide(&Thing == &Game->Things[0] ? *Loot : Thing.Name, 13) + 74;
 	float X = (Across - W) / 2;
 	const FBox2D Gear(Snap(Across - 170, 1014), Snap(Across - 30, 1052));
 	const bool bGear = Gear.IsInside(Player->Mouse);
@@ -380,8 +505,9 @@ void ALoungeHud::DrawNames()
 		const bool bOn = Player->Hovered == (EPlace)i || Player->Opened == (EPlace)i;
 		Box(X, 1018, 30, 30, Ink); Outline(X, 1018, 30, 30, 1.5f, bOn ? Gold : Edge);
 		Say(Thing.Key.GetDisplayName().ToString(), X + 15, 1022, 13, bOn ? Gold : Paper, 0.5f);
-		Say(Thing.Name, X + 40, 1022, 13, bOn ? Gold : Paper);
-		X += Wide(Thing.Name, 13) + 74;
+		const FString Name = i == 0 ? Loot : FString(Thing.Name);
+		Say(Name, X + 40, 1022, 13, bOn || (i == 0 && Game->Chest.Num()) ? Gold : Paper);
+		X += Wide(Name, 13) + 74;
 	}
 
 	if (Player->Hovered == EPlace::Nothing || Player->Hovered == Player->Opened) return;
@@ -408,6 +534,7 @@ void ALoungeHud::DrawHUD()
 	if (const RfUnit* Who = Game->Who(Player->Opened)) DrawRaider(*Who, Game->People()[(int32)Player->Opened - (int32)EPlace::Raider]);
 	else if (Player->Opened == EPlace::Roster) DrawRoster();
 	else if (Player->Opened == EPlace::War) DrawWar();
+	else if (Player->Opened == EPlace::Loot && Game->Chest.Num()) DrawChest();
 	else if (Player->Opened != EPlace::Nothing) DrawEmpty(Player->Opened);
 	if (Player->bOptions) DrawOptions(Player->Mouse);
 }

@@ -5,10 +5,23 @@
 #include "Fighter.generated.h"
 
 class UAnimSequenceBase;
+class UParticleSystem;
 class UFighterAnim;
 class USkeletalMesh;
 class USkeletalMeshComponent;
 class UParticleSystemComponent;
+
+/** What somebody does for one spell. */
+USTRUCT()
+struct FFighterMove
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Blows; // taken in turn
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Charge;        // while casting. May be missing
+	TArray<float> Hits, Untils, Rates;
+	float From = 0, To = 0;
+};
 
 /** Everything that makes a character look like itself. One per hero in Looks.cpp, loaded once and shared. */
 USTRUCT()
@@ -21,12 +34,15 @@ struct FFighterLook
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Rest;    // stands around with nothing to fear. May be missing
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Run;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Cast;    // while a spell is being cast
-	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Prayer;  // the same for healers. May be missing
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Release; // a spell leaves the hand
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Slam;    // the big one
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Flinch;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Death;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Swings;
+	UPROPERTY(Transient) TMap<FName, FFighterMove> Moves; // by spell
+	UPROPERTY(Transient) TObjectPtr<UParticleSystem> Trail; // follows the blades
+	TArray<FName> Blades;  // sockets, two for each weapon: hilt and tip
+	FName Launcher;        // where missiles leave, if not from the hand
 	FName Spine = TEXT("spine_01"), HandBone = TEXT("hand_r");
 	bool bWeaves = false;  // Cast is one gesture that takes as long as the spell, otherwise it loops
 	float RunSpeed = 600;  // cm/s at which the feet match the ground
@@ -50,17 +66,20 @@ public:
 	/** Between two steps: 0 is the step before, 1 the latest. */
 	void Show(float Between, float Seconds);
 
+	/** An ordinary blow. */
 	void Swing();
-	void StartCast(float Seconds, bool bBig, int32 School);
-	void EndCast(bool bReleased);
-	/** A spell without a cast still leaves the hand. */
-	void Throw();
+	/** Does the move for a spell, "kick", "taunt" or "defence" at once. False if there is none. */
+	bool Act(FName Spell);
+	void StartCast(FName Spell, float Seconds, int32 School);
+	void EndCast(FName Spell, bool bReleased);
+	bool IsCasting() const { return bCasting; }
+	/** Off the ground for a moment. */
+	void Hop(float Seconds, float High);
 	void Hurt();
 	void Fall();
 	/** Back from the dead. */
 	void Rise();
 	bool IsDown() const { return bDown; }
-	bool bHeals = false;
 	/** Added to where the rules say, for entrances. */
 	FVector Aside = FVector::ZeroVector;
 
@@ -69,6 +88,8 @@ public:
 	/** Chest height, for spells and names. */
 	FVector Chest() const;
 	float Height() const { return Tall; }
+	/** The way they look, in degrees. */
+	float Heading() const { return GetActorRotation().Yaw - Look.Yaw; }
 
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<USkeletalMeshComponent> Body;
 
@@ -78,6 +99,11 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> OtherGlow; // of the left hand
 	UFighterAnim* Anim() const;
 	void StopGlow();
+	void DrawTrail();
+	void EndTrail();
+	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Trails;
+	float TrailLeft = 0, HopTook = 0, HopLasts = 0, HopHigh = 0;
+	TMap<FName, int32> NextBlow; // which blow comes next
 
 	FVector2D Before = FVector2D::ZeroVector, Now = FVector2D::ZeroVector, Facing = FVector2D(1, 0);
 	float Pace = 0, Tall = 180;

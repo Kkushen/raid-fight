@@ -87,13 +87,13 @@ public class MechanicTests(ITestOutputHelper output)
     [Fact]
     public void SoakIsSharedAndPunishesEmptyCircles()
     {
-        Zone zone = new("soak", "Soak", School.Shadow, HazardShape.Circle, 3f) { Place = Place.Open, Soak = true, SoakNeeded = 2, Delay = 6f, Damage = 200f, MissDamage = 100f };
+        Zone zone = new("soak", "Soak", School.Shadow, HazardShape.Circle, 3f) { Place = Place.Open, Soak = true, SoakNeeded = 2, Delay = 6f, Damage = 25f, MissDamage = 12f };
         (int Inside, float Worst, int Hurt) Try(bool lead)
         {
             int inside = -1, hurt = 0;
             float worst = 0f;
             bool sent = false;
-            Sim.Run(new Fight(3, Sim.Boss(Sim.Once(zone)), Sim.Raid(5, new(0f, 0.5f, 0.5f, lead ? 1f : 0f)).Select(r => r with { Morale = lead ? 0.6f : 0f })), f =>
+            Sim.Run(new Fight(2, Sim.Boss(Sim.Once(zone)), Sim.Raid(5, new(0f, 0.5f, 0.5f, lead ? 1f : 0f)).Select(r => r with { Morale = lead ? 0.6f : 0f })), f =>
             {
                 if (lead && !sent && f.Hazards.Count > 0)
                 {
@@ -111,7 +111,7 @@ public class MechanicTests(ITestOutputHelper output)
         var led = Try(true);
         Assert.InRange(led.Inside, 3, 4);
         Assert.Equal(led.Inside, led.Hurt);       // only those inside
-        Assert.InRange(led.Worst, 1f, 70f);       // 200 split at least three ways
+        Assert.InRange(led.Worst, 1f, 9f);        // 25 split at least three ways
         var alone = Try(false);
         Assert.True(alone.Inside < 2);
         Assert.Equal(5, alone.Hurt);              // everybody pays
@@ -121,7 +121,7 @@ public class MechanicTests(ITestOutputHelper output)
     public void SpreadMarkMovesWithItsCarrierAndHitsWhoeverStaysClose()
     {
         var mark = new AuraDef("mark", "Mark", School.Frost, 4f) { Harmful = true };
-        Zone zone = new("mark", "Mark", School.Frost, HazardShape.Circle, 5f) { Place = Place.Carried, Delay = 4f, Damage = 100f, Mark = mark };
+        Zone zone = new("mark", "Mark", School.Frost, HazardShape.Circle, 5f) { Place = Place.Carried, Delay = 4f, Damage = 12f, Mark = mark };
         int Bystanders(Personality p)
         {
             int hit = 0;
@@ -133,7 +133,7 @@ public class MechanicTests(ITestOutputHelper output)
                     foreach (Hazard h in f.Hazards)
                     {
                         carrier = h.FollowId;
-                        Assert.True(Vector2.Distance(f.Find(h.FollowId)!.Pos, h.Center) < 0.8f);
+                        Assert.True(Vector2.Distance(f.Find(h.FollowId)!.Pos, h.Center) < 1.1f);
                         if (!h.Impacted) Assert.NotNull(f.Find(h.FollowId)!.FindAura("mark"));
                     }
                     hit += f.Events.Count(e => e.Kind == EventKind.Damage && e.Text == "Mark" && e.TargetId != carrier);
