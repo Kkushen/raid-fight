@@ -1,6 +1,9 @@
 #include "Looks.h"
 
 #include "Animation/AnimSequenceBase.h"
+#include "ChaosCloth/ChaosClothConfig.h"
+#include "ClothingAsset.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/SkeletalMesh.h"
 #include "Moves.h"
 #include "Particles/ParticleSystem.h"
@@ -112,6 +115,46 @@ FName CastFor(const FString& Kind, int32 Role, int32 Pick)
 	return Casters[Pick % UE_ARRAY_COUNT(Casters)];
 }
 
+/**
+ * The capes came without a body to rest on and swing far too easily. This gives them the body from another outfit
+ * of the same hero, and a pull back to where the animation has them, so they follow and never stand up. It has to happen before anybody wears them.
+ */
+static void CalmCloth(USkeletalMesh* Mesh, const TCHAR* Body, float Heavy)
+{
+	if (!Mesh) return;
+	FString Other;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ClothBody="), Other)) Body = Other == TEXT("none") ? nullptr : *Other;
+	UPhysicsAsset* Solid = Body ? Load<UPhysicsAsset>(Body) : nullptr;
+	for (const TObjectPtr<UClothingAssetBase>& One : Mesh->GetMeshClothingAssets())
+	{
+		UClothingAssetCommon* Cloth = Cast<UClothingAssetCommon>(One);
+		UChaosClothConfig* Config = Cloth ? Cloth->GetClothConfig<UChaosClothConfig>() : nullptr;
+		if (!Config) continue;
+		if (FParse::Param(FCommandLine::Get(), TEXT("ClothSays")))
+			for (const FClothLODDataCommon& Lod : Cloth->LodData)
+				UE_LOGF(LogLooks, Display, "%ls %ls: %d points, max distance %d, backstop %d, body %ls, damping %.2f, speed %.2f", *Mesh->GetName(), *Cloth->GetName(),
+					Lod.PhysicalMeshData.Vertices.Num(), Lod.PhysicalMeshData.GetWeightMap(EWeightMapTargetCommon::MaxDistance).Values.Num(), Lod.PhysicalMeshData.GetWeightMap(EWeightMapTargetCommon::BackstopDistance).Values.Num(),
+					Cloth->PhysicsAsset ? *Cloth->PhysicsAsset->GetName() : TEXT("none"), Config->DampingCoefficient, Config->LinearVelocityScale.X);
+		if (FParse::Param(FCommandLine::Get(), TEXT("ClothOld"))) continue;
+		if (!Cloth->PhysicsAsset) Cloth->PhysicsAsset = Solid;
+		auto Try = [](const TCHAR* Name, float Usual) { FParse::Value(FCommandLine::Get(), Name, Usual); return Usual; };
+		Config->CollisionThickness = 1.5f;
+		Config->GravityScale = Try(TEXT("-ClothGrav="), Heavy);
+		Config->AnimDriveStiffness.Low = Try(TEXT("-ClothAnim="), 0.35f);
+		Config->AnimDriveStiffness.High = Config->AnimDriveStiffness.Low;
+		Config->FrictionCoefficient = 0.2f;
+		Config->DampingCoefficient = Try(TEXT("-ClothDamp="), 0.15f);
+		Config->LocalDampingCoefficient = Try(TEXT("-ClothLocal="), 0);
+		Config->LinearVelocityScale = FVector(Try(TEXT("-ClothSpeed="), 0.3f));
+		Config->AngularVelocityScale = Try(TEXT("-ClothSpin="), 0.3f);
+		if (UChaosClothSharedSimConfig* Shared = Cloth->GetClothConfig<UChaosClothSharedSimConfig>())
+		{
+			Shared->IterationCount = 2;
+			Shared->SubdivisionCount = 2;
+		}
+	}
+}
+
 FFighterLook LoadLook(FName Part)
 {
 	FFighterLook Look;
@@ -141,6 +184,7 @@ FFighterLook LoadLook(FName Part)
 	const FString Home = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), Hero->Name, Hero->Name);
 	auto Move = [&](const TCHAR* Clip) { return Load<UAnimSequenceBase>(Home / TEXT("Animations") / Clip); };
 	Look.Mesh = Load<USkeletalMesh>(Home / Skin->Mesh);
+	CalmCloth(Look.Mesh, Name == TEXT("Kallari") ? TEXT("/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kallari_Physics") : Name == TEXT("Sparrow") ? TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Skins/Tough/Meshes/ToughPhysicsAsset") : nullptr, Name == TEXT("Kallari") ? 8 : 1.5f); // she fights bent over, so hers has to fall harder
 	Look.Idle = Move(Hero->Idle); Look.Run = Move(Hero->Run); Look.Cast = Move(Hero->Cast); Look.Release = Move(Hero->Release);
 	Look.Slam = Move(Hero->Slam); Look.Flinch = Move(Hero->Flinch); Look.Death = Move(Hero->Death);
 	for (const TCHAR* Swing : Hero->Swings) if (UAnimSequenceBase* Clip = Move(Swing)) Look.Swings.Add(Clip);

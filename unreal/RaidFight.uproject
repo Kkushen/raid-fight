@@ -6,6 +6,7 @@
 	"Modules": [{ "Name": "Raid", "Type": "Runtime", "LoadingPhase": "Default" }, { "Name": "RaidLoading", "Type": "RuntimeNoCommandlet", "LoadingPhase": "PreLoadingScreen" }],
 	"Plugins": [
 		{ "Name": "Cascade", "Enabled": true },
+		{ "Name": "ChaosCloth", "Enabled": true },
 		{ "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] },
 		{ "Name": "AllToolsets", "Enabled": true, "TargetAllowList": ["Editor"] },
 		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
