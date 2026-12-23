@@ -618,15 +618,36 @@ warchief's_wall spiked-shield iron+ruby
 younger_brother's_knives thrown-daggers steel+leather
 horn-tipped_bow high-shot bone+wood
 staff_of_the_bad_news hunting-horn bone+gold
+door_of_the_frozen_hall temple-door ice+iron
+crown_splitter war-axe ice+steel
+icicles_that_never_fell crystal-shine ice
+bow_of_the_silent_hunt frozen-arrow ice+wood
+sceptre_of_the_long_night winged-scepter ice+gold
+breastplate_of_the_frozen_court breastplate ice+gold
+coat_of_the_king's_hunter fur-shirt hide+ice
+robes_of_first_snow robe pearl+ice
+glacier_greaves leg-armor ice+iron
+leathers_of_the_silent_hunt fur-boot hide+leather
+leggings_of_black_ice skirt silk+iron
+ring_with_your_name_on_it engagement-ring steel+ice
+signet_of_the_last_guest frozen-ring ice
+the_fifth_bullet silver-bullet steel
+frozen_heartbeat heart-organ ice
+four_shots striking-arrows
+cold_coffin coffin
+winter_court snowing
+boss/halvard king ice+gold
+boss/coffin coffin ice
+back/halvard snowflake-1
 look/shield round-shield steel+gold
 look/twohander battle-axe steel+wood
 look/blades crossed-swords steel+leather@30
 look/bow pocket-bow wood+steel
 look/staff wizard-staff wood+ruby
-offer/stew hot-meal bronze+wood
+offer/stew cauldron iron+ember
 offer/potions health-potion ruby+wood
 offer/salts powder-bag cloth+pearl
-offer/ale beer-stein wood+pearl
+offer/ale beer-stein gold+pearl
 stat/main/1 biceps
 stat/main/2 wingfoot
 stat/main/3 brain
@@ -636,10 +657,10 @@ key/lock padlock
 key/packed check-mark
 key/swap cycle
 key/xp laurels
-quest/keep_the_roads_safe crossroad wood+moss
+quest/keep_the_roads_safe direction-signs wood+iron
 quest/everybody_comes_home family-house wood+ruby
 quest/before_the_bell_rings ringing-bell gold
-quest/silence,_please sharp-lips ruby
+quest/silence,_please silenced ruby+iron
 quest/clean_boots boots leather+bronze
 quest/a_song lyre gold+wood
 quest/bring_back_news tied-scroll bone+ruby

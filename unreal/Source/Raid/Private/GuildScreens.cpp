@@ -105,6 +105,7 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	}
 	const bool bOn = Player->Opened == What || (Player->Opened == EPlace::Roster && What == EPlace::Raider);
 	const bool bOver = Spot(X, Y, Size, Size + 34, [this, What] { if (Player->Opened != What) Player->Open(What); Sacking = 0; });
+	const bool bNew = (int32)What >= (int32)EPlace::Recruit;
 	const FString Name = FRules::Text(Who->Name);
 	Painting(Who->Id, ClassOf(*Who), X, Y, Size, Shown * (bOn || bOver ? 1 : 0.8f));
 	Fade(X, Y + Size - 66, Size, 66, Faded(Night, 0.95f * Shown));
@@ -113,9 +114,9 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	Frame(X, Y, Size, Size, bOn ? 3 : 1.5f, Faded(bOn ? FLinearColor::White : bOver ? Brass : Hair, Shown));
 	Fill(X, Y + Size + 6, Size * FMath::Clamp(Who->Mood, 0.f, 1.f), 3, Faded(MoodColour(Who->Mood), Shown));
 	Say(FString::Printf(TEXT("Level %d"), Who->Level), X, Y + Size + 14, 11, Faded(White, Shown), 0, false);
-	if (Who->Fee) Coins(Who->Fee, X + Size, Y + Size + 14, 11, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
+	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, 11, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
 	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, 11, Faded(Brass, Shown), 1);
-	if (Who->Undecided) { Shine(X + Size - 16, Y + 16, 26, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - 16, Y + 16, 12, Faded(Night, Shown)); Diamond(X + Size - 16, Y + 16, 9, Faded(Glint, Shown)); }
+	if (Who->Undecided && !bNew) { Shine(X + Size - 16, Y + 16, 26, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - 16, Y + 16, 12, Faded(Night, Shown)); Diamond(X + Size - 16, Y + 16, 9, Faded(Glint, Shown)); }
 }
 
 void ALoungeHud::DrawRoster()
@@ -166,7 +167,7 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	Thin(Text, 268, Room - 176, Who.XpNeeded ? (float)Who.Xp / Who.XpNeeded : 1, Faded(Brass, Shown), 0, 6);
 
 	// two pages, or it would be too much at once
-	const FString Pages[] = { TEXT("Character"), Who.Undecided ? FString::Printf(TEXT("Training %d"), Who.Undecided) : FString(TEXT("Training")) };
+	const FString Pages[] = { TEXT("Character"), Who.Undecided && !bRecruit ? FString::Printf(TEXT("Training %d"), Who.Undecided) : FString(TEXT("Training")) };
 	Fill(In, 356, Room, 1, Faded(Hair, Shown));
 	for (int32 i = 0; i < 2; i++)
 	{
@@ -277,7 +278,7 @@ void ALoungeHud::DrawTraining(const RfMember& Who, bool bRecruit, float In, floa
 		if (bOver) Tip(TEXT("Take all points back"), FString(), Edge1 - 340, 424);
 		Edge1 -= 42;
 	}
-	for (int32 i = 0; i < Who.Points; i++) Diamond(Edge1 - 10 - i * 20, 394, 8, Faded(Glint, Shown));
+	for (int32 i = 0; i < Who.Points && !bRecruit; i++) Diamond(Edge1 - 10 - i * 20, 394, 8, Faded(Glint, Shown));
 	const float Tall = FMath::Min(80.f, 510.f / FMath::Max(1, Game->Skills.Num()));
 	for (int32 i = 0; i < Game->Skills.Num(); i++)
 	{
@@ -415,7 +416,7 @@ void ALoungeHud::DrawQuests()
 		const FString Drawn = Name.StartsWith(TEXT("A song")) ? FString(TEXT("quest/a_song")) : TEXT("quest/") + Filed(Name);
 		Card(X, Y, W, H, 34, Faded(Hex(TEXT("121315")), Shown));
 		Mist(X, Y, W, 330, Hex(TEXT("a5763a")), Shown);
-		Relic(Drawn, Middle, Y + 168, 230, Shown, TEXT("key/board"), TEXT("bone+ruby"));
+		Relic(Drawn, Middle, Y + 168, 230, Shown, TEXT("quest/bring_back_news"));
 		Fill(X, Y + 330, W, 2, Faded(Brass, Shown));
 		Card(X, Y, W, H, 34, Faded(Bronze, Shown), 1.5f);
 		const float Long = HeadWide(Name, 28), Size = Long > W - 50 ? 28 * (W - 50) / Long : 28;

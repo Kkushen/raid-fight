@@ -65,7 +65,8 @@ void ALoungeGame::BeginPlay()
 				}
 		if (UPointLightComponent* Lamp = It->FindComponentByClass<UPointLightComponent>()) Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
-	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall"))) // the merchant may come without one UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
+	// the merchant may come without a stall
+	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
 
 	Reread();
 	Gather();
@@ -123,7 +124,7 @@ AFighter* ALoungeGame::Pose(const RfMember& Of)
 		Model->Dress(Dress, 1);
 		Model->Place(Haunts[1].Spots[0], Haunts[1].Looks[0], false); // where the light is good
 		Model->Snap();
-		TInlineComponentArray<UPrimitiveComponent*> Parts(Model);
+		TInlineComponentArray<UPrimitiveComponent*> Parts(Model.Get());
 		for (UPrimitiveComponent* Part : Parts) { Part->SetVisibleInSceneCaptureOnly(true); Part->SetCastShadow(false); }
 		Model->Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 		Model->Body->PrestreamTextures(10, true);
@@ -314,10 +315,9 @@ void ALoungeHud::DrawNav()
 	{
 		const FThing& Thing = Game->Things[i];
 		const bool bOn = Player->Opened == (EPlace)i || (i == (int32)EPlace::Roster && (int32)Player->Opened >= (int32)EPlace::Raider);
-		int32 Waits = i == (int32)EPlace::Loot ? Game->Chest.Num() : 0; // for the player
-		if (i == (int32)EPlace::Roster) for (const RfMember& One : Game->Members) Waits += One.Undecided;
-		const FString Name = Waits ? FString::Printf(TEXT("%ls %d"), Thing.Name, Waits) : FString(Thing.Name);
+		const FString Name = i == (int32)EPlace::Loot && Game->Chest.Num() ? FString::Printf(TEXT("Loot %d"), Game->Chest.Num()) : FString(Thing.Name);
 		X = NavTab(X, Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i] { Player->Open((EPlace)i); });
+		if (i == (int32)EPlace::Roster && Game->Members.ContainsByPredicate([](const RfMember& One) { return One.Undecided > 0; })) Diamond(X - 18, 28, 6, Glint); // somebody has points to spend
 	}
 	X = NavTab(Across - 40, TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
 	if (bFull) X = NavTab(X, TEXT("Esc"), TEXT("Close"), false, [this] { Player->Opened = EPlace::Nothing; }, true);

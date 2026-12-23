@@ -69,8 +69,8 @@ protected:
 	void Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
 	/** Black, with a gold or coloured edge and something white inside. Classes and bosses get their Crest. */
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
-	/** Takes a picture of somebody's face, once. Call it in every frame until everybody has been, one at a time is enough. In Portraits.cpp. */
-	void Meet(int32 Id, AFighter* Who);
+	/** Takes a picture of somebody's face, once. Call it in every frame until everybody has been, one at a time is enough. Of a boss it is more than the face, or nobody would know what it is. In Portraits.cpp. */
+	void Meet(int32 Id, AFighter* Who, bool bBoss = false);
 	bool Met(int32 Id) const { return FaceShots.Contains(Id); }
 	/** A Gem with the face of whoever this is, or the symbol of their class as long as there is no picture. */
 	void Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit = false, float Strength = 1);

@@ -179,7 +179,7 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 			{ TEXT("nightfang"), TEXT("e8486a") }, { TEXT("reaver"), TEXT("cf8f5c") }, { TEXT("frostweaver"), TEXT("8fd2ff") }, { TEXT("sunwing"), TEXT("ffe884") }, { TEXT("hexweaver"), TEXT("b9d048") }, { TEXT("revenant"), TEXT("d873f0") },
 			{ TEXT("tinker"), TEXT("c9b48c") }, { TEXT("warden"), TEXT("a9bacb") }, { TEXT("painbearer"), TEXT("d79fae") }, { TEXT("tidecaller"), TEXT("4a9cff") }, { TEXT("lightbringer"), TEXT("fff4d0") }, { TEXT("stormkeeper"), TEXT("7d8cff") },
 			{ TEXT("brannoch"), TEXT("c4703c") }, { TEXT("morvane"), TEXT("ff5a2a") }, { TEXT("ysolde"), TEXT("8fd2ff") }, { TEXT("gravemaw"), TEXT("cdbd9a") }, { TEXT("voltharax"), TEXT("7d8cff") }, { TEXT("dummy"), TEXT("c9a46a") }, { TEXT("ashka"), TEXT("5f7dff") }, { TEXT("pup"), TEXT("5f7dff") },
-			{ TEXT("gorrum"), TEXT("a8a098") }, { TEXT("lisbeth"), TEXT("4fc7c0") }, { TEXT("nettle"), TEXT("9fce4a") }, { TEXT("ordane"), TEXT("ffd97a") }, { TEXT("osric"), TEXT("62e0b8") }, { TEXT("brothers"), TEXT("d0503c") }, { TEXT("dorn"), TEXT("d0503c") }, { TEXT("krag"), TEXT("d0503c") },
+			{ TEXT("gorrum"), TEXT("a8a098") }, { TEXT("lisbeth"), TEXT("4fc7c0") }, { TEXT("nettle"), TEXT("9fce4a") }, { TEXT("ordane"), TEXT("ffd97a") }, { TEXT("osric"), TEXT("62e0b8") }, { TEXT("halvard"), TEXT("86bdf0") }, { TEXT("coffin"), TEXT("86bdf0") }, { TEXT("brothers"), TEXT("d0503c") }, { TEXT("dorn"), TEXT("d0503c") }, { TEXT("krag"), TEXT("d0503c") },
 			{ TEXT("cinderling"), TEXT("ff5a2a") }, { TEXT("boneling"), TEXT("cdbd9a") }, { TEXT("gravecaller"), TEXT("62e0b8") } };
 		for (const auto& One : All) Map.Add(One[0], FLinearColor(FColor::FromHex(One[1])));
 		return Map;
@@ -550,7 +550,7 @@ void APaintedHud::DrawTip()
 		else Lines.Add(Word);
 	}
 	const float W = Room + 40, H = 52 + Lines.Num() * 22 + (Lines.Num() ? 10 : 0), X = FMath::Clamp(TipAt.X, 12.0, Across - W - 12.0), Y = FMath::Clamp(TipAt.Y, 12.0, 1068.0 - H);
-	Fill(X, Y, W, H, Faded(Night, 0.96f));
+	Fill(X, Y, W, H, Faded(Night, 1)); // text under it must not show through
 	Frame(X, Y, W, H, 1, Bronze);
 	Fill(X, Y, W, 2, Brass);
 	Say(TipTitle, X + 20, Y + 14, 13, FLinearColor::White);
