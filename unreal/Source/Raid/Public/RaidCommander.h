@@ -30,6 +30,8 @@ enum class EButton : int32
 	Pause, Lead, Options,
 	RageUp, RageDown,
 	Again, Leave, Abandon,                                     // once it is over, or before
+	Meter,                                                     // damage, healing, taken
+	LastMeter = Meter + 2,
 	Covered,                                                   // a window. It only keeps clicks from what lies behind
 	Frame = 100,
 	Special = 200,                                             // one for each raider, as the frames

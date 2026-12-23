@@ -37,6 +37,8 @@ public:
 	void Decided(const FString& Words);
 	/** The setting of the rage meter at this pixel. */
 	float RageAt(const FVector2D& Pixel) const;
+	/** Shows this list of the meter, or folds it away. */
+	void ShowMeter(int32 Which) { Meter = Meter == Which ? -1 : Which; }
 	/** A short remark to the player. */
 	void Hint(const FString& Text);
 
@@ -70,6 +72,15 @@ private:
 	void DrawNamed();
 	void DrawNews();
 	void Happened(const RfEvent& Event);
+	/** For the meter, the last blows and what weighs on everybody. */
+	void Remember(const RfEvent& Event, const RfUnit* From, const RfUnit* To);
+	struct FHit { float At; FString What; int32 From; float Amount; int32 School, Times; };
+	struct FFall { int32 Who; float At; TArray<FHit> Hits; };
+	struct FIll { FString What; int32 School = 0, Stacks = 0; float Until = 0; };
+	const FFall* LastFall(int32 Who) const;
+	/** Answers where the next one would begin. */
+	float DrawFall(const FFall& Fall, float X, float Y, float W, int32 Most = 5);
+	void DrawMeter(float X, float Y, float W, int32 Rows);
 	bool Above(const AFighter* Who, float Up, FVector2D& At) const;
 
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
@@ -98,6 +109,11 @@ private:
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards
+	TMap<int32, float> Healed, Suffered;
+	TMap<int32, TArray<FHit>> Hits; // of the last seconds
+	TArray<FFall> Falls;
+	TMap<int32, TArray<FIll>> Ills;
+	int32 Meter = 0;                // damage, healing, taken, or -1: folded away
 	int32 LostOf = 0;
 	float Lost = 1;                 // the health of the boss a moment ago
 	TMap<int32, float> Spoke, Said; // who spoke when, and which words

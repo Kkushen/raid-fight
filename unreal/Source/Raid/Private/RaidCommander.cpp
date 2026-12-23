@@ -234,6 +234,7 @@ void ARaidCommander::Press(EButton What)
 {
 	if (What == EButton::Options) { ShowOptions(true); return; }
 	if (What == EButton::Covered) return;
+	if (What >= EButton::Meter && What <= EButton::LastMeter) { if (AFightHud* Hud = Screen()) Hud->ShowMeter((int32)What - (int32)EButton::Meter); return; }
 	if (What == EButton::Abandon && !Director->Rules()->State.Over)
 	{
 		if (Sure <= 0) { Sure = 3; return; } // it costs the fight, so ask once
