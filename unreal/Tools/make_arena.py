@@ -1,6 +1,6 @@
-# Builds /Game/Raid/Arena, the hall of Morvane: a stone platform in a lake of lava, inside a fortress.
+# Builds /Game/Raid/Arena: a warlord's hall of black iron, raised around a golden ring that is far older and far more advanced.
 # Run it in the Unreal editor, or without one:  UnrealEditor-Cmd RaidFight.uproject -run=pythonscript -script=<full path> -AllowCommandletRendering
-# Needs Epic's free packs "Paragon: Grux", "Paragon: Gideon" and "Paragon: Agora and Monolith Environment" in Content.
+# Needs Epic's free packs "Paragon: Gideon" and "Paragon: Agora and Monolith Environment" in Content.
 import math, random
 import unreal
 
@@ -11,17 +11,15 @@ lib = unreal.MaterialEditingLibrary
 random.seed(4)
 
 DUSK = '/Game/ParagonProps/Monolith/Dusk/Meshes/'
-ROCK = '/Game/ParagonProps/Monolith/Rocks/Meshes/'
-LAVA = '/Game/ParagonGrux/Characters/Global/MaterialLayers/Special/'
-CRACK = '/Game/ParagonGrux/Characters/Heroes/Grux/Skins/Tier_2/Grux_Beetle_Molten/Materials/FX/T_Tile_Lava_crack'
+DAWN = '/Game/ParagonProps/Monolith/Dawn/Meshes/'
 NOISE = '/Game/ParagonGideon/FX/Materials/MaterialFunctions/Textures/Noise/T_Perlin_Noise_M'
 STONE = '/Game/KiteDemo/Textures/T_CliffRockTile_03_D'
 STONE_N = '/Game/ParagonProps/Monolith/Dusk/Textures/T_RockTile_N'
 
-PLATFORM = 27.0     # metres. The fight uses up to 25
-WALLS = 52.0
-GATE = 25.0         # degrees, straight ahead of the camera when a fight begins
-LAVA_Z = -3.6
+COURT = 34.0        # metres from the middle to the edge of the floor. The fight uses up to 25
+WALLS = 49.0        # the hall, beyond the channels of light on both sides
+HALO = -50.0        # the ring stands behind the boss, who looks towards +Y where the raid stands
+DEEP = -4.0
 
 
 # ---- materials ----
@@ -79,58 +77,99 @@ class Paint:
 
 SLABS = """
 float2 p = P.xy / 100; float r = length(p), a = atan2(p.y, p.x) / 6.2831853 + 0.5;
-float ring = floor(r / 3.6), across = frac(r / 3.6) * 3.6;
-float n = max(6, round(6.2831853 * (ring + 0.5) * 3.6 / 4.4));
-float turn = frac(a + ring * 0.137) * n, slab = floor(turn), arc = 6.2831853 * r / n;
-float along = frac(turn) * arc;
-float edge = min(min(across, 3.6 - across), min(along, arc - along));
-float id = frac(sin(ring * 41.7 + slab * 17.3) * 9135.7), id2 = frac(id * 57.31);
-float band = smoothstep(0.42, 0.38, abs(r - 16.2)) + smoothstep(0.3, 0.26, abs(r - 25.6));
+float row = floor(p.y / 3.2), across = frac(p.y / 3.2) * 3.2;
+float turn = p.x / 5.6 + frac(row * 0.5) + 0.13 * sin(row * 12.9), slab = floor(turn), along = frac(turn) * 5.6;
+float edge = min(min(across, 3.2 - across), min(along, 5.6 - along));
+float id = frac(sin(row * 41.7 + slab * 17.3) * 9135.7), id2 = frac(id * 57.31);
+#define RING(at, wide) smoothstep(wide + 0.05, wide - 0.03, abs(r - (at)))
+float iron = max(RING(25.9, 0.75), max(RING(10.4, 0.42), smoothstep(0.5, 0.42, min(abs(p.x), abs(p.y)) ) * step(10.4, r) * step(r, 25.9)));
+"""
+GLYPHS = """
+float sector = a * 96, tick = floor(sector), h = frac(sin(tick * 78.2) * 4375.8);
+float glyph = step(0.2, frac(sector)) * step(frac(sector), 0.8) * smoothstep(0.30, 0.26, abs(r - 25.9)) * step(0.35, h) * step(0.18, abs(frac((r - 25.6) * (1.5 + 2 * h)) - 0.5));
+float lines = max(RING(25.05, 0.045), max(RING(26.75, 0.045), max(RING(10.9, 0.04), RING(9.9, 0.04))));
+float arm = min(abs(p.x), abs(p.y)); lines = max(lines, smoothstep(0.075, 0.03, arm) * step(10.9, r) * step(r, 25.05));
 """
 
 
-def make_floor():
-    k = Paint('M_Floor')
+def make_court():
+    k = Paint('M_Court')
     P = k.node(unreal.MaterialExpressionWorldPosition)
     T = k.node(unreal.MaterialExpressionTime)
-    uv = k.code(SLABS + 'float s = sin(id * 6.28), c = cos(id * 6.28); return mul(float2x2(c, -s, s, c), p) / 5.5 + float2(id, id2);', 2, P=P)
+    uv = k.code(SLABS + 'float s = sin(floor(id * 4) * 1.5708), c = cos(floor(id * 4) * 1.5708); return mul(float2x2(c, -s, s, c), p) / 6 + float2(id, id2);', 2, P=P)
     stone, bumps = k.picture(STONE, uv), k.picture(STONE_N, uv, True)
-    crack = k.picture(CRACK, k.code('return P.xy / 1150 + 0.31;', 2, P=P))
-    cloud = k.picture(NOISE, k.code('return P.xy / 3100 + 0.2;', 2, P=P))
-    heat = k.code("""
-float r = length(P.xy) / 100;
-float where = saturate((Cloud.r - 0.42) * 3.5 + smoothstep(18, 27, r) * 0.75) * lerp(0.28, 1, smoothstep(15, 26, r));
-return Crack.r * where;""", 1, P=P, Crack=crack, Cloud=cloud)
+    cloud = k.picture(NOISE, k.code('return P.xy / 2600 + 0.2;', 2, P=P))
     k.out(k.code(SLABS + """
-float3 c = Stone; float grey = dot(c, float3(0.3, 0.6, 0.1));
-c = lerp(grey.xxx, c, 0.45) * float3(0.30, 0.285, 0.30) * lerp(0.62, 1.12, id);
-c *= lerp(0.22, 1, smoothstep(0.015, 0.09, edge)) * lerp(0.75, 1, smoothstep(0.05, 0.5, edge));
-c = lerp(c, float3(0.42, 0.27, 0.12) * (0.6 + grey), saturate(band));
-return c * (1 - saturate(Heat * 1.5) * 0.8);""", 3, P=P, Stone=stone, Heat=heat), unreal.MaterialProperty.MP_BASE_COLOR)
-    k.out(k.code(SLABS + 'return saturate(lerp(0.72, 0.5, id2) + (Stone.g - 0.3) * 0.35 - saturate(band) * 0.2);', 1, P=P, Stone=stone), unreal.MaterialProperty.MP_ROUGHNESS)
-    k.out(k.code(SLABS + 'return saturate(band) * 0.85;', 1, P=P), unreal.MaterialProperty.MP_METALLIC)
-    k.out(k.code('float b = 0.7 + 0.3 * sin(T * 0.9 + P.x * 0.004 + P.y * 0.003); return lerp(float3(1, 0.10, 0.01), float3(1, 0.42, 0.07), saturate(Heat * 1.6)) * Heat * b * 9;', 3, P=P, T=T, Heat=heat), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    k.out(k.code('return normalize(float3(N.xy * 0.8, N.z));', 3, N=bumps), unreal.MaterialProperty.MP_NORMAL)
+float grey = dot(Stone, float3(0.3, 0.6, 0.1));
+float3 c = lerp(grey.xxx, Stone, 0.25) * float3(0.17, 0.185, 0.215) * lerp(0.7, 1.15, id);
+c *= lerp(0.2, 1, smoothstep(0.02, 0.09, edge)) * lerp(0.78, 1, smoothstep(0.05, 0.45, edge)) * lerp(0.7, 1.1, Cloud.r);
+return lerp(c, float3(0.20, 0.17, 0.13) * (0.5 + grey), saturate(iron));""", 3, P=P, Stone=stone, Cloud=cloud), unreal.MaterialProperty.MP_BASE_COLOR)
+    k.out(k.code(SLABS + 'float wet = smoothstep(0.5, 0.75, Cloud.r); return saturate(lerp(lerp(0.62, 0.45, id2), 0.24, wet * 0.8) + (Stone.g - 0.3) * 0.4) * lerp(1, 0.75, saturate(iron));', 1, P=P, Stone=stone, Cloud=cloud), unreal.MaterialProperty.MP_ROUGHNESS)
+    k.out(k.code(SLABS + 'return saturate(iron) * 0.9;', 1, P=P), unreal.MaterialProperty.MP_METALLIC)
+    k.out(k.code(SLABS + GLYPHS + """
+float wave = 0.55 + 0.45 * sin(T * 1.1 - r * 0.35);
+float worn = smoothstep(0.30, 0.48, Cloud.r);
+return float3(0.05, 0.62, 0.85) * (lines * 2.6 + glyph * 1.7) * wave * lerp(0.25, 1, worn);""", 3, P=P, T=T, Cloud=cloud), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    k.out(k.code('return normalize(float3(N.xy * 0.9, N.z));', 3, N=bumps), unreal.MaterialProperty.MP_NORMAL)
     return k.done()
 
 
-def make_lava():
-    k = Paint('M_Lava')
+def make_stream():
+    """The light that runs through the channels beside the floor."""
+    k = Paint('M_Stream')
+    tune(k.m, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     P = k.node(unreal.MaterialExpressionWorldPosition)
     T = k.node(unreal.MaterialExpressionTime)
-    drift = k.picture(NOISE, k.code('return P.xy / 4600 + T * float2(0.0045, 0.003);', 2, P=P, T=T))
-    warp = 'float2 w = (Drift.rg - 0.5) * 0.35;'
-    flow = k.code(warp + ' return P.xy / 1500 + w + T * float2(0.006, -0.0035);', 2, P=P, T=T, Drift=drift)
-    crust, bumps = k.picture(LAVA + 'T_LavaFloor_02_D', flow), k.picture(LAVA + 'T_LavaFloor_02_N', flow, True)
-    crack = k.picture(CRACK, k.code(warp + ' return P.xy / 2300 + w * 1.4 + T * float2(0.006, -0.0035) * 0.65;', 2, P=P, T=T, Drift=drift))
-    cloud = k.picture(NOISE, k.code('return P.xy / 2700 - T * float2(0.004, 0.006);', 2, P=P, T=T))
-    heat = k.code("""
-float pools = smoothstep(0.50, 0.72, Cloud.r * 0.55 + Drift.r * 0.45);
-return saturate(Crack.r * 1.1 + pools - (1 - pools) * 0.1 - Crust.r * 0.35 * (1 - pools));""", 1, Cloud=cloud, Drift=drift, Crack=crack, Crust=crust)
-    k.out(k.code('return Crust * 0.16 * (1 - Heat);', 3, Crust=crust, Heat=heat), unreal.MaterialProperty.MP_BASE_COLOR)
-    k.out(k.code('float3 c = lerp(float3(0.55, 0.03, 0.004), float3(1, 0.20, 0.02), saturate(Heat * 2)); c = lerp(c, float3(1, 0.55, 0.14), saturate(Heat * 2 - 1.1)); return c * (0.04 + Heat * Heat * 7) * lerp(0.6, 1.25, Crust.r);', 3, Heat=heat, Crust=crust), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    k.out(k.code('return lerp(0.75, 0.35, Heat);', 1, Heat=heat), unreal.MaterialProperty.MP_ROUGHNESS)
-    k.out(k.code('return normalize(float3(N.xy * (1 - Heat * 0.7), N.z));', 3, N=bumps, Heat=heat), unreal.MaterialProperty.MP_NORMAL)
+    a = k.picture(NOISE, k.code('return P.xy / float2(900, 2600) + T * float2(0.01, -0.05);', 2, P=P, T=T))
+    b = k.picture(NOISE, k.code('return P.xy / float2(500, 1500) + T * float2(-0.013, -0.09) + 0.4;', 2, P=P, T=T))
+    k.out(k.code('float n = A.r * 0.6 + B.r * 0.4; float v = pow(saturate(1 - abs(n - 0.5) * 6), 3); return lerp(float3(0.002, 0.03, 0.05), float3(0.05, 0.75, 1), v) * (0.35 + v * 2.2);', 3, A=a, B=b), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    return k.done()
+
+
+# soft clouds without a texture: CLOUD(result, where, layers)
+SMOOTH = """
+#define CLOUD(out, at, layers) float out = 0; { float2 q_ = at; float amp_ = 0.5; for (int i_ = 0; i_ < layers; i_++) { \\
+    float2 c_ = floor(q_), w_ = frac(q_), e_ = w_ * w_ * w_ * (w_ * (w_ * 6 - 15) + 10); \\
+    float4 h_ = frac(sin(float4(dot(c_, float2(127.1, 311.7)), dot(c_ + float2(1, 0), float2(127.1, 311.7)), dot(c_ + float2(0, 1), float2(127.1, 311.7)), dot(c_ + 1, float2(127.1, 311.7)))) * 43758.5453) * 6.2831853; \\
+    float2 a_ = lerp(float2(dot(float2(cos(h_.x), sin(h_.x)), w_), dot(float2(cos(h_.z), sin(h_.z)), w_ - float2(0, 1))), float2(dot(float2(cos(h_.y), sin(h_.y)), w_ - float2(1, 0)), dot(float2(cos(h_.w), sin(h_.w)), w_ - 1)), e_.x); \\
+    out += lerp(a_.x, a_.y, e_.y) * amp_; amp_ *= 0.5; q_ = mul(float2x2(1.6, 1.2, -1.2, 1.6), q_) + 7.3; } out = out * 1.25 + 0.5; }
+"""
+
+
+def make_portal():
+    """The surface inside the ring. Charge goes from 0 at rest to 1 when the boss is about to do something nasty."""
+    k = Paint('M_Portal')
+    tune(k.m, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED)
+    uv = k.node(unreal.MaterialExpressionTextureCoordinate)
+    T = k.node(unreal.MaterialExpressionTime)
+    charge = k.node(unreal.MaterialExpressionScalarParameter, parameter_name='Charge', default_value=0.0)
+    k.out(k.code(SMOOTH + """
+float2 p = (UV - 0.5) * 2; float r = length(p);
+float twist = 2.6 * (1 - r) + T * (0.07 + C * 0.10), s = sin(twist), c = cos(twist);
+float2 q = mul(float2x2(c, -s, s, c), p) * 2.4;
+CLOUD(w, q + T * 0.05, 3)
+CLOUD(n, q * 1.3 + (w - 0.5) * 3.2 + float2(4.1, -T * 0.09), 5)
+float veins = pow(saturate(1 - abs(n - 0.5) * 5.5), 4), fog = smoothstep(0.3, 0.75, n), rim = pow(saturate(r), 10);
+float3 cold = float3(0.002, 0.018, 0.035) + float3(0.01, 0.16, 0.24) * fog + float3(0.12, 0.75, 1) * veins * 0.9;
+float3 hot = float3(0.03, 0.003, 0.001) + float3(0.35, 0.03, 0.004) * fog + float3(1, 0.34, 0.06) * veins * 1.4;
+return lerp(cold, hot, C) * (0.45 + 0.75 * r) * (1 + C * 2) + lerp(float3(0.05, 0.6, 0.85), float3(1, 0.25, 0.03), C) * rim * (1.6 + C * 4);""", 3, UV=uv, T=T, C=charge), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    k.out(k.code('return length((UV - 0.5) * 2) < 0.99;', 1, UV=uv), unreal.MaterialProperty.MP_OPACITY_MASK)
+    return k.done()
+
+
+def make_sky():
+    k = Paint('M_Storm')
+    tune(k.m, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
+    P = k.node(unreal.MaterialExpressionWorldPosition)
+    T = k.node(unreal.MaterialExpressionTime)
+    k.out(k.code(SMOOTH + """
+float3 d = normalize(P); float up = saturate(d.z); float2 q = d.xy / (abs(d.z) + 0.28) * 2.1;
+CLOUD(w, q * 0.6 + T * 0.006, 3)
+CLOUD(n, q + (w - 0.5) * 1.1 + T * float2(0.012, 0.005), 6)
+float3 c = lerp(float3(0.030, 0.062, 0.088), float3(0.007, 0.011, 0.023), sqrt(up));
+c = lerp(c + float3(0.012, 0.020, 0.030), c * 0.35, smoothstep(0.25, 0.75, n));
+float behind = pow(saturate(-d.y), 6) * exp(-up * 3.5);
+return c + float3(0.02, 0.15, 0.20) * behind * (0.35 + n);""", 3, P=P, T=T), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     return k.done()
 
 
@@ -183,64 +222,61 @@ def round_at(distance, degrees, z=0): return (math.cos(math.radians(degrees)) * 
 def lamp(where, colour, power, reach, name):
     c = put(unreal.PointLight, where, name=name).get_component_by_class(unreal.PointLightComponent)
     tune(c, mobility=unreal.ComponentMobility.MOVABLE, intensity_units=unreal.LightUnits.CANDELAS, intensity=power, light_color=unreal.Color(r=colour[0], g=colour[1], b=colour[2]),
-         attenuation_radius=reach * 100, cast_shadows=False, source_radius=30, volumetric_scattering_intensity=0.6)
+         attenuation_radius=reach * 100, cast_shadows=False, source_radius=30, specular_scale=0.5, volumetric_scattering_intensity=0.6)
 
-floor, lava, flame = make_floor(), make_lava(), make_flame()
+court, stream, portal, storm, flame = make_court(), make_stream(), make_portal(), make_sky(), make_flame()
+CUBE, PLANE = '/Engine/BasicShapes/Cube', '/Engine/BasicShapes/Plane'
 
 if assets.does_asset_exist('/Game/Raid/Arena'): levels.load_level('/Game/Raid/Arena')
 else: levels.new_level('/Game/Raid/Arena')
 for a in actors.get_all_level_actors():
     if not isinstance(a, (unreal.WorldSettings, unreal.Brush)): actors.destroy_actor(a)
 
-# platform, bridge and lake
-model('/Engine/BasicShapes/Cylinder', (0, 0, -7), size=(PLATFORM * 2, PLATFORM * 2, 7), name='Platform', paint=floor)
-model(DUSK + 'SternInhibitorRing1', (0, 0, -0.18), size=(PLATFORM / 16 + 0.015, PLATFORM / 16 + 0.015, 0.9), name='Rim')
-bridge = round_at(PLATFORM + 11, GATE, -1.1)
-model('/Engine/BasicShapes/Cube', bridge, GATE, (25, 9, 1.06), 'Bridge', floor)
-model('/Engine/BasicShapes/Plane', (0, 0, LAVA_Z), size=(190, 190, 1), name='Lava', paint=lava, shadow=False)
+sky = model('/Engine/BasicShapes/Sphere', (0, 0, 0), size=2400, name='Storm', paint=storm, middle=False, shadow=False)
 
-# fortress
-count = 20
-for i in range(count):
-    at = GATE + 360 * i / count
-    if i == 0: continue
-    if i % 4 == 2: model(DUSK + 'Evil_Barbican_Full_A_Tall', round_at(WALLS, at, LAVA_Z - 0.5), at, 1.4)
-    else: model(DUSK + ('Dusk_WallA_Strait02' if i % 2 else 'Dusk_WallA_Strait01'), round_at(WALLS, at, LAVA_Z - 0.5), at + 90, (1.9, 1.6, 1.6))
-model(DUSK + 'Evil_Gate_A', round_at(WALLS - 2, GATE, -1.5), GATE + 90, 1.35, 'Gate')
-for side in (-1, 1): model(DUSK + 'Grim_Barbican_A', round_at(WALLS + 9, GATE + side * 19, LAVA_Z - 1), GATE + 90, 1.1)
-model(DUSK + 'Dusk_Spire_Gate', round_at(190, GATE, -20), GATE + 90, 1.0, 'Keep')
-for i in range(9): model(DUSK + 'Dusk_Spawner_Platform_Wall_Vista', round_at(88, GATE + 40 + i * 35, LAVA_Z - 1), GATE + 130 + i * 35, 1.3, 'OuterWall')
+# the floor, with a channel of light on either side
+model(CUBE, (0, 14, -6), size=(COURT * 2, 100, 6), name='Court', paint=court)
+for side in (-1, 1): model(PLANE, (side * (COURT + 8), 5, DEEP), size=(18, 130, 1), name='Stream', paint=stream, shadow=False)
 
-# rocks: carrying the platform, and islands in the lava
-def rock(distance, at, z, size):
-    model(ROCK + random.choice(['SM_RockNordic_01', 'SM_RockNordic_02', 'SM_RockNordic_03']), round_at(distance, at, z), random.uniform(0, 360), size, tilt=(random.uniform(-12, 12), random.uniform(-12, 12)))
-for i in range(30):
-    at = i * 12 + random.uniform(-3, 3)
-    if abs((at - GATE + 180) % 360 - 180) > 12: rock(PLATFORM - 0.3, at, -5.2 + random.uniform(-0.6, 0.2), random.uniform(0.55, 0.8))
-for i in range(16):
-    at = random.uniform(0, 360)
-    if abs((at - GATE + 180) % 360 - 180) > 16: rock(random.uniform(35, 45), at, LAVA_Z - random.uniform(1, 2.5), random.uniform(0.4, 0.8))
+# the ring and everything that was built around it
+model(DUSK + 'DuskCore_Steps4', (0, HALO - 1.5, -2.6), 0, 1.15, 'Dais')
+model(DAWN + 'Dawn_Inhibitor_Ring_B', (0, HALO, 14.5), 0, (1, 1, 3.5), 'Halo', tilt=(90, 0), middle=False)
+model(PLANE, (0, HALO - 0.2, 14.5), 0, (30, 30, 1), 'Portal', portal, tilt=(90, 0), middle=False, shadow=False)
+model(DUSK + 'Evil_Inhibitor_Gate_A', (0, HALO - 3, -1.5), 0, (1.55, 1.2, 1.15), 'Horns')
+model(DUSK + 'Dusk_Spire_Gate', (0, HALO - 75, -12), 0, 1.0, 'Keep')
+for side in (-1, 1):
+    model(DUSK + 'Grim_Barbican_A', (side * 37, HALO - 4, DEEP), 0, 1.15)
+    model(DAWN + 'DawnSide_Pillar', (side * 25, HALO + 2, DEEP), 0, 0.72, 'OldPillar')
 
-# fires around the rim, and the glow of the lake from below
-for i in range(10):
-    at = GATE + 18 + i * 36
-    model(DUSK + 'SM_Dusk_WallA_Endcap_Firepit', round_at(PLATFORM - 0.9, at), at + 180, 1.0, 'Firepit')
-    for turn in (GATE + 90, GATE + 150, GATE + 210): model('/Engine/BasicShapes/Plane', round_at(PLATFORM - 0.95, at, 3.75), turn, (1.5, 2.3, 1), 'Flame', flame, tilt=(90, 0), middle=False, shadow=False)
-    x, y, _ = round_at(PLATFORM - 1.1, at)
-    lamp((x, y, 3.6), (255, 128, 44), 160, 13, 'FireLight')
-for i in range(12): lamp(round_at(PLATFORM + 5, i * 30, -1.2), (255, 84, 22), 260, 17, 'LavaLight')
+# the hall: iron towers and walls on both sides, a gate behind the raid
+for side in (-1, 1):
+    for i in range(7):
+        y = HALO + 14 + i * 16.5
+        if i % 2 == 0: model(DUSK + 'Evil_Barbican_Full_A_Tall', (side * (WALLS + 3), y, DEEP - 0.5), 90, 1.0)
+        else: model(DUSK + 'Dusk_WallA_Strait02', (side * (WALLS + 3), y, DEEP - 0.5), 90 * side, (2.0, 1.4, 1.25))
+model(DUSK + 'Evil_Gate_A', (0, 68, -1), 180, 1.3, 'Entrance')
+for side in (-1, 1): model(DUSK + 'Dusk_Spawner_Platform_Wall', (side * 53, 68, DEEP), 180, (1, 1, 0.8))
 
-# a cold moon from behind the camera's shoulder against all that fire
-moon = put(unreal.DirectionalLight, (0, 0, 30), (0, -48, GATE + 52), 'Moon').get_component_by_class(unreal.DirectionalLightComponent)
-tune(moon, mobility=unreal.ComponentMobility.MOVABLE, intensity=7.5, light_color=unreal.Color(r=214, g=220, b=255), light_source_angle=1.0, volumetric_scattering_intensity=0.6, dynamic_shadow_distance_movable_light=9000)
-rim = put(unreal.DirectionalLight, (0, 0, 30), (0, -25, GATE + 190), 'Glow').get_component_by_class(unreal.DirectionalLightComponent)
-tune(rim, mobility=unreal.ComponentMobility.MOVABLE, intensity=0.6, light_color=unreal.Color(r=255, g=120, b=60), cast_shadows=False)
+# fires along the floor: the warm light against the cold one
+for side in (-1, 1):
+    for i in range(5):
+        x, y = side * (COURT - 1.6), HALO + 20 + i * 15
+        model(DUSK + 'SM_Dusk_WallA_Endcap_Firepit', (x, y, 0), 90 + side * 90, 1.0, 'Firepit')
+        for turn in (0, 60, 120): model(PLANE, (x, y, 3.75), turn, (1.5, 2.3, 1), 'Flame', flame, tilt=(90, 0), middle=False, shadow=False)
+        lamp((x - side * 0.4, y, 3.7), (255, 138, 56), 210, 15, 'FireLight')
+for side in (-1, 1):
+    for i in range(6): lamp((side * (COURT + 7), HALO + 12 + i * 17, -1.5), (50, 200, 255), 150, 19, 'StreamLight')
+lamp((0, HALO + 5, 12), (70, 205, 255), 1500, 45, 'PortalLight')
+
+moon = put(unreal.DirectionalLight, (0, 0, 30), (0, -46, -130), 'Moon').get_component_by_class(unreal.DirectionalLightComponent)
+tune(moon, mobility=unreal.ComponentMobility.MOVABLE, intensity=7.0, light_color=unreal.Color(r=222, g=226, b=255), light_source_angle=1.0, volumetric_scattering_intensity=0.4, dynamic_shadow_distance_movable_light=10000)
+rim = put(unreal.DirectionalLight, (0, 0, 30), (0, -20, 90), 'PortalGlow').get_component_by_class(unreal.DirectionalLightComponent)
+tune(rim, mobility=unreal.ComponentMobility.MOVABLE, intensity=2.0, light_color=unreal.Color(r=90, g=210, b=255), cast_shadows=False, specular_scale=0.12)
 sky = put(unreal.SkyLight, (0, 0, 10), name='SkyLight').get_component_by_class(unreal.SkyLightComponent)
 tune(sky, mobility=unreal.ComponentMobility.MOVABLE, source_type=unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP, cubemap=unreal.load_asset('/Engine/EngineResources/GrayLightTextureCube'),
-     intensity=1.0, light_color=unreal.Color(r=150, g=160, b=205), lower_hemisphere_is_black=False)
-fog = put(unreal.ExponentialHeightFog, (0, 0, LAVA_Z), name='Fog').get_component_by_class(unreal.ExponentialHeightFogComponent)
-tune(fog, fog_density=0.035, fog_height_falloff=0.12, start_distance=1500, fog_inscattering_luminance=unreal.LinearColor(0.040, 0.013, 0.012, 1))
-
+     intensity=1.0, light_color=unreal.Color(r=140, g=165, b=205), lower_hemisphere_is_black=False)
+fog = put(unreal.ExponentialHeightFog, (0, 0, DEEP), name='Fog').get_component_by_class(unreal.ExponentialHeightFogComponent)
+tune(fog, fog_density=0.03, fog_height_falloff=0.10, start_distance=3500, fog_inscattering_luminance=unreal.LinearColor(0.018, 0.045, 0.062, 1), fog_cutoff_distance=100000)
 look = put(unreal.PostProcessVolume, name='Look')
 look.set_editor_property('unbound', True)
 s = look.get_editor_property('settings')
@@ -249,6 +285,6 @@ for name, v in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, a
     s.set_editor_property('override_' + name, True)
     s.set_editor_property(name, v)
 look.set_editor_property('settings', s)
-put(unreal.PlayerStart, (0, -12, 2))
+put(unreal.PlayerStart, (0, 12, 2))
 levels.save_current_level()
 unreal.log('OUT made %d things' % len(actors.get_all_level_actors()))

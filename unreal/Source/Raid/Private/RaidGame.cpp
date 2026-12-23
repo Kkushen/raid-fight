@@ -21,7 +21,7 @@ AFightCamera::AFightCamera()
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
-	Camera->FieldOfView = 50;
+	Camera->FieldOfView = 62;
 }
 
 void AFightCamera::Tick(float Seconds)
@@ -53,7 +53,7 @@ void AFightCamera::Tick(float Seconds)
 	float Reach = 0;
 	const FVector Middle = Director->Middle(&Reach);
 	// far enough to see everyone, without breathing along with every step
-	const float WantDistance = Fixed > 0 ? Fixed : FMath::Clamp(1000 + Reach * 1.55f, 1500.f, 4200.f) * Zoom;
+	const float WantDistance = Fixed > 0 ? Fixed : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom;
 	const FVector Want = Middle + FVector(0, 0, 110);
 	Focus = bSettled ? FMath::VInterpTo(Focus, Want, Seconds, 2.2f) : Want;
 	Distance = bSettled ? FMath::FInterpTo(Distance, WantDistance, Seconds, 2.5f) : WantDistance;
@@ -75,7 +75,7 @@ void ARaidGame::BeginPlay()
 	const TCHAR* Line = FCommandLine::Get();
 	FString Boss = TEXT("morvane");
 	int32 Size = 5, Seed = 7;
-	float At = 0, Yaw = 25, Pitch = -27, Far = 0;
+	float At = 0, Yaw = -90, Pitch = -17, Far = 0;
 	FParse::Value(Line, TEXT("-FightBoss="), Boss);
 	FParse::Value(Line, TEXT("-FightSize="), Size);
 	FParse::Value(Line, TEXT("-FightSeed="), Seed);
