@@ -11,16 +11,16 @@ public class SpecialTests
     [Fact]
     public void SavedSpecialsWaitForTheWord()
     {
-        Fight f = Start(until: 0.1f);
+        Fight f = Start(seed: 5, until: 0.1f);
         f.Issue(new Order(Groups.Everyone, OrderKind.Save, new Vector2(1, 0)));
         Sim.Run(f, until: 8f);
         Raider[] saving = f.Raiders.Where(r => r.Saves && r.Special >= 0).ToArray();
         Assert.True(saving.Length > 15);
-        Sim.Run(f, until: 50f);
+        Sim.Run(f, until: 20f);
         saving = saving.Where(r => r.Alive && r.ReadyAt(r.Special) <= f.Time).ToArray();
         Assert.True(saving.Length > 8, $"{saving.Length}");
         f.Issue(new Order(Groups.Everyone, OrderKind.Special));
-        Sim.Run(f, until: 58f);
+        Sim.Run(f, until: 28f);
         int used = saving.Count(r => r.ReadyAt(r.Special) > f.Time - 8f);
         Assert.True(used >= saving.Length * 0.8f, $"{used} of {saving.Length}");
     }

@@ -17,7 +17,7 @@ public readonly record struct SizeTuning(float Health, float Mechanics, float At
 
 public enum Difficulty { Normal, Heroic, Mythic }
 
-public enum TargetRule { None, CurrentTank, Random, RandomNonTank, Farthest }
+public enum TargetRule { None, CurrentTank, Random, RandomNonTank, Farthest, Nearby }
 
 /// <summary>Something that fights the raid: the boss, or one of its helpers.</summary>
 public sealed record EnemyDef(string Id, string Name, string ModelId, float Health)
@@ -28,7 +28,9 @@ public sealed record EnemyDef(string Id, string Name, string ModelId, float Heal
     public float MeleeDamage { get; init; }
     public float SwingEvery { get; init; } = 1.8f;
     public bool Fixates { get; init; }           // picks a random victim and ignores tanks until that victim dies
-    public bool Hunts { get; init; }             // a pack: those who fixate all pick the same victim
+    public AuraDef? Spurs { get; init; }         // while one of them lives, the boss gets this again and again
+    public bool Hunts { get; init; }             // a pack: those who fixate all pick the same victim, until a tank gets hold of them
+    internal bool Minds => !Fixates || Hunts;    // whether a tank can get its attention
     public bool Twin { get; init; }              // shares the health of the boss, and no spell or tank is meant for him
     public bool Still { get; init; }             // a training dummy: never moves, never hits
     public BossAbility[] Abilities { get; init; } = [];
@@ -199,6 +201,9 @@ public sealed partial class Fight
     {
         if (!Boss.Alive) return;
         StepBlows();
+        StepSpurs();
+        StepNamed();
+        MeltEmptyCages();
         while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
             PhaseDef phase = Encounter.Phases[_phase++];
@@ -261,12 +266,18 @@ public sealed partial class Fight
     private void PickTargets(TargetRule rule, int count, Enemy by)
     {
         _picked.Clear();
+        if (rule == TargetRule.Nearby)
+        {
+            // Not the tank, and not somebody at the other end of the room.
+            foreach (Raider r in Raiders) if (r.Alive && r.Role != Role.Tank && Vector2.DistanceSquared(r.Pos, by.Pos) < 100f) _picked.Add(r);
+            if (_picked.Count == 0) { PickTargets(TargetRule.RandomNonTank, count, by); return; }
+        }
         if (rule == TargetRule.CurrentTank)
         {
             if (by.Target is { Alive: true } tank) _picked.Add(tank);
             return;
         }
-        foreach (Raider r in Raiders)
+        if (_picked.Count == 0) foreach (Raider r in Raiders)
         {
             if (r.Alive && (rule != TargetRule.RandomNonTank || r.Role != Role.Tank)) _picked.Add(r);
         }
@@ -520,7 +531,17 @@ public sealed partial class Fight
         return e;
     }
 
+    private const float TurnSpeed = 3.2f; // radians a second
+
+    /// <summary>A boss has weight: he turns, he does not flip.</summary>
     private void StepEnemy(Enemy e)
+    {
+        Vector2 faced = e.Facing;
+        ActAsEnemy(e);
+        if (e.IsBoss) e.Facing = Geometry.Rotate(faced, Math.Clamp(AngleBetween(faced, e.Facing), -TurnSpeed * Dt, TurnSpeed * Dt));
+    }
+
+    private void ActAsEnemy(Enemy e)
     {
         if (e.Def.Twin) { StepTwin(e); return; }
         if (e.Def.Still || StepJump(e) || Time < _dazedUntil) return;

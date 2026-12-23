@@ -25,6 +25,7 @@ public sealed partial class Fight
             return;
         }
 
+        if (IsLockedUp(r)) { r.Moving = false; return; }
         StepCast(r);
         if (_practice && !_rotates) { StepPerformer(r); return; }
         StepSpecial(r);
@@ -425,10 +426,10 @@ public sealed partial class Fight
 
     private bool TryTaunt(Raider r, Enemy e)
     {
-        if (r.Role != Role.Tank || Time < r.TauntReadyAt || !e.Alive || e.Def.Fixates) return false;
+        if (r.Role != Role.Tank || Time < r.TauntReadyAt || !e.Alive || !e.Def.Minds) return false;
         if (Vector2.DistanceSquared(r.Pos, e.Pos) > 25f * 25f) return false;
         r.TauntReadyAt = Time + 8f;
-        e.Target = r;
+        Grab(e, r);
         if (r.FocusId is not null && r.FocusId != e.Id) r.FocusId = null;
         Emit(EventKind.Taunt, r.Id, e.Id);
         return true;
@@ -441,9 +442,9 @@ public sealed partial class Fight
         float alert = r.Def.Personality.Awareness;
         foreach (Enemy e in Enemies)
         {
-            if (!e.Alive || e.Target == r || e.Def.Fixates || e.Def.Twin || e.Target is null) continue;
+            if (!e.Alive || e.Target == r || !e.Def.Minds || e.Def.Twin || e.Target is null) continue;
             float chance;
-            if (e.Target.Role != Role.Tank) chance = alert * (e.IsBoss ? 0.08f : 0.02f);
+            if (e.Target.Role != Role.Tank) chance = alert * (e.IsBoss ? 0.08f : 0.02f * (1f + 8f * Prepared(r, CallKind.Adds)));
             else if (e.IsBoss && StacksOn(e.Target) >= StacksOn(r) + 3) chance = alert * r.Def.Personality.Discipline * 0.02f;
             else continue;
             if (Roll() < chance && TryTaunt(r, e))
@@ -668,13 +669,18 @@ public sealed partial class Fight
     /// <summary>In front of it, so it faces the raid. When it has strayed, on the far side of its place, to drag it back.</summary>
     private Vector2 WhereToHoldTheBoss(Enemy boss, float distance)
     {
+        if (_tankAt is Vector2 sent) return sent;
         Vector2 astray = boss.Pos - _holdAt;
-        if (astray.LengthSquared() >= 4f) return ClampToArena(_holdAt - Vector2.Normalize(astray) * distance);
+        float leash = _placed ? 2f : 9f; // unasked, he is held wherever he comes down
+        if (astray.LengthSquared() >= leash * leash) return ClampToArena(_holdAt - Vector2.Normalize(astray) * distance);
         // Around it, never through it.
         Vector2 now = Geometry.DirectionOr(boss.Target!.Pos - boss.Pos, _holdWay);
-        float turn = MathF.Atan2(now.X * _holdWay.Y - now.Y * _holdWay.X, Vector2.Dot(now, _holdWay));
-        return boss.Pos + Geometry.Rotate(now, Math.Clamp(turn, -0.7f, 0.7f)) * distance;
+        if (!_turned) return boss.Pos + now * distance;
+        return boss.Pos + Geometry.Rotate(now, Math.Clamp(AngleBetween(now, _holdWay), -0.7f, 0.7f)) * distance;
     }
+
+    /// <summary>How far to turn the first to get the second, in radians.</summary>
+    private static float AngleBetween(Vector2 a, Vector2 b) => MathF.Atan2(a.X * b.Y - a.Y * b.X, Vector2.Dot(a, b));
 
     private static float MeleeReach(Enemy e) => e.Reach + 1.3f;
 
@@ -761,7 +767,7 @@ public sealed partial class Fight
             case Use.Stray:
                 foreach (Enemy e in Enemies)
                 {
-                    if (!e.IsBoss && e.Alive && !e.Def.Fixates && e.Target is { Role: not Role.Tank } && InRange(r, spell, e)) return e;
+                    if (!e.IsBoss && e.Alive && e.Def.Minds && e.Target is { Role: not Role.Tank } && InRange(r, spell, e)) return e;
                 }
                 if (InMelee(r, enemy)) return null;
                 break;

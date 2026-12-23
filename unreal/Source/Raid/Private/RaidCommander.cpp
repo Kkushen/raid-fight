@@ -218,8 +218,10 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Spread: Director->Order(EOrder::Spread, Selected); break;
 		case EButton::Stack:
 		{
-			// at the mouse, or in front of the boss when the button itself was clicked
-			const FVector Where = bByMouse ? FVector(0, 800, 0) : Ground(Mouse);
+			// at the mouse, or on the tank when the button itself was clicked
+			const RfUnit* Tank = Director->Rules()->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleTank && U.Alive; });
+			const AFighter* Post = Tank ? Director->Find(Tank->Id) : nullptr;
+			const FVector Where = !bByMouse ? Ground(Mouse) : Post ? Post->GetActorLocation() : FVector(0, 800, 0);
 			const AFighter* On = bByMouse ? nullptr : Director->Find(Hovered);
 			const RfUnit* Raider = On ? Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return U.Id == Hovered && U.Role < RoleBoss; }) : nullptr;
 			Director->Order(EOrder::Stack, Selected, Where, Raider ? Hovered : 0);

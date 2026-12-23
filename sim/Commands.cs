@@ -17,6 +17,8 @@ public sealed partial class Fight
     private readonly float[] _orderReadyAt = new float[Enum.GetValues<OrderKind>().Length], _orderedAt = Enumerable.Repeat(-1f, Enum.GetValues<OrderKind>().Length).ToArray();
     private Vector2 _holdAt = Anchor, _holdWay = new(0, 1); // where the boss is held, and which way the tank stands from it
     private bool _turned;
+    private bool _placed;                        // the player said where: the boss comes back to it even after a jump
+    private Vector2? _tankAt;                    // the tank itself was sent somewhere, and the boss follows
     private float _rage = 0.5f;
 
     /// <summary>
@@ -76,7 +78,11 @@ public sealed partial class Fight
         switch (order.Kind)
         {
             case OrderKind.TurnBoss:
-                _holdWay = Geometry.Rotate(_turned || Engaged ? Geometry.DirectionOr(r.Pos - Boss.Pos, _holdWay) : _holdWay, MathF.PI * exact * (r.Index % 2 == 0 ? 1f : -1f));
+                Vector2 from = Engaged ? Geometry.DirectionOr(r.Pos - Boss.Pos, _holdWay) : _holdWay;
+                _holdWay = Geometry.Rotate(from, MathF.PI * exact * EmptierSide(from));
+                bool placed = _placed;
+                if (Engaged) DragTo(Boss.Pos);
+                _placed = placed;
                 _turned = true;
                 return (true, Moment.Turning);
 
@@ -124,7 +130,7 @@ public sealed partial class Fight
                 r.HomeOffset = r.HomeSlot = r.FirstSlot;
                 r.OrderedSpot = r.Escape = null;
                 r.FormationUntil = r.HoldUntil = 0f;
-                if (holds) { _holdAt = Anchor; _holdWay = new Vector2(0, 1); }
+                if (holds) { DragTo(Anchor); _holdWay = new Vector2(0, 1); _turned = true; }
                 return (true, Moment.Moving);
 
             case OrderKind.Burn:
@@ -160,8 +166,29 @@ public sealed partial class Fight
         return (false, Moment.NotReady);
     }
 
+    /// <summary>The side of the boss with fewer people on it, to turn him over: 1 or -1.</summary>
+    private float EmptierSide(Vector2 way)
+    {
+        float crowd = 0f;
+        foreach (Raider o in Raiders)
+        {
+            Vector2 d = Geometry.DirectionOr(o.Pos - Boss.Pos, way);
+            if (o.Alive) crowd += way.X * d.Y - way.Y * d.X;
+        }
+        return crowd > 0f ? -1f : 1f;
+    }
+
+    /// <summary>Whoever holds the boss goes there and stays, dodging aside. The boss follows.</summary>
+    private void HoldFrom(Vector2 spot)
+    {
+        _tankAt = ClampToArena(spot);
+        _placed = true;
+    }
+
     private void DragTo(Vector2 spot)
     {
+        _tankAt = null;
+        _placed = true;
         float room = ArenaRadius - Boss.Reach - 2f;
         _holdAt = spot.LengthSquared() > room * room ? Vector2.Normalize(spot) * room : spot;
     }

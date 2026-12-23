@@ -36,7 +36,8 @@ public sealed partial class Fight
         float left = h.ImpactAt - Time;
         if (left > Airtime) return true;
         float far = Vector2.Distance(e.Pos, h.Center);
-        if (left > Airtime - Dt * 1.5f && far > 0.1f) Emit(EventKind.Leap, e.Id, text: h.SpellId, amount: far, duration: left, school: h.School);
+        if (!e.Airborne && far > 0.1f) Emit(EventKind.Leap, e.Id, text: h.SpellId, amount: far, duration: left, school: h.School);
+        e.Airborne = true;
         if (left > Dt * 0.5f)
         {
             e.Pos += (h.Center - e.Pos) * MathF.Min(1f, Dt / left);
@@ -44,10 +45,34 @@ public sealed partial class Fight
         }
         e.Pos = ClampToArena(h.Center);
         e.JumpsTo = null;
+        e.Airborne = false;
         return false;
     }
 
     // ---- packs ----------------------------------------------------------------------------------
+
+    /// <summary>It turns to the tank, and a pack turns as one.</summary>
+    private void Grab(Enemy e, Raider tank)
+    {
+        e.Target = tank;
+        if (!e.Def.Hunts) return;
+        foreach (Enemy o in Enemies) if (ReferenceEquals(o.Def, e.Def)) o.Target = tank;
+    }
+
+    private float _nextSpurAt;
+
+    /// <summary>While her young are in danger, she gets angrier and angrier.</summary>
+    private void StepSpurs()
+    {
+        if (Time < _nextSpurAt) return;
+        foreach (Enemy e in Enemies)
+        {
+            if (!e.Alive || e.Def.Spurs is not AuraDef fury) continue;
+            _nextSpurAt = Time + fury.Duration - 0.5f;
+            ApplyAura(Boss, fury, Boss);
+            return;
+        }
+    }
 
     private Raider? PreyOfThePack(Enemy e)
     {
