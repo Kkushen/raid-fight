@@ -147,6 +147,7 @@ void AFightHud::DrawHUD()
 
 	if (Director->RaidSize() <= 10)
 		for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++) if (Rules->Units[i].Alive) Meet(Rules->Units[i].Id, Director->Find(Rules->Units[i].Id));
+	Fade(0, 800, Across, 280, FLinearColor(0, 0, 0, 0.6f)); // or bright ground swallows the names of the buttons
 	DrawOverHeads();
 	if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) DrawBoss(Rules->Units[Director->RaidSize()]);
 	DrawRaid();
@@ -354,7 +355,7 @@ void AFightHud::Button(EButton What, int32 Icon, float X, float Y, float Size, c
 
 void AFightHud::DrawButtons()
 {
-	const float Now = Rules->State.Time, Middle = Across / 2 + 20;
+	const float Now = Rules->State.Time, Middle = IsTight() && Leader->Knows(EButton::AllIn) ? (664 + CommandsLeft()) / 2 : Across / 2 + 20, Corner = IsTight() ? 14 : 1034;
 
 	// calls and Bloodlust
 	const float Big = Director->IsLesson() ? 84 : 66;
@@ -408,9 +409,9 @@ void AFightHud::DrawButtons()
 		const RfUnit* Only = Leader->Selected.Num() == 1 ? Rules->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Leader->Selected[0]; }) : nullptr;
 		Head(Only ? FRules::Text(Only->Name) : FString::Printf(TEXT("%d raiders"), Leader->Selected.Num()), Middle, 812, 20, Glint, 0.5f);
 	}
-	Tab(EButton::Options, Across - 344, 1034, 98, TEXT("O  Settings"), false);
-	Tab(EButton::Pause, Across - 240, 1034, 108, TEXT("Space  Pause"), Leader->IsPaused());
-	if (!Director->IsLesson()) Tab(EButton::Lead, Across - 126, 1034, 100, TEXT("L  Autopilot"), Director->bLead);
+	Tab(EButton::Options, Across - 344, Corner, 98, TEXT("O  Settings"), false);
+	Tab(EButton::Pause, Across - 240, Corner, 108, TEXT("Space  Pause"), Leader->IsPaused());
+	if (!Director->IsLesson()) Tab(EButton::Lead, Across - 126, Corner, 100, TEXT("L  Autopilot"), Director->bLead);
 	if (Leader->IsPaused() && !Leader->bOptions) Head(TEXT("Paused"), Across / 2, 250, 48, FLinearColor::White, 0.5f);
 }
 
@@ -427,7 +428,7 @@ void AFightHud::DrawCommands()
 		{ EButton::Hold, EOrder::Hold, TEXT("G"), TEXT("Hold"), FLinearColor(0.95f, 0.85f, 0.65f), 12, 1 }, { EButton::Home, EOrder::Home, TEXT("H"), TEXT("Your spots"), FLinearColor(0.95f, 0.85f, 0.65f), 13, 1 },
 	};
 	constexpr float Size = 54, Step = 66, Left = 346;
-	const float Right = Across - 660;
+	const float Right = CommandsLeft();
 	for (const auto& One : All)
 	{
 		static const float Lasts[] = { 45, 35, 40, 25, 40 };
@@ -609,6 +610,7 @@ void AFightHud::DrawNews()
 {
 	if (Shout.Age < 1.8f) Head(Shout.Text, Across / 2, 206 - 12 * FMath::Clamp(Shout.Age, 0.f, 1.f), 46, Faded(FMath::Lerp(Shout.Colour, FLinearColor::White, 0.25f), (1.8f - Shout.Age) * 3), 0.5f);
 	if (Verdict.Age < 1.8f) Say(Verdict.Text, Across / 2, 248, 14, Faded(Verdict.Colour, (1.8f - Verdict.Age) * 3), 0.5f);
-	float Y = 990;
-	for (int32 i = News.Num() - 1; i >= 0; i--, Y -= 22) Say(News[i].Text, Across - 30, Y, 12, Faded(News[i].Colour, 7 - News[i].Age), 1);
+	const float X = Across - (IsTight() ? 390 : 30);
+	float Y = IsTight() ? 780 : 990;
+	for (int32 i = News.Num() - 1; i >= 0; i--, Y -= 22) Say(News[i].Text, X, Y, 12, Faded(News[i].Colour, 7 - News[i].Age), 1);
 }

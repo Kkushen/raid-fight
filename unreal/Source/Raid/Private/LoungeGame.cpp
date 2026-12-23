@@ -437,8 +437,8 @@ void ALoungeHud::DrawChest()
 	}
 	if (Item.Text && bCan)
 	{
-		Fill(In, 770, 3, 48, Faded(Brass, Shown));
-		Tell(FRules::Text(Item.Text), In + 18, 768, Room - 20, 12, Faded(Glint, Shown));
+		const float End = Tell(FRules::Text(Item.Text), In + 18, 768, Room - 20, 12, Faded(Glint, Shown));
+		Fill(In, 768, 3, End - 768, Faded(Brass, Shown));
 	}
 	const float Y = 918, H = 76;
 	const bool bOver = Over(In, Y, Room, H) && bCan;

@@ -48,6 +48,9 @@ private:
 	void DrawRaid();
 	void DrawComing();
 	void DrawButtons();
+	/** A screen less wide than 16:9: the buttons of the right corner go to the top, and everything else moves together. */
+	bool IsTight() const { return Across < 1900; }
+	float CommandsLeft() const { return Across - (IsTight() ? 350 : 660); }
 	void DrawCommands();
 	void DrawRage(float X, float Y, float W);
 	void DrawPull();

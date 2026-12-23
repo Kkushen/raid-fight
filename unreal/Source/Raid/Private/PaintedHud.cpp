@@ -487,7 +487,7 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 	Symbol(Name, Middle, High, R * 1.05f, Faded(White, Shown), FString::Printf(TEXT("slot/%d"), Item.Slot));
 	Shape({ FVector2D(X + W - 26, Y), FVector2D(X + W, Y), FVector2D(X + W, Y + 26) }, Faded(Colour, Shown));
 	Card(X, Y, W, H, Cut, Faded(bLit ? Glint : Bronze, Shown), bLit ? 3 : 1.5f);
-	Say(Name, Middle, Y + H - 80, Fit(Name, 12, W - 20), Faded(White, Shown), 0.5f);
+	Say(Name, Middle, Y + H - 80, Fit(Name, 12, W - 10), Faded(White, Shown), 0.5f);
 	ItemStats(Item, Middle, Y + H - 40);
 }
 
