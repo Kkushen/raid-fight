@@ -14,8 +14,10 @@ public sealed partial class Fight
 
     private readonly List<Pending> _pending = new();
 
-    /// <summary>When the raid can burst again. Once per fight in practice.</summary>
+    /// <summary>When the raid can burst: at once, or never again. It works once per fight.</summary>
     public float BurstReadyAt { get; private set; }
+    /// <summary>Asked for before the pull: the fight begins with it. Asking again takes it back.</summary>
+    public bool BurstArmed { get; private set; }
     public float BurstUntil { get; private set; }
 
     /// <summary>
@@ -25,7 +27,12 @@ public sealed partial class Fight
     public void Issue(Order order)
     {
         if (Over) return;
-        if (!Engaged && PullAt < 0f && order.Kind is OrderKind.Burst or OrderKind.Special or (>= OrderKind.Burn and <= OrderKind.Hype and not OrderKind.Calm)) return; // it would only be wasted
+        if (!Engaged && order.Kind == OrderKind.Burst)
+        {
+            BurstArmed = !BurstArmed;
+            return;
+        }
+        if (!Engaged && PullAt < 0f && order.Kind is OrderKind.Special or (>= OrderKind.Burn and <= OrderKind.Hype and not OrderKind.Calm)) return; // it would only be wasted
         if (order.Kind == OrderKind.Burst && !StartBurst(ref order)) return;
         if (!MayCommand(order.Kind)) return;
         if (order.Kind == OrderKind.Raise && !SendRaiser(ref order)) return;
@@ -85,7 +92,7 @@ public sealed partial class Fight
             }
             return false;
         }
-        BurstReadyAt = Time + 300f;
+        BurstReadyAt = float.MaxValue;
         BurstUntil = Time + BurstLasts;
         order = order with { RaiderId = Groups.Everyone };
         return true;

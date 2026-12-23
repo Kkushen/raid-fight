@@ -38,7 +38,7 @@ public sealed class Leader(int seed)
             _answering = true;
             Plan(f, 1f, g => { if (g.Offer is { Id: "last_toll" }) g.Choose(1); }, certain: true); // everybody shares the hammer
         }
-        if (!_burst && f.Boss.HpFraction < 0.32f)
+        if (!_burst && f.BurstReadyAt <= f.Time && f.Boss.HpFraction < 0.32f)
         {
             _burst = true;
             Plan(f, 0.5f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Burst)), certain: true);

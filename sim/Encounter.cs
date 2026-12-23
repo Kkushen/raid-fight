@@ -525,7 +525,7 @@ public sealed partial class Fight
         var e = new Enemy
         {
             Id = id, Name = def.Name, Def = def, IsBoss = boss, MaxHp = health, Hp = health,
-            MeleeDamage = def.MeleeDamage * _tuning.Tank, AbilityReadyAt = new float[def.Abilities.Length],
+            MeleeDamage = def.MeleeDamage * _tuning.Tank, Anger = boss ? [] : new float[MaxRaiders], AbilityReadyAt = new float[def.Abilities.Length],
         };
         for (int i = 0; i < def.Abilities.Length; i++) e.AbilityReadyAt[i] = Time + def.Abilities[i].First;
         return e;
@@ -572,13 +572,14 @@ public sealed partial class Fight
             PickTargets(TargetRule.RandomNonTank, 1, e);
             return _picked.Count > 0 ? _picked[0] : null;
         }
-        // The boss turns to a tank while there is one. Helpers go for the soft ones.
+        // The boss turns to a tank while there is one. Helpers go for healers first, then for the other soft ones.
         Raider? best = null;
         float bestScore = float.MaxValue;
         foreach (Raider r in Raiders)
         {
             if (!r.Alive) continue;
-            float score = Vector2.DistanceSquared(r.Pos, e.Pos) + ((r.Role == Role.Tank) != e.IsBoss ? 10000f : 0f);
+            float score = Vector2.DistanceSquared(r.Pos, e.Pos) 
+                + (e.IsBoss ? r.Role == Role.Tank ? 0f : 10000f : r.Role switch { Role.Healer => 0f, Role.Tank => 20000f, _ => 10000f });
             if (score < bestScore) (best, bestScore) = (r, score);
         }
         return best;

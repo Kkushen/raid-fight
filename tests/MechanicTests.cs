@@ -238,7 +238,7 @@ public class MechanicTests(ITestOutputHelper output)
         float Mended(bool kick)
         {
             float sum = 0f;
-            Sim.Run(new Fight(5, Encounters.Gravemaw, Sim.Raid(5, new(0f, 0.5f, 0.6f, 0.9f))), f =>
+            for (int seed = 1; seed <= 12; seed++) Sim.Run(new Fight(seed, Encounters.Gravemaw, Sim.Raid(5, new(0f, 0.5f, 0.6f, 0.9f))), f =>
             {
                 if (kick) foreach (Enemy e in f.Enemies) if (e is { IsBoss: false, Alive: true, Casting: not null } && f.Time - e.CastStartedAt is > 0.5f and < 0.58f) f.Issue(new Order(Groups.Ranged, OrderKind.Interrupt, TargetId: e.Id));
                 sum += f.Events.Where(e => e.Kind == EventKind.Heal && e.TargetId == "boss").Sum(e => e.Amount);

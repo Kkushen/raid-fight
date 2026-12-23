@@ -130,6 +130,12 @@ public sealed partial class Fight
                 r.HomeOffset = r.HomeSlot = r.FirstSlot;
                 r.OrderedSpot = r.Escape = null;
                 r.FormationUntil = r.HoldUntil = 0f;
+                if (!Engaged)
+                {
+                    r.GatherSpot = r.FirstGather;
+                    r.Placed = false;
+                    return (true, Moment.Moving);
+                }
                 if (holds) { DragTo(Anchor); _holdWay = new Vector2(0, 1); _turned = true; }
                 return (true, Moment.Moving);
 
