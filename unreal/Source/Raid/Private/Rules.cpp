@@ -23,6 +23,7 @@ namespace
 		rf_pull_t Pull = nullptr;
 		rf_rage_t Rage = nullptr;
 		rf_ready_t Ready = nullptr;
+		rf_people_t People = nullptr;
 		rf_choice_t Choice = nullptr;
 		rf_choose_t Choose = nullptr;
 		rf_text_t Text = nullptr;
@@ -46,7 +47,7 @@ namespace
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
 			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Timers, TEXT("rf_timers"));
 			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
-			Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
+			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 		}
 
@@ -103,6 +104,14 @@ void FRules::Read()
 		Choice = { Text(Raw.Title), Text(Raw.Text) };
 		for (int32 i = 0; i < Options; i++) Choice.Options.Add({ Text(Raw.Names[i]), Text(Raw.Texts[i]) });
 	}
+}
+
+TArray<RfPerson> FRules::People() const
+{
+	TArray<RfPerson> All;
+	All.SetNumZeroed(Units.Num());
+	All.SetNum(FMath::Max(0, Library().People(Handle, All.GetData(), All.Num())));
+	return All;
 }
 
 void FRules::Choose(int32 Option) { Library().Choose(Handle, Option); Choice.Options.Reset(); Library().State(Handle, &State); }

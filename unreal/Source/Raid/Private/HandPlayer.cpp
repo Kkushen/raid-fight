@@ -1,0 +1,53 @@
+#include "HandPlayer.h"
+
+#include "InputKeyEventArgs.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+AHandPlayer::AHandPlayer() { bShowMouseCursor = true; }
+
+void AHandPlayer::BeginPlay()
+{
+	Super::BeginPlay();
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	if (FString Script; FParse::Value(FCommandLine::Get(), TEXT("-FightTry="), Script, false))
+	{
+		TArray<FString> Parts;
+		Script.ParseIntoArray(Parts, TEXT(";"));
+		for (const FString& Part : Parts)
+			if (FString When, What; Part.Split(TEXT(":"), &When, &What)) Tries.Add({ FCString::Atof(*When), What });
+	}
+}
+
+void AHandPlayer::RunTry(float Seconds)
+{
+	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
+	auto Send = [this](const FKey& Key, EInputEvent Event) { InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, FPlatformTime::Cycles64())); };
+	for (const FKey& Key : Held) Send(Key, IE_Released);
+	Held.Reset();
+	while (Tries.Num() && Lived >= Tries[0].At)
+	{
+		FString What = Tries[0].What, X, Y;
+		Tries.RemoveAt(0);
+		if (What.RemoveFromStart(TEXT("To@")))
+		{
+			if (What.Split(TEXT("/"), &X, &Y)) Mouse = FVector2D(FCString::Atof(*X), FCString::Atof(*Y));
+			bTestMouse = true;
+		}
+		else if (What.RemoveFromStart(TEXT("+"))) Send(FKey(*What), IE_Pressed);
+		else if (What.RemoveFromStart(TEXT("-"))) Send(FKey(*What), IE_Released);
+		else { Send(FKey(*What), IE_Pressed); Held.Add(FKey(*What)); }
+		break; // one a frame, as fingers would
+	}
+}
+
+void AHandPlayer::PlayerTick(float Seconds)
+{
+	RunTry(Seconds);
+	Super::PlayerTick(Seconds);
+	if (!bTestMouse) { double X, Y; if (GetMousePosition(X, Y)) Mouse = FVector2D(X, Y); }
+}

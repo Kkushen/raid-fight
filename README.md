@@ -1,7 +1,8 @@
 # Raid Fight
 
 You are the raid leader. Five to forty raiders fight a boss on their own judgement, and you select them and give orders while it happens.
-Start it with `fight.cmd`, or `fight.cmd ysolde 10` for another boss and size. That needs Unreal 5.9 and the free packs named in `unreal/Tools/make_arena.py`.
+Start it with `lounge.cmd`: the guild's room seen from above, where L, R, N and B (or a click) open loot, roster, notices and the war table that leads into a fight.
+Start a fight directly with `fight.cmd`, or `fight.cmd ysolde 10` for another boss and size. That needs Unreal 5.9 and the free packs named in `unreal/Tools/make_arena.py`.
 The older Godot version is still here and starts with `play.cmd`.
 
 ## Controls
@@ -25,7 +26,7 @@ The older Godot version is still here and starts with `play.cmd`.
 | Space | Pause. Orders and calls still work |
 | Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |
 | L | Autopilot: a script gives the orders |
-| Enter | Before the fight: pull, after a countdown of 3. Place your raiders first if you like. After the fight: go again |
+| Enter | Before the fight: pull, after a countdown of 3. Place your raiders first if you like. After the fight: go again. Backspace goes back to the lounge |
 
 ## How it is built
 

@@ -18,6 +18,7 @@ struct FFighterLook
 
 	UPROPERTY(Transient) TObjectPtr<USkeletalMesh> Mesh;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Idle;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Rest;    // stands around with nothing to fear. May be missing
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Run;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Cast;    // loops while a spell is being cast
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Release; // a spell leaves the hand

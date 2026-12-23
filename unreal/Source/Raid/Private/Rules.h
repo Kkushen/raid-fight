@@ -50,6 +50,8 @@ public:
 	void SetRage(float Rage);
 	/** Answers the choice. -1 says nothing. */
 	void Choose(int32 Option);
+	/** What the raiders are like, in raid order. */
+	TArray<RfPerson> People() const;
 	bool Engaged() const { return State.PulledAt >= 0; }
 	/** Seconds since the pull. */
 	float Clock() const { return Engaged() ? State.Time - State.PulledAt : 0; }

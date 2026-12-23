@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/GameModeBase.h"
+#include "MeasuredGame.h"
 #include "GameFramework/Pawn.h"
 #include "RaidGame.generated.h"
 
@@ -31,26 +31,21 @@ private:
 };
 
 /**
- * Starts the fight the command line asks for:
- * -FightBoss=morvane -FightSize=5 -FightSeed=7 -FightAt=20, and to look at the result
- * -FightShot=file.png -FightWait=4 or -FightBench=20 (seconds), which write to the log and close the game.
+ * Starts the fight the lounge or the command line asks for:
+ * -FightBoss=morvane -FightSize=5 -FightSeed=7 -FightAt=20
  */
 UCLASS()
-class RAID_API ARaidGame : public AGameModeBase
+class RAID_API ARaidGame : public AMeasuredGame
 {
 	GENERATED_BODY()
 
 public:
 	ARaidGame();
 	virtual void BeginPlay() override;
-	virtual void Tick(float Seconds) override;
+
+protected:
+	virtual FString Doing() const override;
 
 private:
-	void Report();
-
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
-	TArray<float> Frames, GameTimes, DrawTimes, GpuTimes;
-	FString Shot;
-	float Lived = 0, Wait = 4, Bench = 0;
-	bool bShotTaken = false;
 };

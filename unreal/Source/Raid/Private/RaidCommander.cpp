@@ -7,63 +7,26 @@
 #include "Misc/App.h"
 #include "FightDirector.h"
 #include "FightHud.h"
-#include "InputKeyEventArgs.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 #include "RaidGame.h"
 #include "Rules.h"
 
 ARaidCommander::ARaidCommander()
 {
-	bShowMouseCursor = true;
 	bShouldPerformFullTickWhenPaused = true; // orders are welcome while everything stands still
 }
 
 void ARaidCommander::BeginPlay()
 {
 	Super::BeginPlay();
-	FInputModeGameAndUI Mode;
-	Mode.SetHideCursorDuringCapture(false);
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	SetInputMode(Mode);
 	MarkPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Mark.M_Mark"));
-	if (FString Script; FParse::Value(FCommandLine::Get(), TEXT("-FightTry="), Script, false))
-	{
-		TArray<FString> Parts;
-		Script.ParseIntoArray(Parts, TEXT(";"));
-		for (const FString& Part : Parts)
-			if (FString When, What; Part.Split(TEXT(":"), &When, &What)) Tries.Add({ FCString::Atof(*When), What });
-	}
 }
 
 AFightHud* ARaidCommander::Screen() const { return Cast<AFightHud>(GetHUD()); }
 
-void ARaidCommander::RunTry(float Seconds)
-{
-	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
-	auto Send = [this](const FKey& Key, EInputEvent Event) { InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, FPlatformTime::Cycles64())); };
-	for (const FKey& Key : Held) Send(Key, IE_Released);
-	Held.Reset();
-	while (Tries.Num() && Lived >= Tries[0].At)
-	{
-		FString What = Tries[0].What, X, Y;
-		Tries.RemoveAt(0);
-		if (What.RemoveFromStart(TEXT("To@")))
-		{
-			if (What.Split(TEXT("/"), &X, &Y)) Mouse = FVector2D(FCString::Atof(*X), FCString::Atof(*Y));
-			bTestMouse = true;
-		}
-		else if (What.RemoveFromStart(TEXT("+"))) Send(FKey(*What), IE_Pressed);
-		else if (What.RemoveFromStart(TEXT("-"))) Send(FKey(*What), IE_Released);
-		else { Send(FKey(*What), IE_Pressed); Held.Add(FKey(*What)); }
-		break; // one a frame, as fingers would
-	}
-}
-
 void ARaidCommander::PlayerTick(float Seconds)
 {
-	RunTry(Seconds);
 	Super::PlayerTick(Seconds);
 	if (!Director || !Director->Rules()) return;
 	Selected.RemoveAll([this](int32 Id) { const AFighter* Who = Director->Find(Id); return !Who || Who->IsDown(); });
@@ -92,7 +55,6 @@ void ARaidCommander::SlowDown()
 
 void ARaidCommander::ReadMouse()
 {
-	if (!bTestMouse) { double X, Y; if (GetMousePosition(X, Y)) Mouse = FVector2D(X, Y); }
 	const EButton Under = Screen() ? Screen()->Under(Mouse) : EButton::None;
 	if ((int32)Under >= (int32)EButton::Frame)
 	{
@@ -157,6 +119,7 @@ void ARaidCommander::Buttons(float Seconds)
 	for (const TPair<FKey, EButton>& Key : Keys) if (WasInputKeyJustPressed(Key.Key)) Press(Key.Value);
 	if (WasInputKeyJustPressed(EKeys::Escape)) Selected.Reset();
 	if (WasInputKeyJustPressed(EKeys::Enter) && Director->Rules()->State.Over) { SetPause(false); ConsoleCommand(TEXT("RestartLevel")); }
+	if (WasInputKeyJustPressed(EKeys::BackSpace) && Director->Rules()->State.Over) { SetPause(false); UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); }
 }
 
 void ARaidCommander::Press(EButton What)

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/HUD.h"
+#include "PaintedHud.h"
 #include "FightHud.generated.h"
 
 class AFightDirector;
@@ -17,7 +17,7 @@ struct RfUnit;
 
 /** The boss above, what he does next on the right, the raid on the left, and the raid leader's buttons below. */
 UCLASS(Transient)
-class RAID_API AFightHud : public AHUD
+class RAID_API AFightHud : public APaintedHud
 {
 	GENERATED_BODY()
 
@@ -40,14 +40,7 @@ public:
 	/** A short remark to the player. */
 	void Hint(const FString& Text);
 
-	static FLinearColor ClassColour(const FString& Class);
-
 private:
-	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
-	void Bar(float X, float Y, float W, float H, float Part, const FLinearColor& Colour);
-	void Say(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Colour, float Align = 0, bool bBold = true);
-	float Wide(const FString& Text, int32 Size) const;
-	void Outline(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour);
 	void Button(EButton What, int32 Icon, float X, float Y, float Size, const TCHAR* Key, const TCHAR* Name, const FLinearColor& Colour, float Cool, float Lit, float Left = 0);
 	void Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn);
 
@@ -87,7 +80,5 @@ private:
 	int32 Followed = 0, Count = 0;
 	TSet<int32> Heard;              // who has answered the latest shout
 
-	float Unit = 1;    // one pixel on a 1080 line screen
-	float Across = 1920;
 	float Clock = 0;
 };

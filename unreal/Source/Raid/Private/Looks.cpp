@@ -23,6 +23,7 @@ namespace
 		const TCHAR* Death;
 		TArray<const TCHAR*> Swings;
 		float RunSpeed;
+		const TCHAR* Rest = nullptr;
 	};
 
 	const TArray<FHero>& Heroes()
@@ -39,7 +40,7 @@ namespace
 					{ TEXT("Mephisto"), TEXT("Skins/Mephisto/Meshes/Gideon_Mephisto") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Gideon_Tough") },
 					{ TEXT("Undertow"), TEXT("Skins/Undertow/Meshes/Gideon_Undertow") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Burden_Loop"), TEXT("Primary_Attack_A_Medium"), TEXT("Burden"), TEXT("HitReact_Front"), TEXT("Death_Fwd"),
-				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium") }, 600 },
+				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium") }, 600, TEXT("Idle_Relaxed") },
 			{ TEXT("Grux"), {
 					{ TEXT("Plain"), TEXT("Meshes/Grux") }, { TEXT("Warchief"), TEXT("Skins/Tier_1/War_Chief/Meshes/GruxWarchief") },
 					{ TEXT("Molten"), TEXT("Skins/Tier_2/Grux_Beetle_Molten/Meshes/GruxMolten") }, { TEXT("Red"), TEXT("Skins/Tier_2/Grux_Beetle_Red/Meshes/GruxBeetleRed") },
@@ -96,6 +97,7 @@ FFighterLook LoadLook(FName Part)
 	Look.Idle = Move(Hero->Idle); Look.Run = Move(Hero->Run); Look.Cast = Move(Hero->Cast); Look.Release = Move(Hero->Release);
 	Look.Slam = Move(Hero->Slam); Look.Flinch = Move(Hero->Flinch); Look.Death = Move(Hero->Death);
 	for (const TCHAR* Swing : Hero->Swings) if (UAnimSequenceBase* Clip = Move(Swing)) Look.Swings.Add(Clip);
+	if (Hero->Rest) Look.Rest = Move(Hero->Rest);
 	Look.RunSpeed = Hero->RunSpeed;
 	return Look;
 }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/PlayerController.h"
+#include "HandPlayer.h"
 #include "RaidCommander.generated.h"
 
 class ADecalActor;
@@ -46,7 +46,7 @@ struct FGroundMark
  * Left click or drag selects, shift adds. Right click sends them somewhere or onto an enemy. Right drag turns the view.
  */
 UCLASS()
-class RAID_API ARaidCommander : public APlayerController
+class RAID_API ARaidCommander : public AHandPlayer
 {
 	GENERATED_BODY()
 
@@ -63,7 +63,7 @@ public:
 	/** Ids of selected raiders. With nobody selected, orders are for the whole raid. */
 	TArray<int32> Selected;
 	int32 Hovered = 0;              // the unit under the mouse, or 0
-	FVector2D Mouse = FVector2D::ZeroVector, BoxStart = FVector2D::ZeroVector; // in pixels
+	FVector2D BoxStart = FVector2D::ZeroVector; // in pixels
 	bool bBoxing = false;
 	/** The share of the thinking time left for a choice, or 0 without one. */
 	float Thinking = 0;
@@ -87,7 +87,6 @@ private:
 	FVector Ground(const FVector2D& Pixel) const;
 	FVector Sideways() const;       // to the right as the player sees it
 	void ShowMark(const FVector& Where, float Size, const FLinearColor& Colour, float Strength);
-	void RunTry(float Seconds);
 
 	UPROPERTY(Transient) TArray<FGroundMark> Marks;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> MarkPaint;
@@ -98,11 +97,4 @@ private:
 	FVector2D TurnFrom = FVector2D::ZeroVector, TurnStart = FVector2D::ZeroVector;
 	float Speed = 1;                // of the whole game, slow while there is something to decide
 	bool bTurning = false, bByMouse = false, bRaging = false;
-
-	// -FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton" presses real keys at those seconds, for tests without a player
-	struct FTry { float At; FString What; };
-	TArray<FTry> Tries;
-	TArray<FKey> Held;
-	float Lived = 0;
-	bool bTestMouse = false;
 };

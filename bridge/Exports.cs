@@ -36,6 +36,9 @@ public struct RfTimer { public int Spell, Name, School, Call; public float At; }
 [StructLayout(LayoutKind.Sequential)]
 public unsafe struct RfChoice { public int Title, Text; public fixed int Names[4]; public fixed int Texts[4]; }
 
+[StructLayout(LayoutKind.Sequential)]
+public struct RfPerson { public int Id, Temper; public float Awareness, Greed, Composure, Discipline; }
+
 /// <summary>
 /// The fight behind a handful of C functions. Every function answers -1 when something went wrong and never lets an
 /// exception out, because one would take the whole game down; rf_error says what it was. One thread per fight.
@@ -140,6 +143,24 @@ public static unsafe class Exports
                 Special = r.Special < 0 ? 0 : Number(r.Kit[r.Special].Name), SpecialAt = r.Special < 0 ? 0 : r.ReadyAt(r.Special), SpecialCool = r.Special < 0 ? 0 : r.Kit[r.Special].Cooldown, Saves = r.Saves ? 1 : 0,
             };
             foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101);
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>What the raiders are like, in raid order. Answers how many were written.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_people", CallConvs = [typeof(CallConvCdecl)])]
+    public static int People(int fight, RfPerson* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (Raider r in Get(fight).Fight.Raiders)
+            {
+                if (n >= room) break;
+                Personality p = r.Def.Personality;
+                into[n++] = new RfPerson { Id = Number(r.Id), Temper = Number(r.Def.Temper), Awareness = p.Awareness, Greed = p.Greed, Composure = p.Composure, Discipline = p.Discipline };
+            }
             return n;
         }
         catch (Exception e) { return Fail(e); }

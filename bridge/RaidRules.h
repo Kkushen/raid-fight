@@ -34,6 +34,9 @@ typedef struct RfTimer { int32_t Spell, Name, School, Call; float At; } RfTimer;
 // Something the player has to decide while the game crawls.
 typedef struct RfChoice { int32_t Title, Text, Names[4], Texts[4]; } RfChoice;
 
+// What a raider is like, 0..1 each. Temper is a word for it.
+typedef struct RfPerson { int32_t Id, Temper; float Awareness, Greed, Composure, Discipline; } RfPerson;
+
 // Loaded from the dll by name.
 typedef int32_t (*rf_start_t)(const char* Boss, int32_t Difficulty, int32_t Size, int32_t Seed, int32_t Waits);
 typedef int32_t (*rf_step_t)(int32_t Fight, int32_t Lead);
@@ -46,6 +49,7 @@ typedef int32_t (*rf_order_t)(int32_t Fight, const char* Who, int32_t Kind, floa
 typedef int32_t (*rf_call_t)(int32_t Fight, int32_t Kind);
 typedef int32_t (*rf_calls_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_timers_t)(int32_t Fight, RfTimer* Into, int32_t Room);
+typedef int32_t (*rf_people_t)(int32_t Fight, RfPerson* Into, int32_t Room);
 typedef int32_t (*rf_choice_t)(int32_t Fight, RfChoice* Into);
 typedef int32_t (*rf_choose_t)(int32_t Fight, int32_t Option);
 typedef int32_t (*rf_pull_t)(int32_t Fight);

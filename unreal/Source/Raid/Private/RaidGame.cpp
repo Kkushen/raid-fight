@@ -1,19 +1,16 @@
 #include "RaidGame.h"
 
 #include "Camera/CameraComponent.h"
-#include "DynamicRHI.h"
 #include "Engine/World.h"
 #include "FightDirector.h"
 #include "FightHud.h"
 #include "GameFramework/PlayerController.h"
-#include "HAL/PlatformMisc.h"
+#include "Kismet/GameplayStatics.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "RaidCommander.h"
-#include "RenderTimer.h"
 #include "Rules.h"
-#include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRaid, Log, All);
 
@@ -69,8 +66,6 @@ void AFightCamera::Tick(float Seconds)
 
 ARaidGame::ARaidGame()
 {
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.bTickEvenWhenPaused = true; // pictures of a paused fight
 	PlayerControllerClass = ARaidCommander::StaticClass();
 	DefaultPawnClass = AFightCamera::StaticClass();
 	HUDClass = AFightHud::StaticClass();
@@ -85,11 +80,11 @@ void ARaidGame::BeginPlay()
 	float At = 0, Yaw = -90, Pitch = -17, Far = 0;
 	FParse::Value(Line, TEXT("-FightBoss="), Boss);
 	FParse::Value(Line, TEXT("-FightSize="), Size);
+	// the lounge asks for a fight with ?Boss=ysolde?Size=20
+	if (UGameplayStatics::HasOption(OptionsString, TEXT("Boss"))) Boss = UGameplayStatics::ParseOption(OptionsString, TEXT("Boss"));
+	Size = UGameplayStatics::GetIntOption(OptionsString, TEXT("Size"), Size);
 	FParse::Value(Line, TEXT("-FightSeed="), Seed);
 	FParse::Value(Line, TEXT("-FightAt="), At);
-	FParse::Value(Line, TEXT("-FightShot="), Shot);
-	FParse::Value(Line, TEXT("-FightWait="), Wait);
-	FParse::Value(Line, TEXT("-FightBench="), Bench);
 	FParse::Value(Line, TEXT("-FightYaw="), Yaw);
 	FParse::Value(Line, TEXT("-FightPitch="), Pitch);
 	FParse::Value(Line, TEXT("-FightFar="), Far);
@@ -102,8 +97,8 @@ void ARaidGame::BeginPlay()
 	}
 	if (Boss == TEXT("none")) return;
 	Director = GetWorld()->SpawnActor<AFightDirector>();
-	Director->bLead = Bench > 0 || FParse::Param(Line, TEXT("FightLead"));
-	if (!Director->Begin(Boss, Size, Seed, At, Bench <= 0 && At <= 0 && !FParse::Param(Line, TEXT("FightNow")))) { UE_LOGF(LogRaid, Error, "No fight."); return; }
+	Director->bLead = IsMeasuring() || FParse::Param(Line, TEXT("FightLead"));
+	if (!Director->Begin(Boss, Size, Seed, At, !IsMeasuring() && At <= 0 && !FParse::Param(Line, TEXT("FightNow")))) { UE_LOGF(LogRaid, Error, "No fight."); return; }
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController())
 	{
 		if (ARaidCommander* Leader = Cast<ARaidCommander>(Player)) Leader->Director = Director;
@@ -118,37 +113,4 @@ void ARaidGame::BeginPlay()
 	}
 }
 
-void ARaidGame::Tick(float Seconds)
-{
-	Super::Tick(Seconds);
-	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
-	if (!Shot.IsEmpty() && !bShotTaken && Lived >= Wait) { FScreenshotRequest::RequestScreenshot(Shot, true, false); bShotTaken = true; }
-	if (Bench > 0 && Lived >= Wait)
-	{
-		if (FApp::GetDeltaTime() > 0.02) UE_LOGF(LogRaid, Display, "SLOW %.1f ms at %.1f s of the fight, just after: %ls", FApp::GetDeltaTime() * 1000, Director->Now(), *Director->Recent());
-		Frames.Add(Seconds * 1000);
-		GameTimes.Add(FPlatformTime::ToMilliseconds(GGameThreadTime));
-		DrawTimes.Add(FPlatformTime::ToMilliseconds(GRenderThreadTime));
-		GpuTimes.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
-	}
-	if (Bench > 0 ? Lived >= Wait + Bench : bShotTaken && Lived >= Wait + 1.5f)
-	{
-		if (Bench > 0) Report();
-		FPlatformMisc::RequestExit(false);
-	}
-}
-
-void ARaidGame::Report()
-{
-	auto Line = [](const TCHAR* Name, TArray<float>& Of)
-	{
-		if (Of.IsEmpty()) return;
-		Of.Sort();
-		float Sum = 0;
-		for (float V : Of) Sum += V;
-		auto At = [&](float Part) { return Of[FMath::Clamp(int32(Of.Num() * Part), 0, Of.Num() - 1)]; };
-		UE_LOGF(LogRaid, Display, "BENCH %ls: mean %.2f, half under %.2f, 95%% under %.2f, 99%% under %.2f, worst %.2f ms", Name, Sum / Of.Num(), At(0.5f), At(0.95f), At(0.99f), Of.Last());
-	};
-	UE_LOGF(LogRaid, Display, "BENCH %d raiders, %d frames", Director->RaidSize(), Frames.Num());
-	Line(TEXT("frame"), Frames); Line(TEXT("game thread"), GameTimes); Line(TEXT("render thread"), DrawTimes); Line(TEXT("gpu"), GpuTimes);
-}
+FString ARaidGame::Doing() const { return Director ? FString::Printf(TEXT("%d raiders, %.1f s into the fight, just after: %ls"), Director->RaidSize(), Director->Now(), *Director->Recent()) : FString(); }
