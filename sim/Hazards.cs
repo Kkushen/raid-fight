@@ -60,6 +60,8 @@ public sealed class Hazard
     public bool Spread => FollowId is not null && !Soak && !Rotating;
 
     internal AuraDef? Leaves { get; init; }          // on everybody it hits, except whoever carries it
+    internal Raider? SoulOf { get; init; }           // floats to the boss unless somebody else catches it
+    internal Unit? Aims { get; init; }               // points at this one until just before it goes off
     internal Unit? Follow { get; init; }
     internal float[] NoticedAt { get; init; } = [];  // per raider: when they react to it
     internal ulong Struck { get; set; }              // raiders an expanding ring has already hit

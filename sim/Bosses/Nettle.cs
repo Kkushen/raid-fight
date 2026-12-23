@@ -38,7 +38,7 @@ public static class Nettle
         [
             new("spore_seeds", "Something new: Spore Seeds", "Her vines drag everybody into one heap, and two of them carry a seed. When it bursts, everybody close by is hit. Warn them, and as soon as you see the rings, spread them out.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(2.2f, 2.8f, 1f, 2.4f),
+        Tuning = ForFive.Tuned(2.2f, 2.4f, 1f, 2.4f),
     };
 
     /// <summary>For everybody who stood too close. The carrier only takes the burst.</summary>

@@ -91,6 +91,10 @@ public sealed partial class Fight
                 case Summon: return CallKind.Adds;
                 case Vines: continue; // what comes with them says what to do
                 case Shade: return CallKind.Gather;
+                case Charge: return CallKind.Dodge; // away with the mark, or out of the way
+                case Soul: return CallKind.Gather;
+                case Toll: return CallKind.Brace;
+                case Flurry: return CallKind.Brace;
                 case Repel: return CallKind.Brace;
                 case HitTarget { Damage: > 40f }: return CallKind.Brace;
                 case HitRaid { Steady: false }: return CallKind.Brace;

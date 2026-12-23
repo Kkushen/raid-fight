@@ -28,11 +28,19 @@ public static class Pupil
             foreach (BossTimer t in timers) if (t.SpellId != forgets && t.At - f.Time is > 2f and < 5f) f.Call(t.Call);
             if (f.Boss.Casting is { Interruptible: true } kick && kick.Id != forgets && f.Time > f.Boss.CastStartedAt + 1.5f)
                 foreach (Raider r in f.Raiders.Where(r => r.Alive && r.Role != Role.Healer && r.InterruptReadyAt <= f.Time).Take(1)) f.Issue(new Order(r.Id, OrderKind.Interrupt, TargetId: f.Boss.Id));
+            if (f.Boss.FindAura("dazed") is not null && f.Time >= f.BurstReadyAt) f.Issue(new Order(Groups.Everyone, OrderKind.Burst));
+            if (f.Offer is { Id: "last_toll" } && f.Time > f.Boss.CastStartedAt + 1.5f && forgets != "last_toll") f.Choose(1);
             foreach (FightEvent e in f.Events)
             {
                 if (e.Kind == EventKind.AddSpawn && forgets != "the_pack") due.Add((f.Time + 1.2f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Focus, TargetId: e.SourceId))));
                 if (e.Kind != EventKind.HazardSpawn || f.Hazards.Find(h => h.Id == e.HazardId) is not Hazard zone || zone.SpellId == forgets) continue;
-                if (zone.Rotating) due.Add((f.Time + 1f, g =>
+                if (zone.SpellId == "soul_harvest") due.Add((f.Time + 1f, g =>
+                {
+                    Raider? near = g.Raiders.Where(r => r.Alive && r.Id != e.TargetId && r.Role != Role.Tank).MinBy(r => Vector2.Distance(r.Pos, zone.Center));
+                    if (near is not null && g.Hazards.Contains(zone)) g.Issue(new Order(near.Id, OrderKind.Move, zone.Center));
+                }));
+                else if (zone.SpellId == "stampede") due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Behind))));
+                else if (zone.Rotating) due.Add((f.Time + 1f, g =>
                 {
                     Vector2 raid = g.Raiders.Where(r => r.Alive).Aggregate(Vector2.Zero, (sum, r) => sum + r.Pos - zone.Center);
                     g.Issue(new Order(Groups.Everyone, OrderKind.Shift, Geometry.Rotate(raid, MathF.Sign(zone.TurnRate) * MathF.PI / 2f)));

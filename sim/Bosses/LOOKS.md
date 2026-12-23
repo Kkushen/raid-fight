@@ -67,3 +67,32 @@ Hero: Phase, `ParagonPhase`, with a see-through ghost material over all of her.
 | Aura `dazzled` | | white shimmer in front of the eyes |
 | `last_note` cast 4 s | `R_Ability_Intro`, `R_Ability_Loop`, floating | rings of sound that grow over the floor |
 | Death | `Death` | |
+
+## Krag and Dorn (`brothers`; Dorn is the boss, model `dorn`; Krag comes at 75% as a second enemy, model `krag`)
+
+Hero: Grux twice, `ParagonGrux`. Dorn in the red outfit, Krag as the warchief. Krag's health is always Dorn's, so one bar is
+enough, and nobody can hurt or select him to any effect.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Dorn: idle, swing | the ones Brannoch uses | |
+| `four_strikes` cast 2.4 s, then four blows 0.35 s apart | `PrimaryAttack_FourStrikes`, so that its first blow lands when the cast ends | |
+| `stampede` cast 1.4 s | Dorn: `Ultimate_Roar` | |
+| Krag aims, 5.5 s the first time and 3.4 s after a miss | scrapes the ground: the start of `Stampede`, held | `P_Stampede_Cast`. The zone is a line that follows the marked raider, who has the aura `stampede_mark`. It ends at Dorn when he is in the way: that is when it should turn from red to green |
+| Krag runs | `Stampede` on his `Leap` event, which gives the metres and seconds | `P_Stampede_Trail`, `P_Stampede_Step` |
+| Aura `dazed` on both, 8 s | `Stun_Idle` | stars or dust over their heads, a heavy shake when they meet |
+| Death | `Death_A` for Dorn, `Death_B` for Krag. Krag gets no death event of his own: he falls with the victory | |
+
+## Osric (`osric`, model `soulkeeper`)
+
+Hero: Sevarog, `ParagonSevarog`. Skins to try: MaskedReaper, Bloodred.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Idle, swing | `Swing1_Slow` to `Swing3_Slow` | |
+| `ghost_hand` cast 3.2 s | `Subjugation` | `P_GhostHand`, then `P_Sevarog_Subjugate_Blast` when it ends |
+| `soul_harvest` cast 1.6 s, then 8 s in which the soul floats | `Soul_Siphon` for the cast, `Soul_Siphon_Targeting_Loop` while it floats | `P_SiphonCasting`. The zone is the soul itself: a small light that moves with the zone's centre, with a thread to its owner (aura `soulless`) |
+| The soul is caught or eaten: event `Soaked`, amount 1 or 0 | | caught: the light flies back to its owner. Eaten: `P_SiphonImpact` on him |
+| Aura `fed`, 1 to 4 stacks | `Stage_1` to `Stage_4` | `P_SoulStageEmbersBurst`, and he grows by 6% for each |
+| `last_toll` cast 7 s, with the choice at its start | `Ultimate_Targeting_Loop`, then `Ultimate_Swing_120fps` when it ends | `P_UltActivate`, `P_Ult_GreenFlames` on the hammer |
+| Death | `Death_front` | |

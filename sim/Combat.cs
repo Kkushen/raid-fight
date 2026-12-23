@@ -198,6 +198,7 @@ public sealed partial class Fight
 
     private static bool InBlast(Vector2 center, float radius, Enemy e)
     {
+        if (e.Def.Twin) return false;
         float reach = radius + e.Reach * 0.5f; // big bodies are easier to clip
         return Vector2.DistanceSquared(center, e.Pos) <= reach * reach;
     }
@@ -238,7 +239,7 @@ public sealed partial class Fight
         for (int i = 0; i < Enemies.Count; i++)
         {
             Enemy e = Enemies[i];
-            if (!e.Alive || (skip >> (i & 63) & 1) != 0) continue;
+            if (!e.Alive || e.Def.Twin || (skip >> (i & 63) & 1) != 0) continue;
             float distSq = Vector2.DistanceSquared(e.Pos, from);
             if (distSq <= bestSq) (best, bestSq) = (e, distSq);
         }
@@ -307,7 +308,7 @@ public sealed partial class Fight
     /// <summary>Returns the damage that reached the target's health.</summary>
     private float Hurt(Unit target, float amount, Unit? source, string what, School school)
     {
-        if (!target.Alive) return 0f;
+        if (!target.Alive || target is Enemy { Def.Twin: true }) return 0f;
         if (source is not null) amount *= source.DamageDoneMod * Luck(source);
         amount *= target.DamageTakenMod;
         Raider? raider = target as Raider;

@@ -29,6 +29,7 @@ public sealed record EnemyDef(string Id, string Name, string ModelId, float Heal
     public float SwingEvery { get; init; } = 1.8f;
     public bool Fixates { get; init; }           // picks a random victim and ignores tanks until that victim dies
     public bool Hunts { get; init; }             // a pack: those who fixate all pick the same victim
+    public bool Twin { get; init; }              // shares the health of the boss, and no spell or tank is meant for him
     public bool Still { get; init; }             // a training dummy: never moves, never hits
     public BossAbility[] Abilities { get; init; } = [];
 }
@@ -197,6 +198,7 @@ public sealed partial class Fight
     private void StepEncounter()
     {
         if (!Boss.Alive) return;
+        StepBlows();
         while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
             PhaseDef phase = Encounter.Phases[_phase++];
@@ -358,6 +360,13 @@ public sealed partial class Fight
                 continue;
             }
             h.Advance(Dt);
+            if (h.SoulOf is not null && !h.Impacted)
+            {
+                Float(h);
+                if (!h.Impacted && Time >= h.ImpactAt) { h.Impacted = true; EatSoul(h); }
+                if (h.Impacted) Hazards.RemoveAt(i--);
+                continue;
+            }
             if (h.Soak) h.SoakersInside = CountInside(h);
             if (!h.Impacted)
             {
@@ -368,6 +377,7 @@ public sealed partial class Fight
                 else if (h.Dazzles) Glare(h);
                 else if (!h.Expanding) Impact(h);
                 if (h.Rock) SetDown(h);
+                if (h.Aims is not null) Rush(h);
             }
             else if (h.Expanding) Sweep(h);
             else if (h.Dazzles) Glare(h);
@@ -457,7 +467,7 @@ public sealed partial class Fight
     internal void SummonAdds(Summon summon)
     {
         int alive = 0;
-        foreach (Enemy e in Enemies) if (!e.IsBoss && e.Alive) alive++;
+        foreach (Enemy e in Enemies) if (e is { IsBoss: false, Alive: true, Def.Twin: false }) alive++;
         int wanted = summon.Count[Tier], count = Math.Min(wanted, MaxAdds - alive);
         // A wave takes the same share of the raid's attention at every size.
         float health = summon.Add.Health * DamageDealers[Tier] / DamageDealers[0] * summon.Count.Five / wanted;
@@ -512,7 +522,8 @@ public sealed partial class Fight
 
     private void StepEnemy(Enemy e)
     {
-        if (e.Def.Still || StepJump(e)) return;
+        if (e.Def.Twin) { StepTwin(e); return; }
+        if (e.Def.Still || StepJump(e) || Time < _dazedUntil) return;
         if (StepAbilities(e)) { e.Moving = false; return; }
         if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
         if (e.Target is not Raider target) return;

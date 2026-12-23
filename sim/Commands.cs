@@ -102,6 +102,15 @@ public sealed partial class Fight
                 if (!holds) Post(r, Boss.Pos + Geometry.Rotate(fromBoss, wobble * 0.5f) * (Boss.Reach + 4f + 8f * exact));
                 return (true, Moment.Moving);
 
+            case OrderKind.Behind when Aimed() is Hazard charge && Twin() is Enemy twin: // whoever holds Dorn stays
+                if (holds) return (true, Moment.Holding);
+                CancelCast(r);
+                r.Escape = r.OrderedSpot = null;
+                r.Duty = null;
+                r.FormationSpot = BehindTheBrother(r, twin);
+                r.FormationUntil = charge.ImpactAt + 0.2f;
+                return (true, Moment.Moving);
+
             case OrderKind.Behind:
                 if (!holds) Post(r, Boss.Pos + Geometry.Rotate(-Boss.Facing, Fan(r.Index, 0.08f) * (0.6f + 0.4f * exact) + wobble) * (Boss.Reach + 0.8f + r.Index % 3));
                 return (true, Moment.Moving);
