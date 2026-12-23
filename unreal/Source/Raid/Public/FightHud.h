@@ -8,7 +8,6 @@ class AFightDirector;
 class AFighter;
 class ARaidCommander;
 class FRules;
-class UMaterialInstanceDynamic;
 enum class EButton : int32;
 enum class ECall : int32;
 enum class EOrder : int32;
@@ -42,6 +41,7 @@ public:
 
 private:
 	void Button(EButton What, int32 Icon, float X, float Y, float Size, const TCHAR* Key, const TCHAR* Name, const FLinearColor& Colour, float Cool, float Lit, float Left = 0);
+	void DrawEnd();
 	void Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn);
 
 	void DrawBoss(const RfUnit& Boss);
@@ -61,7 +61,6 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
 	UPROPERTY(Transient) TObjectPtr<ARaidCommander> Leader;
-	UPROPERTY(Transient) TMap<int32, TObjectPtr<UMaterialInstanceDynamic>> Icons;
 	const FRules* Rules = nullptr;  // while drawing
 
 	struct FPlace { FBox2D Where; EButton What; };

@@ -12,6 +12,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Options.h"
+#include "Rules.h"
 #include "Styling/CoreStyle.h"
 #include "TextureResource.h"
 
@@ -430,6 +431,42 @@ void APaintedHud::Sheet(float X, float Y, float W, float H)
 	Fill(X, Y, W, 3, Faded(Brass, Shown));
 }
 
+void APaintedHud::Halves(const FString& Name, FString& First, FString& Second)
+{
+	if (!Name.Split(TEXT(", "), &First, &Second)) { First = Name; Second.Empty(); }
+}
+
+void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)
+{
+	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/toughness"), TEXT("stat/spirit") };
+	const int32 Bonus = Item.Amount ? FMath::Clamp(Item.Bonus, 0, 3) : 0;
+	const FString Texts[] = { FString::Printf(TEXT("+%d%%"), Item.Power), FString::Printf(TEXT("+%d%ls"), Item.Amount, Bonus == 3 ? TEXT("") : TEXT("%")) };
+	const int32 Count = Bonus ? 2 : 1;
+	for (int32 i = 0; i < Count; i++)
+	{
+		const float At = X + (i - (Count - 1) / 2.f) * 78;
+		Symbol(Kinds[i ? Bonus : 0], At - 17, Y + 9, 20, Faded(White, Shown));
+		Say(Texts[i], At - 3, Y - 1, 12, Faded(White, Shown));
+	}
+}
+
+void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float H, bool bLit)
+{
+	constexpr float Cut = 22;
+	const FLinearColor Colour = QualityColour(Item.Quality);
+	const FString Name = FRules::Text(Item.Name);
+	const float Middle = X + W / 2, High = Y + H * 0.37f, R = H * 0.27f;
+	Card(X, Y, W, H, Cut, Faded(Hex(TEXT("101214")), Shown));
+	Shine(Middle, High, W * 0.5f, Faded(Colour, 0.42f * Shown));
+	Diamond(Middle, High, R * 1.22f, Faded(Colour, 0.45f * Shown), 1);
+	Ring(Middle, High, R * 0.88f, 1, 1, Faded(Colour, 0.5f * Shown));
+	Symbol(Name, Middle, High, R * 1.05f, Faded(White, Shown), FString::Printf(TEXT("slot/%d"), Item.Slot));
+	Shape({ FVector2D(X + W - 26, Y), FVector2D(X + W, Y), FVector2D(X + W, Y + 26) }, Faded(Colour, Shown));
+	Card(X, Y, W, H, Cut, Faded(bLit ? Glint : Bronze, Shown), bLit ? 3 : 1.5f);
+	Say(Name, Middle, Y + H - 80, Fit(Name, 12, W - 20), Faded(White, Shown), 0.5f);
+	ItemStats(Item, Middle, Y + H - 40);
+}
+
 void APaintedHud::Strip()
 {
 	Fade(0, 0, Across, 130, Faded(FLinearColor::Black, 0.75f * Shown), true);
@@ -528,39 +565,43 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Only the basics hides commands, rage and the list of specials."), &Few, { { TEXT("The basics"), 1 }, { TEXT("All of them"), 0 } } },
 	};
-	constexpr float W = 860, H = 690;
-	const float X = (Across - W) / 2, Y = (1080 - H) / 2;
+	constexpr float W = 940, H = 600;
+	const float X = (Across - W) / 2, Y = (1080 - H) / 2, Was = Shown;
+	Shown = 1;
 	Settings.Reset();
 	OptionsPage = FBox2D(Snap(X, Y), Snap(X + W, Y + H));
-	Box(0, 0, Across, 1080, FLinearColor(0, 0, 0, 0.35f));
-	Box(X, Y, W, H, FLinearColor(0.016f, 0.012f, 0.011f, 0.96f));
-	Outline(X, Y, W, H, 2, Edge);
-	Say(TEXT("Settings"), X + 36, Y + 24, 24, Gold);
-	Say(FString::Printf(TEXT("%.0f frames a second"), 1000 / FMath::Max(1.f, Smooth)), X + 36, Y + 68, 12, Dim);
-	const FBox2D Shut(Snap(X + W - 150, Y + 28), Snap(X + W - 36, Y + 62));
-	Box(X + W - 150, Y + 28, 114, 34, Shut.IsInside(Mouse) ? FLinearColor(0.3f, 0.17f, 0.05f) : FLinearColor(0.09f, 0.06f, 0.04f));
-	Outline(X + W - 150, Y + 28, 114, 34, 1, Edge);
-	Say(TEXT("O  Close"), X + W - 93, Y + 35, 12, Paper, 0.5f);
+	Fill(0, 0, Across, 1080, FLinearColor(0, 0, 0, 0.5f));
+	Fill(X, Y, W, H, Faded(Night, 0.97f));
+	Frame(X, Y, W, H, 1, Hair);
+	Fill(X, Y, W, 3, Brass);
+	Head(TEXT("Settings"), X + 40, Y + 36, 34, FLinearColor::White);
+	Say(FString::Printf(TEXT("%.0f fps"), 1000 / FMath::Max(1.f, Smooth)), X + 60 + HeadWide(TEXT("Settings"), 34), Y + 36, 12, Grey, 0, false);
+	const float Room = 24 + 12 + HeadWide(TEXT("Close"), 22);
+	const FBox2D Shut(Snap(X + W - 54 - Room, Y + 26), Snap(X + W - 26, Y + 70));
+	KeyBox(X + W - 40 - Room, Y + 36, TEXT("O"), Brass);
+	Head(TEXT("Close"), X + W - 40 - Room + 36, Y + 41, 22, Shut.IsInside(Mouse) ? FLinearColor::White : White);
 	Settings.Add({ Shut, nullptr, 0 });
-	float Down = Y + 112;
+	float Down = Y + 92;
 	for (const FRow& Row : Rows)
 	{
-		Box(X + 36, Down, W - 72, 1, Faded(Edge, 0.5f));
-		Say(Row.Name, X + 36, Down + 18, 16, Paper);
-		Say(Row.Note, X + 36, Down + 74, 11, Dim, 0, false);
-		constexpr float Each = 100, Gap = 8;
-		const float Wider = Row.Picks.Num() == 2 ? 154 : Each;
-		float At = X + W - 36 - Row.Picks.Num() * (Wider + Gap) + Gap;
+		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
+		Say(Row.Name, X + 40, Down + 34, 16, White);
+		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 96)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
+		constexpr float Gap = 8, All = 620;
+		const float Each = (All - (Row.Picks.Num() - 1) * Gap) / Row.Picks.Num();
+		float At = X + W - 40 - All;
 		for (const auto& Pick : Row.Picks)
 		{
-			const FBox2D Where(Snap(At, Down + 18), Snap(At + Wider, Down + 54));
+			const FBox2D Where(Snap(At, Down + 24), Snap(At + Each, Down + 72));
 			const bool bOn = *Row.What == Pick.Value, bOver = Where.IsInside(Mouse);
-			Box(At, Down + 18, Wider, 36, bOn ? FLinearColor(0.48f, 0.22f, 0.05f) : bOver ? FLinearColor(0.2f, 0.13f, 0.07f) : FLinearColor(0.07f, 0.05f, 0.04f));
-			Outline(At, Down + 18, Wider, 36, bOn ? 2 : 1, bOn || bOver ? Gold : Edge);
-			Say(Pick.Key, At + Wider / 2, Down + 26, 13, bOn ? Paper : Dim, 0.5f);
+			Fill(At, Down + 24, Each, 48, Faded(bOn ? Brass : FLinearColor::White, bOn ? 0.18f : bOver ? 0.08f : 0.03f));
+			Frame(At, Down + 24, Each, 48, bOn ? 2 : 1, bOn ? Glint : bOver ? Brass : Hair);
+			Say(Pick.Key, At + Each / 2, Down + 36, 13, bOn ? FLinearColor::White : Grey, 0.5f);
 			Settings.Add({ Where, Row.What, Pick.Value });
-			At += Wider + Gap;
+			At += Each + Gap;
 		}
-		Down += 112;
+		Down += 98;
 	}
+	DrawTip();
+	Shown = Was;
 }

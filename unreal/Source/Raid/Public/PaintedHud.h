@@ -4,7 +4,11 @@
 #include "GameFramework/HUD.h"
 #include "PaintedHud.generated.h"
 
+class AFighter;
+class USceneCaptureComponent2D;
 class UTexture2D;
+class UTextureRenderTarget2D;
+struct RfItem;
 
 namespace Paints
 {
@@ -58,6 +62,12 @@ protected:
 	void Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
 	/** Black, with a gold or coloured edge and something white inside. */
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
+	/** Takes a picture of somebody's face, once. Call it in every frame until everybody has been, one at a time is enough. In Portraits.cpp. */
+	void Meet(int32 Id, AFighter* Who);
+	/** A Gem with the face of whoever this is, or the symbol of their class as long as there is no picture. */
+	void Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit = false, float Strength = 1);
+	/** The picture in a square. */
+	void Painting(int32 Id, const FString& Class, float X, float Y, float Size, float Strength = 1);
 	/** A box without its lower right corner. */
 	void Card(float X, float Y, float W, float H, float Cut, const FLinearColor& Colour, float Thick = 0);
 	/** A box with a slanted right end. */
@@ -73,6 +83,8 @@ protected:
 	/** Capitals, for headings, buttons and big numbers. Y is where the letters begin, Size how high a line is in units. */
 	void Head(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, float Align = 0, bool bWide = true);
 	float HeadWide(const FString& Text, float Size, bool bWide = true) const;
+	/** "Brannoch, the Gatebreaker" in two. */
+	static void Halves(const FString& Name, FString& First, FString& Second);
 	/** A thin bar, and what would come on top. Changes below zero eat into it. */
 	void Thin(float X, float Y, float W, float Part, const FLinearColor& Colour, float More = 0, float H = 4);
 	/** A key in a small frame. Answers how wide it is. */
@@ -85,6 +97,10 @@ protected:
 	void Curtain();
 	/** A page of its own on the right, with gold on top. */
 	void Sheet(float X, float Y, float W, float H);
+	/** An item as a card. */
+	void ItemCard(const RfItem& Item, float X, float Y, float W, float H, bool bLit);
+	/** The symbols and numbers of what an item gives, around X. */
+	void ItemStats(const RfItem& Item, float X, float Y);
 	/** The strip along the top of a screen, then its tabs from left to right. Each answers where the next one begins, or with bRight, where the one before it ends. */
 	void Strip();
 	float NavTab(float X, const FString& Key, const FString& Text, bool bOn, TFunction<void()> Do, bool bRight = false);
@@ -116,6 +132,13 @@ private:
 	UTexture2D* Made(const FString& Name, int32 W, int32 H, TFunctionRef<float(float X, float Y)> How);
 	void Stamp(UTexture2D* Picture, const FVector2D& At, const FVector2D& Size, const FLinearColor& Colour);
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Pictures;
+
+	UPROPERTY(Transient) TObjectPtr<USceneCaptureComponent2D> Eye;
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<UTextureRenderTarget2D>> Faces;
+	uint64 NextFace = 0; // the frame in which the last picture is there
+
+	/** Null until it is there. */
+	UTextureRenderTarget2D* Taken(int32 Id) const;
 
 	struct FSetting { FBox2D Where; int32* What; int32 To; };
 	TArray<FSetting> Settings;  // as last drawn, in pixels

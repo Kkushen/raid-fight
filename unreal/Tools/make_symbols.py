@@ -58,7 +58,8 @@ trait/discipline checked-shield
 key/chest open-treasure-chest
 key/roster three-friends
 key/board scroll-unfurled
-key/map treasure-map
+key/table treasure-map
+key/book three-friends
 key/settings cog
 key/dead death-skull
 key/one_target archery-target
