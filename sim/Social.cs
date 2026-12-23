@@ -227,16 +227,31 @@ public sealed partial class Fight
     /// <summary>Speaks if they have not just spoken and nobody is talking over them.</summary>
     private void Say(Raider r, Moment moment, Raider? about = null)
     {
-        if (Time < r.NextCalloutAt || Time < _quietUntil) return;
-        r.NextCalloutAt = Time + 5f;
-        _quietUntil = Time + 0.15f * Tier;
+        bool matters = moment is Moment.FriendDown or Moment.Raised or Moment.Raising or Moment.CheatDeath or Moment.WarnFriend;
+        if (Time < r.NextCalloutAt || Time < (matters ? _quietUntil - SmallTalk + 1.5f : _quietUntil)) return;
+        r.NextCalloutAt = Time + (matters ? 5f : 25f);
+        _quietUntil = Time + SmallTalk;
         Shout(r, moment, about);
     }
 
     /// <summary>A comment on what somebody just did, after a beat.</summary>
     private void Reply(Raider r, Moment moment, Raider about) => _replies.Add((Time + 0.7f, r, moment, about));
 
-    /// <summary>Answers to the leader are always heard.</summary>
+    private const float SmallTalk = 12f; // seconds of quiet after anybody spoke, unless it matters
+
+    /// <summary>One voice answers the leader. "Moving!" every second tells nobody anything, but "I can't" always does.</summary>
+    private void Answer(Raider r, Moment moment)
+    {
+        bool refuses = moment is Moment.CannotKick or Moment.NotReady or Moment.NotATank or Moment.AlreadyDead or Moment.WontSave;
+        if (Time < (refuses ? _answeredUntil - 2f : _answeredUntil)) return;
+        _answeredUntil = Time + 4f;
+        _quietUntil = MathF.Max(_quietUntil, Time + 4f);
+        Shout(r, moment);
+    }
+
+    private float _answeredUntil;
+
+    /// <summary>Said whatever else is going on.</summary>
     private void Shout(Raider r, Moment moment, Raider? about = null) =>
         Emit(EventKind.Callout, r.Id, about?.Id, Callouts.Pick(moment, r, about, _chatter, _heard));
 

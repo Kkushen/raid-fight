@@ -61,9 +61,8 @@ public sealed partial class Fight
         // Whoever they gather on takes the middle, or a mark they carry would wander off with them.
         int middle = order.Kind == OrderKind.Stack ? called.FindIndex(r => r.Id == order.TargetId) : -1;
         if (middle > 0) (spots[0], spots[middle]) = (spots[middle], spots[0]);
-        // Not everybody shouts back at once.
-        int every = Math.Max(1, called.Count / 4), voice = _chatter.Next(every);
-        for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], answers: i % every == voice);
+        int voice = _chatter.Next(called.Count);
+        for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], answers: i == voice);
     }
 
     private void Hear(Raider r, Order order, Vector2 spot, bool answers)
@@ -157,7 +156,7 @@ public sealed partial class Fight
             if (!p.Raider.Alive) continue;
             float exact = Exactness(p.Raider);
             (bool followed, Moment answer) = p.Order.Kind >= OrderKind.TurnBoss ? CarryOutCommand(p.Raider, p.Order, exact) : CarryOut(p);
-            if (p.Answers) Shout(p.Raider, answer);
+            if (p.Answers) Answer(p.Raider, answer);
             if (followed) Emit(EventKind.OrderFollowed, p.Raider.Id, text: p.Order.Kind.ToString(), amount: exact);
         }
     }
@@ -168,13 +167,21 @@ public sealed partial class Fight
         bool done;
         switch (p.Order.Kind)
         {
+            case OrderKind.Move when Engaged && r == WhoHoldsTheBoss() && r.Role == Role.Tank && !Hazards.Exists(h => h.Soak && !h.Impacted && h.Contains(p.Order.Point)):
+                CancelCast(r);
+                r.Escape = r.OrderedSpot = null;
+                r.Duty = null;
+                r.FormationUntil = 0f;
+                HoldFrom(Groups.IsGroup(p.Order.RaiderId) ? p.Spot : p.Order.Point);
+                return (true, Moment.Moving);
+
             case OrderKind.Move:
                 GoTo(r, Groups.IsGroup(p.Order.RaiderId) ? p.Spot : ClampToArena(p.Order.Point));
                 return (true, Moment.Moving);
 
             case OrderKind.Spread:
             case OrderKind.Stack:
-                if (r.Role == Role.Tank && HasToHold(r)) return (true, Moment.Moving); // somebody has to hold the boss
+                if (r.Role == Role.Tank && HasToHold(r) && p.Order.Kind == OrderKind.Spread) return (true, Moment.Holding); // on a stack he brings the boss along
                 r.TangledUntil = 0f;
                 r.FormationSpot = p.Spot;
                 r.FormationUntil = FormationEnds();
@@ -244,6 +251,12 @@ public sealed partial class Fight
         if (!Walk(r, spot, 0.15f, insist: true)) return true;
         r.OrderedSpot = null;
         if (!r.UpClose) r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
+        else if (Engaged && Vector2.DistanceSquared(r.Pos, Boss.Pos) > MeleeReach(Boss) * MeleeReach(Boss))
+        {
+            r.FormationSpot = r.Pos; // out there they can do nothing, so only for a while
+            r.FormationUntil = Time + 6f;
+        }
+        else if (r.Role == Role.Melee) r.SlotAngle = AngleBetween(-Boss.Facing, r.Pos - Boss.Pos);
         return false;
     }
 

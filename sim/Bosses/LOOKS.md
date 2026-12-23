@@ -12,6 +12,7 @@ Hero: Shinbi's spirit wolf, `Shinbi/Shinbi_Wolf/Meshes/Shinbi_Wolf`, about three
 | --- | --- | --- |
 | Idle, bite, run | `Wolf_ScreenMenu_C_Breath`, `Temp_Wolf_Attack`, `Temp_Wolf_Run` | `M_Wolf_Ribbon_Trail` behind her when she runs |
 | `pounce` cast 1.2 s, then 2.8 s until she lands | crouch with the start of `Temp_Wolf_LeapAttack`, held; the rest on the `Leap` event, which gives the 0.7 s in the air | dust where she lands |
+| Aura `mothers_fury`, up to 6 stacks | | she glows redder while a pup lives |
 | `the_pack` cast 2 s | `Wolf_ScreenSelect_A` | pups arrive with `Temp_Wolf_Spawn` |
 | Death, hers and theirs | there is no clip | `P_Mudang_WolfRemoval`, and the body fades out |
 
@@ -96,3 +97,15 @@ Hero: Sevarog, `ParagonSevarog`. Skins to try: MaskedReaper, Bloodred.
 | Aura `fed`, 1 to 4 stacks | `Stage_1` to `Stage_4` | `P_SoulStageEmbersBurst`, and he grows by 6% for each |
 | `last_toll` cast 7 s, with the choice at its start | `Ultimate_Targeting_Loop`, then `Ultimate_Swing_120fps` when it ends | `P_UltActivate`, `P_Ult_GreenFlames` on the hammer |
 | Death | `Death_front` | |
+
+## Halvard (`halvard`, model `ice_king`; the ice around a raider is an enemy, model `ice_coffin`)
+
+Hero: Revenant, `ParagonRevenant`, outfit FrostKing. A Revenant in the raid has the same body, so keep him larger and in this outfit.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| `four_shots` cast 1.6 s | `RMB_Reload_Slow` | the four get a name in order: auras `shot_1` to `shot_3`, and `last_shot` for the deadly one. That mark has to stand out from the others and count down, since the whole boss is about reading it |
+| Each shot: event `Launch` with text `four_shots`, first after 4 s, then every 2.5 s | the clip for the revolver's normal shot, facing the target | a bright tracer that hits at once; the last one heavier |
+| `cold_coffin` cast 1.8 s | `E_Ability` | a block of ice around the raider with the aura `frozen`, for as long as the enemy `ice_coffin` lives. It needs a model of its own (any ice mesh); it never moves or strikes. Shards when it breaks |
+| `winter_court` cast 4 s | `R_Ability_Targeting_Loop`, then `R_Ability` | frost runs over the whole floor |
+| Death | `Death_Backward` | |

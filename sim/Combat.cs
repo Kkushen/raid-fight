@@ -316,7 +316,7 @@ public sealed partial class Fight
     {
         foreach (Enemy e in Enemies)
         {
-            if (e.IsBoss || !e.Alive || e.Def.Fixates || e.Target != r) continue;
+            if (e.IsBoss || !e.Alive || !e.Def.Minds || e.Target != r) continue;
             Raider? next = null;
             foreach (Raider o in Raiders)
                 if (o != r && o.Alive && (next is null || Vector2.DistanceSquared(o.Pos, e.Pos) < Vector2.DistanceSquared(next.Pos, e.Pos))) next = o;
@@ -344,9 +344,9 @@ public sealed partial class Fight
     }
 
     /// <summary>A tank who hits a stray add gets its attention.</summary>
-    private static void Attract(Raider by, Enemy target)
+    private void Attract(Raider by, Enemy target)
     {
-        if (by.Role == Role.Tank && target is { Alive: true, IsBoss: false, Def.Fixates: false, Target: not { Role: Role.Tank } }) target.Target = by;
+        if (by.Role == Role.Tank && target is { Alive: true, IsBoss: false, Def.Minds: true, Target: not { Role: Role.Tank } }) Grab(target, by);
     }
 
     // ---- damage and healing ---------------------------------------------------------------
