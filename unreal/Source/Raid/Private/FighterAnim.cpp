@@ -17,7 +17,7 @@ struct FFighterProxy : FAnimInstanceProxy
 	const UAnimSequenceBase* Idle = nullptr;
 	const UAnimSequenceBase* Run = nullptr;
 	double IdleTime = 0, RunTime = 0;
-	float Running = 0, Low = 0, Ghost = 1;
+	float Running = 0, Low = 0, Howl = 0, Ghost = 1;
 	FName Spine;
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	TArray<float> UpperBody;      // 1 for bones above the hips, by compact index
@@ -29,7 +29,7 @@ struct FFighterProxy : FAnimInstanceProxy
 		const UFighterAnim* From = CastChecked<UFighterAnim>(Instance);
 		if (Spine != From->Spine) BonesSerial = MAX_uint16;
 		Idle = From->Idle; Run = From->Run; IdleTime = From->IdleTime; RunTime = From->RunTime;
-		Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Ghost = From->Ghost;
+		Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost;
 	}
 
 	virtual bool Evaluate(FPoseContext& Output) override
@@ -68,39 +68,47 @@ struct FFighterProxy : FAnimInstanceProxy
 		}
 		if (!Idle) // a spirit. Its clips fade it out at both ends, which nobody wants in the middle of a fight
 		{
+			if (Howl > 0)
+			{
+				Turn(Output, TEXT("j_neck_base"), 22 * Howl);
+				Turn(Output, TEXT("j_neck_1"), 18 * Howl);
+				Turn(Output, TEXT("j_head"), 22 * Howl);
+				Turn(Output, TEXT("j_jaw"), -20 * Howl);
+			}
 			Output.Curve.Empty();
 			static const FName Opacity(TEXT("Opacity"));
-			if (Ghost < 1) Output.Curve.Set(Opacity, Ghost);
+			Output.Curve.Set(Opacity, Ghost * 2); // at 1 one looks right through them from the front
 		}
 		Output.Pose.NormalizeRotations();
 		return true;
 	}
 
 private:
+	/** Turns a bone and all that hangs on it: up and down, and to the sides, as seen from the whole body. In degrees. */
+	static void Turn(FPoseContext& Into, const TCHAR* Name, double Up, double Side = 0)
+	{
+		const FBoneContainer& Bones = Into.Pose.GetBoneContainer();
+		const int32 Found = Bones.GetPoseBoneIndexForBoneName(Name);
+		const FCompactPoseBoneIndex Bone = Found == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Found));
+		if (!Bone.IsValid()) return;
+		FQuat Above = FQuat::Identity;
+		for (FCompactPoseBoneIndex On = Bones.GetParentBoneIndex(Bone); On.IsValid(); On = Bones.GetParentBoneIndex(On)) Above = Into.Pose[On].GetRotation() * Above;
+		const FQuat By = FQuat(FVector::UpVector, FMath::DegreesToRadians(Side)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Up));
+		Into.Pose[Bone].SetRotation((Above.Inverse() * By * Above * Into.Pose[Bone].GetRotation()).GetNormalized());
+	}
+
 	/** The pose the wolf was built in, brought to life. */
 	void Stand(FPoseContext& Into) const
 	{
 		Into.ResetToRefPose();
-		const FBoneContainer& Bones = Into.Pose.GetBoneContainer();
-		// turns a bone and all that hangs on it: up and down, and to the sides, as seen from the whole body
-		auto Turn = [&](const TCHAR* Name, double Up, double Side)
-		{
-			const int32 Found = Bones.GetPoseBoneIndexForBoneName(Name);
-			const FCompactPoseBoneIndex Bone = Found == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Found));
-			if (!Bone.IsValid()) return;
-			FQuat Above = FQuat::Identity;
-			for (FCompactPoseBoneIndex On = Bones.GetParentBoneIndex(Bone); On.IsValid(); On = Bones.GetParentBoneIndex(On)) Above = Into.Pose[On].GetRotation() * Above;
-			const FQuat By = FQuat(FVector::UpVector, FMath::DegreesToRadians(Side)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Up));
-			Into.Pose[Bone].SetRotation((Above.Inverse() * By * Above * Into.Pose[Bone].GetRotation()).GetNormalized());
-		};
 		const double T = IdleTime, Breath = FMath::Sin(T * (2.1 + 1.6 * Low)), Look = FMath::Sin(T * 0.53) + 0.6 * FMath::Sin(T * 1.27 + 1);
-		Turn(TEXT("j_spine_2"), Breath * 1.3, 0);
-		Turn(TEXT("j_neck_base"), -Breath * 0.8 - 34 * Low, Look * 5 * (1 - Low));
-		Turn(TEXT("j_neck_1"), -14 * Low, Look * 4 * (1 - Low));
-		Turn(TEXT("j_head"), Breath * 1.2 + 34 * Low, Look * 5 * (1 - Low));
-		Turn(TEXT("j_jaw"), -(4 + 3 * Breath) - 9 * Low, 0);
-		Turn(TEXT("j_tail"), 12 * Low, FMath::Sin(T * 1.4) * 9);
-		Turn(TEXT("j_tail_2"), 0, FMath::Sin(T * 1.4 - 0.8) * 13);
+		Turn(Into, TEXT("j_spine_2"), Breath * 1.3, 0);
+		Turn(Into, TEXT("j_neck_base"), -Breath * 0.8 - 34 * Low, Look * 5 * (1 - Low));
+		Turn(Into, TEXT("j_neck_1"), -14 * Low, Look * 4 * (1 - Low));
+		Turn(Into, TEXT("j_head"), Breath * 1.2 + 34 * Low, Look * 5 * (1 - Low));
+		Turn(Into, TEXT("j_jaw"), -(4 + 3 * Breath) - 9 * Low, 0);
+		Turn(Into, TEXT("j_tail"), 12 * Low, FMath::Sin(T * 1.4) * 9);
+		Turn(Into, TEXT("j_tail_2"), 0, FMath::Sin(T * 1.4 - 0.8) * 13);
 	}
 
 	static void Sample(const UAnimSequenceBase* Clip, double Time, bool bLoop, FPoseContext& Into)
@@ -182,6 +190,7 @@ void UFighterAnim::NativeUpdateAnimation(float Seconds)
 	Running = FMath::FInterpConstantTo(Running, Pace, Seconds, 1 / RunBlend);
 	if (Idle) Forward(IdleTime, Idle, Seconds); else IdleTime += Seconds;
 	Low = FMath::FInterpTo(Low, bLow ? 1.f : 0.f, Seconds, bLow ? 4.f : 12.f);
+	Howl = FMath::FInterpTo(Howl, bHowl ? 1.f : 0.f, Seconds, 4.f);
 	Ghost = FMath::FInterpConstantTo(Ghost, GhostTo, Seconds, GhostSpeed);
 	if (Running > 0) Forward(RunTime, Run, Seconds * RunRate);
 

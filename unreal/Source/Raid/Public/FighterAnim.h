@@ -28,6 +28,8 @@ public:
 	void SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun, FName InSpine, double Offset);
 	/** For somebody without a clip for standing. They breathe and look around, and Low has them crouch with the head down, ready to jump. */
 	void SetLow(bool bInLow) { bLow = bInLow; }
+	/** Head up, mouth open. */
+	void SetHowl(bool bInHowl) { bHowl = bInHowl; }
 	/** Fades a spirit in or out. Only shows on materials that know "Opacity". */
 	void Fade(float From, float To, float Seconds) { Ghost = From; GhostTo = To; GhostSpeed = FMath::Abs(To - From) / FMath::Max(0.05f, Seconds); }
 	void SetPace(float InPace, float InRunRate) { Pace = InPace; RunRate = InRunRate; }
@@ -55,6 +57,6 @@ private:
 	FName Spine;
 	double IdleTime = 0, RunTime = 0;
 	float Pace = 0, RunRate = 1, Running = 0;
-	float Low = 0, Ghost = 1, GhostTo = 1, GhostSpeed = 0;
-	bool bLow = false;
+	float Low = 0, Howl = 0, Ghost = 1, GhostTo = 1, GhostSpeed = 0;
+	bool bLow = false, bHowl = false;
 };

@@ -124,6 +124,7 @@ void AFighter::StartCast(FName Spell, float Seconds, int32 School)
 	if (!Look.Idle && Move && !Move->Charge) { A->StopAction(); A->SetLow(true); return; }
 	UAnimSequenceBase* Clip = Move && Move->Charge ? Move->Charge : Look.Cast;
 	if (!Clip) return;
+	A->SetHowl(!Look.Idle); // a spirit only casts to call somebody
 	if (Move && Move->Charge && Move->To > 0) A->PlayAction(Clip, FMath::Clamp((Move->To - Move->From) / Seconds, 0.12f, 3.f), false, true, Move->From, Move->To);
 	else A->PlayAction(Clip, 1, true);
 }
@@ -135,6 +136,7 @@ void AFighter::EndCast(FName Spell, bool bReleased)
 	bCasting = false;
 	StopGlow();
 	if (!A || bDown) return;
+	A->SetHowl(false);
 	const FFighterMove* Move = Look.Moves.Find(Spell);
 	if (!Look.Idle && Move && !Move->Charge) { if (!bReleased) A->SetLow(false); return; } // stays low until the jump
 	if (!bReleased || (Move && Move->Blows.IsEmpty())) A->StopAction();
