@@ -13,12 +13,8 @@ from fontTools.pens.recordingPen import RecordingPen
 from fontTools.svgLib.path import parse_path
 
 # our name: theirs. Spells, talents and items go by their name in the game, in small letters with _ between words.
-SYMBOLS = dict(line.split() for line in """
-class/dawnguard spartan-helmet
-class/wildkeeper three-leaves
-class/shadowblade daggers
-class/pyromancer small-fire
-class/ranger high-shot
+# A third word says what the thing is made of, for Relics.cpp: the largest part, then the small ones, then up to where the grip goes.
+LINES = [line.split() for line in """
 role/0 checked-shield
 role/1 health-normal
 role/2 crossed-swords
@@ -45,12 +41,6 @@ bark tree-face
 vanish smoke-bomb
 heat_shield fire-shield
 low_profile cowled
-boss/brannoch warhammer
-boss/morvane fire-silhouette
-boss/ysolde ice-spear
-boss/gravemaw skull-crack
-boss/voltharax lightning-storm
-boss/dummy archery-target
 trait/awareness awareness
 trait/greed two-coins
 trait/composure meditation
@@ -156,7 +146,6 @@ full_quiver quiver
 arc_sweep spinning-blades
 biting_cold ice-bolt
 bone_spikes thorny-vine
-bonecrusher skull-crack
 boulder_toss meteor-impact
 bone_chill snowflake-2
 dark_mending heart-drop
@@ -172,7 +161,6 @@ repulse expand
 rime_brand frozen-orb
 soul_scorch fire-breath
 shared_winter snowflake-1
-shatterline broken-shield
 cinder_slam fist
 static_charge embrassed-energy
 tempest_call lightning-storm
@@ -180,88 +168,6 @@ thunder_ring fire-ring
 void_pool magic-swirl
 war_chant shouting
 whiteout uncertainty
-splintered_crossbar halberd-shuriken
-hinge-iron_edge stiletto
-branch_from_the_broken_gate wizard-staff
-gatekeeper's_breastplate breastplate
-doorman's_leathers chest-armor
-vest_of_patched_banners robe
-boots_that_held_the_door steeltoe-boots
-climber's_breeches trousers
-leggings_of_the_long_walk skirt
-door_knocker_ring door-ring-handle
-band_of_the_first_watch ring
-last_nail_of_the_gate nails
-brannoch's_lost_voice shouting
-gatebreaker warhammer
-morvane's_claw claws
-smouldering_branch torch
-ashbound_breastplate breastplate
-sootstalker_jerkin leather-armor
-scorched_vestments robe
-slagwalker_greaves armored-pants
-coalrunner_leathers leather-boot
-emberthread_leggings trousers
-cinderwatch_signet fire-ring
-ring_of_falling_sparks big-diamond-ring
-still-warm_cinder burning-dot
-ember_of_second_chances burning-embers
-icicle_of_the_queen ice-spear
-hymnal_of_ice spell-book
-glacier_cuirass abdominal-armor
-snowfox_jerkin fur-shirt
-robes_of_shared_winter robe
-rimeforged_greaves leg-armor
-thin-ice_leathers trousers
-snowdrift_leggings skirt
-hoarfrost_band ring
-ring_of_the_long_night moon
-tear_that_never_thawed drop
-whisper_of_the_hymn sing
-last_rites scythe
-femur_of_command bone-mace
-ossuary_plate ribcage
-graverobber's_coat leather-vest
-burial_finery robe
-gravedigger's_boots steeltoe-boots
-quiet-step_leathers trousers
-mourner's_skirts skirt
-bone-button_ring skull-ring
-widow's_band diamond-ring
-finger_bone,_still_pointing pointing
-borrowed_heartbeat heart-organ
-arc_sweeper battle-axe
-what_the_sky_threw bolt-spell-cast
-conductor's_baton lightning-helix
-hollow_sky_hauberk mail-shirt
-stormchaser_jerkin leather-armor
-robes_of_the_hollow_storm robe
-thunderhead_greaves armored-pants
-updraft_leathers winged-leg
-cloudbreak_leggings trousers
-halo_of_quiet_thunder frozen-ring
-static_loop power-ring
-bottled_lightning magic-potion
-eye_of_the_storm eyeball
-class/nightfang dervish-swords
-class/reaver battered-axe
-class/frostweaver ice-bolt
-class/sunwing feathered-wing
-class/hexweaver cursed-star
-class/revenant grim-reaper
-class/tinker goblin-head
-class/warden visored-helm
-class/painbearer golem-head
-class/tidecaller big-wave
-class/lightbringer sun-priest
-class/stormkeeper lightning-saber
-boss/ashka wolf-head
-boss/brothers minotaur
-boss/gorrum rock-golem
-boss/lisbeth mermaid
-boss/nettle carnivorous-plant
-boss/ordane templar-shield
-boss/osric spectre
 slam hammer-drop
 pounce wolf-trap
 the_pack wolf-howl
@@ -429,7 +335,247 @@ long_arc lightning-arc
 ride_the_lightning lightning-dissipation
 wide_storm lightning-dome
 long_storm lightning-storm
-""".split('\n') if line.strip())
+slot/0/1 flanged-mace steel+gold
+slot/0/2 stiletto steel+leather
+slot/0/3 wizard-staff wood+ruby
+slot/1/1 breastplate steel+gold
+slot/1/2 leather-armor leather+bronze
+slot/1/3 robe silk+gold
+slot/2/1 leg-armor steel+gold
+slot/2/2 trousers leather+bronze
+slot/2/3 skirt silk+gold
+splintered_crossbar spiked-mace wood+iron
+hinge-iron_edge stiletto iron+leather@30
+branch_from_the_broken_gate wizard-staff wood+bronze
+gatekeeper's_breastplate breastplate iron+bronze
+vest_of_patched_banners robe cloth+gold
+boots_that_held_the_door metal-boot iron+bronze
+climber's_breeches trousers leather+bronze
+leggings_of_the_long_walk skirt cloth+gold
+door_knocker_ring door-ring-handle bronze
+band_of_the_first_watch ring steel+gold
+last_nail_of_the_gate nails iron
+brannoch's_lost_voice horn-internal bone+gold
+gatebreaker warhammer iron+ember
+morvane's_claw claws ember
+smouldering_branch torch wood+ember
+ashbound_breastplate breastplate ember+gold
+sootstalker_jerkin leather-armor leather+ember
+scorched_vestments robe cloth+ember
+slagwalker_greaves leg-armor ember+iron
+coalrunner_leathers leather-boot leather+ember
+emberthread_leggings trousers cloth+ember
+cinderwatch_signet fire-ring gold+ember
+ring_of_falling_sparks big-diamond-ring gold+ember
+still-warm_cinder burning-dot ember
+ember_of_second_chances burning-embers ember
+shatterline spiked-mace ice+steel
+icicle_of_the_queen ice-spear ice
+hymnal_of_ice spell-book leather+ice
+glacier_cuirass abdominal-armor ice+steel
+snowfox_jerkin fur-shirt hide+pearl
+robes_of_shared_winter robe silk+ice
+rimeforged_greaves leg-armor ice+steel
+snowdrift_leggings skirt silk+ice
+hoarfrost_band ring ice
+ring_of_the_long_night moon pearl
+tear_that_never_thawed drop ice
+whisper_of_the_hymn musical-notes ice
+bonecrusher bone-mace bone+iron
+last_rites scythe iron+bone
+femur_of_command skull-staff bone+soul
+ossuary_plate ribcage bone
+burial_finery robe pearl+bone
+gravedigger's_boots metal-boot iron+bone
+mourner's_skirts skirt silk+bone
+bone-button_ring skull-ring bone
+widow's_band diamond-ring steel+pearl
+finger_bone,_still_pointing pointing bone
+borrowed_heartbeat heart-organ ruby
+arc_sweeper battle-axe steel+storm
+what_the_sky_threw bolt-spell-cast storm
+conductor's_baton lightning-helix storm+gold
+hollow_sky_hauberk mail-shirt steel+storm
+stormchaser_jerkin leather-armor leather+storm
+robes_of_the_hollow_storm robe storm+gold
+thunderhead_greaves leg-armor steel+storm
+cloudbreak_leggings trousers silk+storm
+halo_of_quiet_thunder frozen-ring storm
+static_loop power-ring storm+gold
+bottled_lightning bottled-bolt storm
+eye_of_the_storm eyeball storm
+anchor_splinter anchor iron+bronze
+glass_fishing_knife bowie-knife ice+leather@30
+lantern_of_the_last_boat old-lantern bronze+soul
+barnacle_plate breastplate moss+pearl
+gown_of_still_water robe silk+pearl
+diver's_leaden_greaves metal-boot iron+moss
+saltstiff_leathers trousers hide+pearl
+tideline_leggings skirt silk+pearl
+ring_of_the_front_row big-diamond-ring gold+ruby
+pearl_she_cried pearl-necklace pearl
+note_nobody_heard musical-notes soul
+bottled_encore potion-ball soul+gold
+bell_clapper mace-head bronze+iron
+lantern_hook sharp-axe iron+soul
+staff_of_the_last_hour skull-staff wood+soul
+soulkeeper's_mantle spiked-shoulder-armor iron+soul
+coat_with_someone_in_it hoodie leather+soul
+robes_of_the_kindly_end robe soul+gold
+pallbearer's_greaves leg-armor iron+soul
+procession_leggings skirt silk+soul
+ring_of_everyone_he_met skull-ring steel+soul
+band_of_borrowed_breath swirl-ring soul
+lantern,_still_occupied lantern-flame bronze+soul
+receipt_for_one_soul scroll-quill bone+soul
+verdict gavel wood+gold
+candle_snuffer sacrificial-dagger gold+leather@25
+censer_of_the_empty_hall incense gold+soul
+temple_guard's_cuirass breastplate gold+steel
+choir_robes_for_one robe pearl+gold
+kneeler's_greaves greaves gold+steel
+vigil_leggings skirt pearl+gold
+halo,_slightly_bent angel-outfit gold
+ring_of_the_closed_door ring gold
+feather_that_never_fell feather pearl
+prayer_nobody_answered prayer-beads gold+pearl
+unfinished_statue's_arm fist stone
+chipped_obsidian flint-spark stone+ruby
+dowsing_branch tree-branch wood+moss
+slate_breastplate breastplate stone+iron
+quarryman's_jerkin leather-armor leather+stone
+dust-white_robes robe pearl+stone
+rubble_greaves metal-boot stone+iron
+sure-foot_leathers leather-boot leather+stone
+leggings_of_the_deep_vein trousers cloth+gold
+ring_he_could_not_chew diamond-ring gold+stone
+band_of_fool's_gold ring gold
+pebble_that_said_no stone-pile stone
+gorrum's_second_breakfast rock stone+gold
+root_that_bit_back carnivorous-plant moss+bone
+reed-thin_blade curvy-knife moss+leather@30
+staff_of_slow_rot crescent-staff wood+moss
+barkmail_hauberk layered-armor wood+moss
+robes_of_wet_moss robe moss+gold
+stilts_of_the_mire leg-armor wood+moss
+fen-walker_leggings skirt moss+gold
+ring_of_clinging_ivy curling-vines moss
+toadstool_signet mushroom ruby+pearl
+last_sip_of_the_brew bubbling-flask moss+bronze
+seed_that_never_burst plant-seed wood+moss
+alpha's_jawbone jawbone bone
+milk_tooth saber-tooth bone
+moonlit_antler deer-head bone+storm
+coat_of_the_whole_pack fur-shirt hide+iron
+shed_winter_fur animal-hide hide+pearl
+howler's_mantle wing-cloak hide+storm
+boots_that_leave_no_scent fur-boot hide+iron
+leggings_of_the_quiet_den skirt hide+silk
+ring_of_the_runt ring bone+storm
+collar_nobody_wore spiked-collar leather+iron
+paw_print_in_amber paw-print gold
+first_howl wolf-howl storm
+older_brother's_fist mailed-fist iron+bronze
+younger_brother's_fist brass-knuckles bronze
+horn_of_the_bad_news hunting-horn bone+gold
+warchief's_red_plate breastplate ruby+gold
+smoke-cured_robes robe cloth+bronze
+hoof-dented_greaves metal-boot bronze+iron
+leggings_for_standing_behind_someone skirt cloth+bronze
+ring_they_fought_over big-diamond-ring gold+ruby
+band_of_the_other_one ring bronze
+tooth,_lent_by_dorn ivory-tusks bone+gold
+letter_about_brannoch envelope bone+ruby
+class/dawnguard spartan-helmet gold+steel
+class/shadowblade daggers steel+leather
+class/pyromancer small-fire ember+gold
+class/nightfang dervish-swords steel+ruby
+class/frostweaver ice-spear ice
+class/sunwing feathered-wing pearl+gold
+class/revenant grim-reaper soul+iron
+class/tinker goblin-head moss+gold
+class/warden visored-helm steel+gold
+class/painbearer golem-head stone
+class/tidecaller big-wave ice+pearl
+class/lightbringer sun-priest gold
+class/stormkeeper lightning-saber steel+storm
+back/dawnguard sunbeams
+back/wildkeeper tree-branch
+back/shadowblade fog
+back/pyromancer flame-spin
+back/ranger targeting
+back/nightfang moon
+back/reaver claw-slashes
+back/frostweaver snowflake-1
+back/sunwing sun-radiations
+back/hexweaver cobweb
+back/revenant graveyard
+back/tinker cog
+back/warden checked-shield
+back/painbearer linked-rings
+back/tidecaller waves
+back/lightbringer sunbeams
+back/stormkeeper lightning-branches
+class/wildkeeper three-leaves leaf+gold
+class/hexweaver cursed-star bone
+class/reaver battered-axe steel+leather
+class/ranger high-shot bronze+steel
+doorman's_leathers leather-armor leather+bronze
+updraft_leathers winged-leg pearl
+thin-ice_leathers leather-boot leather+ice
+quiet-step_leathers tabi-boot leather
+quiet_leathers armor-cuisses leather+soul
+processional_leathers greaves leather+gold
+leech-proof_leathers walking-boot leather+moss
+long-chase_leathers fur-boot leather+bone
+stampede_leathers armor-cuisses leather+bronze
+drowned_sailor's_coat lab-coat leather+moss
+graverobber's_coat lab-coat hide+bone
+pilgrim's_coat hoodie leather+gold
+mudlark's_coat hoodie leather+moss
+hide_of_the_third_brother chest-armor leather+bronze
+boss/brannoch warhammer steel+gold
+boss/morvane fire-silhouette ember
+boss/ysolde queen-crown ice
+boss/gravemaw skull-crack bone
+boss/voltharax lightning-storm storm
+boss/dummy archery-target wood
+boss/ashka wolf-head storm+pearl
+boss/pup wolf-howl storm
+boss/brothers minotaur bronze+iron
+boss/krag bull-horns bronze
+boss/dorn bull-horns iron
+boss/gorrum rock-golem stone
+boss/lisbeth mermaid pearl
+boss/nettle carnivorous-plant leaf+ruby
+boss/ordane templar-shield gold+steel
+boss/osric spectre soul
+boss/cinderling fire-silhouette ember
+boss/boneling skeleton bone
+boss/gravecaller cultist soul
+boss/other minotaur iron
+back/brannoch crossed-slashes
+back/morvane flame-spin
+back/ysolde snowflake-1
+back/gravemaw graveyard
+back/voltharax lightning-branches
+back/ashka moon
+back/pup moon
+back/brothers crossed-slashes
+back/gorrum cave-entrance
+back/lisbeth waves
+back/nettle cobweb
+back/ordane sunbeams
+back/osric fog
+back/dummy crossed-slashes
+back/cinderling flame-spin
+back/boneling graveyard
+back/gravecaller fog
+key/coins two-coins gold
+key/purse swap-bag leather+gold
+""".split('\n') if line.strip()]
+SYMBOLS = {ours: theirs for ours, theirs, *_ in LINES}
+STUFFS = {ours: of[0] for ours, _, *of in LINES if of}
 
 STEPS = 6  # straight pieces for a curve
 
@@ -459,7 +605,7 @@ def main():
     if missing: sys.exit('not in the set: ' + ', '.join(missing))
     rows = []
     for theirs in sorted(set(SYMBOLS.values())):
-        names = ' '.join(ours for ours, icon in SYMBOLS.items() if icon == theirs)
+        names = ' '.join(ours + (':' + STUFFS[ours] if ours in STUFFS else '') for ours, icon in SYMBOLS.items() if icon == theirs)
         shapes = [c for path in re.findall(r'\bd="([^"]+)"', icons[theirs]['body']) for c in contours(path)]
         rows.append(names + '|' + '|'.join(' '.join(f'{round(x)} {round(y)}' for x, y in c) for c in shapes))
     out = pathlib.Path(__file__).parent.parent / 'Interface' / 'symbols.txt'

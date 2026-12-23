@@ -20,6 +20,12 @@ namespace Paints
 	inline FLinearColor Faded(FLinearColor Colour, float Part) { Colour.A *= FMath::Clamp(Part, 0.f, 1.f); return Colour; }
 	/** "bone_armor" as "Bone armor". */
 	FString Pretty(const FString& Id);
+	/** The name of a drawing as the file has it: "Twin Stab" is twin_stab. */
+	inline FString Filed(const FString& Text) { return Text.ToLower().Replace(TEXT(" "), TEXT("_")).Replace(TEXT("\u2019"), TEXT("'")); }
+	/** The corners of a drawing in unreal/Interface/symbols.txt on a field of 512, and what the thing is made of. Null if there is none. */
+	const TArray<TArray<FVector2f>>* Drawing(const FString& Name, FString* Of = nullptr);
+	/** How much of each pixel lies inside, for a picture of Size by Size. */
+	TArray<float> Covered(const TArray<TArray<FVector2f>>& Rounds, int32 Size);
 }
 
 /** What every screen of the game is drawn with. Places and sizes are for a screen 1080 lines high. */
@@ -29,6 +35,7 @@ class RAID_API APaintedHud : public AHUD
 	GENERATED_BODY()
 
 public:
+	/** Of a class, or of a boss. */
 	static FLinearColor ClassColour(const FString& Class);
 	/** Green, blue, purple: how good an item is. */
 	static FLinearColor QualityColour(int32 Quality);
@@ -60,7 +67,7 @@ protected:
 	void Shape(TConstArrayView<FVector2D> Corners, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
 	/** Around X and Y, and R to every corner. */
 	void Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
-	/** Black, with a gold or coloured edge and something white inside. */
+	/** Black, with a gold or coloured edge and something white inside. Classes and bosses get their Crest. */
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** Takes a picture of somebody's face, once. Call it in every frame until everybody has been, one at a time is enough. In Portraits.cpp. */
 	void Meet(int32 Id, AFighter* Who);
@@ -80,6 +87,16 @@ protected:
 	void Fade(float X, float Y, float W, float H, const FLinearColor& Colour, bool bDown = false);
 	/** A drawing from unreal/Interface/symbols.txt around X and Y, else the other one. "Twin Stab" finds twin_stab. */
 	void Symbol(const FString& Name, float X, float Y, float Size, const FLinearColor& Colour, const FString& Else = FString());
+	/** A drawing as a thing of metal, wood or bone, lit from the upper left. For gear and classes. In Relics.cpp. */
+	void Relic(const FString& Name, float X, float Y, float Size, float Strength = 1, const FString& Else = FString(), const FString& Of = FString());
+	/** Glowing mist in this colour behind a thing. */
+	void Mist(float X, float Y, float W, float H, const FLinearColor& Colour, float Strength = 1);
+	/** A bar as if of glowing metal, always whole: cover what is missing. */
+	void Molten(float X, float Y, float W, float H, const FLinearColor& Colour);
+	/** An item in its mist, without a frame. */
+	void Treasure(const RfItem& Item, float X, float Y, float W, float H, float Size);
+	/** The sign of "class/ranger" or "boss/ashka": enamel in their colour, with back/ranger pressed into it, and what they stand for on top. */
+	void Crest(const FString& Name, float X, float Y, float R, bool bLit = false, float Strength = 1);
 	/** Capitals, for headings, buttons and big numbers. Y is where the letters begin, Size how high a line is in units. */
 	void Head(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, float Align = 0, bool bWide = true);
 	float HeadWide(const FString& Text, float Size, bool bWide = true) const;

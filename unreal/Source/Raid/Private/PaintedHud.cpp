@@ -81,73 +81,80 @@ namespace
 		At.Add(WideOf(Text, Font) + FMath::Max(0, Text.Len() - 1) * Space);
 		return At;
 	}
+}
 
-	/** The drawings by their names, each as corners on a field of 512. */
-	const TArray<TArray<FVector2f>>* Drawing(const FString& Name)
+/** The drawings by their names, each as corners on a field of 512. */
+const TArray<TArray<FVector2f>>* Paints::Drawing(const FString& Name, FString* Of)
+{
+	static TMap<FString, FString> Kinds; // "steel+gold"
+	static TMap<FString, int32> Names;
+	static TArray<FString> Lines;
+	static TMap<int32, TArray<TArray<FVector2f>>> Read;
+	if (Lines.IsEmpty())
 	{
-		static TMap<FString, int32> Names;
-		static TArray<FString> Lines;
-		static TMap<int32, TArray<TArray<FVector2f>>> Read;
-		if (Lines.IsEmpty())
+		if (!FFileHelper::LoadFileToStringArray(Lines, *Interface(TEXT("symbols.txt")))) UE_LOGF(LogPaint, Error, "Missing: %ls", *Interface(TEXT("symbols.txt")));
+		if (Lines.IsEmpty()) Lines.Add(FString()); // once is enough
+		for (int32 i = 0; i < Lines.Num(); i++)
 		{
-			if (!FFileHelper::LoadFileToStringArray(Lines, *Interface(TEXT("symbols.txt")))) UE_LOGF(LogPaint, Error, "Missing: %ls", *Interface(TEXT("symbols.txt")));
-			if (Lines.IsEmpty()) Lines.Add(FString()); // once is enough
-			for (int32 i = 0; i < Lines.Num(); i++)
+			FString Ours, Rest;
+			if (!Lines[i].Split(TEXT("|"), &Ours, &Rest)) continue;
+			TArray<FString> Each;
+			Ours.ParseIntoArray(Each, TEXT(" "));
+			for (const FString& One : Each)
 			{
-				FString Ours, Rest;
-				if (!Lines[i].Split(TEXT("|"), &Ours, &Rest)) continue;
-				TArray<FString> Each;
-				Ours.ParseIntoArray(Each, TEXT(" "));
-				for (const FString& One : Each) Names.Add(One, i);
-				Lines[i] = Rest;
+				FString Name1, Stuff;
+				if (One.Split(TEXT(":"), &Name1, &Stuff)) Kinds.Add(Name1, Stuff);
+				Names.Add(Stuff.IsEmpty() ? One : Name1, i);
 			}
+			Lines[i] = Rest;
 		}
-		const int32* Line = Names.Find(Name);
-		if (!Line) return nullptr;
-		TArray<TArray<FVector2f>>* Known = Read.Find(*Line);
-		if (Known) return Known;
-		TArray<TArray<FVector2f>>& Into = Read.Add(*Line);
-		TArray<FString> Rounds, Numbers;
-		Lines[*Line].ParseIntoArray(Rounds, TEXT("|"));
-		for (const FString& Round : Rounds)
-		{
-			Round.ParseIntoArray(Numbers, TEXT(" "));
-			TArray<FVector2f>& Corners = Into.AddDefaulted_GetRef();
-			for (int32 n = 0; n + 1 < Numbers.Num(); n += 2) Corners.Add(FVector2f(FCString::Atof(*Numbers[n]), FCString::Atof(*Numbers[n + 1])));
-		}
-		return &Into;
 	}
+	const int32* Line = Names.Find(Name);
+	if (!Line) return nullptr;
+	if (Of) *Of = Kinds.FindRef(Name);
+	TArray<TArray<FVector2f>>* Known = Read.Find(*Line);
+	if (Known) return Known;
+	TArray<TArray<FVector2f>>& Into = Read.Add(*Line);
+	TArray<FString> Rounds, Numbers;
+	Lines[*Line].ParseIntoArray(Rounds, TEXT("|"));
+	for (const FString& Round : Rounds)
+	{
+		Round.ParseIntoArray(Numbers, TEXT(" "));
+		TArray<FVector2f>& Corners = Into.AddDefaulted_GetRef();
+		for (int32 n = 0; n + 1 < Numbers.Num(); n += 2) Corners.Add(FVector2f(FCString::Atof(*Numbers[n]), FCString::Atof(*Numbers[n + 1])));
+	}
+	return &Into;
+}
 
-	/** How much of each pixel lies inside, for a picture of Size by Size. */
-	TArray<float> Covered(const TArray<TArray<FVector2f>>& Rounds, int32 Size)
+/** How much of each pixel lies inside, for a picture of Size by Size. */
+TArray<float> Paints::Covered(const TArray<TArray<FVector2f>>& Rounds, int32 Size)
+{
+	constexpr int32 Rows = 5; // looked at in each pixel
+	TArray<float> Is;
+	Is.SetNumZeroed(Size * Size);
+	const float Scale = Size / 512.f;
+	struct FCross { float X; int32 Way; };
+	TArray<FCross> Line;
+	for (int32 Row = 0; Row < Size * Rows; Row++)
 	{
-		constexpr int32 Rows = 5; // looked at in each pixel
-		TArray<float> Is;
-		Is.SetNumZeroed(Size * Size);
-		const float Scale = Size / 512.f;
-		struct FCross { float X; int32 Way; };
-		TArray<FCross> Line;
-		for (int32 Row = 0; Row < Size * Rows; Row++)
-		{
-			const float Y = (Row + 0.5f) / Rows;
-			Line.Reset();
-			for (const TArray<FVector2f>& Round : Rounds)
-				for (int32 i = 0; i < Round.Num(); i++)
-				{
-					const FVector2f A = Round[i] * Scale, B = Round[(i + 1) % Round.Num()] * Scale;
-					if ((A.Y <= Y) != (B.Y <= Y)) Line.Add({ A.X + (B.X - A.X) * (Y - A.Y) / (B.Y - A.Y), A.Y <= Y ? 1 : -1 });
-				}
-			Line.Sort([](const FCross& A, const FCross& B) { return A.X < B.X; });
-			for (int32 i = 0, Deep = 0; i + 1 < Line.Num(); i++)
+		const float Y = (Row + 0.5f) / Rows;
+		Line.Reset();
+		for (const TArray<FVector2f>& Round : Rounds)
+			for (int32 i = 0; i < Round.Num(); i++)
 			{
-				Deep += Line[i].Way;
-				if (!Deep) continue;
-				const float From = FMath::Clamp(Line[i].X, 0.f, (float)Size), To = FMath::Clamp(Line[i + 1].X, 0.f, (float)Size);
-				for (int32 X = FMath::FloorToInt(From); X < Size && X < To; X++) Is[Row / Rows * Size + X] += FMath::Max(0.f, FMath::Min(To, X + 1.f) - FMath::Max(From, (float)X)) / Rows;
+				const FVector2f A = Round[i] * Scale, B = Round[(i + 1) % Round.Num()] * Scale;
+				if ((A.Y <= Y) != (B.Y <= Y)) Line.Add({ A.X + (B.X - A.X) * (Y - A.Y) / (B.Y - A.Y), A.Y <= Y ? 1 : -1 });
 			}
+		Line.Sort([](const FCross& A, const FCross& B) { return A.X < B.X; });
+		for (int32 i = 0, Deep = 0; i + 1 < Line.Num(); i++)
+		{
+			Deep += Line[i].Way;
+			if (!Deep) continue;
+			const float From = FMath::Clamp(Line[i].X, 0.f, (float)Size), To = FMath::Clamp(Line[i + 1].X, 0.f, (float)Size);
+			for (int32 X = FMath::FloorToInt(From); X < Size && X < To; X++) Is[Row / Rows * Size + X] += FMath::Max(0.f, FMath::Min(To, X + 1.f) - FMath::Max(From, (float)X)) / Rows;
 		}
-		return Is;
 	}
+	return Is;
 }
 
 FString Paints::Pretty(const FString& Id)
@@ -170,7 +177,10 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 		const TCHAR* All[][2] = {
 			{ TEXT("dawnguard"), TEXT("f0c04a") }, { TEXT("wildkeeper"), TEXT("6fdc5a") }, { TEXT("shadowblade"), TEXT("b98aff") }, { TEXT("pyromancer"), TEXT("ff7a45") }, { TEXT("ranger"), TEXT("45d6c8") },
 			{ TEXT("nightfang"), TEXT("e8486a") }, { TEXT("reaver"), TEXT("cf8f5c") }, { TEXT("frostweaver"), TEXT("8fd2ff") }, { TEXT("sunwing"), TEXT("ffe884") }, { TEXT("hexweaver"), TEXT("b9d048") }, { TEXT("revenant"), TEXT("d873f0") },
-			{ TEXT("tinker"), TEXT("c9b48c") }, { TEXT("warden"), TEXT("a9bacb") }, { TEXT("painbearer"), TEXT("d79fae") }, { TEXT("tidecaller"), TEXT("4a9cff") }, { TEXT("lightbringer"), TEXT("fff4d0") }, { TEXT("stormkeeper"), TEXT("7d8cff") } };
+			{ TEXT("tinker"), TEXT("c9b48c") }, { TEXT("warden"), TEXT("a9bacb") }, { TEXT("painbearer"), TEXT("d79fae") }, { TEXT("tidecaller"), TEXT("4a9cff") }, { TEXT("lightbringer"), TEXT("fff4d0") }, { TEXT("stormkeeper"), TEXT("7d8cff") },
+			{ TEXT("brannoch"), TEXT("c4703c") }, { TEXT("morvane"), TEXT("ff5a2a") }, { TEXT("ysolde"), TEXT("8fd2ff") }, { TEXT("gravemaw"), TEXT("cdbd9a") }, { TEXT("voltharax"), TEXT("7d8cff") }, { TEXT("dummy"), TEXT("c9a46a") }, { TEXT("ashka"), TEXT("5f7dff") }, { TEXT("pup"), TEXT("5f7dff") },
+			{ TEXT("gorrum"), TEXT("a8a098") }, { TEXT("lisbeth"), TEXT("4fc7c0") }, { TEXT("nettle"), TEXT("9fce4a") }, { TEXT("ordane"), TEXT("ffd97a") }, { TEXT("osric"), TEXT("62e0b8") }, { TEXT("brothers"), TEXT("d0503c") }, { TEXT("dorn"), TEXT("d0503c") }, { TEXT("krag"), TEXT("d0503c") },
+			{ TEXT("cinderling"), TEXT("ff5a2a") }, { TEXT("boneling"), TEXT("cdbd9a") }, { TEXT("gravecaller"), TEXT("62e0b8") } };
 		for (const auto& One : All) Map.Add(One[0], FLinearColor(FColor::FromHex(One[1])));
 		return Map;
 	}();
@@ -332,6 +342,7 @@ void APaintedHud::Diamond(float X, float Y, float R, const FLinearColor& Colour,
 
 void APaintedHud::Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit, float Strength)
 {
+	if (Name.StartsWith(TEXT("class/")) || Name.StartsWith(TEXT("boss/"))) { Crest(Name, X, Y, R, bLit, Strength); return; }
 	if (bLit) Diamond(X, Y, R, Faded(Glint, 0.55f * Strength), 0, R * 0.45f);
 	Diamond(X, Y, R, Faded(Night, 0.92f * Strength));
 	Diamond(X, Y, R, Faded(bLit ? Glint : Line, Strength), bLit ? 2.5f : 1.5f);
@@ -382,9 +393,8 @@ void APaintedHud::Fade(float X, float Y, float W, float H, const FLinearColor& C
 
 void APaintedHud::Symbol(const FString& Name, float X, float Y, float Size, const FLinearColor& Colour, const FString& Else)
 {
-	auto Ours = [](const FString& Text) { return Text.ToLower().Replace(TEXT(" "), TEXT("_")).Replace(TEXT("\u2019"), TEXT("'")); };
-	FString Is = Ours(Name);
-	if (!Drawing(Is)) Is = Ours(Else);
+	FString Is = Filed(Name);
+	if (!Drawing(Is)) Is = Filed(Else);
 	const TArray<TArray<FVector2f>>* Rounds = Drawing(Is);
 	if (!Rounds) return;
 	const int32 Pixels = FMath::Max(8, FMath::RoundToInt(Size * Unit));
@@ -479,12 +489,10 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 	constexpr float Cut = 22;
 	const FLinearColor Colour = QualityColour(Item.Quality);
 	const FString Name = FRules::Text(Item.Name);
-	const float Middle = X + W / 2, High = Y + H * 0.37f, R = H * 0.27f;
+	const float Middle = X + W / 2, High = H - 92;
 	Card(X, Y, W, H, Cut, Faded(Hex(TEXT("101214")), Shown));
-	Shine(Middle, High, W * 0.5f, Faded(Colour, 0.42f * Shown));
-	Diamond(Middle, High, R * 1.22f, Faded(Colour, 0.45f * Shown), 1);
-	Ring(Middle, High, R * 0.88f, 1, 1, Faded(Colour, 0.5f * Shown));
-	Symbol(Name, Middle, High, R * 1.05f, Faded(White, Shown), FString::Printf(TEXT("slot/%d"), Item.Slot));
+	Treasure(Item, X, Y, W, High, FMath::Min(W, High) * 0.84f);
+	Fill(X, Y + High, W, 2, Faded(Colour, 0.8f * Shown));
 	Shape({ FVector2D(X + W - 26, Y), FVector2D(X + W, Y), FVector2D(X + W, Y + 26) }, Faded(Colour, Shown));
 	Card(X, Y, W, H, Cut, Faded(bLit ? Glint : Bronze, Shown), bLit ? 3 : 1.5f);
 	Say(Name, Middle, Y + H - 80, Fit(Name, 12, W - 10), Faded(White, Shown), 0.5f);

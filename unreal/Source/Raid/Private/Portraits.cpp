@@ -47,8 +47,9 @@ namespace
 
 void APaintedHud::Meet(int32 Id, AFighter* Who)
 {
-	constexpr float Far = 190, Side = 24; // centimetres from the face, and degrees from straight ahead
+	constexpr float Side = 24; // degrees from straight ahead
 	if (!Who || !Who->Body || FaceShots.Contains(Id) || GFrameCounter < NextFace || GetWorld()->GetTimeSeconds() < 1.5) return;
+	const float Far = 190 * FMath::Clamp(Who->Height() / 180, 0.6f, 6.f); // centimetres from the face, further for a giant
 	TPair<int32, uint64>& Try = FaceTries.FindOrAdd(Id); // how often, and when again
 	if (GFrameCounter < Try.Value) return;
 	const bool bLast = Try.Key >= 12; // then it has to do
@@ -83,7 +84,7 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 
 	static const FName Skull(TEXT("head"));
 	const FVector At = Who->Body->DoesSocketExist(Skull) ? Who->Body->GetSocketLocation(Skull) : Who->GetActorLocation() + FVector(0, 0, Who->Height() * 0.9f);
-	const FVector From = At + FRotator(0, Who->Heading() + Side, 0).Vector() * Far + FVector(0, 0, 6);
+	const FVector From = At + FRotator(0, Who->Heading() + Side, 0).Vector() * Far + FVector(0, 0, Far * 0.03f);
 	Eye->SetWorldLocationAndRotation(From, (At - From).Rotation());
 	Eye->ClearShowOnlyComponents();
 	Eye->ShowOnlyActorComponents(Who);
@@ -96,10 +97,10 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 	FTextureRenderTargetResource* Read = EyeDepths->GameThread_GetRenderTargetResource();
 	if (!Read || !Read->ReadFloat16Pixels(Ways) || Ways.Num() != Sharp * Sharp) Ways.Reset();
 	auto Way = [&Ways](int32 Pixel) { return Ways.IsEmpty() ? 0.f : Ways[Pixel].R.GetFloat(); };
-	auto Solid = [&Way](int32 Pixel) { const float Is = Way(Pixel); return Is > 1 && Is < Far + 400; };
+	auto Solid = [&Way, Far](int32 Pixel) { const float Is = Way(Pixel); return Is > 1 && Is < Far * 3; };
 	int32 Hidden = 0, Looked = 0;
 	for (int32 Y = Sharp * 25 / 100; Y < Sharp * 55 / 100; Y += 4)
-		for (int32 X = Sharp * 38 / 100; X < Sharp * 62 / 100; X += 4, Looked++) Hidden += Solid(Y * Sharp + X) && Way(Y * Sharp + X) < Far - 35;
+		for (int32 X = Sharp * 38 / 100; X < Sharp * 62 / 100; X += 4, Looked++) Hidden += Solid(Y * Sharp + X) && Way(Y * Sharp + X) < Far * 0.82f;
 	if (!bLast && Hidden * 100 > Looked) return;
 
 	// One sits by the fire and the next in a dark corner: a first try tells how much light this face needs
@@ -152,9 +153,11 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 void APaintedHud::Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit, float Strength)
 {
 	const TArray<FColor>* Shot = FaceShots.Find(Id);
-	Gem(X, Y, R, Shot ? FString() : TEXT("class/") + Class, Line, bLit, Strength);
+	Gem(X, Y, R, Shot ? FString() : (Class.Contains(TEXT("/")) ? Class : TEXT("class/") + Class), Line, bLit, Strength);
 	if (!Shot) return;
-	const FColor Of = ClassColour(Class).ToFColorSRGB();
+	FString Sort, Name;
+	if (!Class.Split(TEXT("/"), &Sort, &Name)) Name = Class;
+	const FColor Of = ClassColour(Name).ToFColorSRGB();
 	const float Out = R * Unit, Half = FMath::CeilToFloat(Out) + 1, Scale = 0.36f / Out; // only the face
 	const int32 Size = FMath::RoundToInt(Half * 2);
 	UTexture2D* Picture = Painted(FString::Printf(TEXT("face %d %.1f"), Id, Out), Size, Size, [&](float PX, float PY)
@@ -180,6 +183,6 @@ void APaintedHud::Painting(int32 Id, const FString& Class, float X, float Y, flo
 		Stamp(Painted(FString::Printf(TEXT("painting %d %d %d"), Id, W, H), W, H, [&](float PX, float PY) { return InFront(*Shot, PX / W, PY / H, 1.f / W, Of); }), From, To - From, FLinearColor(Strength, Strength, Strength));
 		return;
 	}
-	Shine(X + Size / 2, Y + Size * 0.44f, Size * 0.5f, Faded(ClassColour(Class), 0.4f * Strength));
-	Symbol(TEXT("class/") + Class, X + Size / 2, Y + Size * 0.42f, Size * 0.46f, Faded(White, Strength));
+	Mist(X, Y, Size, Size, ClassColour(Class), Strength);
+	Relic(TEXT("class/") + Class, X + Size / 2, Y + Size * 0.42f, Size * 0.6f, Strength);
 }
