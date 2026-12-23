@@ -24,6 +24,8 @@ public sealed class Member
     public bool InParty { get; set; } = true;     // or waiting on the bench
     public int Outfit { get; set; } = -1;         // which look of their class they wear: 0 is the usual one. -1 until they got one
 
+    public string Trait { get; set; } = "";       // see Traits.cs
+
     [JsonIgnore] public string Id => Def.Id;
     [JsonIgnore] public string Name => Def.Name;
     [JsonIgnore] public Role Role => Def.Role;
@@ -31,6 +33,9 @@ public sealed class Member
     [JsonIgnore] public Wearer Wears => Loot.WearerOf(Def.Class, Role);
     [JsonIgnore] public MainStat Main => Loot.MainOf(Def.Class, Role);
     [JsonIgnore] public Stats Stats => Loot.Bonuses(Gear);
+    [JsonIgnore] public Trait? Born => RaidFight.Sim.Trait.Get(Trait);
+    /// <summary>From gear and from what they were born with.</summary>
+    [JsonIgnore] public Stats AllStats => Stats is var s && Born?.Stats is Stats t ? new(s.Crit + t.Crit, s.Toughness + t.Toughness, s.Spirit + t.Spirit) : Stats;
 
     public Item? Worn(Slot slot) => Gear.Find(i => i.Slot == slot);
 
@@ -42,8 +47,8 @@ public sealed class Member
     {
         Morale = Math.Clamp(Mood * (0.6f + 0.4f * Rest), 0.05f, 1f),
         Power = Power * (0.94f + 0.06f * Rest),
-        Stats = Stats,
-        Boons = Gear.Aggregate(Quirk.None, (q, i) => q | i.Boon),
+        Stats = AllStats,
+        Boons = Gear.Aggregate(Born?.Boon ?? Quirk.None, (q, i) => q | i.Boon),
         Ranks = Ranks,
     };
 }

@@ -10,21 +10,17 @@ public sealed record StatLine(string Id, string Name, string Value, string Means
 }
 
 /// <summary>
-/// Explains stats in the numbers of one raider. The sentences follow the formulas in the fight (Reaction, WantsToFinishCast,
-/// Hear and Hurt), so whoever changes one of those changes it here too.
+/// Explains stats in the numbers of one raider. Seconds come from <see cref="Habits"/>. The other sentences follow the formulas in
+/// the fight (WantsToFinishCast and Hurt), so whoever changes one of those changes it here too.
 /// </summary>
 public static class Sheet
 {
-    private static string S(float seconds) => MathF.Max(0f, seconds).ToString("0.00", CultureInfo.InvariantCulture) + " s";
-
-    // For a calm raider in a good mood, on average.
-    public static float NoticesAfter(Personality p) => 0.25f + (1f - p.Awareness) * 2.1f;
-    public static float FollowsAfter(Personality p) => 0.1f + (1f - p.Discipline) * 0.9f;
+    private static string S(float seconds) => MathF.Max(0f, seconds).ToString("0.0", CultureInfo.InvariantCulture) + " s";
 
     public static List<StatLine> Of(Member m)
     {
         ClassDef cls = Classes.Get(m.Def.Class);
-        Stats s = m.Stats;
+        Stats s = m.AllStats;
         int main = (int)MathF.Round((m.Power - 1f) * 100f);
         SpellDef[] kit = Skills.Trained(Guild.Kit(m), m.Ranks);
         SpellDef usual = (m.Role == Role.Healer ? kit.Where(x => x.IsHeal).MaxBy(x => x.Amount) : kit.LastOrDefault(x => x.Amount > 0f && x.Use == Use.Always)) ?? kit[^1]; // what they press most
@@ -41,8 +37,10 @@ public static class Sheet
         if (cls.Resource == Resource.Mana)
             lines.Add(new("spirit", "Spirit", s.Spirit.ToString(), "One point is one more mana a minute.", $"{Skills.Num((cls.ComesBack + s.ManaPerSecond) * 60f)} mana come back every minute, out of 100.", false));
 
-        lines.Add(Habit(m, "awareness", "Awareness", p => p.Awareness, "How soon they see danger, stray casts and adds.", p => $"Starts to run about {S(NoticesAfter(p))} after danger shows."));
-        lines.Add(Habit(m, "discipline", "Discipline", p => p.Discipline, "How fast and exactly they do what you say, and whether they soak for the others.", p => $"Follows an order after about {S(FollowsAfter(p))}."));
+        lines.Add(Habit(m, "awareness", "Awareness", p => p.Awareness, "How soon they see danger, stray casts and adds, and how late a call still helps them.",
+            p => $"Starts to run about {S(Habits.NoticesAfter(p))} after danger shows. Wants a call about {S(Habits.BestCall(p))} ahead, and {S(Habits.CallWindow(p).Latest)} is nearly too late."));
+        lines.Add(Habit(m, "discipline", "Discipline", p => p.Discipline, "How fast and exactly they do what you say, how long they remember it, and whether they soak for the others.",
+            p => $"Follows an order after about {S(Habits.FollowsAfter(p))}. Has half forgotten a call after {S(Habits.CallWindow(p).Earliest)}."));
         lines.Add(Habit(m, "composure", "Composure", p => p.Composure, "How calm pain leaves them. Stress slows them down and makes them run the wrong way.",
             p => $"Losing half their health adds {MathF.Round(50f * (1.2f - p.Composure))}% stress."));
         lines.Add(Habit(m, "greed", "Greed", p => p.Greed, "How much they risk to finish a cast. It cannot be drilled out of anybody.",

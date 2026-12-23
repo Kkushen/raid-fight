@@ -301,7 +301,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData(typeof(RfMember)), InlineData(typeof(RfItem)), InlineData(typeof(RfGain)), InlineData(typeof(RfTown)), InlineData(typeof(RfReport))]
-    [InlineData(typeof(RfStat)), InlineData(typeof(RfSkill)), InlineData(typeof(RfPick)), InlineData(typeof(RfQuest)), InlineData(typeof(RfOffer))]
+    [InlineData(typeof(RfStat)), InlineData(typeof(RfSkill)), InlineData(typeof(RfPick)), InlineData(typeof(RfQuest)), InlineData(typeof(RfOffer)), InlineData(typeof(RfLeader))]
     public void TheHeaderDescribesTheSameStructs(Type type)
     {
         string dir = AppContext.BaseDirectory;
