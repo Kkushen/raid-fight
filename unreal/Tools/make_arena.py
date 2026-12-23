@@ -39,10 +39,10 @@ def make_floor():
     close = k.picture(STONE, k.code('return P.xy / 170;', 2, P=P))
     grime = k.picture(NOISE, k.code('return P.xy / 1900 + 0.13;', 2, P=P))
     fine = k.picture(NOISE, k.code('return P.xy / 310 + 0.6;', 2, P=P))
-    MOSS = FLOOR + 'float grow = saturate((Grime.r - 0.40) * 5) * smoothstep(3, 20, r); float moss = saturate(smoothstep(0.30 + grow * 1.1, 0.02, edge + (Fine.r - 0.5) * 0.7) * (0.25 + grow) + grow * smoothstep(0.62, 0.8, Fine.r)); float wet = smoothstep(0.50, 0.40, Grime.r) * smoothstep(0.62, 0.42, Fine.r);'
+    MOSS = FLOOR + 'float grow = smoothstep(0.50, 0.66, Grime.r) * smoothstep(6, 18, r); float moss = saturate(smoothstep(0.30 + grow * 1.1, 0.02, edge + (Fine.r - 0.5) * 0.7) * (0.12 + grow) + grow * smoothstep(0.62, 0.8, Fine.r)); float wet = smoothstep(0.50, 0.40, Grime.r) * smoothstep(0.62, 0.42, Fine.r);'
     k.out(k.code(MOSS + """
 float grey = dot(Stone, float3(0.3, 0.6, 0.1));
-float3 c = lerp(float3(0.40, 0.345, 0.27), float3(0.33, 0.30, 0.255), id) * (0.30 + grey * 1.55) * (0.62 + dot(Close, float3(0.3, 0.6, 0.1)) * 1.0) * lerp(0.72, 1.12, id2) * lerp(0.62, 1.1, Grime.r);
+float3 c = lerp(float3(0.52, 0.46, 0.38), float3(0.40, 0.375, 0.335), id) * (0.30 + grey * 1.55) * (0.62 + dot(Close, float3(0.3, 0.6, 0.1)) * 1.0) * lerp(0.72, 1.12, id2) * lerp(0.62, 1.1, Grime.r);
 c *= lerp(0.35, 1, smoothstep(0.02, 0.10, edge)) * lerp(0.8, 1, smoothstep(0.05, 0.5, edge));
 c = lerp(c, float3(0.075, 0.095, 0.028) * (0.5 + Fine.r), moss);
 return c * lerp(1, 0.5, wet);""", 3, P=P, Stone=stone, Close=close, Grime=grime, Fine=fine), unreal.MaterialProperty.MP_BASE_COLOR)
@@ -108,7 +108,7 @@ for a in actors.get_all_level_actors():
     gap = math.hypot(max(0, abs(x) - size[0] / 100), max(0, abs(y) - size[1] / 100))
     door = abs(x) < 11 and PORTAL - 2 < y < 0 and (o.z + e.z) / 100 > 0.6   # stands in or before the portal
     blocks = name.startswith(TREES) and y > 8 and abs(x) < 34   # stands between the camera and the fight
-    if gap < EDGE + 0.5 and (o.z + e.z) / 100 > WATER - 0.6 or blocks or door:
+    if gap < EDGE + 0.5 and (o.z + e.z) / 100 > WATER - 0.6 or blocks or door or a.get_actor_label() in ('ScotsPineTall_3', 'ScotsPineTall_7'):   # those two hang in the air
         actors.destroy_actor(a)
         gone += 1
 
@@ -139,7 +139,7 @@ tune(sun, mobility=unreal.ComponentMobility.MOVABLE, intensity=7.5, light_color=
 sky = put(unreal.SkyLight, (0, 0, 10), name='SkyLight').get_component_by_class(unreal.SkyLightComponent)
 tune(sky, mobility=unreal.ComponentMobility.MOVABLE, source_type=unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP, cubemap=unreal.load_asset('/Game/Lighting/HDR_ParagonSample'), intensity=3.2, lower_hemisphere_is_black=False, lower_hemisphere_color=unreal.LinearColor(0.10, 0.10, 0.08, 1))
 fog = put(unreal.ExponentialHeightFog, (0, 0, WATER), name='Fog').get_component_by_class(unreal.ExponentialHeightFogComponent)
-tune(fog, fog_density=0.02, fog_height_falloff=0.12, start_distance=3500, fog_inscattering_luminance=unreal.LinearColor(0.30, 0.42, 0.55, 1), directional_inscattering_luminance=unreal.LinearColor(0.55, 0.45, 0.28, 1), directional_inscattering_exponent=6, fog_max_opacity=0.85)
+tune(fog, fog_density=0.02, fog_height_falloff=0.12, start_distance=3500, fog_inscattering_luminance=unreal.LinearColor(0.30, 0.42, 0.55, 1), directional_inscattering_luminance=unreal.LinearColor(0.55, 0.45, 0.28, 1), directional_inscattering_exponent=6, fog_max_opacity=0.85, fog_cutoff_distance=90000)
 look_through(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.55, bloom_intensity=0.5, vignette_intensity=0.4,
              color_contrast=unreal.Vector4(1.08, 1.08, 1.08, 1), ambient_occlusion_intensity=0.6, ambient_occlusion_radius=200.0, motion_blur_amount=0.0)
 put(unreal.PlayerStart, (0, 12, 2))

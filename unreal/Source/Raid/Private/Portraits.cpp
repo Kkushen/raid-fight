@@ -144,6 +144,7 @@ bool APaintedHud::Shoot(FName Key, FSitter& Sitter, bool bBoss)
 		Eye->ShowFlags.SetBloom(false); // whoever glows would be nothing but light
 		// nothing of the level: its sky, its fog and the light its walls throw back
 		Eye->ShowFlags.SetSkyLighting(false);
+		Eye->ShowFlags.SetLightShafts(false); // they whiten whatever is empty
 		Eye->ShowFlags.SetFog(false);
 		Eye->ShowFlags.SetVolumetricFog(false);
 		Eye->ShowFlags.SetAtmosphere(false);
@@ -193,7 +194,7 @@ bool APaintedHud::Shoot(FName Key, FSitter& Sitter, bool bBoss)
 			UPointLightComponent* New = NewObject<UPointLightComponent>(Who);
 			New->SetIntensityUnits(ELightUnits::Candelas);
 			New->SetLightingChannels(false, true, false);
-			New->SetCastShadow(i == 0);
+			New->SetCastShadows(i == 0);
 			New->RegisterComponent();
 			Lamps.Add(New);
 		}
