@@ -67,7 +67,7 @@ void AFighter::Show(float Between, float Seconds)
 		const FRotator Want(0, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)) + Look.Yaw, 0);
 		Turn = FMath::RInterpTo(Turn, Want, Seconds, 11);
 	}
-	SetActorLocationAndRotation(FVector(At, 0), Turn);
+	SetActorLocationAndRotation(FVector(At, 0) + Aside, Turn);
 	if (UFighterAnim* A = Anim())
 	{
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);

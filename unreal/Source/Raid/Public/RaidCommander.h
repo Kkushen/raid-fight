@@ -10,6 +10,7 @@ class AFightHud;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 enum class ECall : int32;
+enum class EOrder : int32;
 
 /** Everything on the screen that can be pressed. Raid frames start at Frame, in raid order. */
 enum class EButton : int32
@@ -19,6 +20,9 @@ enum class EButton : int32
 	Bloodlust,
 	Interrupt, Defensive, Focus, Taunt, Spread, Stack,         // orders
 	All, Tanks, Healers, Melee, Ranged,                        // whom to select
+	Turn, Drag, Left, Right, In, Out, Behind, Hold, Home,      // commands: where to be
+	AllIn, Safe, HealUp, Calm, Hype,                           // and how to play
+	Pull, Rage,
 	Pause, Lead,
 	Frame = 100,
 };
@@ -67,10 +71,12 @@ private:
 	void SelectBox(bool bAdd);
 	void SendThem();
 	void MakeCall(ECall Kind);
+	void Command(EOrder Kind, const FVector& Point = FVector::ZeroVector);
 	void OrderInterrupt();
 	void OrderTaunt();
 	int32 UnitAt(const FVector2D& Pixel) const;
 	FVector Ground(const FVector2D& Pixel) const;
+	FVector Sideways() const;       // to the right as the player sees it
 	void ShowMark(const FVector& Where, float Size, const FLinearColor& Colour, float Strength);
 	void RunTry(float Seconds);
 
@@ -81,7 +87,7 @@ private:
 	TArray<FSpot> Spots;            // where people were sent, fading
 
 	FVector2D TurnFrom = FVector2D::ZeroVector, TurnStart = FVector2D::ZeroVector;
-	bool bTurning = false, bByMouse = false;
+	bool bTurning = false, bByMouse = false, bRaging = false;
 
 	// -FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton" presses real keys at those seconds, for tests without a player
 	struct FTry { float At; FString What; };

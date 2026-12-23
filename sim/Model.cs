@@ -24,7 +24,14 @@ public sealed record RaiderDef(string Id, string Name, string Class, Role Role, 
     public Quirk Boons { get; init; }           // reflexes that come from gear instead of talents
 }
 
-public enum OrderKind { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt }
+public enum OrderKind
+{
+    Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt,
+    TurnBoss, DragBoss,                // whoever holds the boss: turn it away, or bring it to Point
+    Shift, GetIn, GetOut, Behind,      // Shift goes the way Point says
+    Hold, Home,                        // stand still whatever happens, or back to the places they came with
+    Burn, PlaySafe, HealUp, Calm, Hype // how to play for the next while
+}
 
 /// <summary>RaiderId may also name a group: see <see cref="Groups"/>.</summary>
 public readonly record struct Order(string RaiderId, OrderKind Kind, Vector2 Point = default, string? TargetId = null);
@@ -37,7 +44,7 @@ public static class Groups
     /// <summary>Parties of five in raid order, numbered from 1.</summary>
     public static string Party(int number) => $"@{number}";
 
-    internal static bool Includes(string group, Raider r) => group switch
+    public static bool Includes(string group, Raider r) => group switch
     {
         Everyone => true,
         Tanks => r.Role == Role.Tank,
@@ -148,6 +155,11 @@ public sealed class Raider : Unit
     internal Vector2 DutySpot { get; set; }
     internal Vector2 FormationSpot { get; set; }
     internal float FormationUntil { get; set; }
+    internal float HoldUntil { get; set; }     // rooted by order
+    internal float RecklessUntil { get; set; } // damage first, everything else later
+    internal float CarefulUntil { get; set; }
+    internal Vector2 FirstSlot { get; set; }   // the place they were given before anybody moved them
+    internal Vector2 GatherSpot { get; set; }  // where they wait for the pull
     internal Vector2 HomeSlot { get; set; }    // ranged and healers: their place, from the anchor of the boss
     internal Vector2 HomeOffset { get; set; }  // the same with a little sway
     internal float SlotAngle { get; set; }     // melee: around the target, from its back
@@ -200,6 +212,8 @@ public enum EventKind
     Social,
     /// <summary>The player called something out. Text is the <see cref="CallKind"/>.</summary>
     Called,
+    /// <summary>Counting down to the pull: Amount seconds left, and 0 is the pull itself.</summary>
+    Countdown,
 }
 
 public static class Social

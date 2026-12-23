@@ -5,7 +5,7 @@ public enum Moment
 {
     // answers to the leader
     Moving, KickedOnOrder, CannotKick, DefensiveOnOrder, NotReady, Switching, AlreadyDead,
-    Spreading, Stacking, Bursting, BurstSpent, Taunt, NotATank, Warned,
+    Spreading, Stacking, Bursting, BurstSpent, Taunt, NotATank, Warned, Turning, Holding, Burning, Careful, Healing, Calmed, Hyped, ReadyToPull,
     // their own idea
     Dodge, Panic, Greedy, Defensive, Kicked, Marked, Soaking, NotMySoak, CheatDeath,
     // about somebody
@@ -89,6 +89,39 @@ public static class Callouts
         ],
         [Moment.NotATank] = [new(Tone.Anyone, "I'm not a tank!"), new(Tone.Nervous, "You want me to WHAT?"), new(Tone.Dozy, "Sure. Wait, no.")],
 
+        [Moment.Turning] =
+        [
+            new(Tone.Anyone, "Turning him!"), new(Tone.Calm, "Look over here, big one."), new(Tone.Dutiful, "Turning. Clear behind him."), new(Tone.Nervous, "He's so close. Turning!"),
+            new(Tone.Stubborn, "He was fine where he was."), new(Tone.Dozy, "Which way? Okay, that way."),
+        ],
+        [Moment.Holding] =
+        [
+            new(Tone.Anyone, "Not moving!"), new(Tone.Nervous, "Even if it hurts?"), new(Tone.Stubborn, "Finally an order I like."), new(Tone.Dutiful, "Holding."), new(Tone.Dozy, "Wasn't going to anyway."),
+        ],
+        [Moment.Burning] =
+        [
+            new(Tone.Anyone, "All in!"), new(Tone.Greedy, "THIS is raid leading!"), new(Tone.Nervous, "We're going to die!"), new(Tone.Calm, "Fast, then. Fine."), new(Tone.Stubborn, "I never moved for fire anyway."), new(Tone.Dutiful, "Damage only. Understood."),
+        ],
+        [Moment.Careful] =
+        [
+            new(Tone.Anyone, "Playing it safe!"), new(Tone.Greedy, "There goes my damage."), new(Tone.Nervous, "Oh, thank you."), new(Tone.Calm, "Slow and tidy."), new(Tone.Sharp, "Eyes on the floor, everybody."),
+        ],
+        [Moment.Healing] =
+        [
+            new(Tone.Anyone, "Topping everybody up!"), new(Tone.Nervous, "I'm trying, I'm trying!"), new(Tone.Calm, "You'll all be fine."), new(Tone.Stubborn, "Stand still and I might."), new(Tone.Greedy, "Watch this throughput."),
+        ],
+        [Moment.Calmed] =
+        [
+            new(Tone.Anyone, "Okay. Breathing."), new(Tone.Nervous, "I am calm. I AM CALM."), new(Tone.Calm, "I wasn't worried."), new(Tone.Stubborn, "Don't tell me to relax."), new(Tone.Dutiful, "Focused."),
+        ],
+        [Moment.Hyped] =
+        [
+            new(Tone.Anyone, "LET'S GO!"), new(Tone.Greedy, "Top of the meter, here I come!"), new(Tone.Calm, "Yes. Hurrah."), new(Tone.Nervous, "We can actually do this!"), new(Tone.Stubborn, "About time somebody said it."),
+        ],
+        [Moment.ReadyToPull] =
+        [
+            new(Tone.Anyone, "Ready!"), new(Tone.Nervous, "Is it too late to go home?"), new(Tone.Greedy, "Pull already."), new(Tone.Calm, "Whenever you like."), new(Tone.Dozy, "Wait, which boss is this?"), new(Tone.Dutiful, "In position."), new(Tone.Sharp, "Watch his right arm."), new(Tone.Stubborn, "I know the fight."),
+        ],
         [Moment.Warned] =
         [
             new(Tone.Anyone, "Ready!"), new(Tone.Anyone, "Heard you!"), new(Tone.Dutiful, "Understood, everybody watch it!"), new(Tone.Calm, "We know. We're ready."),

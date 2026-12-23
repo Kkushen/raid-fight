@@ -11,12 +11,17 @@ The older Godot version is still here and starts with `play.cmd`.
 | Click, drag a box, F1 to F5 | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add. With nobody selected, orders go to the whole raid |
 | Right-click | Move there, or attack that enemy |
 | Q W E R A S | Interrupt, defensive, focus target, taunt, spread, stack at the mouse |
+| X C V B D | Go left, go right, get in, get out, get behind the boss. For whoever is selected |
+| T, M | Whoever holds the boss turns him away, or drags him to the mouse |
+| G, H | Hold your ground whatever happens, back to your spots |
+| 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
+| Rage meter, Page Up and Down | High: calls are followed fast and exactly, but it stresses the raid and they look after themselves less. Low: followed roughly, in their own way |
 | 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. Works best 8 to 2 seconds before it happens, and each call has a cooldown |
 | F | Bloodlust: 20% haste for everybody, once per fight |
 | Space | Pause. Orders and calls still work |
 | Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |
 | L | Autopilot: a script gives the orders |
-| Enter after a fight | Pull again |
+| Enter | Before the fight: pull, after a countdown of 3. Place your raiders first if you like. After the fight: go again |
 
 ## How it is built
 

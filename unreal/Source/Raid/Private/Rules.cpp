@@ -20,6 +20,9 @@ namespace
 		rf_call_t Call = nullptr;
 		rf_calls_t Calls = nullptr;
 		rf_timers_t Timers = nullptr;
+		rf_pull_t Pull = nullptr;
+		rf_rage_t Rage = nullptr;
+		rf_ready_t Ready = nullptr;
 		rf_text_t Text = nullptr;
 		rf_error_t Error = nullptr;
 		rf_end_t End = nullptr;
@@ -40,6 +43,7 @@ namespace
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
 			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Timers, TEXT("rf_timers"));
+			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 		}
 
@@ -54,11 +58,11 @@ namespace
 	const FLibrary& Library() { static FLibrary L; return L; }
 }
 
-TUniquePtr<FRules> FRules::Start(const FString& Boss, int32 Difficulty, int32 Size, int32 Seed)
+TUniquePtr<FRules> FRules::Start(const FString& Boss, int32 Difficulty, int32 Size, int32 Seed, bool bWaits)
 {
 	const FLibrary& L = Library();
 	if (!L.bReady) return nullptr;
-	const int32 Handle = L.Start(TCHAR_TO_UTF8(*Boss), Difficulty, Size, Seed);
+	const int32 Handle = L.Start(TCHAR_TO_UTF8(*Boss), Difficulty, Size, Seed, bWaits ? 1 : 0);
 	if (Handle < 0) { UE_LOGF(LogRules, Error, "The fight could not start: %ls", *L.Why()); return nullptr; }
 	TUniquePtr<FRules> Rules(new FRules(Handle));
 	Rules->Read();
@@ -86,8 +90,12 @@ void FRules::Read()
 	Zones.SetNum(FMath::Max(0, L.Zones(Handle, Zones.GetData(), Zones.Num())), EAllowShrinking::No);
 	Events.SetNum(FMath::Max(0, L.Events(Handle, Events.GetData(), Events.Num())), EAllowShrinking::No);
 	L.Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
+	L.Ready(Handle, OrderAt, UE_ARRAY_COUNT(OrderAt));
 	ReadComing();
 }
+
+void FRules::Pull() { Library().Pull(Handle); Library().State(Handle, &State); }
+void FRules::SetRage(float Rage) { Library().Rage(Handle, Rage); State.Rage = FMath::Clamp(Rage, 0.f, 1.f); }
 
 void FRules::ReadComing()
 {
@@ -97,8 +105,8 @@ void FRules::ReadComing()
 	for (int32 i = 0; i < Count; i++) Coming.Add({ Text(Raw[i].Name), Raw[i].School, (ECall)Raw[i].Call, Raw[i].At });
 	// The boss changes at a share of his health, so the time is a guess from how fast it has gone so far.
 	const RfUnit* Boss = Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
-	if (!Boss || State.NextPhaseCall < 0 || State.NextPhase <= 0 || State.Time < 8) return;
-	const float Left = Boss->Hp / Boss->MaxHp, Rate = (1 - Left) / State.Time;
+	if (!Boss || State.NextPhaseCall < 0 || State.NextPhase <= 0 || Clock() < 8) return;
+	const float Left = Boss->Hp / Boss->MaxHp, Rate = (1 - Left) / Clock();
 	const float In = Rate > 0 ? (Left - State.NextPhase) / Rate : 1000;
 	if (In < 0 || In > 25) return;
 	Coming.Add({ FString::Printf(TEXT("Helpers at %.0f%%"), State.NextPhase * 100), 5, (ECall)State.NextPhaseCall, State.Time + In });

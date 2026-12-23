@@ -90,9 +90,14 @@ void ARaidCommander::Buttons(float Seconds)
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
 		if (Under == EButton::None) { bBoxing = true; BoxStart = Mouse; }
+		else if (Under == EButton::Rage) bRaging = true;
 		else if ((int32)Under >= (int32)EButton::Frame) Select(Hovered, bAdd);
 		else { bByMouse = true; Press(Under); bByMouse = false; }
 	}
+	bRaging &= IsInputKeyDown(EKeys::LeftMouseButton);
+	if (bRaging && Screen()) Director->SetRage(Screen()->RageAt(Mouse));
+	if (WasInputKeyJustPressed(EKeys::PageUp)) Director->SetRage(Director->Rules()->State.Rage + 0.1f);
+	if (WasInputKeyJustPressed(EKeys::PageDown)) Director->SetRage(Director->Rules()->State.Rage - 0.1f);
 	if (bBoxing && !IsInputKeyDown(EKeys::LeftMouseButton))
 	{
 		bBoxing = false;
@@ -114,6 +119,10 @@ void ARaidCommander::Buttons(float Seconds)
 		{ EKeys::F, EButton::Bloodlust },
 		{ EKeys::Q, EButton::Interrupt }, { EKeys::W, EButton::Defensive }, { EKeys::E, EButton::Focus }, { EKeys::R, EButton::Taunt }, { EKeys::A, EButton::Spread }, { EKeys::S, EButton::Stack },
 		{ EKeys::F1, EButton::All }, { EKeys::F2, EButton::Tanks }, { EKeys::F3, EButton::Healers }, { EKeys::F4, EButton::Melee }, { EKeys::F5, EButton::Ranged },
+		{ EKeys::T, EButton::Turn }, { EKeys::M, EButton::Drag }, { EKeys::X, EButton::Left }, { EKeys::C, EButton::Right }, { EKeys::V, EButton::In }, { EKeys::B, EButton::Out },
+		{ EKeys::D, EButton::Behind }, { EKeys::G, EButton::Hold }, { EKeys::H, EButton::Home },
+		{ EKeys::Six, EButton::AllIn }, { EKeys::Seven, EButton::Safe }, { EKeys::Eight, EButton::HealUp }, { EKeys::Nine, EButton::Calm }, { EKeys::Zero, EButton::Hype },
+		{ EKeys::Enter, EButton::Pull },
 		{ EKeys::SpaceBar, EButton::Pause }, { EKeys::L, EButton::Lead },
 	};
 	for (const TPair<FKey, EButton>& Key : Keys) if (WasInputKeyJustPressed(Key.Key)) Press(Key.Value);
@@ -153,6 +162,21 @@ void ARaidCommander::Press(EButton What)
 			if (Enemy) Director->Order(EOrder::Focus, Selected, FVector::ZeroVector, Enemy->Id);
 			break;
 		}
+		case EButton::Turn: Command(EOrder::TurnBoss); break;
+		case EButton::Drag: Command(EOrder::DragBoss, bByMouse ? FVector(0, 800, 0) : Ground(Mouse)); break;
+		case EButton::Left: Command(EOrder::Shift, -Sideways()); break;
+		case EButton::Right: Command(EOrder::Shift, Sideways()); break;
+		case EButton::In: Command(EOrder::GetIn); break;
+		case EButton::Out: Command(EOrder::GetOut); break;
+		case EButton::Behind: Command(EOrder::Behind); break;
+		case EButton::Hold: Command(EOrder::Hold); break;
+		case EButton::Home: Command(EOrder::Home); break;
+		case EButton::AllIn: Command(EOrder::Burn); break;
+		case EButton::Safe: Command(EOrder::PlaySafe); break;
+		case EButton::HealUp: Command(EOrder::HealUp); break;
+		case EButton::Calm: Command(EOrder::Calm); break;
+		case EButton::Hype: Command(EOrder::Hype); break;
+		case EButton::Pull: if (!Director->Rules()->State.Over) Director->Pull(); break;
 		case EButton::All: SelectRole(-1); break;
 		case EButton::Tanks: SelectRole(0); break;
 		case EButton::Healers: SelectRole(1); break;
@@ -171,6 +195,20 @@ void ARaidCommander::MakeCall(ECall Kind)
 	const FComing* Next = Rules.Coming.FindByPredicate([&](const FComing& C) { return C.Call == Kind && C.At > Rules.State.Time; });
 	const float Ahead = Next ? Next->At - Rules.State.Time : 1000;
 	if (Director->Call(Kind)) if (AFightHud* Hud = Screen()) Hud->Called(Kind, Ahead);
+}
+
+FVector ARaidCommander::Sideways() const { return GetPawn() ? FRotationMatrix(FRotator(0, GetPawn()->GetActorRotation().Yaw, 0)).GetScaledAxis(EAxis::Y) * 100 : FVector(100, 0, 0); }
+
+void ARaidCommander::Command(EOrder Kind, const FVector& Point)
+{
+	const FRules& Rules = *Director->Rules();
+	const float Wait = Rules.OrderAt[(int32)Kind] - Rules.State.Time;
+	AFightHud* Hud = Screen();
+	if (Wait > 0) { if (Hud) Hud->Hint(FString::Printf(TEXT("Not for another %.0f seconds"), FMath::CeilToFloat(Wait))); return; }
+	const bool bTank = Kind == EOrder::TurnBoss || Kind == EOrder::DragBoss; // for whoever holds him, no matter who is selected
+	Director->Order(Kind, bTank ? TArray<int32>() : Selected, Point);
+	if (Kind == EOrder::DragBoss) Spots.Add({ Point, 0, FLinearColor(1, 0.12f, 0.05f) });
+	if (Hud) Hud->Commanded(Kind);
 }
 
 void ARaidCommander::OrderInterrupt()

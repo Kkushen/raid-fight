@@ -9,7 +9,7 @@ namespace RaidFight.Bridge;
 // Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase; public int NextPhaseCall, Over, Won, Units, Zones, Events; }
+public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage; public int NextPhaseCall, Over, Won, Units, Zones, Events; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfUnit
@@ -78,9 +78,9 @@ public static unsafe class Exports
         return length;
     }
 
-    /// <summary>Starts a fight with a generated raid and answers its handle, 1 or more.</summary>
+    /// <summary>Starts a fight with a generated raid and answers its handle, 1 or more. With waits, nothing begins before rf_pull.</summary>
     [UnmanagedCallersOnly(EntryPoint = "rf_start", CallConvs = [typeof(CallConvCdecl)])]
-    public static int Start(byte* boss, int difficulty, int size, int seed)
+    public static int Start(byte* boss, int difficulty, int size, int seed, int waits)
     {
         try
         {
@@ -88,7 +88,7 @@ public static unsafe class Exports
             EncounterDef encounter = Encounters.All.FirstOrDefault(e => e.Id == id) ?? throw new ArgumentException($"There is no boss called \"{id}\".");
             if (!Enum.IsDefined((Difficulty)difficulty)) throw new ArgumentException($"There is no difficulty {difficulty}.");
             if (size is not (5 or 10 or 20 or 40)) throw new ArgumentException("A raid is 5, 10, 20 or 40 people.");
-            var fight = new Fight(seed, encounter.At((Difficulty)difficulty), size == 5 ? Roster.Starting : Roster.Generate(seed, size));
+            var fight = new Fight(seed, encounter.At((Difficulty)difficulty), size == 5 ? Roster.Starting : Roster.Generate(seed, size), waits != 0);
             lock (Gate) { Sessions[++_next] = new Session(fight, new Leader(seed)); return _next; }
         }
         catch (Exception e) { return Fail(e); }
@@ -115,7 +115,7 @@ public static unsafe class Exports
         try
         {
             Fight f = Get(fight).Fight;
-            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
             return 0;
         }
         catch (Exception e) { return Fail(e); }
@@ -225,6 +225,36 @@ public static unsafe class Exports
             Fight f = Get(fight).Fight;
             int n = 0;
             foreach (CallKind kind in Enum.GetValues<CallKind>()) if (n < room) into[n++] = f.CallReadyAt(kind);
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>Counts down from three. Answers 1, or 0 if that has already begun.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_pull", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Pull(int fight)
+    {
+        try { return Get(fight).Fight.Pull() ? 1 : 0; }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>How hard the player drives the raid, 0 to 1.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_rage", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Rage(int fight, float rage)
+    {
+        try { Get(fight).Fight.Rage = rage; return 0; }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>When each order can be given again, in the order of <see cref="OrderKind"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_ready", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Ready(int fight, float* into, int room)
+    {
+        try
+        {
+            Fight f = Get(fight).Fight;
+            int n = 0;
+            foreach (OrderKind kind in Enum.GetValues<OrderKind>()) if (n < room) into[n++] = f.OrderReadyAt(kind);
             return n;
         }
         catch (Exception e) { return Fail(e); }

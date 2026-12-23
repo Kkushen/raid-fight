@@ -26,6 +26,12 @@ public sealed partial class Fight
     {
         if (Over) return;
         if (order.Kind == OrderKind.Burst && !StartBurst(ref order)) return;
+        if (!MayCommand(order.Kind)) return;
+        if (order.Kind is OrderKind.TurnBoss or OrderKind.DragBoss)
+        {
+            if (WhoHoldsTheBoss() is not Raider holder) return;
+            order = order with { RaiderId = holder.Id };
+        }
 
         if (!Groups.IsGroup(order.RaiderId))
         {
@@ -61,6 +67,8 @@ public sealed partial class Fight
     private void Hear(Raider r, Order order, Vector2 spot, bool answers)
     {
         float delay = 0.1f + (1f - r.Def.Personality.Discipline) * 0.9f + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
+        delay *= 1.4f - 0.8f * Rage;
+        Press(r);
         _pending.Add(new Pending(Time + delay, r, order, spot, answers));
     }
 
@@ -145,9 +153,10 @@ public sealed partial class Fight
             if (p.At > Time) continue;
             _pending.RemoveAt(i--);
             if (!p.Raider.Alive) continue;
-            (bool followed, Moment answer) = CarryOut(p);
+            float exact = Exactness(p.Raider);
+            (bool followed, Moment answer) = p.Order.Kind >= OrderKind.TurnBoss ? CarryOutCommand(p.Raider, p.Order, exact) : CarryOut(p);
             if (p.Answers) Shout(p.Raider, answer);
-            if (followed) Emit(EventKind.OrderFollowed, p.Raider.Id, text: p.Order.Kind.ToString());
+            if (followed) Emit(EventKind.OrderFollowed, p.Raider.Id, text: p.Order.Kind.ToString(), amount: exact);
         }
     }
 

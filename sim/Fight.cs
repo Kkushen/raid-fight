@@ -39,7 +39,8 @@ public sealed partial class Fight
 
     public Fight(int seed, IEnumerable<RaiderDef> raid) : this(seed, Encounters.Morvane, raid) { }
 
-    public Fight(int seed, EncounterDef encounter, IEnumerable<RaiderDef> raid)
+    /// <param name="waits">The raid walks in and nothing begins before <see cref="Pull"/>.</param>
+    public Fight(int seed, EncounterDef encounter, IEnumerable<RaiderDef> raid, bool waits = false)
     {
         _rng = new Random(seed);
         _chatter = new Random(seed ^ 0x5EED);
@@ -62,6 +63,7 @@ public sealed partial class Fight
         for (int i = 0; i < defs.Length; i++) AddRaider(defs[i], i);
         AssignPlaces();
         _bonds = ReadBonds(defs);
+        if (waits) WalkIn();
     }
 
     private void AddRaider(RaiderDef def, int index)
@@ -84,6 +86,7 @@ public sealed partial class Fight
         Events.Clear();
         if (Over) return;
         _tick++;
+        if (!Engaged) { StepBeforeThePull(); return; }
 
         ApplyDueOrders();
         StepEncounter();
@@ -160,7 +163,7 @@ public sealed partial class Fight
     }
 
     private Vector2 ClampToArena(Vector2 p) =>
-        p.LengthSquared() > ArenaRadius * ArenaRadius ? Vector2.Normalize(p) * ArenaRadius : p;
+        Engaged && p.LengthSquared() > ArenaRadius * ArenaRadius ? Vector2.Normalize(p) * ArenaRadius : p;
 
     private static void Face(Unit who, Vector2 at) => who.Facing = Geometry.DirectionOr(at - who.Pos, who.Facing);
 

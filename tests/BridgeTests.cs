@@ -9,7 +9,7 @@ namespace Tests;
 /// <summary>Calls the rules the way Unreal does: through C function pointers and plain structs.</summary>
 public unsafe class BridgeTests
 {
-    private static readonly delegate* unmanaged[Cdecl]<byte*, int, int, int, int> Start = &Exports.Start;
+    private static readonly delegate* unmanaged[Cdecl]<byte*, int, int, int, int, int> Start = &Exports.Start;
     private static readonly delegate* unmanaged[Cdecl]<int, int, int> Step = &Exports.Step;
     private static readonly delegate* unmanaged[Cdecl]<int, RfState*, int> State = &Exports.State;
     private static readonly delegate* unmanaged[Cdecl]<int, RfUnit*, int, int> Units = &Exports.Units;
@@ -22,7 +22,7 @@ public unsafe class BridgeTests
 
     private static int Begin(string boss, int size, int seed, int difficulty = 0)
     {
-        fixed (byte* b = Encoding.UTF8.GetBytes(boss + "\0")) return Start(b, difficulty, size, seed);
+        fixed (byte* b = Encoding.UTF8.GetBytes(boss + "\0")) return Start(b, difficulty, size, seed, 0);
     }
 
     private static string Say(int number)

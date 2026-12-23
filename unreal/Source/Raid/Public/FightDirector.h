@@ -40,7 +40,7 @@ public:
 	AFightDirector();
 	virtual void Tick(float Seconds) override;
 
-	bool Begin(const FString& Boss, int32 Size, int32 Seed, float StartAt);
+	bool Begin(const FString& Boss, int32 Size, int32 Seed, float StartAt, bool bWaits);
 
 	const FRules* Rules() const { return Fight.Get(); }
 	const AFighter* Boss() const;
@@ -56,6 +56,12 @@ public:
 	/** Nobody named means the whole raid. Point is in centimetres, Target a unit or 0. */
 	void Order(EOrder Kind, const TArray<int32>& Who, const FVector& Point = FVector::ZeroVector, int32 Target = 0);
 	bool Call(ECall Kind);
+	void Pull();
+	void SetRage(float Rage);
+	/** The boss has made his entrance. */
+	bool Arrived() const { return Entrance >= 1; }
+	/** How much the ground shakes, 0 to 1. */
+	float Shaking() const { return Quake; }
 
 	/** Everything that happens, right after the step in which it did. */
 	FOnHappening OnHappening;
@@ -71,6 +77,7 @@ private:
 	void MarkZones();
 	void FindPortal();
 	void ShowThreat(float Seconds);
+	void ShowEntrance(float Seconds);
 	AFighter* Bring(int32 Index);
 	const FFighterLook& LookFor(FName Part);
 
@@ -88,6 +95,7 @@ private:
 	TArray<float> PortalPower;
 	FLinearColor PortalColour = FLinearColor::White;
 	float Threat = 0;
+	float Entrance = 1, Quake = 0, Roar = 0;   // Entrance: 0 inside the ring, 1 landed
 
 	TArray<FString> Lately;
 };

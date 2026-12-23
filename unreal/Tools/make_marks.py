@@ -45,6 +45,20 @@ else if (k == 9) { s = min(d.seg(p, float2(-0.34, -0.50), float2(-0.34, 0.12), 0
     s = min(s, max(min(min(abs(r - 0.42), abs(r - 0.66)), abs(r - 0.90)) - 0.05, (aa - 0.62) * r)); }                                                                                                       // taunt
 else if (k == 10) { s = min(d.four(p, true), length(p) - 0.09); }                                                                                                                                          // spread
 else if (k == 11) { s = min(d.man(p - float2(0, 0.06), 0.8), min(d.man(m - float2(0.30, 0.0), 0.7), 1)); s = min(s, d.arrow(p, float2(0, -0.86), float2(0, -0.50), 0.14, 0.05)); }                         // stack
+else if (k == 12) { float2 q = p; float a = atan2(q.y, q.x); s = max(abs(length(q) - 0.48) - 0.065, a > -0.5 && a < 0.55 ? 0.1 : -1); s = min(s, d.head(p, float2(0.42, 0.40), normalize(float2(0.45, -0.9)) * float2(1, -1) * float2(1, 1), 0.001, 0.0) + 1); s = min(s, d.head(p, float2(0.47, -0.10), normalize(float2(0.35, 1)), 0.24, 0.06)); s = min(s, length(p) - 0.16); }   // turn the boss
+else if (k == 13) { s = min(length(p - float2(-0.32, -0.30)) - 0.20, d.arrow(p, float2(-0.10, -0.10), float2(0.46, 0.44), 0.26, 0.065)); }                          // drag
+else if (k == 14) { s = d.arrow(p, float2(0.55, 0), float2(-0.55, 0), 0.32, 0.075); }                                                                                 // left
+else if (k == 15) { s = d.arrow(p, float2(-0.55, 0), float2(0.55, 0), 0.32, 0.075); }                                                                                 // right
+else if (k == 16) { s = min(d.arrow(p, float2(0, 0.66), float2(0, -0.02), 0.26, 0.07), abs(length(p - float2(0, -0.36)) - 0.22) - 0.055); }                           // in
+else if (k == 17) { s = min(d.arrow(p, float2(0, -0.10), float2(0, 0.62), 0.26, 0.07), abs(length(p - float2(0, -0.40)) - 0.22) - 0.055); }                           // out
+else if (k == 18) { s = min(length(p - float2(0, 0.22)) - 0.20, max(abs(length(p - float2(0, 0.10)) - 0.52) - 0.06, p.y - 0.10)); s = min(s, d.head(p, float2(0.52, 0.24), float2(0, 1), 0.2, 0.055)); } // behind
+else if (k == 19) { float2 q = abs(p); s = max(max(q.x, q.y) - 0.50, (q.x + q.y) * 0.7071 - 0.50); s = max(s, -(max(max(q.x, q.y) - 0.40, (q.x + q.y) * 0.7071 - 0.40))); s = min(s, d.seg(p, float2(-0.2, 0), float2(0.2, 0), 0.07)); } // hold
+else if (k == 20) { s = min(d.box(p - float2(0, 0.20), float2(0.32, 0.26)), max(dot(m - float2(0, -0.56), normalize(float2(0.75, -1)) * float2(1, 1) * float2(1, 1)), p.y + 0.02)); s = max(s, -d.box(p - float2(0, 0.30), float2(0.10, 0.18))); } // home
+else if (k == 21) { float2 q = p - float2(0, 0.24); float f = length(q * float2(1, 0.95)) - 0.36; float t1 = max(length(p - float2(-0.42, -0.12)) - 0.62, -(length(p - float2(-0.62, -0.30)) - 0.50)); t1 = max(t1, p.y - 0.25); s = min(f, max(t1, abs(p.x) - 0.34)); s = max(s, -(length((p - float2(0.02, 0.36)) * float2(1.3, 0.9)) - 0.17)); } // all in
+else if (k == 22) { s = abs(d.shield(p)) - 0.05; s = min(s, min(d.seg(p, float2(-0.20, 0.00), float2(-0.04, 0.18), 0.06), d.seg(p, float2(-0.04, 0.18), float2(0.24, -0.20), 0.06))); }  // safe
+else if (k == 23) { s = min(d.box(p, float2(0.16, 0.52)), d.box(p, float2(0.52, 0.16))) - 0.03; }                                                                      // heal up
+else if (k == 24) { float w = sin(p.x * 7) * 0.08; s = abs(frac((p.y + w) * 2.6 + 0.5) - 0.5) / 2.6 - 0.055; s = max(s, max(abs(p.x) - 0.56, abs(p.y + w) - 0.5)); }   // calm
+else if (k == 25) { s = min(d.head(p, float2(0, -0.55), float2(0, -1), 0.40, 0.075), min(d.head(p, float2(0, -0.15), float2(0, -1), 0.40, 0.075), d.head(p, float2(0, 0.25), float2(0, -1), 0.40, 0.075))); } // hype
 float shape = smoothstep(0.025, -0.025, s), halo = exp(-max(s, 0) * 9);
 
 float edge = 1 - max(abs(p.x), abs(p.y));                                  // a plate with a metal rim

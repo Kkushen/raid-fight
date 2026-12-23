@@ -57,7 +57,7 @@ void AFightHud::Watch(AFightDirector* InDirector)
 	Leader = Cast<ARaidCommander>(PlayerOwner);
 	Director->OnHappening.AddUObject(this, &AFightHud::Happened);
 	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Icon.M_Icon"));
-	for (int32 i = 0; Paint && i < 12; i++)
+	for (int32 i = 0; Paint && i < 27; i++)
 	{
 		UMaterialInstanceDynamic* Icon = UMaterialInstanceDynamic::Create(Paint, this);
 		Icon->SetScalarParameterValue(TEXT("Icon"), i);
@@ -83,6 +83,20 @@ void AFightHud::Called(ECall Kind, float Ahead)
 	else if (Ahead < 11) Verdict = { TEXT("A little early"), FLinearColor(1, 0.8f, 0.3f), 0 };
 	else Verdict = { Ahead < 100 ? TEXT("Too early, they will forget it") : TEXT("Nothing like that is coming"), Dim, 0 };
 }
+
+void AFightHud::Commanded(EOrder Kind)
+{
+	static const TCHAR* Words[] = { TEXT("Turn the boss!"), TEXT("Bring him here!"), TEXT("Move over!"), TEXT("Get in!"), TEXT("Get out!"), TEXT("Get behind him!"), TEXT("Hold your ground!"), TEXT("Back to your spots!"),
+		TEXT("DPS or death!"), TEXT("Play it safe!"), TEXT("Heal them up!"), TEXT("Calm down!"), TEXT("Come on, we've got this!") };
+	const int32 Which = (int32)Kind - (int32)EOrder::TurnBoss;
+	if (Which < 0 || Which >= UE_ARRAY_COUNT(Words)) return;
+	Shout = { Words[Which], Paper, 0 };
+	Verdict.Age = 100;
+	FollowSum = 0;
+	Followed = 0;
+}
+
+float AFightHud::RageAt(const FVector2D& Pixel) const { return FMath::Clamp((Pixel.X - RageBar.Min.X) / FMath::Max(1.0, RageBar.GetSize().X), 0.0, 1.0); }
 
 void AFightHud::Hint(const FString& Text) { Verdict = { Text, Paper, 0 }; }
 
@@ -117,6 +131,13 @@ void AFightHud::Happened(const RfEvent& Event)
 		case EHappening::Death:
 			if (From && From->Role < RoleBoss) { Tell(FRules::Text(From->Name) + TEXT(" has fallen"), Blood); if (Source) Float(Source->Chest(), TEXT("Dead"), Blood, 18); }
 			break;
+		case EHappening::OrderFollowed:
+			if (Shout.Age > 2 || Event.Duration < 0) break;
+			FollowSum += Event.Amount;
+			Followed++;
+			Verdict = { FString::Printf(TEXT("%d followed, %.0f%% exactly"), Followed, FollowSum / Followed * 100), FMath::Lerp(FLinearColor(1, 0.45f, 0.15f), FLinearColor(0.4f, 1, 0.35f), FollowSum / Followed), 0 };
+			break;
+		case EHappening::Countdown: Count = FMath::RoundToInt(Event.Amount); CountAge = 0; break;
 		case EHappening::Phase: if (Event.Text) Shout = { Pretty(FRules::Text(Event.Text)), Blood, -1 }; break;
 		default: break;
 	}
@@ -186,14 +207,15 @@ void AFightHud::DrawHUD()
 	for (int32 i = Bubbles.Num() - 1; i >= 0; i--) if ((Bubbles[i].Age += Moves) > 2.6f) Bubbles.RemoveAt(i);
 	for (int32 i = Floaters.Num() - 1; i >= 0; i--) if ((Floaters[i].Age += Moves) > 1.2f) Floaters.RemoveAt(i);
 	for (int32 i = News.Num() - 1; i >= 0; i--) if ((News[i].Age += Moves) > 7) News.RemoveAt(i);
-	Shout.Age += Seconds; Verdict.Age += Seconds;
+	Shout.Age += Seconds; Verdict.Age += Seconds; CountAge += Seconds;
 
 	DrawOverHeads();
-	if (Rules->Units.IsValidIndex(Director->RaidSize())) DrawBoss(Rules->Units[Director->RaidSize()]);
+	if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) DrawBoss(Rules->Units[Director->RaidSize()]);
 	DrawRaid();
 	DrawComing();
-	DrawButtons();
+	if (Director->Arrived()) { DrawButtons(); DrawCommands(); }
 	DrawNews();
+	DrawPull();
 
 	if (Leader->bBoxing)
 	{
@@ -216,7 +238,8 @@ void AFightHud::DrawBoss(const RfUnit& Boss)
 	Bar(X, 60, W, 24, Boss.Hp / Boss.MaxHp, FLinearColor(0.48f, 0.035f, 0.02f));
 	if (Rules->State.NextPhase > 0) Box(X + W * Rules->State.NextPhase - 1, 57, 3, 30, Gold); // where he changes
 	Say(FString::Printf(TEXT("%.0f%%"), FMath::Max(0.f, Boss.Hp) / Boss.MaxHp * 100), Across / 2, 62, 11, Paper, 0.5f);
-	Say(FString::Printf(TEXT("%d:%02d"), int32(Now) / 60, int32(Now) % 60), X + W + 16, 62, 12, Dim);
+	const int32 Gone = Rules->Clock();
+	Say(FString::Printf(TEXT("%d:%02d"), Gone / 60, Gone % 60), X + W + 16, 62, 12, Dim);
 	if (!Boss.Casting || Boss.CastEnd <= Boss.CastStart) return;
 	const float Beat = 0.75f + 0.25f * FMath::Sin(Clock * 12);
 	Bar(X + 90, 100, W - 180, 22, (Now - Boss.CastStart) / (Boss.CastEnd - Boss.CastStart), Boss.CanStop ? FLinearColor(0.12f, 0.42f, 0.85f) : FLinearColor(0.80f, 0.34f, 0.04f));
@@ -370,6 +393,74 @@ void AFightHud::DrawButtons()
 	Tab(EButton::Pause, Across - 214, 1024, 84, TEXT("Space  Pause"), Leader->IsPaused());
 	Tab(EButton::Lead, Across - 124, 1024, 84, TEXT("L  Autopilot"), Director->bLead);
 	if (Leader->IsPaused()) { Say(TEXT("Paused"), Across / 2, 250, 26, Paper, 0.5f); Say(TEXT("You can still give orders and calls"), Across / 2, 290, 11, Paper, 0.5f); }
+}
+
+void AFightHud::DrawCommands()
+{
+	static const struct { EButton What; EOrder Kind; const TCHAR* Key; const TCHAR* Name; FLinearColor Colour; float X, Y; } All[] = {
+		{ EButton::AllIn, EOrder::Burn, TEXT("6"), TEXT("All in"), FLinearColor(1, 0.22f, 0.04f), 0, 1 }, { EButton::Safe, EOrder::PlaySafe, TEXT("7"), TEXT("Play safe"), FLinearColor(0.45f, 0.75f, 1), 1, 1 },
+		{ EButton::HealUp, EOrder::HealUp, TEXT("8"), TEXT("Heal up"), FLinearColor(0.3f, 0.95f, 0.3f), 2, 1 }, { EButton::Calm, EOrder::Calm, TEXT("9"), TEXT("Calm down"), FLinearColor(0.35f, 0.75f, 0.85f), 3, 1 },
+		{ EButton::Hype, EOrder::Hype, TEXT("0"), TEXT("Hype"), FLinearColor(1, 0.72f, 0.15f), 4, 1 },
+		{ EButton::Left, EOrder::Shift, TEXT("X"), TEXT("Go left"), FLinearColor(0.75f, 0.85f, 0.6f), 10, 0 }, { EButton::Right, EOrder::Shift, TEXT("C"), TEXT("Go right"), FLinearColor(0.75f, 0.85f, 0.6f), 11, 0 },
+		{ EButton::In, EOrder::GetIn, TEXT("V"), TEXT("Get in"), FLinearColor(0.75f, 0.85f, 0.6f), 12, 0 }, { EButton::Out, EOrder::GetOut, TEXT("B"), TEXT("Get out"), FLinearColor(0.75f, 0.85f, 0.6f), 13, 0 },
+		{ EButton::Behind, EOrder::Behind, TEXT("D"), TEXT("Behind"), FLinearColor(0.75f, 0.85f, 0.6f), 14, 0 },
+		{ EButton::Turn, EOrder::TurnBoss, TEXT("T"), TEXT("Turn boss"), FLinearColor(1, 0.35f, 0.15f), 10, 1 }, { EButton::Drag, EOrder::DragBoss, TEXT("M"), TEXT("Drag boss"), FLinearColor(1, 0.35f, 0.15f), 11, 1 },
+		{ EButton::Hold, EOrder::Hold, TEXT("G"), TEXT("Hold"), FLinearColor(0.95f, 0.85f, 0.65f), 12, 1 }, { EButton::Home, EOrder::Home, TEXT("H"), TEXT("Your spots"), FLinearColor(0.95f, 0.85f, 0.65f), 13, 1 },
+	};
+	constexpr float Size = 54, Step = 66, Left = 346;
+	const float Right = Across - 660;
+	for (const auto& One : All)
+	{
+		static const float Lasts[] = { 45, 35, 40, 25, 40 };
+		const float Wait = Rules->OrderAt[(int32)One.Kind] - Rules->State.Time;
+		const float X = One.X < 10 ? Left + One.X * Step : Right + (One.X - 10) * Step, Y = One.Y > 0 ? 984 : 900;
+		Button(One.What, 12 + ((int32)One.What - (int32)EButton::Turn), X, Y, Size, One.Key, One.Name, One.Colour, One.Kind >= EOrder::Burn ? Wait / Lasts[(int32)One.Kind - (int32)EOrder::Burn] : 0, 0, Wait);
+	}
+	DrawRage(Left, 918, 4 * Step + Size);
+}
+
+void AFightHud::DrawRage(float X, float Y, float W)
+{
+	const float Rage = Rules->State.Rage;
+	RageBar = FBox2D(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + 20) * Unit);
+	Places.Add({ FBox2D(FVector2D(X - 6, Y - 8) * Unit, FVector2D(X + W + 6, Y + 28) * Unit), EButton::Rage });
+	Box(X - 2, Y - 2, W + 4, 24, Edge);
+	Box(X - 1, Y - 1, W + 2, 22, FLinearColor(Ink.R, Ink.G, Ink.B, 1));
+	constexpr int32 Parts = 20;
+	for (int32 i = 0; i < Parts; i++)
+	{
+		const float At = (i + 0.5f) / Parts, Part = W / Parts;
+		const FLinearColor Colour = FMath::Lerp(FLinearColor(0.85f, 0.55f, 0.12f), FLinearColor(1, 0.03f, 0.01f), At) * (At < Rage ? 0.85f + 0.15f * FMath::Sin(Clock * (4 + 8 * Rage) + i) * Rage : 0.12f);
+		Box(X + i * Part + 1, Y, Part - 2, 20, FLinearColor(Colour.R, Colour.G, Colour.B, 1));
+	}
+	Box(X + W * Rage - 2, Y - 6, 5, 32, Paper);
+	Say(TEXT("Rage"), X, Y - 28, 11, Paper);
+	const TCHAR* Mood = Rage < 0.2f ? TEXT("They use their own heads") : Rage < 0.45f ? TEXT("Friendly reminders") : Rage < 0.65f ? TEXT("Firm") : Rage < 0.85f ? TEXT("Shouting") : TEXT("To the letter, or else");
+	Say(Mood, X + W, Y - 26, 9, FMath::Lerp(Dim, FLinearColor(1, 0.25f, 0.1f), Rage), 1);
+}
+
+void AFightHud::DrawPull()
+{
+	if (Rules->State.Over) return;
+	if (CountAge < 1)
+	{
+		const float Big = 1 - CountAge;
+		Say(Count ? FString::FromInt(Count) : FString(TEXT("PULL!")), Across / 2, 330 - 30 * Big, 60 + 40 * Big, Faded(Count ? Gold : Blood, Big * 3), 0.5f);
+	}
+	if (Rules->Engaged() || Rules->State.PullAt >= 0 || !Director->Arrived()) return;
+	const float X = Across - 300, Y = 250;
+	const FBox2D Where(FVector2D(X, Y) * Unit, FVector2D(X + 260, Y + 64) * Unit);
+	const bool bOver = Where.IsInside(Leader->Mouse);
+	const float Beat = 0.6f + 0.4f * FMath::Sin(Clock * 4);
+	Box(X - 4, Y - 4, 268, 72, FLinearColor(0, 0, 0, 0.6f));
+	Box(X, Y, 260, 64, bOver ? FLinearColor(0.75f, 0.10f, 0.03f) : FLinearColor(0.45f, 0.05f, 0.02f, 0.95f));
+	Box(X, Y, 260, 26, FLinearColor(1, 1, 1, 0.06f));
+	Outline(X, Y, 260, 64, 3, Faded(Gold, bOver ? 1 : Beat));
+	Say(TEXT("PULL"), X + 130, Y + 8, 24, Paper, 0.5f);
+	Say(TEXT("Enter"), X + 250, Y + 44, 8, Gold, 1);
+	Say(TEXT("Send your raiders"), X + 130, Y - 56, 12, Paper, 0.5f);
+	Say(TEXT("where you want them"), X + 130, Y - 34, 12, Paper, 0.5f);
+	Places.Insert({ Where, EButton::Pull }, 0);
 }
 
 void AFightHud::DrawOverHeads()

@@ -53,6 +53,8 @@ public:
 	void Hurt();
 	void Fall();
 	bool IsDown() const { return bDown; }
+	/** Added to where the rules say, for entrances. */
+	FVector Aside = FVector::ZeroVector;
 
 	/** Where spells leave from. */
 	FVector Hand() const;

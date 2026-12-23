@@ -166,7 +166,7 @@ public sealed partial class Fight
     private const int MaxAdds = 12;
     private static readonly float[] DamageDealers = [3f, 5.5f, 13.5f, 28f]; // typical, per raid size
 
-    private static readonly AuraDef Rage = new("rage", "Enrage", School.Fire, 600f) { MaxStacks = 40, DamageDone = 1.12f };
+    private static readonly AuraDef Fury = new("rage", "Enrage", School.Fire, 600f) { MaxStacks = 40, DamageDone = 1.12f };
 
     private readonly List<Raider> _picked = new(); // reused by PickTargets
     private int _phase;
@@ -193,9 +193,9 @@ public sealed partial class Fight
         }
         if (Time >= _nextRageAt)
         {
-            if (Boss.FindAura(Rage.Id) is null) Emit(EventKind.Phase, Boss.Id, text: $"{Boss.Name} loses all patience!");
+            if (Boss.FindAura(Fury.Id) is null) Emit(EventKind.Phase, Boss.Id, text: $"{Boss.Name} loses all patience!");
             _nextRageAt = Time + 5f;
-            ApplyAura(Boss, Rage, Boss);
+            ApplyAura(Boss, Fury, Boss);
         }
     }
 

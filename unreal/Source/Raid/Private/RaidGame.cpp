@@ -12,6 +12,7 @@
 #include "Misc/Parse.h"
 #include "RaidCommander.h"
 #include "RenderTimer.h"
+#include "Rules.h"
 #include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRaid, Log, All);
@@ -55,13 +56,15 @@ void AFightCamera::Tick(float Seconds)
 	float Reach = 0;
 	const FVector Middle = Director->Middle(&Reach);
 	// far enough to see everyone, without breathing along with every step
-	const float WantDistance = Fixed > 0 ? Fixed : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom;
+	const float WantDistance = Fixed > 0 ? Fixed : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : Director->Arrived() ? 1.4f : 2.1f); // wide while they walk in
 	const FVector Want = Middle + FVector(0, 0, 110);
 	Focus = bSettled ? FMath::VInterpTo(Focus, Want, Seconds, 2.2f) : Want;
 	Distance = bSettled ? FMath::FInterpTo(Distance, WantDistance, Seconds, 2.5f) : WantDistance;
 	bSettled = true;
 	const FRotator Look(Pitch, Yaw, 0);
-	SetActorLocationAndRotation(Focus + Shift - Look.Vector() * Distance, Look);
+	const float Shake = FMath::Square(Director->Shaking()) * 45, Beat = GetWorld()->GetRealTimeSeconds();
+	const FVector Jolt(FMath::Sin(Beat * 47) * Shake, FMath::Sin(Beat * 39 + 1) * Shake, FMath::Sin(Beat * 53 + 2) * Shake);
+	SetActorLocationAndRotation(Focus + Shift - Look.Vector() * Distance + Jolt, Look);
 }
 
 ARaidGame::ARaidGame()
@@ -100,7 +103,7 @@ void ARaidGame::BeginPlay()
 	if (Boss == TEXT("none")) return;
 	Director = GetWorld()->SpawnActor<AFightDirector>();
 	Director->bLead = Bench > 0 || FParse::Param(Line, TEXT("FightLead"));
-	if (!Director->Begin(Boss, Size, Seed, At)) { UE_LOGF(LogRaid, Error, "No fight."); return; }
+	if (!Director->Begin(Boss, Size, Seed, At, Bench <= 0 && At <= 0 && !FParse::Param(Line, TEXT("FightNow")))) { UE_LOGF(LogRaid, Error, "No fight."); return; }
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController())
 	{
 		if (ARaidCommander* Leader = Cast<ARaidCommander>(Player)) Leader->Director = Director;

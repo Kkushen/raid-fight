@@ -40,7 +40,8 @@ public sealed partial class Fight
 
     /// <summary>Everyone gets a fresh reaction roll: awareness helps, stress and low spirits hurt, nobody is perfect.</summary>
     private float Reaction(Raider r) =>
-        0.25f + (1f - r.Def.Personality.Awareness) * 2.1f * (0.5f + Roll()) + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f;
+        (0.25f + (1f - r.Def.Personality.Awareness) * 2.1f * (0.5f + Roll()) + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
+        * (0.85f + 0.3f * Rage) * (Time < r.CarefulUntil ? 0.6f : 1f); // those who only follow orders think less for themselves
 
     private void NoticeZones(Raider r)
     {
@@ -68,6 +69,7 @@ public sealed partial class Fight
     /// <summary>True while the raider is busy getting out of something.</summary>
     private bool AvoidDanger(Raider r)
     {
+        if (Stubborn(r)) { r.Escape = null; return false; }
         if (r.Escape is null)
         {
             Hazard? threat = null;
@@ -431,7 +433,7 @@ public sealed partial class Fight
     private void DoJob(Raider r)
     {
         Enemy target = PickEnemy(r);
-        bool settled = r.Duty is not null || Time < r.FormationUntil;
+        bool settled = r.Duty is not null || Time < r.FormationUntil || Time < r.HoldUntil;
         if (!settled && TakePosition(r, target))
         {
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, target, onTheRun: true);
@@ -545,6 +547,7 @@ public sealed partial class Fight
             r.Pos = r.Role is Role.Tank or Role.Melee
                 ? ClampToArena(Anchor + Geometry.Rotate(new Vector2(0, Boss.Reach + 4.5f), Fan(front++, 1.3f / (Boss.Reach + 4.5f))))
                 : ClampToArena(Anchor + r.HomeSlot + Vector2.Normalize(r.HomeSlot) * 2f);
+            r.FirstSlot = r.HomeSlot;
         }
     }
 
@@ -598,7 +601,7 @@ public sealed partial class Fight
             if (target.IsBoss && target.Target == r) spot = WhereToHoldTheBoss(target, distance);
             else if (target.IsBoss) spot = target.Pos + Geometry.Rotate(r.Role == Role.Tank ? target.Facing : -target.Facing, r.SlotAngle) * distance;
             else spot = target.Pos + Geometry.Rotate(Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing), r.SlotAngle) * distance;
-            slack = 1.6f;
+            slack = target.IsBoss && target.Target == r && _turned ? 0.5f : 1.6f;
             float reach = MeleeReach(target), tooClose = MathF.Max(0f, distance - 1.1f), distSq = Vector2.DistanceSquared(r.Pos, target.Pos);
             inReach = distSq <= reach * reach && distSq >= tooClose * tooClose;
         }
@@ -626,10 +629,14 @@ public sealed partial class Fight
     }
 
     /// <summary>In front of it, so it faces the raid. When it has strayed, on the far side of its place, to drag it back.</summary>
-    private static Vector2 WhereToHoldTheBoss(Enemy boss, float distance)
+    private Vector2 WhereToHoldTheBoss(Enemy boss, float distance)
     {
-        Vector2 astray = boss.Pos - Anchor;
-        return astray.LengthSquared() < 4f ? boss.Pos + new Vector2(0, distance) : Anchor - Vector2.Normalize(astray) * distance;
+        Vector2 astray = boss.Pos - _holdAt;
+        if (astray.LengthSquared() >= 4f) return ClampToArena(_holdAt - Vector2.Normalize(astray) * distance);
+        // Around it, never through it.
+        Vector2 now = Geometry.DirectionOr(boss.Target!.Pos - boss.Pos, _holdWay);
+        float turn = MathF.Atan2(now.X * _holdWay.Y - now.Y * _holdWay.X, Vector2.Dot(now, _holdWay));
+        return boss.Pos + Geometry.Rotate(now, Math.Clamp(turn, -0.7f, 0.7f)) * distance;
     }
 
     private static float MeleeReach(Enemy e) => e.Reach + 1.3f;

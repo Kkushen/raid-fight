@@ -99,7 +99,7 @@ public sealed partial class Fight
     public void Upcoming(List<BossTimer> into)
     {
         into.Clear();
-        if (Over) return;
+        if (Over || !Engaged) return;
         BossAbility[] all = Boss.Def.Abilities;
         float free = MathF.Max(Time, Boss.NextCastAt);
         if (Boss.Casting is not null) free = MathF.Max(free, Boss.CastEndsAt + (Boss.CastingAbility?.Holds ?? 0f));

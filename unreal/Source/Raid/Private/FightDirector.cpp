@@ -38,11 +38,12 @@ AFightDirector::AFightDirector()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, float StartAt)
+bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, float StartAt, bool bWaits)
 {
-	Fight = MakeShareable(FRules::Start(BossName, 0, Size, Seed).Release());
+	Fight = MakeShareable(FRules::Start(BossName, 0, Size, Seed, bWaits).Release());
 	if (!Fight) return false;
 	Raiders = Size;
+	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
 	while (Fight->State.Time < StartAt && !Fight->State.Over) Step(true);
@@ -102,9 +103,35 @@ void AFightDirector::Tick(float Seconds)
 	Waiting += FMath::Min(Seconds, 0.1f);
 	while (Waiting >= FRules::StepSeconds) { Waiting -= FRules::StepSeconds; Step(false); }
 	const float Between = Waiting / FRules::StepSeconds;
+	ShowEntrance(Seconds);
 	for (TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters) Pair.Value->Show(Between, Seconds);
 	MarkZones();
 	ShowThreat(Seconds);
+}
+
+void AFightDirector::ShowEntrance(float Seconds)
+{
+	Quake = FMath::Max(0.f, Quake - Seconds * 1.6f);
+	AFighter* Him = Find(BossId);
+	if (!Him) return;
+	if (Roar > 0 && (Roar -= Seconds) <= 0) Him->EndCast(true);
+	if (Entrance >= 1) return;
+	// The raid walks in, the ring wakes, and he leaps out of it.
+	constexpr float Leaves = 3.6f, Flies = 1.15f;
+	const FVector Door(0, -4600, 250);
+	Entrance = FMath::Clamp((Now() + Waiting - Leaves) / Flies, 0.f, 1.f);
+	Him->SetActorHiddenInGame(Entrance <= 0);
+	Him->Aside = Door * (1 - Entrance) + FVector(0, 0, FMath::Sin(Entrance * PI) * 900);
+	if (Entrance < 1) return;
+	Him->Aside = FVector::ZeroVector;
+	Quake = 1;
+	Roar = 2.4f;
+	Him->StartCast(0, false, 0);
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())
+	{
+		Fx->Blast(0, Him->GetActorLocation() + FVector(0, 0, 5), 2.4f);
+		Fx->Blast(1, Him->GetActorLocation() + FVector(0, 0, 5), 2);
+	}
 }
 
 void AFightDirector::FindPortal()
@@ -129,6 +156,7 @@ void AFightDirector::ShowThreat(float Seconds)
 	if (!Fight->State.Over)
 		for (const FComing& Next : Fight->Coming) Want = FMath::Max(Want, 1 - (Next.At - Now()) / 4); // red over the last four seconds
 	if (const RfUnit* Him = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; }); Him && Him->Alive && Him->Casting) Want = 1;
+	if (Entrance < 1) Want = Now() / 2.5f; // somebody is coming
 	Threat = FMath::FInterpTo(Threat, FMath::Clamp(Want, 0.f, 1.f), Seconds, Want > Threat ? 5 : 1.6f);
 	Portal->SetScalarParameterValue(TEXT("Charge"), Threat);
 	for (int32 i = 0; i < PortalLights.Num(); i++)
@@ -153,12 +181,16 @@ void AFightDirector::Order(EOrder Kind, const TArray<int32>& Who, const FVector&
 	}
 }
 
+void AFightDirector::Pull() { if (Fight && Arrived()) Fight->Pull(); }
+void AFightDirector::SetRage(float Rage) { if (Fight) Fight->SetRage(Rage); }
+
 bool AFightDirector::Call(ECall Kind) { return Fight && Fight->Call(Kind); }
 
 void AFightDirector::Step(bool bQuiet)
 {
 	if (Fight->State.Over) { PlaceAll(false); return; }
 	Fight->Step(bLead || bQuiet);
+	if (bLead && !Fight->Engaged() && Now() > 9 && Fight->State.PullAt < 0) Fight->Pull();
 	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i);
 	PlaceAll(false);
 	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();

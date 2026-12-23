@@ -11,6 +11,7 @@ class FRules;
 class UMaterialInstanceDynamic;
 enum class EButton : int32;
 enum class ECall : int32;
+enum class EOrder : int32;
 struct RfEvent;
 struct RfUnit;
 
@@ -30,6 +31,10 @@ public:
 	void Flash(EButton What) { Flashes.Add((int32)What, 1.f); }
 	/** The player called something out, so many seconds before it happens. */
 	void Called(ECall Kind, float Ahead);
+	/** The player gave a command. What the raid makes of it is shown as they carry it out. */
+	void Commanded(EOrder Kind);
+	/** The setting of the rage meter at this pixel. */
+	float RageAt(const FVector2D& Pixel) const;
 	/** A short remark to the player. */
 	void Hint(const FString& Text);
 
@@ -48,6 +53,9 @@ private:
 	void DrawRaid();
 	void DrawComing();
 	void DrawButtons();
+	void DrawCommands();
+	void DrawRage(float X, float Y, float W);
+	void DrawPull();
 	void DrawOverHeads();
 	void DrawNews();
 	void Happened(const RfEvent& Event);
@@ -69,6 +77,10 @@ private:
 	TArray<FFloater> Floaters;
 	TArray<FNews> News;
 	FNews Shout{ FString(), FLinearColor::White, 100 }, Verdict{ FString(), FLinearColor::White, 100 };
+
+	FBox2D RageBar = FBox2D(ForceInit);
+	float FollowSum = 0, CountAge = 10;
+	int32 Followed = 0, Count = 0;
 
 	float Unit = 1;    // one pixel on a 1080 line screen
 	float Across = 1920;
