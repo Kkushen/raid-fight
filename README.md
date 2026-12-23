@@ -45,7 +45,7 @@ Models, armour, spells, arenas, sounds and music are made by code.
 | A boss | `sim/Encounters.cs`. Abilities are combinations of pieces (`Zone`, `HitRaid`, `HitTarget`, `Summon`, `Repel`, `MendBoss`). A new kind of mechanic is a new `Piece` |
 | Its body | `game/scripts/RiggedEnemyView.cs` (`BossLooks`) for a humanoid, or a class of its own like `GolemView` |
 | An arena | An `ArenaTheme` in `game/scripts/Arena.cs`, chosen by the boss's theme id |
-| A class, spell or talent | `sim/Classes.cs`. Its hero and outfits in `Looks.cpp`, the animation of each spell in `Moves.cpp`, its light in `SpellArt.cpp` (all in `unreal/Source/Raid/Private`) |
+| A class, spell or talent | `sim/Classes.cs`, or `sim/Drafts.cs` while it has no looks yet. Its hero and outfits in `Looks.cpp`, the animation of each spell in `Moves.cpp`, its light in `SpellArt.cpp` (all in `unreal/Source/Raid/Private`) |
 | How a school of magic looks and sounds | `game/scripts/SpellFx.cs`, `game/scripts/Synth.cs` |
 | Loot, or how much it gives | The numbers and names at the top of `sim/Guild/Items.cs` |
 | What raiders say | `sim/Callouts.cs` |

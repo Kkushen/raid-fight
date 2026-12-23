@@ -60,6 +60,11 @@ public sealed record AuraDef(string Id, string Name, School School, float Durati
     public float Price { get; init; } = 1f;      // and spells cost this much more
     public float Field { get; init; }            // stays where it was cast, and its ticks hurt every enemy within this many metres
     public bool OnlyOne { get; init; }           // on one unit at a time for each caster
+    public float Fester { get; init; } = 1f;     // the carrier's damage over time works this much faster
+    public float Drink { get; init; }            // and heals the carrier this much every time it hurts
+    public bool Infectious { get; init; }        // when its carrier dies, it moves to the nearest enemy within 10 metres
+    public string? Sharpens { get; init; }       // the carrier's next spell with this id uses the aura up
+    public float Edge { get; init; }             // and hits for this much more
 
     /// <summary>Ticking auras belong to their caster, so two casters can each keep one up.</summary>
     internal bool PerSource => TickAmount > 0f;
@@ -101,6 +106,7 @@ public sealed record SpellDef(
     public string? After { get; init; }          // waits until the target carries this aura, unless it is urgent
     public float Below { get; init; } = 1f;      // see Use
     public bool Patient { get; init; }           // when it is wanted but cannot be paid yet, they wait for it
+    public bool Hides { get; init; }             // adds lose sight of the caster and look for somebody else
     public bool Quick { get; init; }             // hardly takes any time: something else can follow at once
     public bool Mobile { get; init; }            // can be cast while running
 

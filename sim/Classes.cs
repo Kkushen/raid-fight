@@ -224,7 +224,7 @@ public static class Classes
 
     public static readonly ClassDef[] All = [Dawnguard, Wildkeeper, Shadowblade, Pyromancer, Ranger];
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ClassDef> ById = new(All.Select(c => KeyValuePair.Create(c.Id, c)));
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ClassDef> ById = new(All.Concat(Drafts.All).Select(c => KeyValuePair.Create(c.Id, c)));
 
     /// <summary>One more class that nobody meets by chance. For trying things out.</summary>
     public static void Add(ClassDef cls) => ById[cls.Id] = cls;

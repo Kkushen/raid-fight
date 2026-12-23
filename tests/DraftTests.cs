@@ -1,0 +1,170 @@
+using System.Numerics;
+using RaidFight.Sim;
+
+namespace Tests;
+
+/// <summary>Classes that nobody can see yet: complete, balanced, and doing what their text says.</summary>
+public class DraftTests
+{
+    private static readonly EnemyDef Pest = new("pest", "Pest", "", 60f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
+
+    private static BossAbility Adds(int n, float health = 1e5f) =>
+        new(new SpellDef("s", "s", School.Shadow, 0.1f), 1f, 1e6f) { OnFinish = [new Summon(Pest with { Health = health }, n)] };
+
+    /// <summary>A normal group of five in which one raider of the same role is replaced.</summary>
+    private static Fight With(string cls, string talent, EncounterDef boss, int seed = 1)
+    {
+        RaiderDef[] raid = Sim.Raid(5, Sim.Average, seed);
+        ClassDef c = Classes.Get(cls);
+        int at = Array.FindIndex(raid, r => r.Role == c.Role);
+        raid[at] = raid[at] with { Id = "me", Class = cls, MaxHp = c.MaxHp, Talents = talent == "" ? [] : [talent] };
+        return new Fight(seed, boss, raid);
+    }
+
+    private static float Dps(ClassDef c, int targets) => Practice.Measure(c.Id, [], targets).Damage;
+
+    [Fact]
+    public void DraftsAreCompleteAndNobodyMeetsThem()
+    {
+        Assert.All(Drafts.All, c =>
+        {
+            Assert.InRange(c.Kit.Length, 3, 7);
+            Assert.Equal(3, c.Tree.Length);
+            Assert.All(c.Tree, row => Assert.Equal(2, row.Length));
+            Assert.Same(c, Classes.Get(c.Id));
+        });
+        ClassDef[] both = [.. Classes.All, .. Drafts.All];
+        string[] talents = both.SelectMany(c => c.Tree).SelectMany(r => r).Select(t => t.Id).ToArray();
+        Assert.Equal(both.Length, both.Select(c => c.Id).Distinct().Count());
+        Assert.Equal(talents.Length, talents.Distinct().Count());
+        Assert.DoesNotContain(Enumerable.Range(0, 40).SelectMany(s => Roster.Generate(s, 20)), r => Drafts.All.Any(d => d.Id == r.Class));
+    }
+
+    [Fact]
+    public void TheyDealAsMuchAsTheOthersToOneTarget()
+    {
+        float usual = Classes.All.Where(c => c.Role is Role.Melee or Role.Ranged).Average(c => Dps(c, 1));
+        Assert.All(Drafts.All.Where(c => c.Role is Role.Melee or Role.Ranged), c => Assert.InRange(Dps(c, 1), usual * 0.85f, usual * 1.15f));
+    }
+
+    [Fact]
+    public void EverySpellAndTalentOfADraftMatters()
+    {
+        var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.ForEach(Drafts.All, c =>
+        {
+            var used = new HashSet<string>();
+            Dictionary<string, int> plain = [];
+            Fight Real(int seed, string[] talents)
+            {
+                RaiderDef[] raid = Roster.Generate(seed, 10).Select(r => r with { Talents = [] }).ToArray();
+                int at = Array.FindIndex(raid, r => r.Role == c.Role);
+                raid[at] = raid[at] with { Id = "me", Class = c.Id, MaxHp = c.MaxHp, Talents = talents };
+                return new Fight(seed, Encounters.All[seed % Encounters.All.Length], raid);
+            }
+            foreach (string[] talents in c.Tree.SelectMany(r => r).Select(t => new[] { t.Id }))
+            {
+                bool matters = false;
+                for (int seed = 0; seed < 12; seed++)
+                {
+                    Sim.Run(Real(seed, talents), f => { foreach (FightEvent e in f.Events) if (e.SourceId == "me" && e.Kind == EventKind.CastDone) used.Add(e.Text!); });
+                    if (matters) continue;
+                    if (!plain.TryGetValue($"{seed}", out int before)) plain[$"{seed}"] = before = Sim.Fingerprint(Real(seed, []));
+                    matters = Sim.Fingerprint(Real(seed, talents)) != before;
+                }
+                if (!matters) wrong.Add($"{talents[0]} changes nothing");
+                foreach (SpellDef s in Talents.Apply(c, talents).Kit) if (!used.Contains(s.Id)) wrong.Add($"{s.Id} is never used");
+            }
+        });
+        Assert.Empty(wrong.Distinct());
+    }
+
+    // ---- Nightfang ------------------------------------------------------------------------
+
+    [Fact]
+    public void NightfangBleedsEverybodyNearby()
+    {
+        int most = 0;
+        Sim.Run(With("nightfang", "", Sim.Boss(Adds(4))), f =>
+            most = Math.Max(most, f.Enemies.Count(e => e.Auras.Any(a => a.Id == "open_wound" && a.SourceId == "me"))), 60f);
+        Assert.True(most >= 3, $"only {most} were bleeding");
+        Assert.True(Dps(Classes.Get("nightfang"), 5) > Dps(Classes.Get("nightfang"), 1) * 1.7f);
+    }
+
+    [Fact]
+    public void AFeastMakesWoundsHurtTwiceAsFastAndHealsHer()
+    {
+        List<float> feasting = [], normal = [];
+        float healed = 0f, last = 0f;
+        bool before = false;
+        Fight fight = With("nightfang", "", Sim.Boss());
+        Sim.Run(fight, f =>
+        {
+            Raider me = f.Get("me");
+            me.Hp = me.MaxHp * 0.5f;
+            bool now = me.FindAura("crimson_feast") is not null;
+            foreach (FightEvent e in f.Events.Where(e => e.SourceId == "me" && e.Text == "Open Wound"))
+            {
+                if (e.Kind == EventKind.Heal) { Assert.Equal(1f, e.Amount, 0.01f); healed++; }
+                if (e.Kind != EventKind.Damage) continue;
+                if (now == before && f.Time - last < 1.5f) (now ? feasting : normal).Add(f.Time - last);
+                (before, last) = (now, f.Time);
+            }
+        }, 100f);
+        Assert.Equal(1f, normal.Average(), 0.05f);
+        Assert.Equal(0.5f, feasting.Skip(1).Average(), 0.08f);
+        Assert.InRange(healed, 20f, 36f); // two feasts of 8 seconds
+    }
+
+    [Fact]
+    public void VeilSharpensOneSliceAndAddsLetGo()
+    {
+        var slices = new List<float>();
+        int veils = 0;
+        Sim.Run(With("nightfang", "", Sim.Boss(Adds(3))), f =>
+        {
+            foreach (FightEvent e in f.Events.Where(e => e.SourceId == "me"))
+            {
+                if (e.Kind == EventKind.Damage && e.Text == "Slice") slices.Add(e.Amount);
+                if (e.Kind != EventKind.CastDone || e.Text != "veil") continue;
+                veils++;
+                Assert.DoesNotContain(f.Enemies, a => !a.IsBoss && a.Alive && a.TargetId == "me");
+            }
+        }, 100f);
+        Assert.True(veils >= 3);
+        Assert.All(slices, d => Assert.True(MathF.Abs(d - 8f) < 0.01f || MathF.Abs(d - 18f) < 0.01f, $"a slice of {d}"));
+        Assert.InRange(slices.Count(d => d > 10f), veils - 1, veils);
+    }
+
+    [Fact]
+    public void RedMistCarriesTheBleedOn()
+    {
+        int Jumps(string talent)
+        {
+            int jumps = 0;
+            for (int seed = 0; seed < 8; seed++)
+                Sim.Run(With("nightfang", talent, Sim.Boss(Adds(5, 60f)), seed), f =>
+                {
+                    foreach (FightEvent d in f.Events.Where(e => e.Kind == EventKind.Death && f.Find(e.SourceId) is Enemy))
+                        if (f.Events.Any(e => e.Kind == EventKind.AuraRemoved && e.SourceId == "me" && e.TargetId == d.SourceId && e.Text == "open_wound")
+                            && f.Events.Any(e => e.Kind == EventKind.AuraApplied && e.SourceId == "me" && e.TargetId != d.SourceId && e.Text == "open_wound")
+                            && !f.Events.Any(e => e.Kind == EventKind.CastDone && e.SourceId == "me")) jumps++;
+                }, 60f);
+            return jumps;
+        }
+        Assert.Equal(0, Jumps(""));
+        Assert.True(Jumps("nightfang_mist") > 0);
+    }
+
+    [Fact]
+    public void SheStepsBehindAFarTarget()
+    {
+        Fight f = With("nightfang", "", Sim.Boss());
+        Sim.Run(f, until: 40f);
+        f.Get("me").Pos = new Vector2(0, 16f);
+        bool stepped = false;
+        Sim.Run(f, x => stepped |= x.Events.Any(e => e.Kind == EventKind.Leap && e.Text == "mist_step"), 43f);
+        Assert.True(stepped);
+        Assert.True(Vector2.Distance(f.Get("me").Pos, f.Boss.Pos) < f.Boss.Reach + 2f);
+    }
+}
