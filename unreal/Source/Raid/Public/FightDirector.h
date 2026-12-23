@@ -27,7 +27,9 @@ struct FZoneMark
 
 	UPROPERTY(Transient) TObjectPtr<ADecalActor> Decal;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Paint;
-	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> Rock; // on its way through the air
+	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> Rock; // on its way through the air, or lying there for good
+	UPROPERTY(Transient) TObjectPtr<ADecalActor> Floor;     // everything else, if this is the only safe place
+	float Leaves = 0;                                       // seconds it stays in his hand
 	FVector From = FVector::ZeroVector;
 	bool bSeen = false;
 };
@@ -113,6 +115,13 @@ private:
 	UPROPERTY(Transient) TMap<FName, FFighterLook> Looks;
 	TMap<int32, int32> Outfits; // of the guild, by unit
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZonePaint;
+	/** The rock between his hands while he tears it out of the ground. */
+	void HoldRock(float Now);
+	AStaticMeshActor* NewRock(const FVector& Where, float Size);
+	/** The scale at which it is this wide, from the middle to the side in cm. */
+	double Wide(float Size) const;
+	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> InHand;
+	FString BossName_;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Boulder;
 	int32 Raiders = 0, BossId = 0, Phase = 0;
 	TArray<RfItem> Fallen;

@@ -119,11 +119,11 @@ public:
 	void Forget(const AFighter* Who);
 	void Hit(int32 School, const FVector& Where, float Size = 1);
 	void Blast(int32 School, const FVector& Where, float Size = 1);
+	void Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet);
 
 private:
 	void Burst(UParticleSystem* What, const FVector& Where, float Size);
 	void Burst(const TCHAR* What, const FVector& Where, float Size);
-	void Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet);
 	FSpellGlow Take(UStaticMesh* Mesh, UMaterialInterface* Paint, const FLinearColor& Colour);
 	void Give(FSpellGlow& Glow);
 	void Drop(FSpellStay& Stay);

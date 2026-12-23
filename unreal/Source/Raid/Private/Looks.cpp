@@ -94,6 +94,10 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Revenant") }, { TEXT("FrostKing"), TEXT("Skins/FrostKing/Meshes/Revenant_FrostKing") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("E_Targeting_Loop"), nullptr, TEXT("E_Ability"), TEXT("HitReact_Front"), TEXT("Death_Backward"),
 				{ TEXT("Fire_Fast_Var_A"), TEXT("Primary_Fire_Med"), TEXT("Fire_Fast_Var_B") }, 600, TEXT("Idle_NonCombat_Loop"), false, nullptr, {}, TEXT("gun_blade_top_l") },
+			{ TEXT("Rampage"), {
+					{ TEXT("Plain"), TEXT("Meshes/Rampage") }, { TEXT("Stone"), TEXT("Skins/Tier2/Elemental/Meshes/Rampage_Elemental") } },
+				TEXT("Idle"), TEXT("Jog_Biped_Fwd"), TEXT("Ability_GroundSmash_Loop"), nullptr, TEXT("Ability_GroundSmash_End"), TEXT("HitReact_Front"), TEXT("Death_A"),
+				{ TEXT("Attack_Melee_A"), TEXT("Attack_Biped_Melee_B"), TEXT("Attack_Melee_C"), TEXT("Attack_Biped_Melee_A"), TEXT("Attack_Melee_B"), TEXT("Attack_Biped_Melee_C") }, 600 },
 			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
 			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
 				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
@@ -115,6 +119,7 @@ namespace
 			{ TEXT("dummy"), { TEXT("Dummy") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
+			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
 			{ TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};

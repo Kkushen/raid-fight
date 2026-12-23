@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Rules.h"
 #include "SpellFx.h"
+#include "SpellArt.h"
 
 namespace
 {
@@ -49,7 +50,8 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	if (bGuild) for (const RfMember& One : FGuild::Members()) Outfits.Add(One.Id, One.Outfit);
 	Raiders = Fight->Units.FilterByPredicate([](const RfUnit& U) { return U.Role < RoleBoss; }).Num();
 	bLesson = BossName == TEXT("brannoch");
-	if (bLesson) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
+	BossName_ = BossName;
+	if (bLesson || BossName == TEXT("gorrum")) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
@@ -224,7 +226,16 @@ void AFightDirector::Step(bool bQuiet)
 {
 	if (Fight->State.Over) { PlaceAll(false); return; }
 	Fight->Step(bLead || bQuiet);
-	if (Fight->State.Over) Fallen = Fight->Finish();
+	if (Fight->State.Over)
+	{
+		Fallen = Fight->Finish();
+		if (Fight->State.Won) // whatever he did ends with him
+		{
+			for (const RfUnit& U : Fight->Units) if (AFighter* Helper = U.Role > RoleBoss && U.Alive ? Find(U.Id) : nullptr; Helper && !Helper->IsDown()) Helper->Fall();
+			for (const int32 Who : Frozen) if (AFighter* Free = Find(Who)) Free->Freeze(false);
+			Frozen.Empty();
+		}
+	}
 	if ((bLead || bQuiet) && Fight->Choice.Options.Num()) Fight->Choose(-1); // scripts do not ponder
 	if (bLead && !Fight->Engaged() && Now() > 9 && Fight->State.PullAt < 0) Fight->Pull();
 	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i)->Appear();
@@ -240,7 +251,11 @@ void AFightDirector::Step(bool bQuiet)
 		AFighter* Source = Find(Event.Source);
 		AFighter* Target = Find(Event.Target);
 		const EHappening Kind = static_cast<EHappening>(Event.Kind);
-		if (Kind == EHappening::Phase) Phase++;
+		if (Kind == EHappening::Phase)
+		{
+			Phase++;
+			if (AFighter* Him = Find(BossId); Him && !bQuiet && Him->Act(TEXT("phase")) && Fx) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
+		}
 		if (Kind == EHappening::Death && Source) Source->Fall();
 		if (Kind == EHappening::Raised && Target) Target->Rise();
 		if (bQuiet) continue;
@@ -296,8 +311,9 @@ void AFightDirector::Step(bool bQuiet)
 				break;
 			case EHappening::SpellHit: if (Source && Target && Fx && !Flown.Contains(Spell)) Fx->Land(Spell, Event.School, Source, Target); break;
 			case EHappening::HazardImpact:
-				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx)
-					Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Zone->Radius / 5, 0.6f, 2.f));
+				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && !(Zone->Soak && Zone->Shape == 3)) // the safe place is not what blows up
+					if (const FName What(*FRules::Text(Zone->Spell)); ArtOf(What) && ArtOf(What)->Ground) Fx->Arrive(What, Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 100), FVector(Zone->X * Metre, Zone->Y * Metre, 0));
+					else Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Zone->Radius / 5, 0.6f, 2.f));
 				break;
 			default: break;
 		}
@@ -317,11 +333,40 @@ void AFightDirector::PlaceAll(bool bSnap)
 	}
 }
 
+double AFightDirector::Wide(float Size) const
+{
+	const FVector Half = Boulder->GetBounds().BoxExtent;
+	return Size / FMath::Max(1.0, FMath::Max(Half.X, Half.Y));
+}
+
+AStaticMeshActor* AFightDirector::NewRock(const FVector& Where, float Size)
+{
+	AStaticMeshActor* Rock = GetWorld()->SpawnActor<AStaticMeshActor>(Where, FRotator::ZeroRotator);
+	Rock->SetMobility(EComponentMobility::Movable);
+	Rock->GetStaticMeshComponent()->SetStaticMesh(Boulder);
+	Rock->GetStaticMeshComponent()->SetReceivesDecals(false);
+	Rock->SetActorScale3D(FVector(Wide(Size)));
+	return Rock;
+}
+
+void AFightDirector::HoldRock(float Now)
+{
+	const RfUnit* Boss = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
+	AFighter* Him = Find(BossId);
+	const float Part = Boss && Boss->Alive && Boss->Casting && FRules::Text(Boss->Casting) == TEXT("rock_throw") ? (Now - Boss->CastStart) / FMath::Max(0.1f, Boss->CastEnd - Boss->CastStart) : 0;
+	const bool bHolds = Boulder && Him && Part > 0.30f;
+	if (!bHolds) { if (InHand) { InHand->Destroy(); InHand = nullptr; } return; }
+	const FVector At = Him->Body->GetSocketLocation(TEXT("RockAttachPoint"));
+	if (!InHand) InHand = NewRock(At, 105);
+	InHand->SetActorLocationAndRotation(At, FRotator(20, Him->Heading(), 10));
+}
+
 void AFightDirector::MarkZones()
 {
 	if (!ZonePaint) return;
 	for (TPair<int32, FZoneMark>& Pair : Zones) Pair.Value.bSeen = false;
 	const float Now = Fight->State.Time + Waiting;
+	HoldRock(Now);
 	for (const RfZone& Zone : Fight->Zones)
 	{
 		FZoneMark* Mark = Zones.Find(Zone.Id);
@@ -331,9 +376,27 @@ void AFightDirector::MarkZones()
 			Mark->Decal = GetWorld()->SpawnActor<ADecalActor>();
 			Mark->Paint = UMaterialInstanceDynamic::Create(ZonePaint, this);
 			Mark->Decal->GetDecal()->SetDecalMaterial(Mark->Paint);
-			Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Soak ? FLinearColor(0.2f, 0.7f, 1.0f) : ColourOf(Zone.School));
+			Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Soak && Zone.Shape == 3 ? FLinearColor(0.15f, 1.0f, 0.25f) : Zone.Soak ? FLinearColor(0.2f, 0.7f, 1.0f) : ColourOf(Zone.School));
 			Mark->Paint->SetScalarParameterValue(TEXT("Shape"), Zone.Shape);
 			const AFighter* Him = Find(BossId);
+			if (Boulder && Him && FRules::Text(Zone.Spell) == TEXT("rock_throw"))
+			{
+				Mark->Leaves = 0.12f;
+				Mark->From = Him->Body->GetSocketLocation(TEXT("RockAttachPoint"));
+				Mark->Rock = NewRock(Mark->From, 105);
+			}
+			if (Zone.Soak && Zone.Shape == 3)
+			{
+				Mark->Floor = GetWorld()->SpawnActor<ADecalActor>();
+				Mark->Floor->SetActorLocationAndRotation(FVector::ZeroVector, FRotator(-90, 0, 0)); // it comes turned already
+				UMaterialInstanceDynamic* Red = UMaterialInstanceDynamic::Create(ZonePaint, Mark->Floor);
+				Red->SetVectorParameterValue(TEXT("Colour"), FLinearColor(1, 0.12f, 0.03f));
+				const float All = Fight->State.ArenaRadius;
+				Red->SetScalarParameterValue(TEXT("Metres"), All);
+				Mark->Floor->GetDecal()->SetDecalMaterial(Red);
+				Mark->Floor->GetDecal()->DecalSize = FVector(120, All * Metre, All * Metre);
+				Mark->Floor->GetDecal()->SetSortOrder(-1);
+			}
 			if (Boulder && Him && FRules::Text(Zone.Spell) == TEXT("boulder"))
 			{
 				Mark->From = Him->Chest() + FVector(0, 0, 160);
@@ -344,10 +407,11 @@ void AFightDirector::MarkZones()
 			}
 		}
 		Mark->bSeen = true;
-		const float Reach = FMath::Max(Zone.Radius, 0.5f);
+		const bool bLine = Zone.Shape == 3; // it runs from its place on, the paint from the middle to both sides
+		const float Reach = FMath::Max(bLine ? Zone.Radius / 2 : Zone.Radius, 0.5f);
 		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX));
 		// a decal looks down its own X, and its Y and Z lie on the ground
-		Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X * Metre, Zone.Y * Metre, 0), FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
+		Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X + (bLine ? Zone.DirX * Reach : 0), Zone.Y + (bLine ? Zone.DirY * Reach : 0), 0) * Metre, FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
 		Mark->Decal->GetDecal()->DecalSize = FVector(120, Reach * Metre, Reach * Metre);
 		Mark->Decal->GetDecal()->MarkRenderStateDirty();
 		Mark->Paint->SetScalarParameterValue(TEXT("Inner"), Zone.InnerRadius / Reach);
@@ -355,7 +419,24 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("Metres"), Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
-		if (Mark->Rock)
+		if (bLine && Zone.Radius <= 0) Mark->Decal->SetActorHiddenInGame(true); // no rock, no safe place
+		if (Mark->Floor) if (UMaterialInstanceDynamic* Red = Cast<UMaterialInstanceDynamic>(Mark->Floor->GetDecal()->GetDecalMaterial()))
+			Red->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
+		if (Mark->Rock && FRules::Text(Zone.Spell) == TEXT("rock_throw"))
+		{
+			const AFighter* Him = Find(BossId);
+			const float Since = Now - Zone.SpawnedAt, Part = FMath::Clamp((Since - Mark->Leaves) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt - Mark->Leaves), 0.f, 1.f);
+			const float Size = FMath::Lerp(105.f, 170.f, Part);
+			if (Since < Mark->Leaves && Him) Mark->From = Him->Body->GetSocketLocation(TEXT("RockAttachPoint"));
+			const FBoxSphereBounds Bounds = Boulder->GetBounds();
+			// it lies a little deep, as something that fell from high up does
+			FVector At = FMath::Lerp(Mark->From, FVector(Zone.X * Metre, Zone.Y * Metre, 0) + (FVector(0, 0, Bounds.BoxExtent.Z * 0.75) - Bounds.Origin) * Wide(Size), (double)Part);
+			At.Z += FMath::Sin(Part * PI) * 900;
+			Mark->Rock->SetActorScale3D(FVector(Wide(Size)));
+			Mark->Rock->SetActorLocationAndRotation(At, FRotator((1 - Part) * 540, Zone.Id * 77, 0));
+			Mark->Decal->SetActorHiddenInGame(Zone.Impacted != 0);
+		}
+		else if (Mark->Rock)
 		{
 			const float Part = (Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt);
 			FVector At = FMath::Lerp(Mark->From, FVector(Zone.X * Metre, Zone.Y * Metre, 40), (double)FMath::Min(1.f, Part));
@@ -366,5 +447,5 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
 	}
 	for (auto It = Zones.CreateIterator(); It; ++It)
-		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) It->Value.Rock->Destroy(); It.RemoveCurrent(); }
+		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) It->Value.Rock->Destroy(); if (It->Value.Floor) It->Value.Floor->Destroy(); It.RemoveCurrent(); }
 }

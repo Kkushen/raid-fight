@@ -71,6 +71,11 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("last_shot"), { { C("Q_Ability"), 0.18f } } },
 			{ C("cold_coffin"), { { C("E_Ability"), 0.15f } }, C("E_Targeting_Loop") },
 			{ C("winter_court"), { { C("R_Ability"), 0.18f } }, C("R_Ability_Targeting_Loop") } } },
+		{ C("Rampage"), {
+			{ C("rock_throw"), { { C("Ability_RipNToss_Toss"), 0.24f, 0, 1 } }, C("Ability_RipNToss_Rip"), 0, 1.1f },
+			{ C("earthshaker"), { { C("Ability_GroundSmash_End"), 0.20f, 0, 0.9f } }, C("Ability_GroundSmash_Start"), 0, 0.82f },
+			{ C("pummel"), { { C("Ability_RMB_Smash"), 0.28f, 0, 0.9f } }, C("Ability_RMB_Smash"), 0, 0.17f },
+			{ C("phase"), { { C("Ability_Enrage_Start"), 0.14f, 0, 0.8f } } } } },
 		{ C("Grux"), {
 			{ C("great_roar"), {}, C("Ultimate_Roar") },
 			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },
