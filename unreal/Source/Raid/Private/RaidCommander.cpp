@@ -46,7 +46,6 @@ void ARaidCommander::Keep()
 	const FRules& Rules = *Director->Rules();
 	Sure = FMath::Max(0.f, Sure - FMath::Min(0.1f, (float)FApp::GetDeltaTime()));
 	if (Target && !Rules.Units.ContainsByPredicate([this](const RfUnit& U) { return U.Id == Target && U.Alive; })) Target = 0;
-	if (bLustSet && Rules.Engaged()) { bLustSet = false; if (!Rules.State.Over) Director->Order(EOrder::Burst, {}); }
 }
 
 AFightHud* ARaidCommander::Screen() const { return Cast<AFightHud>(GetHUD()); }
@@ -59,7 +58,7 @@ void ARaidCommander::PlayerTick(float Seconds)
 	Keep();
 	Teach();
 	SlowDown();
-	if (bTaken) { bBoxing = bTurning = bRaging = bPlus = bMinus = false; Carried = EButton::None; return; }
+	if (bTaken) { bBoxing = bTurning = bRaging = bPlus = bMinus = false; Carried = Placing = EButton::None; return; }
 	ReadMouse();
 	Buttons(Seconds);
 }
@@ -103,7 +102,7 @@ void ARaidCommander::Teach()
 		{
 			for (const FLesson& One : Rules.Lessons())
 				for (const FComing& Next : Rules.Coming)
-					if (const float In = Next.At - Rules.State.Time; Next.Spell == One.Spell && In >= 2.5f && In <= 5 && Rules.Engaged())
+					if (const float In = Next.At - Rules.State.Time; Next.Spell == One.Spell && In >= Rules.Late && In <= Rules.Best && Rules.Engaged())
 						Show(One.Spell, One.Title, One.Text, (EButton)((int32)EButton::Dodge + (int32)One.Answer));
 			Director->bHold = Card.IsSet();
 			return;
@@ -116,8 +115,8 @@ void ARaidCommander::Teach()
 		for (const FComing& Next : Rules.Coming)
 		{
 			const float In = Next.At - Rules.State.Time;
-			if (In < 2.5f || In > 5 || !Rules.Engaged()) continue;
-			if (Next.Call == ECall::Dodge) Show(TEXT("dodge"), TEXT("Boulder Toss is coming"), TEXT("In a moment he throws a rock at somebody. Everybody has to leave the ring on the ground before it lands. Warn them now and they react much faster. Between eight and two seconds ahead is best."), EButton::Dodge);
+			if (In < Rules.Late || In > Rules.Best || !Rules.Engaged()) continue;
+			if (Next.Call == ECall::Dodge) Show(TEXT("dodge"), TEXT("Boulder Toss is coming"), TEXT("In a moment he throws a rock at somebody. Everybody has to leave the ring on the ground before it lands. Warn them now and they react much faster."), EButton::Dodge);
 			if (Next.Call == ECall::Kick) Show(TEXT("kick"), TEXT("Something new: War Chant"), TEXT("He is about to sing himself strong. Call it out first, so that your people are ready to interrupt him."), EButton::Kick);
 			if (Next.Call == ECall::Brace) Show(TEXT("brace"), TEXT("The last one: Great Roar"), TEXT("Nobody can dodge this one and nobody can stop it. But people who brace themselves take much less from it."), EButton::Brace);
 		}
@@ -163,7 +162,10 @@ void ARaidCommander::Buttons(float Seconds)
 
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
+		const bool bSpot = Under == EButton::None || ((int32)Under >= (int32)EButton::Frame && (int32)Under < (int32)EButton::Special); // the ground, or whoever this frame belongs to
+		if (Placing != EButton::None && !bSpot && Under != Placing) Placing = EButton::None; // something else came up
 		if (bAlt && FFightKeys::CanMove(Under)) Carried = Under;
+		else if (Placing != EButton::None && bSpot) Place();
 		else if (Under == EButton::None) { bBoxing = true; BoxStart = Mouse; }
 		else if (Under == EButton::Rage) bRaging = true;
 		else if ((int32)Under >= (int32)EButton::Special) { if (AFightHud* Hud = Screen()) Hud->Flash(Under); OrderSpecial((int32)Under - (int32)EButton::Special); }
@@ -172,7 +174,7 @@ void ARaidCommander::Buttons(float Seconds)
 			const RfUnit* Who = Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return U.Id == Hovered; });
 			if (Who && !Who->Alive) OrderRaise(Hovered); else Select(Hovered, bAdd);
 		}
-		else { bByMouse = true; Press(Under); bByMouse = false; }
+		else Press(Under);
 	}
 	if (Carried != EButton::None && !IsInputKeyDown(EKeys::LeftMouseButton))
 	{
@@ -195,7 +197,12 @@ void ARaidCommander::Buttons(float Seconds)
 		if (AFightCamera* Eye = Cast<AFightCamera>(GetPawn()); Eye && bTurning) Eye->Turn((Mouse - TurnFrom) * 0.18);
 		TurnFrom = Mouse;
 	}
-	if (WasInputKeyJustReleased(EKeys::RightMouseButton)) { if (!bTurning && (Under == EButton::None || Hovered)) SendThem(); bTurning = false; }
+	if (WasInputKeyJustReleased(EKeys::RightMouseButton)) 
+	{
+		if (!bTurning && Placing != EButton::None) Placing = EButton::None;
+		else if (!bTurning && (Under == EButton::None || Hovered)) SendThem();
+		bTurning = false;
+	}
 
 	const int32 Options = Director->Rules()->Choice.Options.Num();
 	const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
@@ -204,6 +211,7 @@ void ARaidCommander::Buttons(float Seconds)
 	bPlus = bMinus = false;
 	if (Director->Rules()->State.Over)
 	{
+		Placing = EButton::None;
 		if (WasInputKeyJustPressed(EKeys::Enter)) Press(EButton::Again);
 		else if (WasInputKeyJustPressed(EKeys::BackSpace)) Press(EButton::Leave);
 		return;
@@ -227,7 +235,9 @@ void ARaidCommander::Buttons(float Seconds)
 		else if (Bind.What == EButton::RageDown && bUsual) { if (bTypedMinus || WasInputKeyJustPressed(EKeys::PageDown)) Press(Bind.What); }
 		else if (Bind.Now.IsValid() && WasInputKeyJustPressed(Bind.Now)) Press(Bind.What);
 	}
-	if (WasInputKeyJustPressed(EKeys::Escape)) { Selected.Reset(); Target = 0; }
+	if (!WasInputKeyJustPressed(EKeys::Escape)) return;
+	if (Placing != EButton::None) Placing = EButton::None;
+	else { Selected.Reset(); Target = 0; }
 }
 
 void ARaidCommander::Press(EButton What)
@@ -263,28 +273,14 @@ void ARaidCommander::Press(EButton What)
 	{
 		case EButton::Dodge: case EButton::Brace: case EButton::Kick: case EButton::Adds: case EButton::Gather:
 			MakeCall((ECall)((int32)What - (int32)EButton::Dodge)); break;
-		case EButton::Bloodlust:
-			if (Director->Rules()->Engaged()) Director->Order(EOrder::Burst, {});
-			else bLustSet = !bLustSet;
-			break;
+		case EButton::Bloodlust: Director->Order(EOrder::Burst, {}); break; // before the pull that sets it, or takes it back
 		case EButton::RageUp: Director->SetRage(FMath::Min(1.f, Director->Rules()->State.Rage + 0.1f)); break;
 		case EButton::RageDown: Director->SetRage(FMath::Max(0.f, Director->Rules()->State.Rage - 0.1f)); break;
 		case EButton::Interrupt: OrderInterrupt(); break;
 		case EButton::Defensive: Director->Order(EOrder::Defensive, Selected); break;
 		case EButton::Taunt: OrderTaunt(); break;
 		case EButton::Spread: Director->Order(EOrder::Spread, Selected); break;
-		case EButton::Stack:
-		{
-			// at the mouse, or on the tank when the button itself was clicked
-			const RfUnit* Tank = Director->Rules()->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleTank && U.Alive; });
-			const AFighter* Post = Tank ? Director->Find(Tank->Id) : nullptr;
-			const FVector Where = !bByMouse ? Ground(Mouse) : Post ? Post->GetActorLocation() : FVector(0, 800, 0);
-			const AFighter* On = bByMouse ? nullptr : Director->Find(Hovered);
-			const RfUnit* Raider = On ? Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return U.Id == Hovered && U.Role < RoleBoss; }) : nullptr;
-			Director->Order(EOrder::Stack, Selected, Where, Raider ? Hovered : 0);
-			Spots.Add({ Raider ? On->GetActorLocation() : Where, 0, FLinearColor(0.3f, 0.8f, 1) });
-			break;
-		}
+		case EButton::Stack: Placing = Placing == What ? EButton::None : What; break;
 		case EButton::Focus:
 		{
 			// the target, or else the enemy under the mouse, or else the first helper, or else the boss
@@ -299,7 +295,10 @@ void ARaidCommander::Press(EButton What)
 			break;
 		}
 		case EButton::Turn: Command(EOrder::TurnBoss); break;
-		case EButton::Drag: Command(EOrder::DragBoss, bByMouse ? FVector(0, 800, 0) : Ground(Mouse)); break;
+		case EButton::Drag:
+			if (Director->Rules()->OrderAt[(int32)EOrder::DragBoss] > Director->Rules()->State.Time) Command(EOrder::DragBoss); // says how long it takes
+			else Placing = Placing == What ? EButton::None : What;
+			break;
 		case EButton::Left: Command(EOrder::Shift, -Sideways()); break;
 		case EButton::Right: Command(EOrder::Shift, Sideways()); break;
 		case EButton::In: Command(EOrder::GetIn); break;
@@ -344,11 +343,7 @@ void ARaidCommander::Press(EButton What)
 
 void ARaidCommander::MakeCall(ECall Kind)
 {
-	const FRules& Rules = *Director->Rules();
-	// the first one of its kind that a word can still help with
-	const FComing* Next = Rules.Coming.FindByPredicate([&](const FComing& C) { return C.Call == Kind && C.At > Rules.State.Time; });
-	const float Ahead = Next ? Next->At - Rules.State.Time : 1000;
-	if (Director->Call(Kind)) if (AFightHud* Hud = Screen()) Hud->Called(Kind, Ahead);
+	if (Director->Call(Kind)) if (AFightHud* Hud = Screen()) Hud->Called(Kind);
 }
 
 FVector ARaidCommander::Sideways() const { return GetPawn() ? FRotationMatrix(FRotator(0, GetPawn()->GetActorRotation().Yaw, 0)).GetScaledAxis(EAxis::Y) * 100 : FVector(100, 0, 0); }
@@ -417,6 +412,20 @@ void ARaidCommander::OrderRaise(int32 Id)
 	if (Rules.State.Raises <= 0) { if (Hud) Hud->Hint(FString::Printf(TEXT("No raise left for another %.0f seconds"), Rules.State.RaiseAt - Rules.State.Time)); return; }
 	Director->Order(EOrder::Raise, Selected, FVector::ZeroVector, Fallen->Id);
 	if (Hud) Hud->Decided(TEXT("Get ") + FRules::Text(Fallen->Name) + TEXT(" up!"));
+}
+
+const RfUnit* ARaidCommander::RaiderUnder() const { return Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return Hovered && U.Id == Hovered && U.Role < RoleBoss && U.Alive; }); }
+
+void ARaidCommander::Place()
+{
+	const EButton What = Placing;
+	Placing = EButton::None;
+	if (What == EButton::Drag) { Command(EOrder::DragBoss, Ground(Mouse)); return; }
+	const RfUnit* Raider = RaiderUnder();
+	const AFighter* On = Raider ? Director->Find(Raider->Id) : nullptr;
+	const FVector Where = On ? On->GetActorLocation() : Ground(Mouse);
+	Director->Order(EOrder::Stack, Selected, Where, On ? Raider->Id : 0);
+	Spots.Add({ Where, 0, FLinearColor(0.3f, 0.8f, 1) });
 }
 
 void ARaidCommander::SendThem()
@@ -518,6 +527,12 @@ void ARaidCommander::ShowMarks(float Seconds)
 		if (!bSelected && !bHovered) continue;
 		const FLinearColor Colour = U.Role >= RoleBoss ? FLinearColor(1, 0.1f, 0.04f) : FMath::Lerp(AFightHud::ClassColour(FRules::Text(U.Kind)), FLinearColor::White, 0.15f);
 		if (const AFighter* Who = Director->Find(U.Id)) ShowMark(Who->GetActorLocation(), U.Role == RoleBoss ? 260 : 75, Colour, bSelected ? 1 : 0.45f);
+	}
+	if (Placing != EButton::None)
+	{
+		const RfUnit* Raider = Placing == EButton::Stack ? RaiderUnder() : nullptr;
+		const AFighter* On = Raider ? Director->Find(Raider->Id) : nullptr;
+		ShowMark(On ? On->GetActorLocation() : Ground(Mouse), 230 + 14 * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 6), Placing == EButton::Stack ? FLinearColor(0.3f, 0.8f, 1) : FLinearColor(1, 0.12f, 0.05f), 1.4f);
 	}
 	for (int32 i = Spots.Num() - 1; i >= 0; i--)
 	{

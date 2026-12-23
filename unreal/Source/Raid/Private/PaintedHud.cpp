@@ -683,6 +683,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 {
 	FOptions& Options = FOptions::Get();
 	Few = Options.bFew;
+	Curves = Options.bCurve;
 	Smooth = FMath::Lerp(Smooth, (float)FApp::GetDeltaTime() * 1000, 0.05f);
 	struct FRow { const TCHAR* Name; const TCHAR* Note; int32* What; TArray<TPair<const TCHAR*, int32>> Picks; };
 	const FRow Rows[] = {
@@ -691,8 +692,9 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Frame limit"), TEXT("Fewer frames a second, a cooler and quieter computer."), &Options.Frames, { { TEXT("30"), 30 }, { TEXT("60"), 60 }, { TEXT("90"), 90 }, { TEXT("120"), 120 }, { TEXT("None"), 0 } } },
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Only the basics hides commands, rage and the list of specials."), &Few, { { TEXT("The basics"), 1 }, { TEXT("All of them"), 0 } } },
+		{ TEXT("Timing curve"), TEXT("On every timer: how well a call would work at each moment."), &Curves, { { TEXT("On"), 1 }, { TEXT("Off"), 0 } } },
 	};
-	constexpr float W = 1000, H = 650;
+	constexpr float W = 1000, H = 724;
 	const float X = (Across - W) / 2, Y = (1080 - H) / 2, Was = Shown;
 	Shown = 1;
 	Settings.Reset();
@@ -741,6 +743,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 				*What = To;
 				FOptions& Now = FOptions::Get();
 				Now.bFew = Few != 0;
+				Now.bCurve = Curves != 0;
 				Now.Apply();
 				Now.Save();
 				return false;

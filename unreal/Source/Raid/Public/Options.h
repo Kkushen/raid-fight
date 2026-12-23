@@ -10,6 +10,7 @@ struct RAID_API FOptions
 	int32 Frames = 60;   // a second at most, 0 for no limit
 	int32 Pace = 100;    // of the fight, in percent
 	bool bFew = false;   // only the basic buttons
+	bool bCurve = true;  // how well a call would work, drawn on every timer
 
 	/** Loaded and applied the first time. */
 	static FOptions& Get();

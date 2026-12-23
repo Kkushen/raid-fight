@@ -220,7 +220,14 @@ void AFightDirector::Choose(int32 Option) { if (Fight) Fight->Choose(Option); }
 void AFightDirector::Pull() { if (Fight && Arrived()) Fight->Pull(); }
 void AFightDirector::SetRage(float Rage) { if (Fight) Fight->SetRage(Rage); }
 
-bool AFightDirector::Call(ECall Kind) { return Fight && Fight->Call(Kind); }
+bool AFightDirector::Call(ECall Kind)
+{
+	const int32 Before = Fight ? Fight->Events.Num() : 0;
+	if (!Fight || !Fight->Call(Kind)) return false;
+	const TArray<RfEvent> New(Fight->Events.GetData() + Before, FMath::Max(0, Fight->Events.Num() - Before));
+	for (const RfEvent& Event : New) OnHappening.Broadcast(Event);
+	return true;
+}
 
 void AFightDirector::Step(bool bQuiet)
 {

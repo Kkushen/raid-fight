@@ -11,6 +11,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 enum class ECall : int32;
 struct FKeyEvent;
+struct RfUnit;
 enum class EOrder : int32;
 
 /** Everything on the screen that can be pressed. Raid frames start at Frame, in raid order. */
@@ -59,6 +60,7 @@ struct FGroundMark
  * The player as raid leader: selects raiders, gives them orders and calls out warnings.
  * Left click or drag selects, shift adds. A click on an enemy makes them the target. Right click sends the selected somewhere or onto an enemy. Right drag turns the view.
  * Which key does what is in FFightKeys. Shift and a number picks one raider, Ctrl and a number a group, Alt and drag swaps two buttons.
+ * Stack and Drag boss want a click on the ground next. A right click or Escape takes that back.
  */
 UCLASS()
 class RAID_API ARaidCommander : public AHandPlayer
@@ -83,8 +85,8 @@ public:
 	TArray<int32> Selected;
 	int32 Hovered = 0;              // the unit under the mouse, or 0
 	int32 Target = 0;               // the enemy last clicked on, or 0
-	bool bLustSet = false;          // Bloodlust goes off with the first blow
 	EButton Carried = EButton::None; // on the way to another place
+	EButton Placing = EButton::None; // an order that waits for a click on the ground
 	/** Abandon was pressed once and waits for the second time. */
 	bool IsSure() const { return Sure > 0; }
 	FVector2D BoxStart = FVector2D::ZeroVector; // in pixels
@@ -101,6 +103,9 @@ private:
 	void SelectRole(int32 Which);    // -1 is everybody
 	void SelectBox(bool bAdd);
 	void SendThem();
+	/** Stack or drag the boss, where the mouse is. */
+	void Place();
+	const RfUnit* RaiderUnder() const; // the raider under the mouse, or null
 	void MakeCall(ECall Kind);
 	void Command(EOrder Kind, const FVector& Point = FVector::ZeroVector);
 	void OrderInterrupt();
@@ -127,5 +132,5 @@ private:
 	FDelegateHandle Listener;
 	bool bPlus = false, bMinus = false; // typed since the last frame
 	float Speed = 1;                // of the whole game, slow while there is something to decide
-	bool bTurning = false, bByMouse = false, bRaging = false, bWasPaused = false;
+	bool bTurning = false, bRaging = false, bWasPaused = false;
 };

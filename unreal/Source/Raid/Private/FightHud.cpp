@@ -6,6 +6,7 @@
 #include "GameFramework/WorldSettings.h"
 #include "FightKeys.h"
 #include "Misc/App.h"
+#include "Options.h"
 #include "RaidCommander.h"
 #include "Rules.h"
 
@@ -31,7 +32,6 @@ namespace
 	};
 	int32 ActOf(EButton What) { return What >= EButton::Turn ? 12 + ((int32)What - (int32)EButton::Turn) : (int32)What - (int32)EButton::Dodge; }
 	FString KeyFor(EButton What) { return FFightKeys::Get().Label(What); }
-
 }
 
 void AFightHud::Watch(AFightDirector* InDirector)
@@ -49,15 +49,9 @@ EButton AFightHud::Under(const FVector2D& Pixel) const
 
 // ---- what happened ----
 
-void AFightHud::Called(ECall Kind, float Ahead)
-{
-	Shout = { Shouts[(int32)Kind], Acts[(int32)Kind].Colour, 0 };
-	// the window of sim/Calls.cs: best from eight to two seconds ahead
-	if (Ahead < 2) Verdict = { TEXT("Late, but better than nothing"), FLinearColor(1, 0.6f, 0.2f), 0 };
-	else if (Ahead <= 8) Verdict = { TEXT("Perfect timing"), FLinearColor(0.4f, 1, 0.35f), 0 };
-	else if (Ahead < 11) Verdict = { TEXT("A little early"), FLinearColor(1, 0.8f, 0.3f), 0 };
-	else Verdict = { Ahead < 100 ? TEXT("Too early, they will forget it") : TEXT("Nothing like that is coming"), Dim, 0 };
-}
+void AFightHud::Called(ECall Kind) { Shout = { Shouts[(int32)Kind], Acts[(int32)Kind].Colour, 0 }; }
+
+bool AFightHud::IsCalled(const FComing& Next) const { return FMath::Abs(Next.At - Due[(int32)Next.Call]) < 3; }
 
 void AFightHud::Commanded(EOrder Kind)
 {
@@ -131,6 +125,25 @@ void AFightHud::Happened(const RfEvent& Event)
 			Followed++;
 			Verdict = { FString::Printf(TEXT("%d followed, %.0f%% exactly"), Followed, FollowSum / Followed * 100), FMath::Lerp(FLinearColor(1, 0.45f, 0.15f), FLinearColor(0.4f, 1, 0.35f), FollowSum / Followed), 0 };
 			break;
+		case EHappening::Called:
+		{
+			const FRules& Now = *Director->Rules();
+			int32 Which = 0;
+			while (Which < (int32)ECall::Count && FRules::Text(Event.Text) != Acts[Which].Name) Which++;
+			if (Which == (int32)ECall::Count) break;
+			const bool bGood = Now.IsGood(Event.Amount);
+			if (bGood || (Event.Duration >= 0 && Event.Duration < Now.Best)) Due[Which] = Event.Time + Event.Duration; // called too early, it can be called again
+			if (FRules::Text(Event.Source) != TEXT("raid"))
+			{
+				if (SecondName.IsEmpty()) for (const RfLeader& One : FGuild::Leaders()) if (One.Hired) SecondName = FRules::Text(One.Name);
+				OtherShout = { SecondName + TEXT(": ") + Shouts[Which], Acts[Which].Colour, 0 };
+			}
+			else if (bGood) Verdict = { TEXT("Perfect"), FLinearColor(0.4f, 1, 0.35f), 0 };
+			else if (Event.Duration < 0) Verdict = { TEXT("Nothing like that is coming"), Dim, 0 };
+			else if (Event.Duration < Now.Best) Verdict = { TEXT("Too late"), FLinearColor(1, 0.45f, 0.15f), 0 };
+			else Verdict = { TEXT("Too early"), FLinearColor(1, 0.8f, 0.3f), 0 };
+			break;
+		}
 		case EHappening::Raised: if (To) Tell(FRules::Text(To->Name) + TEXT(" is back"), FLinearColor(0.4f, 1, 0.5f)); break;
 		case EHappening::Countdown: Count = FMath::RoundToInt(Event.Amount); CountAge = 0; break;
 		case EHappening::Phase: if (Event.Text) Shout = { Pretty(FRules::Text(Event.Text)), Blood, -1 }; break;
@@ -198,7 +211,7 @@ void AFightHud::DrawHUD()
 	for (int32 i = Bubbles.Num() - 1; i >= 0; i--) if ((Bubbles[i].Age += Moves) > 2.6f) Bubbles.RemoveAt(i);
 	for (int32 i = Floaters.Num() - 1; i >= 0; i--) if ((Floaters[i].Age += Moves) > 1.2f) Floaters.RemoveAt(i);
 	for (int32 i = News.Num() - 1; i >= 0; i--) if ((News[i].Age += Moves) > 7) News.RemoveAt(i);
-	Shout.Age += Seconds; Verdict.Age += Seconds; CountAge += Seconds;
+	Shout.Age += Seconds; OtherShout.Age += Seconds; Verdict.Age += Seconds; CountAge += Seconds;
 
 	if (Director->RaidSize() <= 10)
 		for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++) if (Rules->Units[i].Alive) Meet(Rules->Units[i].Id, Director->Find(Rules->Units[i].Id));
@@ -232,12 +245,12 @@ void AFightHud::DrawHUD()
 		const FVector2D A = FVector2D::Min(Leader->BoxStart, Leader->Mouse) / Unit, B = FVector2D::Max(Leader->BoxStart, Leader->Mouse) / Unit;
 		if (FVector2D::Distance(A, B) > 6) { Box(A.X, A.Y, B.X - A.X, B.Y - A.Y, FLinearColor(0.2f, 0.6f, 1, 0.12f)); Outline(A.X, A.Y, B.X - A.X, B.Y - A.Y, 1.5f, FLinearColor(0.5f, 0.85f, 1, 0.9f)); }
 	}
-	if (Leader->Carried != EButton::None) // on its way to another place
+	if (const EButton Held = Leader->Carried != EButton::None ? Leader->Carried : Leader->Placing; Held != EButton::None) // on its way to another place, or waiting for one
 	{
-		const FVector2D At = Leader->Mouse / Unit;
+		const FVector2D At = Leader->Mouse / Unit + (Held == Leader->Placing ? FVector2D(34, 34) : FVector2D::ZeroVector); // the spot itself stays free
 		Diamond(At.X, At.Y, 32, Faded(Night, 0.85f));
 		Diamond(At.X, At.Y, 32, Glint, 2.5f);
-		Symbol(FString::Printf(TEXT("%ls/%d"), ActOf(Leader->Carried) < 5 ? TEXT("call") : TEXT("order"), ActOf(Leader->Carried)), At.X, At.Y, 33, FLinearColor::White);
+		Symbol(FString::Printf(TEXT("%ls/%d"), ActOf(Held) < 5 ? TEXT("call") : TEXT("order"), ActOf(Held)), At.X, At.Y, 33, FLinearColor::White);
 	}
 	if (Rules->State.Over) DrawEnd();
 	DrawTip();
@@ -612,22 +625,52 @@ void AFightHud::DrawComing()
 		const float In = Next.At - Now;
 		if (In < -0.5f || In > 30 || ++Listed > 3) continue; // Bloodlust begins below
 		const EButton Call = (EButton)((int32)EButton::Dodge + (int32)Next.Call);
-		const bool bWindow = In >= 2 && In <= 8, bSoon = In < 2, bCall = bWindow && Rules->CallAt[(int32)Next.Call] <= Now;
+		const bool bCalled = IsCalled(Next), bWindow = !bCalled && Rules->IsTime(In), bSoon = In < Rules->Late, bCall = bWindow && Rules->CallAt[(int32)Next.Call] <= Now;
 		const float Beat = 0.7f + 0.3f * FMath::Sin(Clock * 8), Middle = Y + H / 2;
 		const FLinearColor School = AFightDirector::ColourOf(Next.School);
 		Slant(X, Y, W, H, Faded(Night, 0.86f));
 		if (bSoon) Slant(X, Y, W, H, Faded(Blood, 0.35f * Beat));
-		Thin(X + R - 6, Y + H - 5, W - R - 10, 1 - In / 20, FMath::Lerp(School, FLinearColor::White, 0.05f));
-		Fill(X + R - 6 + (W - R - 10) * (1 - 8 / 20.f), Y + H - 8, (W - R - 10) * 6 / 20, 3, Faded(Glint, bWindow ? 1 : 0.4f)); // where a call works best
+		constexpr float Track = W - R - 10;
+		if (FOptions::Get().bCurve) DrawCurve(X + R + 2, Y + H, W - R - 28, 26, In, bCalled);
+		else
+		{
+			Thin(X + R - 6, Y + H - 5, Track, 1 - In / 20, FMath::Lerp(School, FLinearColor::White, 0.05f));
+			Fill(X + R - 6 + Track * (1 - Rules->Early / 20), Y + H - 8, Track * (Rules->Early - Rules->Late) / 20, 3, Faded(Glint, bWindow ? 1 : 0.4f)); // where a call works
+		}
 		if (bWindow) Diamond(X, Middle, R, Faded(Glint, Beat), 0, 14);
 		Diamond(X, Middle, R, FLinearColor(School.R * 0.35f + 0.01f, School.G * 0.35f + 0.01f, School.B * 0.35f + 0.01f));
 		Diamond(X, Middle, R, bWindow ? Glint : FMath::Lerp(School, FLinearColor::White, 0.05f), 2);
 		Symbol(Next.Name, X, Middle, 32, FLinearColor::White, FString::Printf(TEXT("call/%d"), (int32)Next.Call));
-		Say(Next.Name, X + R + 8, Y + 6, Fit(Next.Name, 13, W - R - (bCall ? 104 : 72)), FLinearColor::White);
+		Say(Next.Name, X + R + 8, Y + 6, Fit(Next.Name, 13, W - R - (bCall || bCalled ? 104 : 72)), FLinearColor::White);
 		Head(In < 10 ? FString::Printf(TEXT("%.1f"), FMath::Max(0.f, In)) : FString::Printf(TEXT("%.0f"), In), X + W - 20, Y + 9, 24, bSoon ? Hex(TEXT("ff7a5a")) : FLinearColor::White, 1, false);
 		if (bCall) KeyBox(X + W - 92, Y + 6, KeyFor(Call), Faded(Glint, Beat));
+		else if (bCalled) Symbol(TEXT("key/packed"), X + W - 78, Y + 18, 20, Better);
 		Y += 72;
 	}
+}
+
+void AFightHud::DrawCurve(float X, float Y, float W, float H, float In, bool bCalled)
+{
+	// how well a call would get through, from twelve seconds ahead on the left to the moment itself on the right
+	constexpr float Span = 12;
+	constexpr int32 Parts = 48;
+	const float Each = W / Parts, Floor = Y + H;
+	const bool bGood = Rules->IsTime(In);
+	Fill(X, Y, W, H + 2, Faded(Night, 0.8f));
+	for (int32 i = 0; i < Parts; i++)
+	{
+		const float Ahead = Span * (1 - (i + 0.5f) / Parts), High = Rules->Fits(Ahead) * (H - 4);
+		const bool bGone = Ahead > In, bBest = Rules->IsTime(Ahead);
+		if (High < 0.5f) continue;
+		const FLinearColor Colour = bBest ? Better : Glint;
+		Fill(X + i * Each, Floor - High, Each, High, Faded(Colour, bCalled ? 0.14f : bGone ? 0.16f : 0.36f));
+		Fill(X + i * Each, Floor - High - 1, Each, 2, Faded(Colour, bCalled || bGone ? 0.4f : 1));
+	}
+	Fill(X, Floor, W, 2, Faded(Bronze, 0.8f));
+	if (In > Span) return;
+	const float At = X + W * (1 - FMath::Max(0.f, In) / Span), Top = Floor - Rules->Fits(In) * (H - 4);
+	Fill(At - 1, Y, 2, H + 2, Faded(FLinearColor::White, 0.8f));
+	Diamond(At, Top, 6, bGood && !bCalled ? Better : FLinearColor::White);
 }
 
 void AFightHud::Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, float Left)
@@ -669,7 +712,7 @@ void AFightHud::Slot(EButton Place, float X, float Y, float Size)
 		Left = Rules->CallAt[Which] - Now;
 		Cool = Left / 15;
 		if (Leader->Card) Lit = Leader->Card->Answer == What ? 0.6f + 0.4f * FMath::Sin(Clock * 7) : 0;
-		else if (Left <= 0 && Rules->Coming.ContainsByPredicate([&](const FComing& C) { return (int32)C.Call == Which && C.At - Now >= 2 && C.At - Now <= 8; })) Lit = 0.7f + 0.3f * FMath::Sin(Clock * 8);
+		else if (Left <= 0 && Rules->Coming.ContainsByPredicate([&](const FComing& C) { return (int32)C.Call == Which && !IsCalled(C) && Rules->IsTime(C.At - Now); })) Lit = 0.7f + 0.3f * FMath::Sin(Clock * 8);
 	}
 	else if (What <= EButton::Stack) // an order, as long as somebody can follow it
 	{
@@ -691,6 +734,7 @@ void AFightHud::Slot(EButton Place, float X, float Y, float Size)
 		Left = Rules->OrderAt[(int32)Kind] - Now;
 		if (Kind >= EOrder::Burn) Cool = Left / Lasts[(int32)Kind - (int32)EOrder::Burn];
 	}
+	if (Leader->Placing == What) Lit = 0.75f + 0.25f * FMath::Sin(Clock * 8);
 	Button(What, Which, X, Y, Size, KeyFor(What), Acts[Which].Name, Acts[Which].Colour, Cool, Lit, Left);
 }
 
@@ -723,7 +767,7 @@ void AFightHud::DrawLust()
 	// once a fight, so it lies with the big things. Before the pull it is only set, and goes off with the first blow
 	constexpr float W = 350, H = 44;
 	const float X = Across - W - 26, Y = 426, Lasts = Rules->State.BurstUntil - Rules->State.Time, Again = Rules->State.BurstAt - Rules->State.Time, Middle = Y + H / 2;
-	const bool bRuns = Lasts > 0, bGone = !bRuns && Again > 0, bSet = Leader->bLustSet, bOver = Over(X, Y, W, H);
+	const bool bRuns = Lasts > 0, bGone = !bRuns && Again > 0, bSet = Rules->State.BurstArmed != 0, bOver = Over(X, Y, W, H);
 	const FLinearColor Red = Hex(TEXT("c22c1a"));
 	Slant(X, Y, W, H, Faded(Night, 0.88f));
 	if (!bGone) Slant(X, Y, W * (bRuns ? FMath::Min(1.f, Lasts / 27) : 1), H, Faded(Red, bRuns ? 0.8f : bSet ? 0.6f : bOver ? 0.42f : 0.22f));
@@ -1093,6 +1137,7 @@ void AFightHud::DrawNews()
 {
 	if (Shout.Age < 1.8f) Head(Shout.Text, Across / 2, 206 - 12 * FMath::Clamp(Shout.Age, 0.f, 1.f), 46, Faded(FMath::Lerp(Shout.Colour, FLinearColor::White, 0.25f), (1.8f - Shout.Age) * 3), 0.5f);
 	if (Verdict.Age < 1.8f) Say(Verdict.Text, Across / 2, 262, 14, Faded(Verdict.Colour, (1.8f - Verdict.Age) * 3), 0.5f);
+	if (OtherShout.Age < 2.4f) Head(OtherShout.Text, Across / 2, 300, 20, Faded(FMath::Lerp(OtherShout.Colour, FLinearColor::White, 0.35f), (2.4f - OtherShout.Age) * 3), 0.5f);
 	float Y = 878;
 	for (int32 i = News.Num() - 1; i >= 0; i--, Y -= 22) Say(News[i].Text, 30, Y, 12, Faded(News[i].Colour, 7 - News[i].Age));
 }

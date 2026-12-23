@@ -23,7 +23,7 @@ The older Godot version is still here and starts with `play.cmd`.
 | J, K | Everybody uses their special now; everybody saves it for your call, or stops saving |
 | U, or click a fallen raider | Bring them back. Two per fight with 20 raiders, and one returns after 150 seconds |
 | 1 to 4 when the game slows down | Decide for the raid. You have 10 seconds |
-| 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. Works best 8 to 2 seconds before it happens, and each call has a cooldown |
+| 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. The hill on each timer shows when a call works best for your raid |
 | Z | Bloodlust: 20% haste for everybody, once per fight. Before the pull it is only set, and goes off with the first blow |
 | O, Keys | Give every button another key. Alt and drag swaps two buttons |
 | Abandon, twice | Gives up and goes back to the lounge. After the pull that counts as a wipe |

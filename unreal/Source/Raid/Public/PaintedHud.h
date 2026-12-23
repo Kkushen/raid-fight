@@ -206,5 +206,6 @@ private:
 	TArray<FSetting> Settings;  // as last drawn, in pixels
 	FBox2D OptionsPage = FBox2D(ForceInit);
 	int32 Few = 0;              // FOptions::bFew as a number
+	int32 Curves = 1;           // and bCurve
 	float Smooth = 16;          // milliseconds a frame
 };
