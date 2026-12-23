@@ -29,6 +29,7 @@ public sealed record EnemyDef(string Id, string Name, string ModelId, float Heal
     public float SwingEvery { get; init; } = 1.8f;
     public bool Fixates { get; init; }           // picks a random victim and ignores tanks until that victim dies
     public bool Hunts { get; init; }             // a pack: those who fixate all pick the same victim
+    public bool Twin { get; init; }              // shares the health of the boss, and no spell or tank is meant for him
     public bool Still { get; init; }             // a training dummy: never moves, never hits
     public BossAbility[] Abilities { get; init; } = [];
 }
@@ -42,6 +43,8 @@ public sealed record BossAbility(SpellDef Spell, float First, float Every)
     public TargetRule Target { get; init; }
     /// <summary>Seconds after the cast before the caster starts anything else, so big mechanics have room to play out.</summary>
     public float Holds { get; init; } = 1.1f;
+    /// <summary>While it is cast, the target cannot walk and is pulled this many metres a second towards the caster.</summary>
+    public float Drags { get; init; }
     public int FromPhase { get; init; }
     public int UntilPhase { get; init; } = int.MaxValue;
     public Piece[] OnStart { get; init; } = [];
@@ -135,6 +138,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public AuraDef? Mark { get; init; }          // shown on whoever it is placed on
     public AuraDef? Leaves { get; init; }        // on everybody it hits, except whoever carries it
     public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
+    public bool Dazzles { get; init; }           // a turning beam that strikes whoever it passes once, and is hard to read
     public bool Rock { get; init; }              // what falls stays there, and one can hide behind it. Only the last one does
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
@@ -194,6 +198,7 @@ public sealed partial class Fight
     private void StepEncounter()
     {
         if (!Boss.Alive) return;
+        StepBlows();
         while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
             PhaseDef phase = Encounter.Phases[_phase++];
@@ -219,7 +224,7 @@ public sealed partial class Fight
     {
         if (e.Casting is not null)
         {
-            if (Time < e.CastEndsAt) return true;
+            if (Time < e.CastEndsAt) { Drag(e); return true; }
             BossAbility done = e.CastingAbility!;
             e.Casting = null;
             e.NextCastAt = Time + done.Holds;
@@ -327,7 +332,7 @@ public sealed partial class Fight
             SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
             Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
-            NoticedAt = noticed, Rock = z.Rock, Leaves = z.Leaves,
+            NoticedAt = noticed, Rock = z.Rock, Dazzles = z.Dazzles, Leaves = z.Leaves,
         };
         Hazards.Add(h);
         if (z.Lands) TakeOff(by, h);
@@ -355,6 +360,13 @@ public sealed partial class Fight
                 continue;
             }
             h.Advance(Dt);
+            if (h.SoulOf is not null && !h.Impacted)
+            {
+                Float(h);
+                if (!h.Impacted && Time >= h.ImpactAt) { h.Impacted = true; EatSoul(h); }
+                if (h.Impacted) Hazards.RemoveAt(i--);
+                continue;
+            }
             if (h.Soak) h.SoakersInside = CountInside(h);
             if (!h.Impacted)
             {
@@ -362,10 +374,13 @@ public sealed partial class Fight
                 h.Impacted = true;
                 Emit(EventKind.HazardImpact, Boss.Id, text: h.Name, hazard: h.Id, school: h.School);
                 if (h.Soak) ResolveSoak(h);
+                else if (h.Dazzles) Glare(h);
                 else if (!h.Expanding) Impact(h);
                 if (h.Rock) SetDown(h);
+                if (h.Aims is not null) Rush(h);
             }
             else if (h.Expanding) Sweep(h);
+            else if (h.Dazzles) Glare(h);
             else if (h.BurnPerSecond > 0f && _tick % 10 == 0) Burn(h);
             if (Time >= h.ExpiresAt) Hazards.RemoveAt(i--);
         }
@@ -452,7 +467,7 @@ public sealed partial class Fight
     internal void SummonAdds(Summon summon)
     {
         int alive = 0;
-        foreach (Enemy e in Enemies) if (!e.IsBoss && e.Alive) alive++;
+        foreach (Enemy e in Enemies) if (e is { IsBoss: false, Alive: true, Def.Twin: false }) alive++;
         int wanted = summon.Count[Tier], count = Math.Min(wanted, MaxAdds - alive);
         // A wave takes the same share of the raid's attention at every size.
         float health = summon.Add.Health * DamageDealers[Tier] / DamageDealers[0] * summon.Count.Five / wanted;
@@ -507,7 +522,8 @@ public sealed partial class Fight
 
     private void StepEnemy(Enemy e)
     {
-        if (e.Def.Still || StepJump(e)) return;
+        if (e.Def.Twin) { StepTwin(e); return; }
+        if (e.Def.Still || StepJump(e) || Time < _dazedUntil) return;
         if (StepAbilities(e)) { e.Moving = false; return; }
         if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
         if (e.Target is not Raider target) return;

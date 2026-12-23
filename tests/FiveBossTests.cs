@@ -35,7 +35,7 @@ public class FiveBossTests(ITestOutputHelper output)
             float last = -100f;
             Sim.Run(Pupil.Start(id, seed), f =>
             {
-                Assert.Null(f.Offer);
+                Assert.True(f.Offer is null or { Id: "last_toll" });
                 foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.CastStart && e.SourceId == f.Boss.Id))
                 {
                     Assert.True(f.Time - last > 9f, $"{e.Text} came {f.Time - last:0.0} s after the one before");
@@ -57,7 +57,7 @@ public class FiveBossTests(ITestOutputHelper output)
 
     /// <summary>Somebody who does everything right except for the new thing.</summary>
     [Theory]
-    [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement")]
+    [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement"), InlineData("lisbeth", "sweeping_light"), InlineData("brothers", "stampede"), InlineData("osric", "soul_harvest")]
     public void TheNewThingDecides(string id, string lesson)
     {
         Score all = Play(id, 200, () => Pupil.Leads()), without = Play(id, 200, () => Pupil.Leads(forgets: lesson));
@@ -171,5 +171,160 @@ public class FiveBossTests(ITestOutputHelper output)
         }
         output.WriteLine($"{full} of {all} landings shared by everybody");
         Assert.True(all > 20 && full > all * 0.6f);
+    }
+
+    // ---- Lisbeth ------------------------------------------------------------------------------------
+
+    /// <summary>Counts how often the light hits when everybody is sent one way around her.</summary>
+    private static (int Beams, int Hits) SendThem(bool theRightWay)
+    {
+        int beams = 0, hits = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            float tell = -1f;
+            Hazard? beam = null;
+            Sim.Run(Pupil.Start("lisbeth", seed), f =>
+            {
+                hits += f.Events.Count(e => e.Kind == EventKind.Damage && e.Text == "Sweeping Light");
+                if (f.Events.Any(e => e.Kind == EventKind.HazardSpawn))
+                {
+                    beam = f.Hazards.Find(h => h.Rotating);
+                    tell = f.Time + 1f;
+                    beams++;
+                }
+                if (beam is null || f.Time < tell) return;
+                Vector2 raid = f.Raiders.Where(r => r.Alive).Aggregate(Vector2.Zero, (sum, r) => sum + r.Pos - beam.Center);
+                f.Issue(new Order(Groups.Everyone, OrderKind.Shift, Geometry.Rotate(raid, (theRightWay ? 1f : -1f) * MathF.Sign(beam.TurnRate) * MathF.PI / 2f)));
+                beam = null;
+            });
+        }
+        return (beams, hits);
+    }
+
+    [Fact]
+    public void LeftOrRightMatters()
+    {
+        (int beams, int hits) = SendThem(true);
+        (int others, int struck) = SendThem(false);
+        output.WriteLine($"ahead of it: {hits} hits by {beams} beams, towards it: {struck} by {others}");
+        Assert.True(hits < beams * 0.2f && struck > others);
+    }
+
+    [Fact]
+    public void TheThreadPullsUntilItIsCut()
+    {
+        int pulled = 0, cut = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            Raider? held = null;
+            float before = 0f;
+            Sim.Run(Pupil.Start("lisbeth", seed), f =>
+            {
+                if (f.Boss.Casting?.Id == "grasp" && f.Find(f.Boss.CastTargetId) is Raider { Alive: true } r)
+                {
+                    float now = Vector2.Distance(r.Pos, f.Boss.Pos);
+                    if (held == r) { Assert.True(now <= before + 0.3f && r.Casting is null); pulled++; }
+                    (held, before) = (r, now);
+                }
+                else
+                {
+                    if (f.Events.Any(e => e.Kind == EventKind.Interrupted)) cut++;
+                    held = null;
+                }
+            });
+        }
+        Assert.True(pulled > 100 && cut > 5);
+    }
+
+    // ---- Krag and Dorn ------------------------------------------------------------------------------
+
+    /// <summary>What happened to the charges when everybody was, or was not, told to get behind Dorn.</summary>
+    private static (int Charges, int Crashes, int Hits) Charges(bool told)
+    {
+        int charges = 0, crashes = 0, hits = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            float tell = -1f;
+            Sim.Run(Pupil.Start("brothers", seed), f =>
+            {
+                Assert.DoesNotContain(f.Events, e => e.Kind == EventKind.Damage && e.TargetId == "add0"); // nothing is meant for Krag
+                hits += f.Events.Count(e => e.Kind == EventKind.Damage && e.Text == "Stampede");
+                if (f.Events.Any(e => e.Kind == EventKind.AuraApplied && e.Text == "dazed" && e.TargetId == f.Boss.Id)) crashes++;
+                if (f.Events.Any(e => e.Kind == EventKind.HazardSpawn)) { charges++; tell = f.Time + 1f; }
+                if (!told || tell < 0f || f.Time < tell) return;
+                f.Issue(new Order(Groups.Everyone, OrderKind.Behind));
+                tell = -1f;
+            });
+        }
+        return (charges, crashes, hits);
+    }
+
+    [Fact]
+    public void KragRunsIntoHisBrotherWhenTheyStandBehindDorn()
+    {
+        var (charges, crashes, hits) = Charges(told: true);
+        var (more, luck, struck) = Charges(told: false);
+        output.WriteLine($"told: {crashes} of {charges} crashed, {hits} hits. Untold: {luck} of {more}, {struck} hits");
+        Assert.True(crashes > charges * 0.85f && hits < charges * 0.2f && more > charges && struck > hits);
+    }
+
+    [Fact]
+    public void TheyShareTheirHealthAndTheDaze()
+    {
+        int dazed = 0;
+        Sim.Run(Pupil.Start("brothers", 3), Then(Pupil.Leads(), f =>
+        {
+            if (f.Enemies.Count < 2) return;
+            Enemy krag = f.Enemies[1];
+            Assert.True(krag.Def.Id == "krag" && MathF.Abs(krag.Hp - f.Boss.Hp) < f.Boss.MaxHp * 0.1f && krag.MaxHp == f.Boss.MaxHp);
+            if (f.Boss.FindAura("dazed") is null) return;
+            dazed++;
+            Assert.NotNull(krag.FindAura("dazed"));
+            if (dazed > 1) Assert.DoesNotContain(f.Events, e => e.Kind == EventKind.Swing && e.SourceId == f.Boss.Id);
+        }));
+        Assert.True(dazed > 100);
+    }
+
+    private static Action<Fight> Then(Action<Fight> first, Action<Fight> next) => f => { first(f); next(f); };
+
+    // ---- Osric --------------------------------------------------------------------------------------
+
+    [Fact]
+    public void ACaughtSoulGoesBackAndAnEatenOneFeedsHim()
+    {
+        int caught = 0, eaten = 0;
+        for (int seed = 0; seed < 30; seed++)
+            Sim.Run(Pupil.Start("osric", seed), f =>
+            {
+                int stacks = f.Boss.FindAura("fed")?.Stacks ?? 0;
+                foreach (FightEvent e in f.Events.Where(e => e is { Kind: EventKind.Soaked, Text: "soul_harvest" }))
+                {
+                    if (e.Amount == 0f) { eaten++; Assert.True(stacks > 0); continue; }
+                    caught++;
+                    Assert.NotEqual(e.SourceId, e.TargetId);
+                    Assert.Null(((Raider)f.Find(e.TargetId)!).FindAura("soulless"));
+                }
+            });
+        output.WriteLine($"unasked they caught {caught}, and he ate {eaten}");
+        Assert.True(caught > 10 && eaten > 10);
+    }
+
+    [Theory]
+    [InlineData(-1), InlineData(0), InlineData(1), InlineData(2)]
+    public void ThePlayerSaysWhoTakesTheHammer(int answer)
+    {
+        int falls = 0, everybody = 0;
+        for (int seed = 0; seed < 20; seed++)
+            Sim.Run(Pupil.Start("osric", seed), Then(Pupil.Leads("last_toll"), f =>
+            {
+                if (f.Offer is not null && answer >= 0) Assert.True(f.Choose(answer));
+                if (!f.Events.Any(e => e is { Kind: EventKind.CastDone, Text: "last_toll" })) return;
+                falls++;
+                int hit = f.Events.Where(e => e is { Kind: EventKind.Damage, Text: "Last Toll" }).Select(e => e.TargetId).Distinct().Count();
+                if (hit > 1) everybody++;
+                if (answer == 0) Assert.True(hit <= 1);
+                if (answer == 2) Assert.True(hit == 0 && f.Boss.FindAura("fed") is { Stacks: >= 2 });
+            }));
+        Assert.True(falls > 10 && everybody == (answer == -1 ? falls : 0) , $"{falls} falls, {everybody} on everybody");
     }
 }

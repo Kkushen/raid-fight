@@ -51,12 +51,17 @@ public sealed class Hazard
     /// <summary>Something heavy that stays where it fell, and is harmless from then on.</summary>
     public bool Rock { get; init; }
 
+    /// <summary>A turning beam that hits each time it passes somebody. Unasked, some misjudge which way it turns.</summary>
+    public bool Dazzles { get; init; }
+
     public bool Expanding => GrowSpeed > 0f;
     public bool Rotating => TurnRate != 0f;
     /// <summary>A personal mark: only the carrier can take it away from the others.</summary>
     public bool Spread => FollowId is not null && !Soak && !Rotating;
 
     internal AuraDef? Leaves { get; init; }          // on everybody it hits, except whoever carries it
+    internal Raider? SoulOf { get; init; }           // floats to the boss unless somebody else catches it
+    internal Unit? Aims { get; init; }               // points at this one until just before it goes off
     internal Unit? Follow { get; init; }
     internal float[] NoticedAt { get; init; } = [];  // per raider: when they react to it
     internal ulong Struck { get; set; }              // raiders an expanding ring has already hit
@@ -150,7 +155,7 @@ public sealed class Hazard
     }
 
     /// <summary>How far the beam still has to turn to reach this point, 0 to a full turn.</summary>
-    private float AngleAhead(Vector2 p)
+    internal float AngleAhead(Vector2 p)
     {
         Vector2 d = p - Center;
         float angle = MathF.Atan2(Cross(Direction, d), Vector2.Dot(Direction, d)) * MathF.Sign(TurnRate);

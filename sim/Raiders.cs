@@ -25,7 +25,8 @@ public sealed partial class Fight
         StepSpecial(r);
         SaveThemselves(r);
         NoticeZones(r);
-        if (AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r))
+        if (IsDragged(r)) return;
+        if (WalkTheCircle(r) || AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r))
         {
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, PickEnemy(r), onTheRun: true);
             return;
@@ -53,7 +54,12 @@ public sealed partial class Fight
         foreach (Hazard h in Hazards)
         {
             ref float notices = ref h.NoticedAt[r.Index];
-            if (h.Soak || h.Follow == r) // calls for doing something rather than fleeing
+            if (h.Aims == r)
+            {
+                if (notices < 0f) notices = Time + Reaction(r) * (1f - 0.45f * Prepared(r, CallKind.Dodge));
+                else if (Time >= notices && Time - Dt < notices && Time >= r.FormationUntil) Lure(r, h);
+            }
+            else if (h.Soak || h.Follow == r) // calls for doing something rather than fleeing
             {
                 if (h.Impacted || h.Rotating) continue;
                 // Seeing a circle is quick. Working out that it is yours takes longer.
@@ -64,12 +70,13 @@ public sealed partial class Fight
             else if (notices < 0f && Fears(r, h) && h.Threatens(r.Pos, Margin))
             {
                 notices = Time + Reaction(r) * (1f - 0.45f * Prepared(r, CallKind.Dodge));
+                if (h.Dazzles) GuessTheWay(r, h);
             }
         }
     }
 
     private bool Fears(Raider r, Hazard h) =>
-        !h.Soak && h.Follow != r && !IsTheirJob(r, h) && !(h.Rock && h.Impacted)
+        !h.Soak && h.Follow != r && h.Aims != r && !IsTheirJob(r, h) && !(h.Rock && h.Impacted)
         && (!h.Spread || (h.ImpactAt - Time < 1.6f && Time >= r.TangledUntil)); // give the marked one a chance to leave first
 
     /// <summary>True while the raider is busy getting out of something.</summary>
@@ -255,6 +262,7 @@ public sealed partial class Fight
             if (Roll() < 0.6f) Say(r, Moment.Marked);
             return;
         }
+        if (h.SoulOf == r) return; // nobody catches their own
         if (h.Cover) { SeekCover(r, h); return; }
         if (h.Follow == r || HasToHold(r)) return; // others come to the marked one, and somebody has to hold the boss
 
@@ -422,7 +430,7 @@ public sealed partial class Fight
         float alert = r.Def.Personality.Awareness;
         foreach (Enemy e in Enemies)
         {
-            if (!e.Alive || e.Target == r || e.Def.Fixates || e.Target is null) continue;
+            if (!e.Alive || e.Target == r || e.Def.Fixates || e.Def.Twin || e.Target is null) continue;
             float chance;
             if (e.Target.Role != Role.Tank) chance = alert * (e.IsBoss ? 0.08f : 0.02f);
             else if (e.IsBoss && StacksOn(e.Target) >= StacksOn(r) + 3) chance = alert * r.Def.Personality.Discipline * 0.02f;
@@ -467,7 +475,7 @@ public sealed partial class Fight
     {
         if (r.FocusId is not null)
         {
-            if (Find(r.FocusId) is Enemy { Alive: true } focus) return focus;
+            if (Find(r.FocusId) is Enemy { Alive: true, Def.Twin: false } focus) return focus;
             r.FocusId = null;
         }
         if (Enemies.Count == 1) return Boss;
@@ -487,7 +495,7 @@ public sealed partial class Fight
         float best = float.MaxValue;
         foreach (Enemy e in Enemies)
         {
-            if (e.IsBoss || !e.Alive) continue;
+            if (e.IsBoss || !e.Alive || e.Def.Twin) continue;
             float score = Vector2.DistanceSquared(e.Pos, r.Pos);
             if (tank && e.Target is { Role: Role.Tank } && e.Target != r) score += 1000f;
             if (score < best) (nearest, best) = (e, score);

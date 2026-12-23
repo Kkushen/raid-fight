@@ -84,6 +84,10 @@ public sealed partial class Fight
                 DragTo(_holdAt + (order.Point - _holdAt) * exact + new Vector2(wobble, -wobble) * 2f);
                 return (true, Moment.Moving);
 
+            case OrderKind.Shift when Beam() is Hazard beam:
+                Circle(r, beam, order.Point);
+                return (true, Moment.Moving);
+
             case OrderKind.Shift:
                 Vector2 way = Geometry.Rotate(Geometry.DirectionOr(order.Point, new Vector2(1, 0)), wobble * 0.8f);
                 if (holds) DragTo(_holdAt + way * 7f * exact);
@@ -96,6 +100,15 @@ public sealed partial class Fight
 
             case OrderKind.GetOut:
                 if (!holds) Post(r, Boss.Pos + Geometry.Rotate(fromBoss, wobble * 0.5f) * (Boss.Reach + 4f + 8f * exact));
+                return (true, Moment.Moving);
+
+            case OrderKind.Behind when Aimed() is Hazard charge && Twin() is Enemy twin: // whoever holds Dorn stays
+                if (holds) return (true, Moment.Holding);
+                CancelCast(r);
+                r.Escape = r.OrderedSpot = null;
+                r.Duty = null;
+                r.FormationSpot = BehindTheBrother(r, twin);
+                r.FormationUntil = charge.ImpactAt + 0.2f;
                 return (true, Moment.Moving);
 
             case OrderKind.Behind:

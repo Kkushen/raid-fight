@@ -31,12 +31,12 @@ public sealed partial class Fight
 
     private void StepChoices()
     {
-        if (Encounter.IsLesson || !Encounter.Asks) return;
         if (Offer is not null)
         {
             if (Time >= _offerEndsAt) Choose(-1);
             return;
         }
+        if (Encounter.IsLesson || !Encounter.Asks) return;
         if (Time < _nextOfferAt || Time - PulledAt < 15f || _tick % 5 != 0) return;
         if (FindChoice() is not Choice next) return;
         _offered.Add(next.Id);
