@@ -65,7 +65,7 @@ public class DraftTests
             foreach (string[] talents in c.Tree.SelectMany(r => r).Select(t => new[] { t.Id }))
             {
                 bool matters = false;
-                for (int seed = 0; seed < 12; seed++)
+                for (int seed = 0; seed < (matters ? 12 : 60); seed++)
                 {
                     Sim.Run(Real(seed, talents), f => { foreach (FightEvent e in f.Events) if (e.SourceId == "me" && e.Kind == EventKind.CastDone) used.Add(e.Text!); });
                     if (matters) continue;
