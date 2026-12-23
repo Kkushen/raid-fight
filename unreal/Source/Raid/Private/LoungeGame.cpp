@@ -210,7 +210,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	ALoungeHud* Hud = Cast<ALoungeHud>(GetHUD());
 	if (!Game || !Hud) return;
 	Since += Seconds;
-	if (bTaken) return;
+	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
 
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;
@@ -220,10 +220,12 @@ void ALoungePlayer::PlayerTick(float Seconds)
 
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
+		Hud->Grab(Mouse);
 		if (Hud->Click(Mouse) || Hud->Covers(Mouse)) {}
 		else if (Hovered != EPlace::Nothing) Open(Hovered);
 		else Opened = EPlace::Nothing;
 	}
+	if (WasInputKeyJustReleased(EKeys::LeftMouseButton)) Hud->LetGo(Mouse);
 	for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
 	if (WasInputKeyJustPressed(EKeys::Tab)) bTraining = !bTraining;
@@ -316,6 +318,7 @@ void ALoungeHud::DrawChest()
 		const float X = PX + n % ALoungeGame::ChestAcross * (W + Gap), Y = 170 + n / ALoungeGame::ChestAcross * (Tall + Gap);
 		const bool bOver = Spot(X, Y, W, Tall, [this, i] { Game->Pick(i); });
 		ItemCard(Chest[i], X, Y, W, Tall, i == Game->Picked);
+		Lift(X, Y, W, Tall, TEXT("loot"), i, [this, Of = Chest[i]](float MX, float MY) { DrawPiece(Of, MX, MY); });
 		if (bOver && i != Game->Picked) Card(X, Y, W, Tall, 22, Faded(Brass, Shown), 2);
 		if (bOver) Tip(FRules::Text(Chest[i].Name), Chest[i].Text ? FGuild::Says(Chest[i]) + TEXT(". ") + FRules::Text(Chest[i].Text) : FGuild::Says(Chest[i]), X + W / 2 - 170, n < ALoungeGame::ChestAcross ? Y + Tall + 6 : Y - 116);
 	}
@@ -323,7 +326,7 @@ void ALoungeHud::DrawChest()
 	// ---- who gets it ----
 	if (TakerOf != Item.Id || !Game->Members.IsValidIndex(Taker)) { TakerOf = Item.Id; Taker = FMath::Max(0, BestOf(Game->Gains)); }
 	Section(TEXT("Give to"), PX, 758, LW);
-	DrawTakers(Game->Gains, Taker, PX, 868, LW, [this](int32 i) { Taker = i; });
+	DrawTakers(Game->Gains, Taker, PX, 868, LW, [this](int32 i) { Taker = i; }, TEXT("loot"), [this](int32 To, int32 Which) { Game->Pick(Which); Taker = To; Game->Give(To); });
 	if (!Game->Thanks.IsEmpty()) { Fill(PX, 1012, 3, 24, Faded(Brass, Shown)); Say(Game->Thanks, PX + 16, 1012, Fit(Game->Thanks, 12, LW - 20), Faded(White, Shown), 0, false); }
 
 	// ---- the piece on them ----
@@ -388,6 +391,12 @@ void ALoungeHud::DrawChest()
 		Game->Reread();
 	});
 	Priced(In + Room - Aside, Y, Aside, H, TEXT("Sell"), Item.Price, bSells);
+	Land(In + Room - Aside, Y, Aside, H, TEXT("loot"), [this](int32 Which)
+	{
+		if (Game->Chest.IsValidIndex(Which)) FGuild::Sell(FRules::Text(Game->Chest[Which].Id));
+		TakerOf = 0;
+		Game->Reread();
+	});
 }
 
 void ALoungeHud::DrawWar()
@@ -481,6 +490,8 @@ void ALoungeHud::DrawHUD()
 	if (!Canvas || !Game || !Player || Game->Members.IsEmpty()) return;
 	Measure();
 	Spots.Reset();
+	Loads.Reset();
+	Landings.Reset();
 	bFull = false;
 	Shown = 1;
 	const EPlace On = Player->Opened;
@@ -494,6 +505,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Merchant) DrawMerchant();
 	DrawNames();
 	DrawNav();
+	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);
 }

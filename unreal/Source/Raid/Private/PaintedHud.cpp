@@ -588,6 +588,48 @@ bool APaintedHud::Click(const FVector2D& Pixel)
 	return false;
 }
 
+// ---- drag and drop ----
+
+void APaintedHud::Lift(float X, float Y, float W, float H, FName Kind, int32 Which, TFunction<void(float, float)> Draw)
+{
+	FLoad& One = Loads.AddDefaulted_GetRef();
+	One.Where = FBox2D(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit);
+	One.Kind = Kind;
+	One.Which = Which;
+	One.Draw = MoveTemp(Draw);
+}
+
+void APaintedHud::Land(float X, float Y, float W, float H, FName Kind, TFunction<void(int32)> Do)
+{
+	if (Carries(Kind)) Frame(X, Y, W, H, Over(X, Y, W, H) ? 3 : 1, Faded(Over(X, Y, W, H) ? Glint : Brass, Shown)); // here it can go
+	Landings.Add({ FBox2D(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit), Kind, MoveTemp(Do) });
+}
+
+void APaintedHud::Grab(const FVector2D& Pixel)
+{
+	Load = FLoad();
+	for (int32 i = Loads.Num() - 1; i >= 0; i--) if (Loads[i].Where.IsInside(Pixel)) { Load = Loads[i]; Load.From = Pixel; return; }
+}
+
+void APaintedHud::LetGo(const FVector2D& Pixel)
+{
+	const FLoad Had = Load;
+	Load = FLoad();
+	if (!Had.bMoves) return;
+	for (int32 i = Landings.Num() - 1; i >= 0; i--)
+		if (Landings[i].Kind == Had.Kind && Landings[i].Where.IsInside(Pixel)) { const TFunction<void(int32)> Do = Landings[i].Do; Do(Had.Which); return; }
+}
+
+void APaintedHud::DrawLoad()
+{
+	const AHandPlayer* Hand = Cast<AHandPlayer>(PlayerOwner);
+	if (!Hand || !Load.Draw) return;
+	if (!Load.bMoves) Load.bMoves = FVector2D::Distance(Load.From, Hand->Mouse) > 8 * Unit; // a click is no drag
+	if (!Load.bMoves) return;
+	TipTitle.Empty();
+	Load.Draw(Hand->Mouse.X / Unit, Hand->Mouse.Y / Unit);
+}
+
 // ---- settings ----
 
 bool APaintedHud::ClickOptions(const FVector2D& Pixel)

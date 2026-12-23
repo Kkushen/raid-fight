@@ -48,6 +48,9 @@ public:
 	void HearKey(const FKey& Key);
 	/** Does what was clicked on a screen, if anything. */
 	bool Click(const FVector2D& Pixel);
+	/** The button went down, or up again: what lies there is taken along and dropped. */
+	void Grab(const FVector2D& Pixel);
+	void LetGo(const FVector2D& Pixel);
 
 protected:
 	/** Call first in DrawHUD. */
@@ -141,6 +144,13 @@ protected:
 
 	/** Something to click on, lit when chosen or under the mouse. True while the mouse is on it. Empty Spots first in every frame. */
 	bool Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do);
+	/** Something that can be dragged from here. Draw shows it around the mouse. */
+	void Lift(float X, float Y, float W, float H, FName Kind, int32 Which, TFunction<void(float X, float Y)> Draw);
+	/** Where things of a kind can be dropped. The last one drawn is on top. */
+	void Land(float X, float Y, float W, float H, FName Kind, TFunction<void(int32 Which)> Do);
+	bool Carries(FName Kind) const { return Load.bMoves && Load.Kind == Kind; }
+	/** What is being dragged. Before DrawTip. */
+	void DrawLoad();
 	/** The settings, on top of everything. Call last. */
 	void DrawOptions(const FVector2D& Mouse);
 	/** To whole pixels, or edges and letters blur. */
@@ -151,6 +161,11 @@ protected:
 	float Shown = 1;   // of a page that is still coming in
 	struct FSpot { FBox2D Where; TFunction<void()> Do; };
 	TArray<FSpot> Spots; // everything pressable, in pixels, as last drawn
+	struct FLoad { FBox2D Where = FBox2D(ForceInit); FName Kind; int32 Which = 0; TFunction<void(float, float)> Draw; FVector2D From = FVector2D::ZeroVector; bool bMoves = false; };
+	struct FLanding { FBox2D Where; FName Kind; TFunction<void(int32)> Do; };
+	TArray<FLoad> Loads;       // empty these two with Spots
+	TArray<FLanding> Landings;
+	FLoad Load;                // in the hand, Kind is none if there is nothing
 
 private:
 	FString TipTitle, TipText;

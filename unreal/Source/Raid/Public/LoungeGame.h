@@ -160,7 +160,11 @@ private:
 	void DrawMerchant();
 	void DrawQuests();
 	/** Everybody in a row with what this item would mean for them. Answers who would gain most. */
-	int32 DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, TFunction<void(int32)> Do);
+	int32 DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, TFunction<void(int32)> Do, FName Kind = FName(), TFunction<void(int32 To, int32 Which)> Get = nullptr);
+	/** In the hand. */
+	void DrawPiece(const RfItem& Item, float X, float Y);
+	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */
+	void Reseat(int32 Which, bool bParty, int32 Instead = INDEX_NONE);
 	void DrawWar();
 	void DrawChest();
 	void DrawEmpty(const FString& Symbol, const FString& Text);

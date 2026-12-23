@@ -72,7 +72,7 @@ void ALoungeGame::Give(int32 To)
 
 FString ALoungeHud::Named(int32 Member) const { return Game->Members.IsValidIndex(Member) ? FRules::Text(Game->Members[Member].Name) : FString(); }
 
-int32 ALoungeHud::DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, TFunction<void(int32)> Do)
+int32 ALoungeHud::DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, TFunction<void(int32)> Do, FName Kind, TFunction<void(int32, int32)> Get)
 {
 	const int32 Count = FMath::Min(Game->Members.Num(), Gains.Num()), Best = BestOf(Gains), Most = Best == INDEX_NONE ? 0 : Gains[Best].Gain;
 	int32 Same = 0;
@@ -85,6 +85,7 @@ int32 ALoungeHud::DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X,
 		const float Middle = X + (i + 0.5f) * Step, Lit = Shown * (Gain.CanWear ? 1 : 0.35f), Under = Y + R + 38;
 		const bool bOver = Do ? Spot(Middle - Step / 2, Y - R, Step, 2 * R + 60, [Do, i] { Do(i); }) : false;
 		Face(Who.Id, ClassOf(Who), Middle, Y, R, bOver ? Brass : ClassColour(ClassOf(Who)), i == Chosen, Lit);
+		if (Get && Gain.CanWear) Land(Middle - Step / 2 + 4, Y - R - 6, Step - 8, 2 * R + 66, Kind, [Get, i](int32 Which) { Get(i, Which); });
 		Say(Named(i), Middle, Y + R + 5, Fit(Named(i), 12, Step - 8), Faded(i == Chosen ? FLinearColor::White : White, Lit), 0.5f);
 		if (!Gain.CanWear) continue;
 		if (Gain.Gain == Most && Most > 0 && Same < 3) Say(TEXT("Best"), Middle, Under - 11, 12, Faded(Better, Shown), 0.5f);
@@ -93,6 +94,34 @@ int32 ALoungeHud::DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X,
 		else Fill(Middle - 7, Under - 1, 14, 2, Faded(Grey, Shown));
 	}
 	return Best;
+}
+
+void ALoungeHud::DrawPiece(const RfItem& Item, float X, float Y)
+{
+	Treasure(Item, X - 60, Y - 60, 120, 120, 104);
+	Frame(X - 60, Y - 60, 120, 120, 2, QualityColour(Item.Quality));
+}
+
+void ALoungeHud::Reseat(int32 Which, bool bParty, int32 Instead)
+{
+	// raiders by their number, recruits from 100 on
+	if (Which >= 100)
+	{
+		if (!Game->Recruits.IsValidIndex(Which - 100)) return;
+		const FString New = FRules::Text(Game->Recruits[Which - 100].Id);
+		if (!FGuild::Hire(New)) return;
+		if (bParty) FGuild::Pick(New, true); // if there is room
+	}
+	else
+	{
+		if (!Game->Members.IsValidIndex(Which) || (Game->Members[Which].InParty != 0) == bParty) return;
+		const FString Who = FRules::Text(Game->Members[Which].Id), Other = Game->Members.IsValidIndex(Instead) ? FRules::Text(Game->Members[Instead].Id) : FString();
+		if (!bParty) FGuild::Pick(Who, false);
+		if (!Other.IsEmpty()) FGuild::Pick(Other, !bParty); // they change places
+		if (bParty) FGuild::Pick(Who, true);
+	}
+	Player->Opened = EPlace::Roster; // the numbers may have changed
+	Game->Changed();
 }
 
 void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, float Size)
@@ -107,6 +136,7 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	const bool bOver = Spot(X, Y, Size, Size + 34, [this, What] { if (Player->Opened != What) Player->Open(What); Sacking = 0; });
 	const bool bNew = (int32)What >= (int32)EPlace::Recruit;
 	const FString Name = FRules::Text(Who->Name);
+	Lift(X, Y, Size, Size, TEXT("raider"), bNew ? 100 + (int32)What - (int32)EPlace::Recruit : (int32)What - (int32)EPlace::Raider, [this, Id = Who->Id, Class = ClassOf(*Who)](float MX, float MY) { Painting(Id, Class, MX - 55, MY - 55, 110); Frame(MX - 55, MY - 55, 110, 110, 2, Glint); });
 	Painting(Who->Id, ClassOf(*Who), X, Y, Size, Shown * (bOn || bOver ? 1 : 0.8f));
 	Fade(X, Y + Size - 66, Size, 66, Faded(Night, 0.95f * Shown));
 	Crest(TEXT("class/") + ClassOf(*Who), X + 24, Y + Size - 24, 18, false, Shown);
@@ -134,11 +164,13 @@ void ALoungeHud::DrawRoster()
 	{
 		const RfMember& One = Game->Members[i];
 		int32& At = One.InParty ? Party : Bench;
-		DrawRaider(&One, (EPlace)((int32)EPlace::Raider + i), PX + At % Columns * Step, One.InParty ? 170 : 472, Size);
+		const float X = PX + At % Columns * Step, Y = One.InParty ? 170 : 472;
+		DrawRaider(&One, (EPlace)((int32)EPlace::Raider + i), X, Y, Size);
+		if (Load.Which < 100 && Game->Members.IsValidIndex(Load.Which) && Game->Members[Load.Which].InParty != One.InParty) Land(X, Y, Size, Size, TEXT("raider"), [this, i, bParty = One.InParty != 0](int32 Which) { Reseat(Which, bParty, i); });
 		At++;
 	}
-	for (; Party < Town.PartySize; Party++) DrawRaider(nullptr, EPlace::Nothing, PX + Party * Step, 170, Size);
-	for (; Bench < Town.MostRaiders - Town.PartySize; Bench++) DrawRaider(nullptr, EPlace::Nothing, PX + Bench * Step, 472, Size);
+	for (; Party < Town.PartySize; Party++) { DrawRaider(nullptr, EPlace::Nothing, PX + Party * Step, 170, Size); Land(PX + Party * Step, 170, Size, Size, TEXT("raider"), [this](int32 Which) { Reseat(Which, true); }); }
+	for (; Bench < Town.MostRaiders - Town.PartySize; Bench++) { DrawRaider(nullptr, EPlace::Nothing, PX + Bench * Step, 472, Size); Land(PX + Bench * Step, 472, Size, Size, TEXT("raider"), [this](int32 Which) { Reseat(Which, false); }); }
 	Section(TEXT("Recruits"), PX, 722, LW);
 	for (int32 i = 0; i < Game->Recruits.Num(); i++) DrawRaider(&Game->Recruits[i], (EPlace)((int32)EPlace::Recruit + i), PX + i * Step, 774, Size);
 	const RfMember* Who = Player->Opened == EPlace::Roster ? &Game->Members[0] : Game->Who(Player->Opened);
@@ -347,6 +379,7 @@ void ALoungeHud::DrawMerchant()
 		const float X = PX + i * (W + Gap), Y = 170;
 		const bool bOver = Spot(X, Y, W, 350, [this, i] { Game->Look(i); });
 		ItemCard(Shelf[i], X, Y, W, 308, i == Game->Wanted);
+		Lift(X, Y, W, 308, TEXT("ware"), i, [this, Of = Shelf[i]](float MX, float MY) { DrawPiece(Of, MX, MY); });
 		if (bOver && i != Game->Wanted) Card(X, Y, W, 308, 22, Faded(Brass, Shown), 2);
 		Price(Shelf[i].Price, false, X, Y, W, 308);
 	}
@@ -390,7 +423,16 @@ void ALoungeHud::DrawMerchant()
 	if (Item)
 	{
 		Section(TEXT("Who gains"), In, 640, Room);
-		DrawTakers(Game->Wanting, INDEX_NONE, In, 752, Room, nullptr);
+		DrawTakers(Game->Wanting, INDEX_NONE, In, 752, Room, nullptr, TEXT("ware"), [this](int32 To, int32 Which)
+		{
+			// bought and handed over in one go
+			if (!Game->Shelf.IsValidIndex(Which)) return;
+			const int32 Item1 = Game->Shelf[Which].Id;
+			if (!FGuild::Buy(FRules::Text(Item1))) return;
+			Game->Reread();
+			const int32 At = Game->Chest.IndexOfByPredicate([Item1](const RfItem& One) { return One.Id == Item1; });
+			if (At != INDEX_NONE) { Game->Pick(At); Game->Give(To); }
+		});
 	}
 	const bool bBought = Offer && Offer->Bought, bCan = !bBought && Costs <= Purse;
 	const bool bOver = Spot(In, 918, Room, 76, [this, Id] { if (FGuild::Buy(Id)) Game->Reread(); });
