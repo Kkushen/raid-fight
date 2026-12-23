@@ -7,6 +7,6 @@ public class RaidFightEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.V8;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_9;
-		ExtraModuleNames.Add("Raid");
+		ExtraModuleNames.AddRange(new[] { "Raid", "RaidLoading" });
 	}
 }
