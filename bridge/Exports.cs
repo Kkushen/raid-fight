@@ -9,7 +9,7 @@ namespace RaidFight.Bridge;
 // Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt; public int NextPhaseCall, Over, Won, Units, Zones, Events, Raises; }
+public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; public int NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfUnit
@@ -128,7 +128,7 @@ public static unsafe partial class Exports
         try
         {
             Fight f = Get(fight).Fight;
-            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, RaiseAt = f.RaiseBackAt, Raises = f.Raises, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, RaiseAt = f.RaiseBackAt, Raises = f.Raises, PullRadius = f.PullRadius, BurstArmed = f.BurstArmed ? 1 : 0, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
             return 0;
         }
         catch (Exception e) { return Fail(e); }
@@ -259,6 +259,19 @@ public static unsafe partial class Exports
             int n = 0;
             foreach (CallKind kind in Enum.GetValues<CallKind>()) if (n < room) into[n++] = f.CallReadyAt(kind);
             return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>How well a call would fit the raid as it is now, 0..1, for every quarter of a second from 0 seconds ahead. Answers how many were written.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_curve", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Curve(int fight, float* into, int room)
+    {
+        try
+        {
+            Fight f = Get(fight).Fight;
+            for (int i = 0; i < room; i++) into[i] = f.Readiness(i * 0.25f);
+            return room;
         }
         catch (Exception e) { return Fail(e); }
     }

@@ -30,7 +30,7 @@ public class CallTests(ITestOutputHelper output)
         float none = Burnt(null, Sim.Average), good = Burnt(5f, Sim.Average), late = Burnt(0.2f, Sim.Average), early = Burnt(14f, Sim.Average);
         output.WriteLine($"none {none:0}, 14 s ahead {early:0}, 5 s ahead {good:0}, 0.2 s ahead {late:0}");
         Assert.True(good < none * 0.75f);
-        Assert.True(late > good && late < none);
+        Assert.True(late > good && late <= none);
         Assert.Equal(none, early, none * 0.02f);
     }
 
@@ -48,14 +48,55 @@ public class CallTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void TheWindowIsEightToTwoSeconds()
+    public void EveryRaidHasItsBestMoment()
     {
-        Assert.Equal(1f, Fight.Timing(8f));
-        Assert.Equal(1f, Fight.Timing(2f));
-        Assert.InRange(Fight.Timing(1f), 0.3f, 0.9f);
-        Assert.InRange(Fight.Timing(9.5f), 0.2f, 0.8f);
-        Assert.Equal(0f, Fight.Timing(11.5f));
-        Assert.Equal(0f, Fight.Timing(-1f));
+        Fight With(Personality p) => new(1, Sim.Boss(), Sim.Raid(5, p));
+        Fight sharp = With(Sim.Sharp), sloppy = With(Sim.Sloppy);
+        output.WriteLine($"best: sharp {sharp.BestAhead()} s, average {With(Sim.Average).BestAhead()} s, sloppy {sloppy.BestAhead()} s");
+        Assert.True(sharp.BestAhead() + 1.5f < sloppy.BestAhead()); // the slow need it sooner
+        foreach (Fight f in new[] { sharp, sloppy, With(Sim.Average) })
+        {
+            float best = f.BestAhead();
+            Assert.True(f.Readiness(best) > 0.95f);
+            Assert.True(f.Readiness(best - 1f) > f.Readiness(best - 2.5f) && f.Readiness(best + 1f) > f.Readiness(best + 3f));
+            Assert.True(f.Readiness(0f) < 0.3f && f.Readiness(14f) < 0.1f);
+        }
+        Assert.True(sharp.Readiness(sharp.BestAhead() + 3f) > sloppy.Readiness(sloppy.BestAhead() + 3f)); // and forget it sooner
+    }
+
+    [Fact]
+    public void ACallSaysHowWellItWasTimed()
+    {
+        float Verdict(float ahead)
+        {
+            var f = new Fight(1, Sim.Boss(At(20f, Fire)), Sim.Raid(5, Sim.Average));
+            Sim.Run(f, until: 20.5f - ahead);
+            f.Call(CallKind.Dodge);
+            FightEvent e = f.Events.First(e => e.Kind == EventKind.Called);
+            Assert.InRange(e.Duration, ahead - 0.6f, ahead + 0.6f);
+            return e.Amount;
+        }
+        Assert.True(Verdict(4f) > 0.9f && Verdict(12f) < 0.2f && Verdict(0.7f) < 0.4f);
+    }
+
+    [Fact]
+    public void ACoLeaderCallsWithoutTakingThePlayersTurn()
+    {
+        int Heard(LeadSkill? who)
+        {
+            int calls = 0;
+            var f = new Fight(4, Encounters.Morvane, Roster.Generate(4, 10)) { CoLeader = who };
+            Sim.Run(f, x =>
+            {
+                foreach (FightEvent e in x.Events.Where(e => e.Kind == EventKind.Called)) { calls++; Assert.Equal("coleader", e.SourceId); }
+                foreach (CallKind k in Enum.GetValues<CallKind>()) Assert.Equal(0f, x.CallReadyAt(k));
+            }, 90f);
+            return calls;
+        }
+        int none = Heard(null), poor = Heard(new(0.3f, 1.5f, 3f, CallKind.Kick, CallKind.Dodge)), good = Heard(new(0.95f, 0f, 0.3f, CallKind.Kick, CallKind.Gather));
+        output.WriteLine($"{none}, {poor}, {good}");
+        Assert.Equal(0, none);
+        Assert.True(good > poor && poor > 0);
     }
 
     [Fact]

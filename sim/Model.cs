@@ -205,7 +205,9 @@ public sealed class Raider : Unit
     internal float RecklessUntil { get; set; } // damage first, everything else later
     internal float CarefulUntil { get; set; }
     internal Vector2 FirstSlot { get; set; }   // the place they were given before anybody moved them
+    internal Vector2 FirstGather { get; set; } // and before the player moved them
     internal Vector2 GatherSpot { get; set; }  // where they wait for the pull
+    internal bool Placed { get; set; }         // that was the player's idea
     internal Vector2 HomeSlot { get; set; }    // ranged and healers: their place, from the anchor of the boss
     internal Vector2 HomeOffset { get; set; }  // the same with a little sway
     internal float SlotAngle { get; set; }     // melee: around the target, from its back
@@ -232,6 +234,7 @@ public sealed class Enemy : Unit
     public string? TargetId => Target?.Id;
 
     internal Raider? Target { get; set; }
+    internal float[] Anger { get; init; } = []; // helpers: how much each raider hurt it
     internal float[] AbilityReadyAt { get; init; } = [];
     internal BossAbility? CastingAbility { get; set; }
     internal float NextCastAt { get; set; }

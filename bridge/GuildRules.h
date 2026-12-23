@@ -13,8 +13,9 @@ extern "C" {
 // Xp counts from the last level, out of XpNeeded, which is 0 at the highest. Points are free skill points. Undecided is how many things
 // wait for the player: skill points to spend and open talent rows without a choice. InParty 0 is the bench. Fee is what hiring them costs.
 // Mood runs from 0 to 1: below 0.4 unhappy, above 0.7 happy. Role as in RfUnit. Class is the id, as in RfUnit.Kind.
+// Trait is the name of the one thing that sets them apart from others of their class, and TraitText what it does.
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText; } RfMember;
 
 // Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 toughness, 3 spirit, and Amount how much.
 // Kind, for weapons: 1 shield (with sword or mace), 2 two-hander, 3 blades (a pair), 4 bow, 5 staff; otherwise 0. Armour is plate for strength,
@@ -49,10 +50,12 @@ typedef int32_t (*rf_guild_give_t)(const char* Item, const char* Member);
 // Everything that can be refused answers 1 if it was done and 0 if not (too little gold, no points, no room). -1 is a mistake in the call.
 
 // CanSwap: a quest can still be sent back before the next fight. Warning is what to say before leaving, such as "Nobody can heal.", or 0.
-typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; } RfTown;
+// BestCall: how many seconds before a mechanic a call helps this party most.
+typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; } RfTown;
 // The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
-typedef struct RfReport { int32_t Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; float Seconds, BossLeft; } RfReport;
+// Shared is what the co-leader took, already taken off Gold.
+typedef struct RfReport { int32_t Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; float Seconds, BossLeft; int32_t Shared; } RfReport;
 // A line on somebody's sheet. Value is text, such as "+3" or "4%". Means explains the stat, Now says what it does for this raider in real
 // numbers. Habit 1: how they play. Those with a DrillPrice above 0 can be improved for gold, and AfterDrill is what Now would become.
 typedef struct RfStat { int32_t Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; } RfStat;
@@ -64,6 +67,11 @@ typedef struct RfPick { int32_t Id, Name, Text, Row, Chosen, Open, OpensAt; } Rf
 typedef struct RfQuest { int32_t Id, Name, Text, Gold, Counts, Done, Goal; } RfQuest;
 // What the merchant always has. Bought: it is packed for the next fight and cannot be bought twice.
 typedef struct RfOffer { int32_t Id, Name, Text, Price, Bought; } RfOffer;
+
+// Somebody who makes calls next to the player. Fee is paid once, Share is percent of the gold for each win. Text describes them in two or three
+// sentences. Best and Blind are calls, as in RfTimer: what they have an eye for and what they miss. Attention: 0 to 1, the share of things
+// they call. Late: seconds they are slower. Off: seconds their calls miss the best moment. Comes 0: hired, but stays home.
+typedef struct RfLeader { int32_t Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; float Attention, Late, Off; } RfLeader;
 
 typedef int32_t (*rf_guild_town_t)(RfTown* Into);
 // Answers 1, or 0 if there was no fight since the game started.
@@ -95,6 +103,12 @@ typedef int32_t (*rf_guild_recruits_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_hire_t)(const char* Recruit);
 // For good. Their gear stays. Answers 0 if only five are left.
 typedef int32_t (*rf_guild_dismiss_t)(const char* Member);
+// The hired one first, if there is one, then those for hire. New ones after every win.
+typedef int32_t (*rf_guild_leaders_t)(RfLeader* Into, int32_t Room);
+// Replaces whoever led before, and nobody gets a fee back.
+typedef int32_t (*rf_guild_leader_hire_t)(const char* Leader);
+// 1: comes along to fights. 0: stays home and takes no share.
+typedef int32_t (*rf_guild_leader_comes_t)(int32_t Comes);
 
 #ifdef __cplusplus
 }

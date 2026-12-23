@@ -342,12 +342,16 @@ public sealed partial class Fight
         float dealt = Hurt(target, amount, by, spell.Name, spell.School);
         if (spell.Leech > 0f && by.Alive) Heal(by, dealt * spell.Leech, by, spell.Name, spell.School);
         if (spell.Gift > 0f && by.Alive) Heal(MostHurt(by), dealt * spell.Gift, by, spell.Name, spell.School);
-        Attract(by, target);
+        Attract(by, target, dealt);
     }
 
-    /// <summary>A tank who hits a stray add gets its attention.</summary>
-    private void Attract(Raider by, Enemy target)
+    /// <summary>A helper turns to whoever hurts it most. Once a tank has hit it, it stays with him.</summary>
+    private void Attract(Raider by, Enemy target, float dealt = 0f)
     {
+        if (target.IsBoss || !target.Alive || !target.Def.Minds) return;
+        target.Anger[by.Index] += dealt;
+        if (by.Role != Role.Tank && !target.Def.Fixates && target.Target is { Role: not Role.Tank } now && now != by
+            && target.Anger[by.Index] > target.Anger[now.Index] * 1.3f + 4f) target.Target = by;
         if (by.Role == Role.Tank && target is { Alive: true, IsBoss: false, Def.Minds: true, Target: not { Role: Role.Tank } }) Grab(target, by);
     }
 

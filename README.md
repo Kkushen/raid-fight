@@ -52,7 +52,8 @@ Models, armour, spells, arenas, sounds and music are made by code.
 | How a school of magic looks and sounds | `game/scripts/SpellFx.cs`, `game/scripts/Synth.cs` |
 | Loot, or how much it gives | The numbers and names at the top of `sim/Guild/Items.cs` |
 | Prices, rewards, experience | `sim/Guild/Prices.cs`. `dotnet test tests --filter AnEveningOfFights --logger "console;verbosity=detailed"` plays 40 fights and prints level, gear and gold |
-| A quest | `sim/Guild/Quests.cs` |
+| A quest, a trait, a co-leader | `sim/Guild/Quests.cs`, `Traits.cs`, `Leaders.cs` |
+| How habits turn into seconds, in the fight and on the raider sheet | `sim/Habits.cs` |
 | What raiders say | `sim/Callouts.cs` |
 
 ## Useful switches

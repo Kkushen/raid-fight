@@ -13,6 +13,7 @@ public sealed class Leader(int seed)
     private readonly Random _rng = new(seed * 31 + 7);
     private readonly List<(float At, Action<Fight> Do)> _plans = new();
     private readonly Dictionary<string, float> _castsSeen = new();
+    private readonly Caller _calls = new(new LeadSkill(0.68f, 0.4f, 1f, CallKind.Kick, CallKind.Gather), new Random(seed * 17 + 3));
     private float _swapPlannedUntil;
     private bool _burst, _answering;
 
@@ -33,12 +34,13 @@ public sealed class Leader(int seed)
             else if (e.Kind == EventKind.AddSpawn && f.Events.First(x => x.Kind == EventKind.AddSpawn) == e) Plan(f, 1.2f, g => CallAdds(g));
         }
         WatchTanks(f);
+        _calls.Watch(f, f.Call);
         if (f.Offer is { Id: "last_toll" } && !_answering)
         {
             _answering = true;
             Plan(f, 1f, g => { if (g.Offer is { Id: "last_toll" }) g.Choose(1); }, certain: true); // everybody shares the hammer
         }
-        if (!_burst && f.Boss.HpFraction < 0.32f)
+        if (!_burst && f.BurstReadyAt <= f.Time && f.Boss.HpFraction < 0.32f)
         {
             _burst = true;
             Plan(f, 0.5f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Burst)), certain: true);

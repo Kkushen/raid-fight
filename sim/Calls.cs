@@ -17,34 +17,54 @@ public sealed record Voice(float Cooldown = 1f, float Power = 1f);
 public readonly record struct BossTimer(string SpellId, string Name, School School, CallKind Call, float At);
 
 /// <summary>
-/// Calls: a word at the right moment. Too early and it is forgotten, too late and there is no time to use it.
+/// Calls: a word at the right moment. Too early and it is forgotten, too late and there is no time to use it, and the
+/// right moment is different for everybody.
 /// How much of it arrives is personal: the disciplined listen, the stressed and the unhappy hear half of it.
 /// </summary>
 public sealed partial class Fight
 {
-    public const float CallEarliest = 8f, CallLatest = 2f; // seconds before it happens
-    private const float CallFades = 3f;                    // earlier than that, it is forgotten over this long
     private const float CallCooldown = 15f;
+    private static readonly int Kinds = Enum.GetValues<CallKind>().Length;
 
-    private readonly float[] _calledAt = Enumerable.Repeat(-100f, Enum.GetValues<CallKind>().Length).ToArray();
-    private readonly float[] _callReadyAt = new float[Enum.GetValues<CallKind>().Length];
+    private readonly float[] _calledAt = Enumerable.Repeat(-100f, Kinds).ToArray(), _secondAt = Enumerable.Repeat(-100f, Kinds).ToArray();
+    private readonly float[] _callReadyAt = new float[Kinds], _secondReadyAt = new float[Kinds];
+    private readonly List<BossTimer> _next = new();
+    private Caller? _second;
 
     public Voice Voice { get; init; } = new();
 
     public float CallReadyAt(CallKind kind) => _callReadyAt[(int)kind];
 
     /// <summary>False if that call was made only a moment ago.</summary>
-    public bool Call(CallKind kind)
+    public bool Call(CallKind kind) => Shout(kind, "raid", _calledAt, _callReadyAt);
+
+    private bool Shout(CallKind kind, string who, float[] calledAt, float[] readyAt)
     {
         int k = (int)kind;
-        if (Over || Time < _callReadyAt[k]) return false;
-        _calledAt[k] = Time;
-        _callReadyAt[k] = Time + CallCooldown * Voice.Cooldown;
-        Emit(EventKind.Called, "raid", text: kind.ToString());
+        if (Over || !Engaged || Time < readyAt[k]) return false;
+        calledAt[k] = Time;
+        readyAt[k] = Time + CallCooldown * Voice.Cooldown;
+        float ahead = Expected(kind);
+        Emit(EventKind.Called, who, text: kind.ToString(), amount: ahead < 0f ? 0f : Readiness(ahead), duration: ahead);
         Raider? answers = null; // the one who listens best speaks for the others
         foreach (Raider r in Raiders) if (r.Alive && (answers is null || Listens(r) > Listens(answers))) answers = r;
         if (answers is not null) Say(answers, Moment.Warned);
         return true;
+    }
+
+    private void StepCoLeader()
+    {
+        if (CoLeader is null) return;
+        _second ??= new Caller(CoLeader, new Random(_chatter.Next()));
+        _second.Watch(this, kind => Shout(kind, "coleader", _secondAt, _secondReadyAt));
+    }
+
+    /// <summary>In how many seconds something comes that this call is for, or -1.</summary>
+    private float Expected(CallKind kind)
+    {
+        Upcoming(_next);
+        foreach (BossTimer t in _next) if (t.Call == kind && t.At - Time is >= 0f and < 20f) return t.At - Time;
+        return -1f;
     }
 
     /// <summary>How much of a call gets through to this raider, 0..1.</summary>
@@ -55,23 +75,47 @@ public sealed partial class Fight
         return Math.Clamp(open * Voice.Power, 0.1f, 1f);
     }
 
-    /// <summary>How well a call made so long ago is timed for what happens now, 0..1.</summary>
-    public static float Timing(float ago) => ago switch
-    {
-        < 0f => 0f,
-        < CallLatest => 0.2f + 0.8f * ago / CallLatest,
-        <= CallEarliest => 1f,
-        < CallEarliest + CallFades => 1f - (ago - CallEarliest) / CallFades,
-        _ => 0f,
-    };
+    /// <summary>
+    /// How well a call made so many seconds ahead fits this raider, 0..1. Everybody has a best moment: the slow need it sooner,
+    /// the careless have forgotten it by then, and the stressed are slower than they think.
+    /// </summary>
+    private static float Fits(Raider r, float ahead) => ahead < 0f ? 0f : Habits.CallFits(r.Def.Personality, MathF.Max(0f, ahead - 0.8f * r.Stress));
 
-    private const float Weight = 0.5f; // of a word alone, so that orders and choices still matter
+    /// <summary>The same for the whole raid, on average. The interface draws it as a curve.</summary>
+    public float Readiness(float ahead)
+    {
+        float sum = 0f;
+        int n = 0;
+        foreach (Raider r in Raiders) if (r.Alive) (sum, n) = (sum + Fits(r, ahead), n + 1);
+        return n == 0 ? 0f : sum / n;
+    }
+
+    /// <summary>How many seconds ahead a call reaches most of them.</summary>
+    public float BestAhead()
+    {
+        float best = 0f, most = -1f;
+        for (float ahead = 1f; ahead <= 9f; ahead += 0.25f)
+            if (Readiness(ahead) is float now && now > most) (best, most) = (ahead, now);
+        return best;
+    }
+
+    private const float Weight = 0.6f; // of a word alone, so that orders and choices still matter
 
     /// <summary>How prepared a raider is for this kind of trouble if it happens now, 0..1.</summary>
     private float Prepared(Raider r, CallKind kind)
     {
-        float timing = Timing(Time - _calledAt[(int)kind]);
-        return timing <= 0f ? 0f : Weight * timing * Listens(r);
+        float since = Time - MathF.Max(_calledAt[(int)kind], _secondAt[(int)kind]);
+        if (since > 20f) return 0f;
+        float fits = MathF.Max(Fits(r, Time - _calledAt[(int)kind]), Fits(r, Time - _secondAt[(int)kind]));
+        return Weight * fits * Listens(r);
+    }
+
+    /// <summary>Somebody caught out although there was a call says why it did not help.</summary>
+    private void Regret(Raider r, CallKind kind)
+    {
+        float ago = Time - MathF.Max(_calledAt[(int)kind], _secondAt[(int)kind]);
+        if (ago > 14f || Fits(r, ago) > 0.3f || _chatter.NextDouble() > 0.35) return;
+        Say(r, ago < Habits.BestCall(r.Def.Personality) ? Moment.TooLate : Moment.Forgot);
     }
 
     /// <summary>Those who brace take less of a blow.</summary>

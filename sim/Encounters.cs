@@ -48,9 +48,9 @@ public static class Encounters
         ],
         Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
         EnrageAt = 420f,
-        Hardnesses = [1f, 1.15f, 1.22f], // heroic wants about three normal pieces on everybody, mythic most of a heroic set
+        Hardnesses = [1f, 1.22f, 1.3f], // heroic wants about three normal pieces on everybody, mythic most of a heroic set
         IsLesson = true,
-        Tuning = [new(2.1f, 2.6f, 1f, 2.8f), new(4.4f, 2.6f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
+        Tuning = [new(2.1f, 2.85f, 1f, 2.8f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
     };
 
     private static BossAbility Boulder(float first, float every) => new(new("boulder", "Boulder Toss", Physical, 1.6f), first, every)
@@ -110,7 +110,7 @@ public static class Encounters
             new(0.25f, "Morvane burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2f, 1.84f, 0.85f, 0.95f), new(2.74f, 2.18f, 1.57f, 0.99f), new(7.11f, 1.81f, 1.84f, 1.13f), new(13.51f, 1.81f, 1.84f, 1.13f)],
+        Tuning = [new(2f, 1.74f, 0.81f, 0.93f), new(2.74f, 2.18f, 1.57f, 0.99f), new(7.11f, 1.81f, 1.84f, 1.13f), new(13.51f, 1.81f, 1.84f, 1.13f)],
     };
 
     private static Zone Embers(BySize count) => new("embers", "Falling Embers", Fire, HazardShape.Circle, 3.4f)
