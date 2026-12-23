@@ -33,7 +33,7 @@ The older Godot version is still here and starts with `play.cmd`.
 
 - `sim/` is the whole fight: 20 steps a second, no engine code, and the same seed with the same orders always gives the same fight.
 - `unreal/` shows it, through the C functions in `bridge/`. After changing `sim/`, run `rules.cmd`.
-- `sim/Guild/` is what lasts between fights: raiders, gear, moods, the chest. Unreal plays the small guild of five (`Guild.FoundFive`) through `bridge/Guild.cs`.
+- `sim/Guild/` is what lasts between fights: raiders, gear, moods, the chest, levels, quests and the shop. Unreal plays the small guild of five (`Guild.FoundFive`) through `bridge/Guild.cs` and `bridge/Town.cs`.
 - `game/` is the older Godot version. It reads the state of a `Fight` and its `Events`, and the only thing it ever sends back is an `Order`.
 - `tests/` checks the simulation. `dotnet test tests`
 
@@ -48,6 +48,8 @@ Models, armour, spells, arenas, sounds and music are made by code.
 | A class, spell or talent | `sim/Classes.cs`, or `sim/Drafts.cs` while it has no looks yet. Its hero and outfits in `Looks.cpp`, the animation of each spell in `Moves.cpp`, its light in `SpellArt.cpp` (all in `unreal/Source/Raid/Private`) |
 | How a school of magic looks and sounds | `game/scripts/SpellFx.cs`, `game/scripts/Synth.cs` |
 | Loot, or how much it gives | The numbers and names at the top of `sim/Guild/Items.cs` |
+| Prices, rewards, experience | `sim/Guild/Prices.cs`. `dotnet test tests --filter AnEveningOfFights --logger "console;verbosity=detailed"` plays 40 fights and prints level, gear and gold |
+| A quest | `sim/Guild/Quests.cs` |
 | What raiders say | `sim/Callouts.cs` |
 
 ## Useful switches

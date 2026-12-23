@@ -1,7 +1,14 @@
 namespace RaidFight.Sim;
 
 /// <summary>What happened on a pull, for the screen that follows it.</summary>
-public sealed record PullReport(EncounterDef Boss, bool Won, bool FirstKill, float BossHealthLeft, float Seconds, List<Item> Drops, int Gold);
+public sealed record PullReport(EncounterDef Boss, bool Won, bool FirstKill, float BossHealthLeft, float Seconds, List<Item> Drops, int Gold)
+{
+    // The small guild only.
+    public List<Quest> Quests { get; init; } = [];     // finished in this fight, already paid
+    public List<Member> LevelUps { get; init; } = [];
+    public int Xp { get; init; }                       // for everybody who fought. The bench gets half
+    public int Sold { get; init; }                     // gold for things nobody had a use for
+}
 
 /// <summary>The rules of a week: raiding, loot, moods, wages and the race.</summary>
 public sealed partial class Guild
@@ -37,7 +44,7 @@ public sealed partial class Guild
         EncounterDef boss = fight.Encounter;
         Random rng = Dice();
         if (Weekly) PullsLeft--;
-        else Unclaimed.RemoveAll(i => Wanting(i).Count == 0); // nobody has a use for it any more
+        int sold = Weekly ? 0 : SellTheUseless();
         string key = KeyOf(boss);
         bool won = fight.Won, first = won && !Kills.ContainsKey(key);
         float left = fight.Boss.HpFraction, before = Best.GetValueOrDefault(key, 1f);
@@ -63,7 +70,7 @@ public sealed partial class Guild
         {
             Kills[key] = Kills.GetValueOrDefault(key) + 1;
             Best.Remove(key);
-            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Loot.MainOf(r.Def.Class, r.Role))], rng, Weekly ? null : i => Wanting(i).Count > 0);
+            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Loot.WearerOf(r.Def.Class, r.Role))], rng, Weekly ? null : i => Wanting(i).Count > 0);
             Unclaimed.AddRange(drops);
         }
         if (won && Weekly)
@@ -79,8 +86,9 @@ public sealed partial class Guild
                 Tell(NewsKind.Good, $"{Label(boss)} is dead! {(ahead == 0 ? "First guild in the world." : $"{ahead} {(ahead == 1 ? "guild" : "guilds")} got there before you.")}");
             }
         }
-        if (!won) Best[key] = Math.Min(before, left);
-        return new PullReport(boss, won, first, left, fight.Time, drops, gold);
+        if (!won && !(Kills.ContainsKey(key) && !Weekly)) Best[key] = Math.Min(before, left);
+        var report = new PullReport(boss, won, first, left, fight.Time, drops, gold) { Sold = sold };
+        return Weekly ? report : Settle(fight, report);
     }
 
     /// <summary>People get better at raiding by raiding, the young ones fastest. Mistakes teach awareness.</summary>
@@ -120,7 +128,7 @@ public sealed partial class Guild
     /// </summary>
     public void Award(Item item, Member to)
     {
-        if (!item.Suits(to.Main) || !Unclaimed.Remove(item)) return;
+        if (!item.Suits(to.Wears) || !Unclaimed.Remove(item)) return;
         int gain = to.Gain(item);
         foreach (Member m in Wanting(item))
         {
@@ -134,7 +142,11 @@ public sealed partial class Guild
         Item? old = to.Worn(item.Slot);
         if (old is not null) to.Gear.Remove(old);
         to.Gear.Add(item);
-        if (!Weekly && old is not null && Wanting(old).Count > 0) Unclaimed.Add(old);
+        if (!Weekly && old is not null)
+        {
+            if (Wanting(old).Count > 0) Unclaimed.Add(old);
+            else Gold += Prices.ForSelling(old);
+        }
         if (gain != 0) Cheer(to, Math.Sign(gain) * Math.Min(0.16f, 0.04f + 0.008f * Math.Abs(gain)) * (0.6f + 0.6f * to.Def.Personality.Greed)); // nobody likes a step down
         if (item.Quality >= Quality.Epic) Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
     }

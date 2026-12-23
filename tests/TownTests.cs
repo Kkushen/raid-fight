@@ -1,0 +1,404 @@
+using System.Text;
+using RaidFight.Bridge;
+using RaidFight.Sim;
+using Xunit.Abstractions;
+
+namespace Tests;
+
+/// <summary>What happens between two fights: levels, skills, talents, quests, the merchant and the roster.</summary>
+public unsafe class TownTests(ITestOutputHelper output)
+{
+    private static Guild New(int seed = 1) => Guild.FoundFive("Test", seed);
+
+    /// <summary>A won fight with hardly any boss health, so that only the bookkeeping matters.</summary>
+    private static PullReport Win(Guild g, EncounterDef? boss = null)
+    {
+        boss ??= Encounters.Brannoch;
+        return g.Finish(Sim.Run(g.Begin(boss with { Tuning = [.. boss.Tuning.Select(t => t with { Health = t.Health * 0.01f })] }, g.Rolls)));
+    }
+
+    private static Fight Play(Guild g, EncounterDef boss, int seed)
+    {
+        Fight f = g.Begin(boss, seed);
+        var leader = new Leader(seed);
+        while (!f.Over && f.Time < 500f) { f.Step(); leader.Lead(f); }
+        return f;
+    }
+
+    /// <summary>Spends everything the way a sensible player might.</summary>
+    private static void Tend(Guild g)
+    {
+        while (g.Unclaimed.Find(i => g.Wanting(i).Count > 0) is Item i) g.Award(i, g.Wanting(i)[0]);
+        while (g.Shelf.Where(i => Prices.ForItem(i) <= g.Gold && g.Wanting(i).Count > 0).MaxBy(i => g.Wanting(i)[0].Gain(i)) is Item buy && g.Buy(buy.Id)) g.Award(buy, g.Wanting(buy)[0]);
+        foreach (Member m in g.Members)
+        {
+            for (int row = 0; row < 3; row++)
+                if (!Classes.Get(m.Def.Class).Tree[row].Any(t => m.Def.Talents.Contains(t.Id))) g.Learn(m, row, Classes.Get(m.Def.Class).Tree[row][0].Id);
+            foreach (SpellDef s in Guild.Kit(m).Reverse()) while (g.Train(m, s.Id)) { }
+        }
+    }
+
+    // ---- items ------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void WeaponsFitWhoeverUsesThem()
+    {
+        var kinds = Roster.Starting.ToDictionary(r => r.Id, r => Loot.WeaponOf(r.Class, r.Role));
+        Assert.Equal([WeaponKind.Shield, WeaponKind.Staff, WeaponKind.Blades, WeaponKind.Staff, WeaponKind.Bow], Roster.Starting.Select(r => kinds[r.Id]));
+        Wearer[] everybody = [.. Classes.All.Concat(Drafts.All).Select(c => Loot.WearerOf(c.Id, c.Role))];
+        var looks = new HashSet<string>();
+        foreach (EncounterDef boss in FiveBosses.All.Concat(Encounters.All))
+            for (int seed = 0; seed < 300; seed++)
+                foreach (Item i in Loot.Drop(boss, everybody, new Random(seed)))
+                {
+                    Assert.Equal(i.Slot == Slot.Weapon, i.Kind != WeaponKind.None);
+                    Assert.Contains(everybody, w => i.Suits(w));
+                    Assert.StartsWith(boss.Id + "_", Loot.Look(i));
+                    looks.Add(Loot.Look(i));
+                }
+        output.WriteLine($"{looks.Count} pictures: {string.Join(' ', looks.Where(l => l.StartsWith("brannoch")).Order())}");
+        Assert.Equal((FiveBosses.All.Length + Encounters.All.Length) * 15, looks.Count);
+    }
+
+    // ---- stats and skills ---------------------------------------------------------------------------------
+
+    [Fact]
+    public void EveryStatIsExplained()
+    {
+        foreach (Member m in New().Members)
+        {
+            m.Gear.Add(new Item("x", "Ring", Slot.Ring, Quality.Rare, 3, MainStat.Any) { Bonus = Bonus.Crit, Amount = 4 });
+            output.WriteLine($"\n{m.Name}, {m.Def.Class}");
+            foreach (StatLine l in Sheet.Of(m))
+            {
+                output.WriteLine($"  {l.Name} {l.Value}: {l.Means} {l.Now}{(l.DrillPrice > 0 ? $" ({l.DrillPrice} gold: {l.AfterDrill})" : "")}");
+                Assert.All(new[] { l.Name, l.Value, l.Means, l.Now }, Assert.NotEmpty);
+                Assert.True(l.DrillPrice == 0 || l.AfterDrill != l.Now);
+            }
+            Assert.Contains("1.03", $"{m.Power:0.00}".Replace(',', '.'));
+        }
+    }
+
+    [Fact]
+    public void EverySpellSaysWhatItDoesAndARankShows()
+    {
+        foreach (ClassDef c in Classes.All.Concat(Drafts.All))
+            foreach (SpellDef s in c.Kit)
+            {
+                string now = Skills.Describe(s, c, 1f), next = Skills.Describe(Skills.Trained(s, 1), c, 1f);
+                output.WriteLine($"{c.Name}, {s.Name}: {now}");
+                Assert.NotEmpty(now);
+                Assert.True(Skills.CanTrain(s) == (now != next), $"{s.Name}: {now} / {next}");
+            }
+    }
+
+    [Fact]
+    public void TheSheetTellsTheTruthAboutOrders()
+    {
+        // the time between an order and the first one who follows it, against what the sheet says
+        float Measure(float discipline)
+        {
+            var times = new List<float>();
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var f = new Fight(seed, Sim.Boss(), Sim.Raid(1, Sim.Average with { Discipline = discipline }));
+                f.Step();
+                f.Issue(new Order(f.Raiders[0].Id, OrderKind.Hold));
+                float from = f.Time;
+                while (f.Time < from + 3f) { f.Step(); if (f.Events.Any(e => e.Kind == EventKind.OrderFollowed)) { times.Add(f.Time - from); break; } }
+            }
+            return times.Average();
+        }
+        foreach (float d in new[] { 0.2f, 0.9f }) Assert.Equal(Sheet.FollowsAfter(Sim.Average with { Discipline = d }), Measure(d), 0.12f);
+    }
+
+    [Fact]
+    public void TrainingAndCritsWorkInTheFight()
+    {
+        float Damage(RaiderDef who)
+        {
+            float sum = 0;
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var f = new Fight(seed, Sim.Boss(), [who]);
+                while (f.Time < 60f) f.Step();
+                sum += f.Raiders[0].DamageDone;
+            }
+            return sum;
+        }
+        foreach (string id in new[] { "wurstbrot", "cruella", "yolofant" })
+        {
+            RaiderDef r = Roster.Starting.First(x => x.Id == id);
+            float plain = Damage(r);
+            float all = Damage(r with { Ranks = Classes.Get(r.Class).Kit.ToDictionary(s => s.Id, _ => 3) }), crit = Damage(r with { Stats = new Stats(20, 0, 0) });
+            string line = $"{r.Class}: everything trained x{all / plain:0.00}, 20% crit x{crit / plain:0.00}";
+            output.WriteLine(line);
+            Assert.True(all / plain is > 1.07f and < 1.25f, line);
+            Assert.True(crit / plain is > 1.12f and < 1.4f, line);
+        }
+    }
+
+    [Fact]
+    public void LevelsOpenTalentsAndGivePoints()
+    {
+        Guild g = New();
+        Member m = g.Find("cruella")!;
+        Assert.Equal((1, 0, 0), (Guild.LevelOf(m), Guild.PointsOf(m), g.Undecided(m)));
+        g.Learn(m, 0, "pyromancer_ignite");
+        Assert.Empty(m.Def.Talents); // not yet
+        Assert.False(g.Train(m, "fireball"));
+        m.Xp = Prices.XpAt(4);
+        Assert.Equal((4, 3, 5), (Guild.LevelOf(m), Guild.PointsOf(m), g.Undecided(m)));
+        g.Learn(m, 0, "pyromancer_ignite");
+        g.Learn(m, 0, "pyromancer_fourth"); // instead
+        g.Learn(m, 2, "pyromancer_long");   // too early
+        Assert.Equal(["pyromancer_fourth"], m.Def.Talents);
+        Assert.True(g.Train(m, "fireball") && g.Train(m, "fireball") && g.Train(m, "fireball"));
+        Assert.False(g.Train(m, "pyroblast")); // no points left
+        Assert.Equal(1, g.Undecided(m));
+        SpellDef fireball = g.Begin(Encounters.Brannoch, 1).Raiders.First(r => r.Id == "cruella").Kit.First(s => s.Id == "fireball");
+        Assert.Equal(14f * 1.15f, fireball.Amount, 3);
+        Guild.Unlearn(m);
+        Assert.Equal(3, Guild.PointsOf(m));
+
+        // points in a spell that came with a talent return when the talent goes
+        Member healer = g.Find("mythmaster")!;
+        healer.Xp = Prices.XpAt(5);
+        g.Learn(healer, 1, "wildkeeper_swiftmend");
+        Assert.True(g.Train(healer, "swiftmend"));
+        g.Learn(healer, 1, "wildkeeper_thorns");
+        Assert.Equal(4, Guild.PointsOf(healer));
+    }
+
+    // ---- quests and money -----------------------------------------------------------------------------------
+
+    [Fact]
+    public void FightsPayAndQuestsPayMore()
+    {
+        Guild g = New();
+        Assert.Equal((Prices.Start, 3), (g.Gold, g.Quests.Count));
+        PullReport first = Win(g), second = Win(g);
+        Assert.Equal((40, 20), (first.Gold, second.Gold)); // the first time counts double
+        Assert.Contains(first.Quests, q => q.Kind == QuestKind.Wins);
+        Assert.Contains(first.Quests, q => q.Kind == QuestKind.Reach);
+        Assert.Equal(Prices.Start + 60 + first.Quests.Concat(second.Quests).Sum(q => q.Gold) + first.Sold + second.Sold, g.Gold);
+        Assert.Equal(3, g.Quests.Count);
+        Assert.Equal(3, g.Quests.Select(q => q.Kind).Distinct().Count());
+        Quest sent = g.Quests[0];
+        Assert.True(g.SwapQuest(sent.Id));
+        Assert.NotEqual(sent.Kind, g.Quests[0].Kind);
+        Assert.False(g.SwapQuest(g.Quests[0].Id)); // once between two fights
+    }
+
+    [Fact]
+    public void QuestsNeverAskForTheUnknownOrTheImpossible()
+    {
+        int[] took = new int[7], done = new int[7];
+        for (int seed = 0; seed < 12; seed++)
+        {
+            Guild g = New(seed);
+            var since = new Dictionary<string, int>();
+            for (int n = 0; n < 40; n++)
+            {
+                EncounterDef boss = n < 15 ? Encounters.Brannoch : FiveBosses.All[1];
+                foreach (Quest q in g.Quests) { since.TryAdd(q.Id, n); Assert.True(n >= 15 || q.Boss is "" or "brannoch"); Assert.NotEmpty(q.Name + q.Text); }
+                foreach (Quest q in g.Finish(Play(g, boss, seed * 100 + n)).Quests) { took[(int)q.Kind] += n + 1 - since[q.Id]; done[(int)q.Kind]++; }
+                Tend(g);
+            }
+        }
+        foreach (QuestKind k in Enum.GetValues<QuestKind>()) output.WriteLine($"{k}: done {done[(int)k]} times, after {(float)took[(int)k] / Math.Max(1, done[(int)k]):0.0} fights");
+        Assert.All(done, n => Assert.True(n > 0));
+    }
+
+    [Fact]
+    public void TheMerchantTakesGoldAndGivesSomething()
+    {
+        Guild g = New();
+        Assert.Equal(3, g.Shelf.Count);
+        Item item = g.Shelf[0];
+        Assert.NotEmpty(g.Wanting(item));
+        g.Gold = 0;
+        Assert.False(g.Buy(item.Id) || g.Buy("stew") || g.Drill(g.Members[0], "composure"));
+        g.Gold = 1000;
+        Assert.True(g.Buy(item.Id) && g.Buy("stew") && g.Buy("potions") && g.Buy("salts"));
+        Assert.False(g.Buy("stew"));
+        Assert.Equal(1000 - Prices.ForItem(item) - Prices.Stew - Prices.Potions - Prices.Salts, g.Gold);
+        Assert.Contains(item, g.Unclaimed);
+        Assert.True(Prices.ForSelling(item) < Prices.ForItem(item));
+        Fight f = g.Begin(Encounters.Brannoch, 1);
+        Assert.Equal((2, 1.02f, 1), (f.Raises, f.Raiders[0].Def.Power, f.Raiders[0].Potions));
+        Assert.Same(f, Sim.Run(f));
+        g.Finish(f);
+        Assert.Empty(g.Supplies);
+
+        Member m = g.Find("wurstbrot")!;
+        float before = m.Def.Personality.Awareness;
+        Assert.True(g.Drill(m, "awareness"));
+        Assert.Equal(before + 0.05f, m.Def.Personality.Awareness, 3);
+        Assert.False(g.Drill(m, "greed"));
+    }
+
+    [Fact]
+    public void PotionsAreDrunkOnce()
+    {
+        var f = new Fight(1, Sim.Boss(new BossAbility(new SpellDef("ache", "Ache", School.Arcane, 0f), 2f, 2f) { OnFinish = [new HitRaid("Ache", School.Arcane, 12f)] }), Sim.Raid(5, Sim.Average).Select(r => r with { Potions = 1 }));
+        var drunk = new List<string>();
+        while (!f.Over && f.Time < 200f) { f.Step(); drunk.AddRange(f.Events.Where(e => e.Kind == EventKind.Heal && e.Text == "Healing Potion").Select(e => e.SourceId)); }
+        Assert.NotEmpty(drunk);
+        Assert.Equal(drunk.Count, drunk.Distinct().Count());
+    }
+
+    // ---- the roster -----------------------------------------------------------------------------------------
+
+    [Fact]
+    public void ABenchCanBeHiredAndSwappedIn()
+    {
+        Guild g = New();
+        g.Gold = 1000;
+        Assert.False(g.LetGo(g.Members[0])); // never below five
+        Member late = g.Applicants[0];
+        Assert.True(g.HireOne(late));
+        Assert.False(late.InParty || g.Pick(late, true)); // full
+        Member tank = g.Find("varedan")!;
+        Assert.True(g.Pick(tank, false));
+        Assert.True(g.Pick(late, true));
+        if (late.Role != Role.Tank) Assert.Equal("Nobody can hold the boss.", g.Warning);
+        Fight f = g.Begin(Encounters.Brannoch, 1);
+        Assert.Contains(f.Raiders, r => r.Id == late.Id);
+        Assert.DoesNotContain(f.Raiders, r => r.Id == tank.Id);
+        Win(g);
+        Assert.Equal((10, 5), (late.Xp, tank.Xp)); // the bench learns by watching
+        Guild back = Guild.Load(g.Save());
+        Assert.Equal(g.Save(), back.Save());
+        Assert.Equal(6, back.Members.Count);
+        Assert.True(back.LetGo(back.Find("varedan")!));
+        Assert.Equal(5, Guild.Load(back.Save()).Members.Count); // and nobody sneaks back in
+    }
+
+    [Fact]
+    public void AnOldSaveGetsTheNewThings()
+    {
+        Guild g = New(4);
+        g.Members = [.. Roster.Starting.Select(r => new Member { Def = r, Kills = 4 })];
+        g.Find("yolofant")!.Gear.Add(new Item("a", "Hinge-Iron Edge", Slot.Weapon, Quality.Uncommon, 1, MainStat.Agility) { From = Encounters.Brannoch.Name });
+        g.Unclaimed.Add(new Item("b", "Splintered Crossbar", Slot.Weapon, Quality.Uncommon, 1, MainStat.Strength) { From = Encounters.Brannoch.Name });
+        (g.Version, g.Gold, g.Quests, g.Shelf, g.Applicants) = (0, 0, [], [], []);
+        Guild back = Guild.Load(g.Save());
+        Assert.Equal((Prices.Start, 3, 3, 3), (back.Gold, back.Quests.Count, back.Shelf.Count, back.Applicants.Count));
+        Assert.Equal(("Gatewatch Bow", "Shield of the Broken Gate"), (back.Find("yolofant")!.Gear[0].Name, back.Unclaimed[0].Name));
+        Assert.All(back.Members, m => Assert.Equal((3, 1), (Guild.LevelOf(m), m.Def.Talents.Count))); // four wins open the first row
+        Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
+    }
+
+    // ---- how it all plays out ---------------------------------------------------------------------------------
+
+    /// <summary>Plays the loop with a scripted leader. The numbers are what the later balancing starts from.</summary>
+    [Fact]
+    public void AnEveningOfFights()
+    {
+        const int guilds = 16, fights = 40;
+        var gold = new float[guilds, fights]; var level = new float[guilds, fights]; var gear = new float[guilds, fights]; var step = new float[guilds, fights]; var earned = new float[guilds];
+        Parallel.For(0, guilds, i =>
+        {
+            Guild g = New(i);
+            int next = 0;
+            for (int n = 0; n < fights; n++)
+            {
+                PullReport r = g.Finish(Play(g, FiveBosses.All[next], i * 1000 + n));
+                earned[i] += r.Gold + r.Quests.Sum(q => q.Gold) + r.Sold;
+                if (r.Won && next < FiveBosses.All.Length - 1) next++;
+                Tend(g);
+                (gold[i, n], level[i, n], gear[i, n], step[i, n]) = (g.Gold, (float)g.Members.Average(m => Guild.LevelOf(m)), (float)g.Members.Average(m => m.Power), next);
+            }
+        });
+        float At(float[,] of, int n) => Enumerable.Range(0, guilds).Average(i => of[i, n]);
+        foreach (int n in new[] { 0, 1, 2, 4, 7, 9, 14, 19, 29, 39 }) output.WriteLine($"after {n + 1} fights: {At(step, n):0.0} bosses beaten, level {At(level, n):0.0}, gear x{At(gear, n):0.000}, {At(gold, n):0} gold left");
+        output.WriteLine($"{earned.Average() / fights:0} gold earned a fight");
+        Assert.InRange(At(level, 9), 2f, 7f);
+        Assert.InRange(At(level, 39), 6f, 10f);
+    }
+
+    /// <summary>The very first fight, with nobody trained: it has to be winnable.</summary>
+    [Fact]
+    public void ANewGuildCanWinItsFirstFight()
+    {
+        int Wins(Func<Guild> guild) => Enumerable.Range(0, 60).AsParallel().Count(s => Play(guild(), Encounters.Brannoch, s).Won);
+        int led = Wins(() => New());
+        int alone = Enumerable.Range(0, 60).AsParallel().Count(s => Sim.Run(New().Begin(Encounters.Brannoch, s)).Won);
+        output.WriteLine($"new guild: {led} of 60 with a leader, {alone} without");
+        Assert.InRange(led, 42, 60);
+    }
+
+    // ---- through the bridge -----------------------------------------------------------------------------------
+
+    private static byte[] C(string s) => Encoding.UTF8.GetBytes(s + "\0");
+    private static string Say(int number)
+    {
+        delegate* unmanaged[Cdecl]<int, byte*, int, int> text = &Exports.Text;
+        byte* room = stackalloc byte[512];
+        return Encoding.UTF8.GetString(room, text(number, room, 512));
+    }
+
+    [Fact]
+    public void TheTownWorksFromUnreal()
+    {
+        delegate* unmanaged[Cdecl]<byte*, int> open = &Exports.GuildOpen, buy = &Exports.GuildBuy, sell = &Exports.GuildSell, swap = &Exports.GuildSwap, hire = &Exports.GuildHire;
+        delegate* unmanaged[Cdecl]<RfTown*, int> town = &Exports.GuildTown;
+        delegate* unmanaged[Cdecl]<RfReport*, RfQuest*, int, int> report = &Exports.GuildReport;
+        delegate* unmanaged[Cdecl]<RfQuest*, int, int> quests = &Exports.GuildQuests;
+        delegate* unmanaged[Cdecl]<RfOffer*, int, int> shop = &Exports.GuildShop;
+        delegate* unmanaged[Cdecl]<RfItem*, int, int> shelf = &Exports.GuildShelf, chest = &Exports.GuildChest;
+        delegate* unmanaged[Cdecl]<RfMember*, int, int> recruits = &Exports.GuildRecruits, members = &Exports.GuildMembers;
+        delegate* unmanaged[Cdecl]<byte*, RfStat*, int, int> stats = &Exports.GuildStats;
+        delegate* unmanaged[Cdecl]<byte*, RfSkill*, int, int> skills = &Exports.GuildSkills;
+        delegate* unmanaged[Cdecl]<byte*, RfPick*, int, int> talents = &Exports.GuildTalents;
+        delegate* unmanaged[Cdecl]<byte*, byte*, int> train = &Exports.GuildTrain, learn = &Exports.GuildLearn, drill = &Exports.GuildDrill;
+        delegate* unmanaged[Cdecl]<byte*, int, int> pick = &Exports.GuildPick;
+
+        string folder = Directory.CreateTempSubdirectory("town").FullName, file = Path.Combine(folder, "guild.json");
+        try
+        {
+            Guild g = New();
+            g.Gold = 500;
+            g.Find("cruella")!.Xp = Prices.XpAt(3);
+            File.WriteAllText(file, g.Save());
+            fixed (byte* path = C(file), her = C("cruella"), fireball = C("fireball"), ignite = C("pyromancer_ignite"), hers = C("pyromancer_long"), nonsense = C("nonsense"), awareness = C("awareness"), stew = C("stew"))
+            {
+                Assert.Equal(1, open(path));
+                RfTown t; RfReport r;
+                var q = stackalloc RfQuest[4]; var o = stackalloc RfOffer[8]; var i = stackalloc RfItem[8]; var m = stackalloc RfMember[12]; var s = stackalloc RfStat[16]; var k = stackalloc RfSkill[12]; var p = stackalloc RfPick[8];
+                Assert.Equal((0, 500, 5, 1, 0), (town(&t), t.Gold, t.InParty, t.CanSwap, t.Warning));
+                Assert.Equal(0, report(&r, q, 4));
+                Assert.Equal((3, 4, 3, 3), (quests(q, 4), shop(o, 8), shelf(i, 8), recruits(m, 12)));
+                fixed (byte* quest = C(Say(q[0].Id))) Assert.Equal((1, 0), (swap(quest), 0));
+                fixed (byte* who = C(Say(m[0].Id)))
+                {
+                    Assert.True(stats(who, s, 16) >= 8);
+                    Assert.Equal(1, hire(who));
+                    Assert.Equal((0, 6), (pick(who, 1), members(m, 12)));
+                    Assert.Equal((1, 0), (m[3].InParty, m[5].InParty));
+                    Assert.Equal((3, 2), (m[3].Level, m[3].Points));
+                }
+                int price = i[0].Price;
+                fixed (byte* item = C(Say(i[0].Id)))
+                {
+                    Assert.Equal((1, 1), (buy(item), chest(i, 8)));
+                    Assert.True(i[0].Price < price);
+                    Assert.Equal(i[0].Price, sell(item));
+                }
+                Assert.Equal((1, 0), (buy(stew), buy(stew)));
+                Assert.Equal((1, 0, -1), (learn(her, ignite), learn(her, hers), learn(her, nonsense)));
+                Assert.Equal(6, talents(her, p, 8));
+                Assert.Equal((1, 1, 0, 4), (p[1].Chosen, p[1].Open, p[2].Open, p[2].OpensAt));
+                Assert.Equal((1, 0), (train(her, fireball), train(her, nonsense)));
+                Assert.Equal(6, skills(her, k, 12));
+                Assert.Equal((1, "Hits for 14.7. Hurts for 1.05 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
+                Assert.Equal(1, drill(her, awareness));
+                Assert.Equal(1, open(path)); // all of it was saved
+                Assert.Equal(6, members(m, 12));
+                Assert.Equal(1, m[3].Points);
+            }
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+}
