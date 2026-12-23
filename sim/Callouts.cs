@@ -8,6 +8,7 @@ public enum Moment
     Spreading, Stacking, Bursting, BurstSpent, Taunt, NotATank, Warned, Turning, Holding, Burning, Careful, Healing, Calmed, Hyped, ReadyToPull,
     SpecialNow, Saving, WontSave, Freed, Raising, Raised,
     // their own idea
+    Forgot, TooLate,
     Dodge, Panic, Greedy, Defensive, Kicked, Marked, Soaking, NotMySoak, CheatDeath,
     // about somebody
     Rescue, CoverFriend, WarnFriend, Steady, Praise, RaceAhead, RaceBehind,
@@ -67,6 +68,16 @@ public static class Callouts
             new(Tone.Dutiful, "Target swapped."), new(Tone.Dozy, "Wait, there's a new one?"), new(Tone.Calm, "New dance partner. Fine."),
         ],
         [Moment.AlreadyDead] = [new(Tone.Anyone, "It's dead!"), new(Tone.Sharp, "That one died a while ago."), new(Tone.Calm, "It's past caring.")],
+        [Moment.Forgot] =
+        [
+            new(Tone.Anyone, "You said that ages ago!"), new(Tone.Anyone, "I forgot already!"), new(Tone.Dozy, "Dodge what? When was that?"),
+            new(Tone.Stubborn, "Call it when it matters."), new(Tone.Nervous, "I was waiting and waiting!"),
+        ],
+        [Moment.TooLate] =
+        [
+            new(Tone.Anyone, "Too late!"), new(Tone.Anyone, "Earlier next time!"), new(Tone.Dozy, "I can't go that fast."),
+            new(Tone.Calm, "A little sooner, please."), new(Tone.Nervous, "No time, no time!"),
+        ],
         [Moment.Spreading] =
         [
             new(Tone.Anyone, "Spreading!"), new(Tone.Anyone, "Give me room!"), new(Tone.Stubborn, "This is my spot. Find your own."),

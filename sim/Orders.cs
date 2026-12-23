@@ -74,8 +74,9 @@ public sealed partial class Fight
 
     private void Hear(Raider r, Order order, Vector2 spot, bool answers)
     {
-        float delay = 0.1f + (1f - r.Def.Personality.Discipline) * 0.9f + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
-        delay *= 1.4f - 0.8f * Rage;
+        float delay = Habits.FollowsAfter(r.Def.Personality) + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
+        delay *= (1.3f - 0.6f * Rage) * (0.75f + 0.5f * Roll());
+        if (order.Kind is OrderKind.Interrupt or OrderKind.Defensive or OrderKind.Taunt) delay *= 0.6f; // one button, nothing to think about
         Press(r);
         _pending.Add(new Pending(Time + delay, r, order, spot, answers));
     }

@@ -50,9 +50,12 @@ public sealed partial class Fight
     private bool IsTheirJob(Raider r, Hazard h) =>
         h.Shape == HazardShape.Cone && r.Role == Role.Tank && Boss.Target == r;
 
+    /// <summary>Around 1: some see it at once, a few far too late. Nobody moves in step.</summary>
+    private float Spread() => 0.35f + 1.95f * Roll() * (0.35f + 0.65f * Roll());
+
     /// <summary>Everyone gets a fresh reaction roll: awareness helps, stress and low spirits hurt, nobody is perfect.</summary>
     private float Reaction(Raider r) =>
-        (0.25f + (1f - r.Def.Personality.Awareness) * 2.1f * (0.5f + Roll()) + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
+        (Habits.NoticesAfter(r.Def.Personality) * Spread() + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
         * (0.85f + 0.3f * Rage) * (Time < r.CarefulUntil ? 0.6f : 1f); // those who only follow orders think less for themselves
 
     private void NoticeZones(Raider r)
@@ -76,6 +79,7 @@ public sealed partial class Fight
             else if (notices < 0f && Fears(r, h) && h.Threatens(r.Pos, Margin))
             {
                 notices = Time + Reaction(r) * (1f - 0.45f * Prepared(r, CallKind.Dodge));
+                Regret(r, CallKind.Dodge);
                 if (h.Dazzles) GuessTheWay(r, h);
             }
         }
