@@ -55,6 +55,16 @@ public class FiveBossTests(ITestOutputHelper output)
         for (int seed = 0; seed < 50; seed++) Assert.Equal(2, Loot.Drop(boss, five, new Random(seed)).Count);
     }
 
+    /// <summary>What Autopilot does in the game: a leader who reacts late and forgets things, but knows every mechanic.</summary>
+    [Theory, MemberData(nameof(Bosses))]
+    public void TheAutopilotCanLeadIt(string id)
+    {
+        Fight[] fights = Enumerable.Range(0, 200).AsParallel().Select(seed => Sim.Run(Pupil.Start(id, seed), new Leader(seed).Lead)).ToArray();
+        int wins = fights.Count(f => f.Won) / 2, bare = Enumerable.Range(0, 200).AsParallel().Count(seed => Sim.Run(new Fight(seed, Encounters.Get(id), Roster.Starting), new Leader(seed).Lead).Won) / 2;
+        output.WriteLine($"{id}: the autopilot wins {wins}%, and {bare}% without any gear");
+        Assert.True(wins >= 80 && bare >= 50);
+    }
+
     /// <summary>Somebody who does everything right except for the new thing.</summary>
     [Theory]
     [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement"), InlineData("lisbeth", "sweeping_light"), InlineData("brothers", "stampede"), InlineData("osric", "soul_harvest"), InlineData("halvard", "four_shots")]

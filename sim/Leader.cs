@@ -14,7 +14,7 @@ public sealed class Leader(int seed)
     private readonly List<(float At, Action<Fight> Do)> _plans = new();
     private readonly Dictionary<string, float> _castsSeen = new();
     private float _swapPlannedUntil;
-    private bool _burst;
+    private bool _burst, _answering;
 
     public void Lead(Fight f)
     {
@@ -29,9 +29,15 @@ public sealed class Leader(int seed)
         foreach (FightEvent e in f.Events)
         {
             if (e.Kind == EventKind.HazardSpawn) WatchZone(f, f.Hazards.Find(h => h.Id == e.HazardId));
+            else if (e.Kind == EventKind.AuraApplied && e.TargetId is string on) WatchMark(f, e, on);
             else if (e.Kind == EventKind.AddSpawn && f.Events.First(x => x.Kind == EventKind.AddSpawn) == e) Plan(f, 1.2f, g => CallAdds(g));
         }
         WatchTanks(f);
+        if (f.Offer is { Id: "last_toll" } && !_answering)
+        {
+            _answering = true;
+            Plan(f, 1f, g => { if (g.Offer is { Id: "last_toll" }) g.Choose(1); }, certain: true); // everybody shares the hammer
+        }
         if (!_burst && f.Boss.HpFraction < 0.32f)
         {
             _burst = true;
@@ -64,12 +70,42 @@ public sealed class Leader(int seed)
         }
     }
 
+    /// <summary>Marks that ask for one raider, or that open the boss up.</summary>
+    private void WatchMark(Fight f, FightEvent e, string on)
+    {
+        // Early enough for a slow listener, late enough that the shortest defensive still holds.
+        if (e.Text == "last_shot") Plan(f, MathF.Max(0f, e.Duration - 2.2f), g => g.Issue(new Order(on, OrderKind.Defensive)));
+        else if (e.Text == "dazed" && on == f.Boss.Id && !_burst)
+        {
+            _burst = true;
+            Plan(f, 0.5f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Burst)), certain: true);
+        }
+    }
+
     private void WatchZone(Fight f, Hazard? h)
     {
         if (h is null) return;
-        if (h.Soak && h.FollowId is string carrier) Plan(f, 0.8f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, TargetId: carrier)));
+        if (h.Cover) Plan(f, 0.8f, g => { if (h.Radius > 0f) g.Issue(new Order(Groups.Everyone, OrderKind.Stack, h.Center + h.Direction * 3.6f)); });
+        else if (h.Dazzles) Plan(f, 0.6f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Shift, AheadOf(g, h))));
+        else if (h.Aims is not null) Plan(f, 0.6f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Behind)));
+        else if (h.SoulOf is not null) Plan(f, 0.8f, g => CatchSoul(g, h));
+        else if (h.Soak && h.FollowId is string carrier) Plan(f, 0.8f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, TargetId: carrier)));
         else if (h.Soak) Plan(f, 2f, g => FillSoak(g, h));
         else if (h.Spread && f.Hazards.Last(x => x.Spread) == h) Plan(f, 0.6f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Spread)));
+    }
+
+    /// <summary>Left or right: the way that keeps most of the raid in front of the beam.</summary>
+    private static Vector2 AheadOf(Fight f, Hazard beam)
+    {
+        Vector2 raid = Vector2.Zero;
+        foreach (Raider r in f.Raiders) if (r.Alive) raid += r.Pos - beam.Center;
+        return Geometry.Rotate(Geometry.DirectionOr(raid, new Vector2(0, 1)), MathF.Sign(beam.TurnRate) * MathF.PI / 2f);
+    }
+
+    private static void CatchSoul(Fight f, Hazard soul)
+    {
+        Raider? near = f.Raiders.Where(r => r.Alive && r != soul.SoulOf && r.Id != f.Boss.TargetId).MinBy(r => Vector2.DistanceSquared(r.Pos, soul.Center));
+        if (near is not null && f.Hazards.Contains(soul)) f.Issue(new Order(near.Id, OrderKind.Move, soul.Center));
     }
 
     private static void FillSoak(Fight f, Hazard h)
