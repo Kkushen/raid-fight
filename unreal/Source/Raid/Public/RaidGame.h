@@ -20,6 +20,8 @@ public:
 
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
+	/** Fixed place to look from, for pictures of a level. */
+	TArray<float> Eye;
 	float Distance = 1500, Zoom = 1, Fixed = 0, Pitch = -32, Yaw = 25;
 
 private:

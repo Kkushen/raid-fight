@@ -1,0 +1,8 @@
+@echo off
+rem Starts a fight in Unreal: 20 raiders against Morvane. Close it with Alt+F4.
+rem Another boss or size:  fight.cmd ysolde 10     (bosses: morvane ysolde gravemaw voltharax)
+set BOSS=%1
+if "%BOSS%"=="" set BOSS=morvane
+set SIZE=%2
+if "%SIZE%"=="" set SIZE=20
+start "" "D:\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "%~dp0unreal\RaidFight.uproject" /Game/Raid/Arena -game -windowed -ResX=1920 -ResY=1080 -nosplash -FightBoss=%BOSS% -FightSize=%SIZE% -ExecCmds="DisableAllScreenMessages"

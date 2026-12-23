@@ -27,6 +27,7 @@ AFightCamera::AFightCamera()
 void AFightCamera::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
+	if (Eye.Num() == 5) { SetActorLocationAndRotation(FVector(Eye[0], Eye[1], Eye[2]), FRotator(Eye[3], Eye[4], 0)); return; }
 	if (!Director) return;
 	if (APlayerController* Player = Cast<APlayerController>(GetController()))
 	{
@@ -86,6 +87,13 @@ void ARaidGame::BeginPlay()
 	FParse::Value(Line, TEXT("-FightPitch="), Pitch);
 	FParse::Value(Line, TEXT("-FightFar="), Far);
 
+	if (FString Spot; FParse::Value(Line, TEXT("-Eye="), Spot, false))
+	{
+		TArray<FString> Parts;
+		Spot.ParseIntoArray(Parts, TEXT(","));
+		if (AFightCamera* Eye = Cast<AFightCamera>(GetWorld()->GetFirstPlayerController()->GetPawn())) for (const FString& Part : Parts) Eye->Eye.Add(FCString::Atof(*Part));
+	}
+	if (Boss == TEXT("none")) return;
 	Director = GetWorld()->SpawnActor<AFightDirector>();
 	if (!Director->Begin(Boss, Size, Seed, At)) { UE_LOGF(LogRaid, Error, "No fight."); return; }
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController())
