@@ -6,6 +6,12 @@ public enum Quality { Common, Uncommon, Rare, Epic, Legendary }
 /// <summary>What an item makes stronger. Every class lives off exactly one of them; rings and trinkets serve everybody.</summary>
 public enum MainStat { Any, Strength, Agility, Intellect }
 
+/// <summary>What a weapon is. Every class fights with exactly one kind, so nobody is ever offered somebody else's.</summary>
+public enum WeaponKind { None, Shield, TwoHander, Blades, Bow, Staff }
+
+/// <summary>What somebody can wear: armour follows the main stat (plate, leather, cloth), weapons their kind.</summary>
+public readonly record struct Wearer(MainStat Main, WeaponKind Weapon);
+
 /// <summary>What some items give on top. Crit and toughness count in percent; one spirit is one more mana a minute.</summary>
 public enum Bonus { None, Crit, Toughness, Spirit }
 
@@ -22,12 +28,13 @@ public readonly record struct Stats(int Crit, int Toughness, int Spirit)
 /// </summary>
 public sealed record Item(string Id, string Name, Slot Slot, Quality Quality, int Level, MainStat Main)
 {
+    public WeaponKind Kind { get; init; }         // weapons only
     public Bonus Bonus { get; init; }
     public int Amount { get; init; }              // of the bonus
     public Quirk Boon { get; init; }
     public string From { get; init; } = "";
 
-    public bool Suits(MainStat main) => Main == MainStat.Any || Main == main;
+    public bool Suits(Wearer who) => (Main == MainStat.Any || Main == who.Main) && (Kind == WeaponKind.None || Kind == who.Weapon);
 }
 
 /// <summary>What bosses carry. Every boss has its own names; level follows boss and difficulty.</summary>
@@ -49,13 +56,27 @@ public static class Loot
     /// <summary>The one main stat a class uses.</summary>
     public static MainStat MainOf(string classId, Role role) => classId switch
     {
-        "ranger" => MainStat.Agility,
+        "ranger" or "revenant" => MainStat.Agility,
+        "reaver" or "sunwing" => MainStat.Strength,
+        "frostweaver" => MainStat.Intellect,
         _ => role switch { Role.Tank => MainStat.Strength, Role.Melee => MainStat.Agility, _ => MainStat.Intellect },
     };
+
+    public static WeaponKind WeaponOf(string classId, Role role) => (MainOf(classId, role), role) switch
+    {
+        (_, Role.Tank) when classId != "reaver" => WeaponKind.Shield,
+        (MainStat.Strength, _) => WeaponKind.TwoHander,
+        (MainStat.Agility, Role.Ranged) => WeaponKind.Bow,
+        (MainStat.Agility, _) => WeaponKind.Blades,
+        _ => WeaponKind.Staff,
+    };
+
+    public static Wearer WearerOf(string classId, Role role) => new(MainOf(classId, role), WeaponOf(classId, role));
 
     /// <summary>The bonus a class gets most out of. Everybody can use the others too, this only decides who is said to gain most.</summary>
     public static Bonus Favourite(string classId, Role role) => classId switch
     {
+        "reaver" => Bonus.Crit,
         _ => role switch { Role.Tank => Bonus.Toughness, Role.Healer => Bonus.Spirit, _ => Bonus.Crit },
     };
 
@@ -68,27 +89,63 @@ public static class Loot
 
     // ---------------------------------------------------------------------------------------------------
 
-    /// <summary>Weapons, upper and lower armour each come for strength, agility and intellect, in this order.</summary>
+    /// <summary>Weapons: shield, two-hander, blades, bow, staff. Upper and lower armour: plate, leather, cloth. In this order.</summary>
     internal sealed record Set(string Boss, string[] Weapons, string[] Uppers, string[] Lowers, string[] Rings, (string Name, Quirk Boon)[] Trinkets);
 
     private static readonly Set[] Sets =
     [
-        new("brannoch", ["Splintered Crossbar", "Hinge-Iron Edge", "Branch from the Broken Gate"], ["Gatekeeper's Breastplate", "Doorman's Leathers", "Vest of Patched Banners"],
-            ["Boots That Held the Door", "Climber's Breeches", "Leggings of the Long Walk"], ["Door Knocker Ring", "Band of the First Watch"],
+        new("brannoch", ["Shield of the Broken Gate", "Battering Beam", "Hinge-Iron Blades", "Gatewatch Bow", "Branch from the Broken Gate"], ["Gatekeeper's Breastplate", "Doorman's Leathers", "Vest of Patched Banners"],
+            ["Greaves That Held the Door", "Climber's Breeches", "Leggings of the Long Walk"], ["Door Knocker Ring", "Band of the First Watch"],
             [("Last Nail of the Gate", Quirk.CheatDeath), ("Brannoch's Lost Voice", Quirk.QuickKick)]),
-        new("morvane", ["Gatebreaker", "Morvane's Claw", "Smouldering Branch"], ["Ashbound Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
+        new("morvane", ["Ashen Bulwark", "Gatebreaker", "Morvane's Claws", "Cinderstring", "Smouldering Branch"], ["Ashbound Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
             ["Slagwalker Greaves", "Coalrunner Leathers", "Emberthread Leggings"], ["Cinderwatch Signet", "Ring of Falling Sparks"],
             [("Still-Warm Cinder", Quirk.Vampiric), ("Ember of Second Chances", Quirk.CheatDeath)]),
-        new("ysolde", ["Shatterline", "Icicle of the Queen", "Hymnal of Ice"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
+        new("ysolde", ["Frozen Aegis", "Shatterline", "Icicles of the Queen", "Winter's Reach", "Staff of the Frozen Hymn"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
             ["Rimeforged Greaves", "Thin-Ice Leathers", "Snowdrift Leggings"], ["Hoarfrost Band", "Ring of the Long Night"],
             [("Tear That Never Thawed", Quirk.Unshaken), ("Whisper of the Hymn", Quirk.QuickKick)]),
-        new("gravemaw", ["Bonecrusher", "Last Rites", "Femur of Command"], ["Ossuary Plate", "Graverobber's Coat", "Burial Finery"],
-            ["Gravedigger's Boots", "Quiet-Step Leathers", "Mourner's Skirts"], ["Bone-Button Ring", "Widow's Band"],
+        new("gravemaw", ["Coffin-Lid Shield", "Bonecrusher", "Last Rites", "Sinew Bow", "Femur of Command"], ["Ossuary Plate", "Graverobber's Coat", "Burial Finery"],
+            ["Gravedigger's Greaves", "Quiet-Step Leathers", "Mourner's Skirts"], ["Bone-Button Ring", "Widow's Band"],
             [("Finger Bone, Still Pointing", Quirk.KillRush), ("Borrowed Heartbeat", Quirk.HealingDefense)]),
-        new("voltharax", ["Arc Sweeper", "What the Sky Threw", "Conductor's Baton"], ["Hollow Sky Hauberk", "Stormchaser Jerkin", "Robes of the Hollow Storm"],
+        new("voltharax", ["Stormwall", "Arc Sweeper", "What the Sky Threw", "Thunderhead Bow", "Conductor's Staff"], ["Hollow Sky Hauberk", "Stormchaser Jerkin", "Robes of the Hollow Storm"],
             ["Thunderhead Greaves", "Updraft Leathers", "Cloudbreak Leggings"], ["Halo of Quiet Thunder", "Static Loop"],
             [("Bottled Lightning", Quirk.Fleet), ("Eye of the Storm", Quirk.QuickDefense)]),
     ];
+
+    private static IEnumerable<Set> Every => Sets.Concat(FiveBosses.Drops);
+
+    /// <summary>
+    /// Which picture an item needs, such as "brannoch_shield", "ashka_plate_upper", "osric_ring_2" or "brannoch_trinket_1".
+    /// The word after the boss is always one of a few, so that a general picture can stand in.
+    /// </summary>
+    public static string Look(Item item)
+    {
+        foreach (Set s in Every)
+        {
+            int i;
+            if (item.Slot == Slot.Weapon && Array.IndexOf(s.Weapons, item.Name) >= 0) return $"{s.Boss}_{LookOf(item)}";
+            if (item.Slot is Slot.Upper or Slot.Lower && Array.IndexOf(item.Slot == Slot.Upper ? s.Uppers : s.Lowers, item.Name) >= 0) return $"{s.Boss}_{LookOf(item)}";
+            if (item.Slot == Slot.Ring && (i = Array.IndexOf(s.Rings, item.Name)) >= 0) return $"{s.Boss}_ring_{i + 1}";
+            if (item.Slot == Slot.Trinket && (i = Array.FindIndex(s.Trinkets, t => t.Name == item.Name)) >= 0) return $"{s.Boss}_trinket_{i + 1}";
+        }
+        return LookOf(item);
+    }
+
+    private static string LookOf(Item item) => item.Slot switch
+    {
+        Slot.Weapon => item.Kind.ToString().ToLowerInvariant(),
+        Slot.Ring => "ring",
+        Slot.Trinket => "trinket",
+        _ => $"{item.Main switch { MainStat.Strength => "plate", MainStat.Agility => "leather", _ => "cloth" }}_{(item.Slot == Slot.Upper ? "upper" : "lower")}",
+    };
+
+    /// <summary>A weapon from a save older than the kinds: it becomes the one from the same boss that its owner can use.</summary>
+    internal static Item Renewed(Item item, Wearer? owner)
+    {
+        if (item.Slot != Slot.Weapon || item.Kind != WeaponKind.None) return item;
+        WeaponKind kind = owner is Wearer w && w.Main == item.Main ? w.Weapon : item.Main switch { MainStat.Strength => WeaponKind.Shield, MainStat.Agility => WeaponKind.Blades, _ => WeaponKind.Staff };
+        string? boss = FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Name == item.From)?.Id;
+        return item with { Kind = kind, Name = Every.FirstOrDefault(s => s.Boss == boss)?.Weapons[(int)kind - 1] ?? item.Name };
+    }
 
     /// <summary>What a full set of this gear is worth.</summary>
     public static float Power(IEnumerable<Item> gear) => 1f + PowerPerLevel * gear.Sum(i => i.Level);
@@ -101,10 +158,10 @@ public static class Loot
 
     /// <summary>
     /// Two items for five raiders, more for bigger raids and harder kills. Never the same item twice from one kill.
-    /// Main stats come as often as there are raiders who use them. With wanted, only items that pass it: a guild that
+    /// Weapons and armour come as often as there are raiders who use them. With wanted, only items that pass it: a guild that
     /// already has everything may get less.
     /// </summary>
-    public static List<Item> Drop(EncounterDef boss, IReadOnlyList<MainStat> raid, Random rng, Func<Item, bool>? wanted = null)
+    public static List<Item> Drop(EncounterDef boss, IReadOnlyList<Wearer> raid, Random rng, Func<Item, bool>? wanted = null)
     {
         int count = Math.Max(2, (int)MathF.Round(raid.Count / 5f * 1.6f)) + (raid.Count > 5 && boss.Difficulty > Difficulty.Normal ? 1 : 0);
         var drops = new List<Item>();
@@ -117,9 +174,10 @@ public static class Loot
         return drops;
     }
 
-    private static Item Roll(EncounterDef boss, MainStat main, Random rng)
+    private static Item Roll(EncounterDef boss, Wearer wearer, Random rng)
     {
-        Set set = Sets.Concat(FiveBosses.Drops).First(s => s.Boss == boss.Id);
+        Set set = Every.First(s => s.Boss == boss.Id);
+        MainStat main = wearer.Main;
         int level = LevelOf(boss);
         string id = Guid(rng), from = boss.Name;
         var slot = (Slot)rng.Next(5);
@@ -130,10 +188,10 @@ public static class Loot
         }
         Bonus bonus = slot == Slot.Ring || rng.NextDouble() < BonusChance ? Dropping[rng.Next(main is MainStat.Strength or MainStat.Agility ? 2 : Dropping.Length)] : Bonus.None; // only casters have a use for spirit
         string named = slot == Slot.Ring ? set.Rings[rng.Next(set.Rings.Length)]
-            : (slot switch { Slot.Weapon => set.Weapons, Slot.Upper => set.Uppers, _ => set.Lowers })[(int)main - 1];
+            : slot == Slot.Weapon ? set.Weapons[(int)wearer.Weapon - 1] : (slot == Slot.Upper ? set.Uppers : set.Lowers)[(int)main - 1];
         return new Item(id, named, slot, bonus == Bonus.None ? Quality.Uncommon : Quality.Rare, level, slot == Slot.Ring ? MainStat.Any : main)
         {
-            Bonus = bonus, Amount = bonus == Bonus.None ? 0 : BonusOf(level), From = from,
+            Kind = slot == Slot.Weapon ? wearer.Weapon : WeaponKind.None, Bonus = bonus, Amount = bonus == Bonus.None ? 0 : BonusOf(level), From = from,
         };
     }
 

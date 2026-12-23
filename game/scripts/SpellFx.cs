@@ -14,7 +14,7 @@ public static partial class SpellFx
     private const int MaxLights = 20;
     private static int _lights;
     private static GradientTexture2D? _soft;
-    private static readonly Dictionary<(int, int), Resource> Cache = new();
+    private static readonly Dictionary<(int, int), Godot.Resource> Cache = new();
     private static readonly Dictionary<(string, School, int), Stack<Effect>> Pool = new();
 
     public static Color Tint(School s) => s switch
@@ -41,10 +41,10 @@ public static partial class SpellFx
         BillboardKeepScale = true, AlbedoColor = color, AlbedoTexture = Soft, DisableReceiveShadows = true,
     };
 
-    private static T Cached<T>(int kind, School school, Func<T> make, int size = 0) where T : Resource
+    private static T Cached<T>(int kind, School school, Func<T> make, int size = 0) where T : Godot.Resource
     {
         var key = (kind * 100 + size, (int)school);
-        if (Cache.TryGetValue(key, out Resource? r)) return (T)r;
+        if (Cache.TryGetValue(key, out Godot.Resource? r)) return (T)r;
         T made = make();
         Cache[key] = made;
         return made;

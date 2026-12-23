@@ -51,7 +51,7 @@ public class FiveBossTests(ITestOutputHelper output)
         EncounterDef boss = Encounters.Get(id);
         Assert.NotEmpty(boss.Teaches);
         Assert.All(boss.Teaches, t => Assert.Equal(t.Answer, Fight.CallFor(boss.Boss.Abilities.First(a => a.Spell.Id == t.SpellId))));
-        MainStat[] five = [.. Roster.Starting.Select(r => Loot.MainOf(r.Class, r.Role))];
+        Wearer[] five = [.. Roster.Starting.Select(r => Loot.WearerOf(r.Class, r.Role))];
         for (int seed = 0; seed < 50; seed++) Assert.Equal(2, Loot.Drop(boss, five, new Random(seed)).Count);
     }
 

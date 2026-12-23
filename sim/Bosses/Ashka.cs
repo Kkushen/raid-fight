@@ -53,7 +53,7 @@ public static class Ashka
         Holds = 9f, OnFinish = [new Summon(Pup, new(2, 4, 7, 12))],
     };
 
-    internal static readonly Loot.Set Drops = new("ashka", ["Alpha's Jawbone", "Milk Tooth", "Moonlit Antler"], ["Coat of the Whole Pack", "Shed Winter Fur", "Howler's Mantle"],
-        ["Boots That Leave No Scent", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Collar Nobody Wore"],
+    internal static readonly Loot.Set Drops = new("ashka", ["Shield of the Old Alpha", "Alpha's Jawbone", "Milk Teeth", "Howling Bow", "Moonlit Antler"], ["Packleader's Hauberk", "Shed Winter Fur", "Howler's Mantle"],
+        ["Wolfhide Greaves", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Band Cut from a Collar"],
         [("Paw Print in Amber", Quirk.Fleet), ("First Howl", Quirk.KillRush)]);
 }

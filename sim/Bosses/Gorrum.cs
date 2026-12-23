@@ -60,7 +60,7 @@ public static class Gorrum
         Target = TargetRule.CurrentTank, Holds = 8f, OnFinish = [new HitTarget("Pummel", Physical, 45f)],
     };
 
-    internal static readonly Loot.Set Drops = new("gorrum", ["Unfinished Statue's Arm", "Chipped Obsidian", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
+    internal static readonly Loot.Set Drops = new("gorrum", ["Slab That Held", "Unfinished Statue's Arm", "Chipped Obsidian", "Quarry Longbow", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
         ["Rubble Greaves", "Sure-Foot Leathers", "Leggings of the Deep Vein"], ["Ring He Could Not Chew", "Band of Fool's Gold"],
         [("Pebble That Said No", Quirk.CheatDeath), ("Gorrum's Second Breakfast", Quirk.HealingDefense)]);
 }

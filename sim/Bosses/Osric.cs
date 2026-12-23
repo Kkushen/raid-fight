@@ -60,7 +60,7 @@ public static class Osric
         Target = TargetRule.CurrentTank, Holds = 9f, OnStart = [new Toll("last_toll", "Last Toll", Shadow, 85f, 27f, 230f)], OnFinish = [new HammerFalls()],
     };
 
-    internal static readonly Loot.Set Drops = new("osric", ["Bell Clapper", "Lantern Hook", "Staff of the Last Hour"], ["Soulkeeper's Mantle", "Coat with Someone in It", "Robes of the Kindly End"],
+    internal static readonly Loot.Set Drops = new("osric", ["Shield of the Last Guard", "Bell Clapper", "Lantern Hooks", "Bow of the Long Goodbye", "Staff of the Last Hour"], ["Soulkeeper's Plate", "Coat with Someone in It", "Robes of the Kindly End"],
         ["Pallbearer's Greaves", "Quiet Leathers", "Procession Leggings"], ["Ring of Everyone He Met", "Band of Borrowed Breath"],
         [("Lantern, Still Occupied", Quirk.CheatDeath), ("Receipt for One Soul", Quirk.Vampiric)]);
 }

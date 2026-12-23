@@ -7,10 +7,10 @@ namespace RaidFight.Bridge;
 // The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; public float Mood; }
+public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From; }
+public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Toughness, Spirit; }
@@ -21,6 +21,7 @@ public static unsafe partial class Exports
     private static readonly HashSet<int> Unbooked = []; // fights of the guild that have not been booked yet
     private static Guild? _guild;
     private static string _path = "";
+    private static PullReport? _report;             // of the last fight, until the next one or another guild
 
     private static Guild Ours => _guild ?? throw new InvalidOperationException("No guild is open. Call rf_guild_open first.");
 
@@ -53,6 +54,7 @@ public static unsafe partial class Exports
             }
             lock (Gate) Unbooked.Clear();
             (_guild, _path) = (found ?? Guild.FoundFive("The guild", Environment.TickCount), file);
+            _report = null;
             SaveGuild();
             return damaged ? 2 : found is null ? 0 : 1;
         }
@@ -66,7 +68,7 @@ public static unsafe partial class Exports
         {
             EncounterDef encounter = Encounters.Get(Read(boss));
             if (!Enum.IsDefined((Difficulty)difficulty)) throw new ArgumentException($"There is no difficulty {difficulty}.");
-            var fight = new Fight(seed, encounter.At((Difficulty)difficulty), Ours.Members.Select(m => m.ForTheFight()), waits != 0);
+            Fight fight = Ours.Begin(encounter.At((Difficulty)difficulty), seed, waits != 0);
             lock (Gate) { Sessions[++_next] = new Session(fight, new Leader(seed)); Unbooked.Add(_next); return _next; }
         }
         catch (Exception e) { return Fail(e); }
@@ -79,9 +81,9 @@ public static unsafe partial class Exports
         {
             Session s = Get(fight);
             lock (Gate) if (!Unbooked.Remove(fight)) return 0;
-            List<Item> drops = Ours.Finish(s.Fight).Drops;
+            _report = Ours.Finish(s.Fight);
             SaveGuild();
-            return Fill(drops, into, room);
+            return Fill(_report.Drops, into, room);
         }
         catch (Exception e) { return Fail(e); }
     }
@@ -91,18 +93,7 @@ public static unsafe partial class Exports
     {
         try
         {
-            int n = 0;
-            foreach (Member m in Ours.Members)
-            {
-                if (n >= room) break;
-                Stats s = m.Stats;
-                into[n++] = new RfMember
-                {
-                    Id = Number(m.Id), Name = Number(m.Name), Class = Number(m.Def.Class), Role = (int)m.Role, Main = (int)m.Main, Power = Percent(m.Gear),
-                    Crit = s.Crit, Toughness = s.Toughness, Spirit = s.Spirit, Kills = m.Kills, Deaths = m.Deaths, Mood = m.Mood,
-                };
-            }
-            return n;
+            return Fill(Ours.Members, into, room);
         }
         catch (Exception e) { return Fail(e); }
     }
@@ -126,13 +117,13 @@ public static unsafe partial class Exports
     {
         try
         {
-            Item offered = InChest(item);
+            Item offered = InChestOrShelf(item);
             int n = 0;
             foreach (Member m in Ours.Members)
             {
                 if (n >= room) break;
                 var gain = new RfGain { Member = Number(m.Id) };
-                if (offered.Suits(m.Main))
+                if (offered.Suits(m.Wears))
                 {
                     Item[] then = [.. m.Gear.Where(i => i.Slot != offered.Slot), offered];
                     Stats before = m.Stats, after = Loot.Bonuses(then);
@@ -153,7 +144,7 @@ public static unsafe partial class Exports
         {
             Item given = InChest(item);
             Member to = Who(member);
-            if (!given.Suits(to.Main)) return 0;
+            if (!given.Suits(to.Wears)) return 0;
             Ours.Award(given, to);
             SaveGuild();
             return 1;
@@ -163,9 +154,29 @@ public static unsafe partial class Exports
 
     private static Member Who(byte* id) => Ours.Find(Read(id)) ?? throw new ArgumentException($"Nobody called \"{Read(id)}\" is in the guild.");
     private static Item InChest(byte* id) => Ours.Unclaimed.Find(i => i.Id == Read(id)) ?? throw new ArgumentException($"There is no item \"{Read(id)}\" in the chest.");
+    private static Item InChestOrShelf(byte* id) => Ours.Shelf.Find(i => i.Id == Read(id)) ?? InChest(id);
     private static int Percent(IEnumerable<Item> gear) => (int)MathF.Round((Loot.Power(gear) - 1f) * 100f);
 
-    private static int Fill(IEnumerable<Item> items, RfItem* into, int room)
+    private static int Fill(IEnumerable<Member> members, RfMember* into, int room)
+    {
+        int n = 0;
+        foreach (Member m in members)
+        {
+            if (n >= room) break;
+            Stats s = m.Stats;
+            (int level, int xp) = Prices.LevelAt(m.Xp);
+            into[n++] = new RfMember
+            {
+                Id = Number(m.Id), Name = Number(m.Name), Class = Number(m.Def.Class), Role = (int)m.Role, Main = (int)m.Main, Power = Percent(m.Gear),
+                Crit = s.Crit, Toughness = s.Toughness, Spirit = s.Spirit, Kills = m.Kills, Deaths = m.Deaths, Mood = m.Mood,
+                Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded(level), Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
+                InParty = m.InParty ? 1 : 0, Fee = Prices.ForHiring(m), Temper = Number(m.Def.Temper),
+            };
+        }
+        return n;
+    }
+
+    private static int Fill(IEnumerable<Item> items, RfItem* into, int room, bool forSale = false)
     {
         int n = 0;
         foreach (Item i in items)
@@ -175,6 +186,7 @@ public static unsafe partial class Exports
             {
                 Id = Number(i.Id), Name = Number(i.Name), Slot = (int)i.Slot, Quality = (int)i.Quality, Main = (int)i.Main, Power = Percent([i]),
                 Bonus = (int)i.Bonus, Amount = i.Amount, Text = Number(Loot.Describe(i.Boon)), From = Number(i.From),
+                Kind = (int)i.Kind, Look = Number(Loot.Look(i)), Price = forSale ? Prices.ForItem(i) : Prices.ForSelling(i),
             };
         }
         return n;

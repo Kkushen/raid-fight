@@ -1,0 +1,248 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using RaidFight.Sim;
+
+namespace RaidFight.Bridge;
+
+// The town: levels, talents, quests, the merchant and the roster. The same structs as in GuildRules.h, which also says what the fields mean.
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfStat { public int Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfSkill { public int Id, Name, School, Rank, MostRanks, CanTrain, Text, Next; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfPick { public int Id, Name, Text, Row, Chosen, Open, OpensAt; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfQuest { public int Id, Name, Text, Gold, Counts, Done, Goal; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfOffer { public int Id, Name, Text, Price, Bought; }
+
+public static unsafe partial class Exports
+{
+    /// <summary>Saves if something changed. Answers 1 or 0.</summary>
+    private static int Did(bool changed)
+    {
+        if (changed) SaveGuild();
+        return changed ? 1 : 0;
+    }
+
+    private static int Fill(IEnumerable<Quest> quests, RfQuest* into, int room)
+    {
+        int n = 0;
+        foreach (Quest q in quests) if (n < room) into[n++] = new RfQuest { Id = Number(q.Id), Name = Number(q.Name), Text = Number(q.Text), Gold = q.Gold, Counts = q.Counts ? 1 : 0, Done = q.Done, Goal = q.Goal };
+        return n;
+    }
+
+    private static Member WhoOrApplicant(byte* id) => Ours.Find(Read(id)) ?? Applying(id);
+    private static Member Applying(byte* id) => Ours.Applicants.Find(a => a.Id == Read(id)) ?? throw new ArgumentException($"Nobody called \"{Read(id)}\" is looking for a guild.");
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_town", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildTown(RfTown* into)
+    {
+        try
+        {
+            Guild g = Ours;
+            *into = new RfTown
+            {
+                Name = Number(g.Name), Gold = g.Gold, Raiders = g.Members.Count, MostRaiders = Guild.MostRaiders, InParty = g.Party.Count(), PartySize = Guild.PartySize,
+                CanSwap = g.Swapped ? 0 : 1, Warning = Number(g.Warning),
+            };
+            return 0;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_report", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildReport(RfReport* into, RfQuest* quests, int room)
+    {
+        try
+        {
+            if (_report is not PullReport r) return 0;
+            *into = new RfReport
+            {
+                Won = r.Won ? 1 : 0, First = r.FirstKill ? 1 : 0, Gold = r.Gold, QuestGold = r.Quests.Sum(q => q.Gold), Sold = r.Sold, Xp = r.Xp,
+                Quests = Fill(r.Quests, quests, room), LevelUps = Number(string.Join(',', r.LevelUps.Select(m => m.Id))), Seconds = r.Seconds, BossLeft = r.BossHealthLeft,
+            };
+            return 1;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_stats", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildStats(byte* member, RfStat* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (StatLine l in Sheet.Of(WhoOrApplicant(member)))
+                if (n < room) into[n++] = new RfStat { Id = Number(l.Id), Name = Number(l.Name), Value = Number(l.Value), Means = Number(l.Means), Now = Number(l.Now), Habit = l.Habit ? 1 : 0, DrillPrice = l.DrillPrice, AfterDrill = Number(l.AfterDrill) };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_skills", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildSkills(byte* member, RfSkill* into, int room)
+    {
+        try
+        {
+            Member m = WhoOrApplicant(member);
+            ClassDef cls = Classes.Get(m.Def.Class);
+            int n = 0;
+            foreach (SpellDef s in Guild.Kit(m))
+            {
+                if (n >= room) break;
+                int rank = m.Ranks.GetValueOrDefault(s.Id);
+                bool more = Skills.CanTrain(s) && rank < Skills.MostRanks;
+                into[n++] = new RfSkill
+                {
+                    Id = Number(s.Id), Name = Number(s.Name), School = (int)s.School, Rank = rank, MostRanks = Skills.CanTrain(s) ? Skills.MostRanks : 0, CanTrain = more && Guild.PointsOf(m) > 0 ? 1 : 0,
+                    Text = Number(Skills.Describe(Skills.Trained(s, rank), cls, m.Power)), Next = Number(more ? Skills.Describe(Skills.Trained(s, rank + 1), cls, m.Power) : ""),
+                };
+            }
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_talents", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildTalents(byte* member, RfPick* into, int room)
+    {
+        try
+        {
+            Member m = WhoOrApplicant(member);
+            int n = 0, row = 0, level = Guild.LevelOf(m);
+            foreach (TalentDef[] choices in Classes.Get(m.Def.Class).Tree)
+            {
+                int at = Prices.RowsOpenAt[row];
+                foreach (TalentDef t in choices)
+                    if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(t.Text), Row = row, Chosen = m.Def.Talents.Contains(t.Id) ? 1 : 0, Open = level >= at ? 1 : 0, OpensAt = at };
+                row++;
+            }
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_learn", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLearn(byte* member, byte* talent)
+    {
+        try
+        {
+            Member m = Who(member);
+            string id = Read(talent);
+            int row = Array.FindIndex(Classes.Get(m.Def.Class).Tree, r => r.Any(t => t.Id == id));
+            if (row < 0) throw new ArgumentException($"{m.Name} cannot learn \"{id}\".");
+            bool had = m.Def.Talents.Contains(id);
+            Ours.Learn(m, row, id);
+            return Did(had != m.Def.Talents.Contains(id));
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_shop", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildShop(RfOffer* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (Offer o in Guild.Offers) if (n < room) into[n++] = new RfOffer { Id = Number(o.Id), Name = Number(o.Name), Text = Number(o.Text), Price = o.Price, Bought = Ours.Supplies.Contains(o.Id) ? 1 : 0 };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_train", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildTrain(byte* member, byte* spell)
+    {
+        try { return Did(Ours.Train(Who(member), Read(spell))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_unlearn", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildUnlearn(byte* member)
+    {
+        try { Guild.Unlearn(Who(member)); return Did(true); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_drill", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildDrill(byte* member, byte* habit)
+    {
+        try { return Did(Ours.Drill(Who(member), Read(habit))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_shelf", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildShelf(RfItem* into, int room)
+    {
+        try { return Fill(Ours.Shelf, into, room, forSale: true); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_buy", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildBuy(byte* what)
+    {
+        try { return Did(Ours.Buy(Read(what))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_sell", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildSell(byte* item)
+    {
+        try { int gold = Ours.Sell(InChest(item)); SaveGuild(); return gold; }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_quests", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildQuests(RfQuest* into, int room)
+    {
+        try { return Fill(Ours.Quests, into, room); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_swap", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildSwap(byte* quest)
+    {
+        try { return Did(Ours.SwapQuest(Read(quest))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_pick", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildPick(byte* member, int comes)
+    {
+        try { return Did(Ours.Pick(Who(member), comes != 0)); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_recruits", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildRecruits(RfMember* into, int room)
+    {
+        try { return Fill(Ours.Applicants, into, room); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_hire", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildHire(byte* recruit)
+    {
+        try { return Did(Ours.HireOne(Applying(recruit))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_dismiss", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildDismiss(byte* member)
+    {
+        try { return Did(Ours.LetGo(Who(member))); }
+        catch (Exception e) { return Fail(e); }
+    }
+}
