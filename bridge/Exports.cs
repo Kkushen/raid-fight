@@ -263,6 +263,19 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    /// <summary>How well a call would fit the raid as it is now, 0..1, for every quarter of a second from 0 seconds ahead. Answers how many were written.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_curve", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Curve(int fight, float* into, int room)
+    {
+        try
+        {
+            Fight f = Get(fight).Fight;
+            for (int i = 0; i < room; i++) into[i] = f.Readiness(i * 0.25f);
+            return room;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
     /// <summary>What the player has to decide right now. Answers how many options there are, or 0.</summary>
     [UnmanagedCallersOnly(EntryPoint = "rf_choice", CallConvs = [typeof(CallConvCdecl)])]
     public static int Choice(int fight, RfChoice* into)

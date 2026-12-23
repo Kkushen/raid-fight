@@ -29,6 +29,8 @@ typedef struct RfZone {
 	float X, Y, DirX, DirY, Radius, InnerRadius, HalfAngle, HalfWidth, SpawnedAt, ImpactAt, ExpiresAt;
 } RfZone;
 
+// The event Called: Source is raid or coleader, Text the call, Duration the seconds until
+// what it was for, or -1 if nothing is coming, Amount how well it was timed, 0..1.
 typedef struct RfEvent { int32_t Kind, Source, Target, Text, Zone, School; float Time, Amount, Duration; } RfEvent;
 
 // What the boss does next. Call: 0 dodge, 1 brace, 2 kick, 3 adds, 4 gather. At is when the raid has to react.
@@ -54,6 +56,8 @@ typedef int32_t (*rf_order_t)(int32_t Fight, const char* Who, int32_t Kind, floa
 // A call answers 1, or 0 while it is on cooldown. rf_calls writes when each call is ready again.
 typedef int32_t (*rf_call_t)(int32_t Fight, int32_t Kind);
 typedef int32_t (*rf_calls_t)(int32_t Fight, float* Into, int32_t Room);
+// How well a call fits the raid if it is made i / 4 seconds before the event, 0..1. It changes as they tire or fall.
+typedef int32_t (*rf_curve_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_timers_t)(int32_t Fight, RfTimer* Into, int32_t Room);
 typedef int32_t (*rf_lessons_t)(int32_t Fight, RfLesson* Into, int32_t Room);
 typedef int32_t (*rf_people_t)(int32_t Fight, RfPerson* Into, int32_t Room);
