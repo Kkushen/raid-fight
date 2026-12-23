@@ -189,7 +189,8 @@ public sealed partial class Fight
 
             case OrderKind.Spread:
             case OrderKind.Stack:
-                if (r.Role == Role.Tank && HasToHold(r) && p.Order.Kind == OrderKind.Spread) return (true, Moment.Holding); // on a stack he brings the boss along
+                // Whoever holds the boss stays with it, unless he is named. He is free to come while it is in the air or shakes the floor.
+                if (r.Role == Role.Tank && HasToHold(r) && (p.Order.Kind == OrderKind.Spread || Groups.IsGroup(p.Order.RaiderId))) return (true, Moment.Holding);
                 r.TangledUntil = 0f;
                 r.FormationSpot = p.Spot;
                 r.FormationUntil = FormationEnds();

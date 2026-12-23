@@ -29,9 +29,10 @@ public class OrderTests
         var point = new Vector2(6, 8);
         f.Issue(new Order(Groups.Everyone, OrderKind.Stack, point));
         Sim.Run(f, until: 11f);
-        foreach (Raider r in f.Raiders) Assert.True(Vector2.Distance(r.Pos, point) < 4.6f, $"{r.Name} is at {r.Pos}");
+        foreach (Raider r in f.Raiders.Where(r => r.Id != f.Boss.TargetId)) Assert.True(Vector2.Distance(r.Pos, point) < 4.6f, $"{r.Name} is at {r.Pos}");
         Assert.True(f.Raiders.Average(r => NearestNeighbour(f, r)) > 0.6f);
-        Assert.True(Vector2.Distance(f.Boss.Pos, point) < f.Boss.Reach + 2f); // the tank brought the boss
+        Raider tank = f.Get(f.Boss.TargetId!);
+        Assert.True(Vector2.Distance(tank.Pos, before[tank.Index]) < 3f, $"the tank left for {tank.Pos}"); // he stays with the boss
 
         Sim.Run(f, until: 24f);
         Assert.True(f.Raiders.Where(r => r.Role is Role.Healer or Role.Ranged).Average(r => Vector2.Distance(r.Pos, before[r.Index])) < 2.5f);
