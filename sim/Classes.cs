@@ -52,14 +52,14 @@ public static class Classes
         new("bulwark", "Bulwark", Holy, 0f, 45f) { Aim = Aim.Self, Use = Use.Endangered, Aura = new("bulwark", "Bulwark", Holy, 8f) { DamageTaken = 0.6f } },
         new("shield_of_dawn", "Shield of Dawn", Holy)
             { Aim = Aim.Self, Use = Use.UnderAttack, Spends = 3, Quick = true, Aura = new("shield_of_dawn", "Shield of Dawn", Holy, 4f) { Block = 4f } },
-        new("hallowed_ground", "Hallowed Ground", Holy, 0f, 8f) { Aim = Aim.Self, Aura = Hot("hallowed_ground", "Hallowed Ground", Holy, 8f, 1f, 2f) with { Field = 8f } },
+        new("hallowed_ground", "Hallowed Ground", Holy, 0f, 8f) { Aim = Aim.Self, Aura = Hot("hallowed_ground", "Hallowed Ground", Holy, 8f, 1f, 1f) with { Field = 8f } },
         new("thrown_light", "Thrown Light", Holy, 0f, 10f, 28f, 8f) { Aim = Aim.Chain, Targets = 3, Radius = 12f, Rest = 1f, Use = Use.Stray, ProjectileSpeed = Arrow },
-        new("sunstrike", "Sunstrike", Holy, 0f, 0f, Close, 6f) { Lights = 1 },
+        new("sunstrike", "Sunstrike", Holy, 0f, 0f, Close, 8f) { Lights = 1 },
     ],
     [
         [
             new("dawnguard_blade", "Burning Blade", "Sunstrike also hits a second enemy for 3.",
-                new Tweak("sunstrike", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 8f, Rest = 0.5f })),
+                new Tweak("sunstrike", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 8f, Rest = 0.375f })),
             new("dawnguard_answer", "Radiant Answer", "Every hit that Shield of Dawn blocks deals 1 damage back.",
                 new Tweak("shield_of_dawn", s => s with { Aura = s.Aura! with { Thorns = 1f } })),
         ],
@@ -200,8 +200,8 @@ public static class Classes
     ],
     [
         [
-            new("ranger_ricochet", "Ricochet", "Aimed Shot bounces to two more enemies for half.",
-                new Tweak("aimed_shot", s => s with { Aim = Aim.Chain, Targets = 3, Radius = 10f, Rest = 0.5f })),
+            new("ranger_ricochet", "Ricochet", "Quick Shot bounces to one more enemy for 4.",
+                new Tweak("quick_shot", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 10f, Rest = 0.364f })),
             new("ranger_steady", "Steady Hands", "After 3 seconds of standing still, Aimed Shot costs 25 focus.",
                 new Tweak("aimed_shot", s => s with { SteadyCost = 25f })),
         ],
