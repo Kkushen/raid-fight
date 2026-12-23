@@ -10,13 +10,12 @@
 #include "LoungeGame.generated.h"
 
 class AFighter;
-class FRules;
 class UCameraComponent;
 class UPointLightComponent;
 class UPrimitiveComponent;
 
-/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. */
-enum class EPlace : int32 { Nothing = -1, Loot, Roster, Notices, War, Things, Raider = 100 };
+/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Raider counts through Members, Recruit through Recruits. */
+enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Things, Raider = 100, Recruit = 200 };
 
 /** A thing in the room that opens a screen. The level marks its parts with a tag. */
 struct FThing
@@ -47,21 +46,37 @@ public:
 	/** Leaves for the raid. */
 	void SetOut();
 
-	const FRules* Raid() const { return Rules.Get(); }
-	const TArray<RfPerson>& People() const { return Persons; }
-	/** Whoever this is in raid order, or null. */
-	const RfUnit* Who(EPlace What) const;
-	/** Somebody in raid order as they stand in the room, or null. */
-	AFighter* Body(int32 Index) const;
+	/** A member or a recruit, or null. */
+	const RfMember* Who(EPlace What) const;
+	/** Somebody as they stand in the room, or null. */
+	AFighter* Body(int32 Id) const;
+	/** Somebody who is not in the room comes for their picture. Nobody sees them. Null until they stand still. */
+	AFighter* Pose(const RfMember& Of);
 
 	/** Reads the guild again. Call after every change. */
 	void Reread();
 	void Pick(int32 InPicked) { Picked = InPicked; Reread(); }
 	/** Hands the picked item to this member, and hears what they say. */
 	void Give(int32 To);
+	/** The same after somebody came or went. */
+	void Changed() { Reread(); Gather(); }
+	/** Who this is about to read: stats, spells and talents. */
+	void Study(const RfMember& Of);
+	/** What the merchant has: first the items on the shelf, then the supplies. */
+	void Look(int32 InWanted) { Wanted = InWanted; Reread(); }
 
-	TArray<RfMember> Members;   // of the guild, in the order of the raid
+	RfTown Town{};
+	TArray<RfMember> Members, Recruits; // the party in the order of the raid, with the bench between them
 	TArray<TArray<RfItem>> Worn; // of each member
+	TArray<RfQuest> Quests;
+	TArray<RfItem> Shelf;
+	TArray<RfOffer> Offers;
+	int32 Wanted = 0;           // at the merchant
+	TArray<RfGain> Wanting;     // what that would mean for each member
+	int32 Studied = 0;          // whose the next three are
+	TArray<RfStat> Stats;
+	TArray<RfSkill> Skills;
+	TArray<RfPick> Talents;
 	TArray<RfItem> Chest;       // best first
 	TArray<RfGain> Gains;       // of the picked item, for each member
 	int32 Picked = 0, Above0 = 0; // in the chest, and the first one shown
@@ -81,12 +96,18 @@ protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }
 
 private:
-	/** Somebody in the room, who now and then goes from one of two places to the other. */
-	struct FGuest { int32 Index; FVector2D Spots[2], Looks[2]; int32 At = 0; float Until = 0; FVector2D Now; bool bWalks = false; };
+	/** Somebody of the party in the room, who now and then goes from one of two places to the other. */
+	struct FGuest { int32 Id, Spot; int32 At = 0; float Until = 0; FVector2D Now; bool bWalks = false; };
+	/** The party comes in, and whoever went to the bench leaves. */
+	void Gather();
+	/** How many of the same class come before them. The first wears its own look, the next one another. */
+	int32 SameBefore(const RfMember& Of, bool bParty) const;
+	EPlace PlaceOf(int32 Id) const;
 
-	TSharedPtr<FRules> Rules;   // a raid that has not begun: who they are comes from the rules
-	TArray<RfPerson> Persons;
 	TArray<FGuest> Guests;
+	UPROPERTY(Transient) TObjectPtr<AFighter> Model; // for a picture
+	int32 Posing = 0;
+	float PosesAt = 0;
 	UPROPERTY(Transient) TArray<TObjectPtr<AFighter>> Bodies; // as Guests
 	struct FFlame { TWeakObjectPtr<UPointLightComponent> Lamp; float Power, Offset; };
 	TArray<FFlame> Flames;
@@ -105,6 +126,7 @@ public:
 
 	EPlace Hovered = EPlace::Nothing, Opened = EPlace::Nothing;
 	float Since = 0;            // seconds the open screen has been there
+	bool bTraining = false;     // the second page of a raider
 };
 
 /** Looks down into the room and leans a little with the mouse. */
@@ -136,7 +158,16 @@ private:
 	/** Darkens the room and finds the places: a list on the left from PX on, LW wide, and a sheet on the right from SX on, SW wide. */
 	void Page();
 	void DrawNav();
-	void DrawRoster(int32 Index);
+	void DrawRoster();
+	/** One of the raiders in the list, or a free place. */
+	void DrawRaider(const RfMember* Who, EPlace What, float X, float Y, float Size);
+	void DrawSheet(const RfMember& Who, bool bRecruit);
+	void DrawCharacter(const RfMember& Who, bool bRecruit, float In, float Room);
+	void DrawTraining(const RfMember& Who, bool bRecruit, float In, float Room);
+	void DrawMerchant();
+	void DrawQuests();
+	/** Everybody in a row with what this item would mean for them. Answers who would gain most. */
+	int32 DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, TFunction<void(int32)> Do);
 	void DrawWar();
 	void DrawChest();
 	void DrawEmpty(const FString& Symbol, const FString& Text);
@@ -148,4 +179,5 @@ private:
 	bool bFull = false;         // a page covers the room
 	float PX = 0, LW = 0, SX = 0, SW = 0;
 	int32 Taker = 0, TakerOf = 0; // who is to get the piece from the chest, and which piece that was
+	int32 Sacking = 0;          // who is dismissed with one more click
 };

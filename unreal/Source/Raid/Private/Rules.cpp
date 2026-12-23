@@ -40,6 +40,25 @@ namespace
 		rf_guild_worn_t GuildWorn = nullptr;
 		rf_guild_gains_t GuildGains = nullptr;
 		rf_guild_give_t GuildGive = nullptr;
+		rf_guild_town_t GuildTown = nullptr;
+		rf_guild_report_t GuildReport = nullptr;
+		rf_guild_stats_t GuildStats = nullptr;
+		rf_guild_skills_t GuildSkills = nullptr;
+		rf_guild_talents_t GuildTalents = nullptr;
+		rf_guild_learn_t GuildLearn = nullptr;
+		rf_guild_train_t GuildTrain = nullptr;
+		rf_guild_unlearn_t GuildUnlearn = nullptr;
+		rf_guild_drill_t GuildDrill = nullptr;
+		rf_guild_shop_t GuildShop = nullptr;
+		rf_guild_shelf_t GuildShelf = nullptr;
+		rf_guild_buy_t GuildBuy = nullptr;
+		rf_guild_sell_t GuildSell = nullptr;
+		rf_guild_quests_t GuildQuests = nullptr;
+		rf_guild_swap_t GuildSwap = nullptr;
+		rf_guild_pick_t GuildPick = nullptr;
+		rf_guild_recruits_t GuildRecruits = nullptr;
+		rf_guild_hire_t GuildHire = nullptr;
+		rf_guild_dismiss_t GuildDismiss = nullptr;
 		rf_classes_t ClassList = nullptr;
 		rf_talents_t TalentList = nullptr;
 		rf_practice_t Practice = nullptr;
@@ -69,6 +88,10 @@ namespace
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
 			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
+			Find(GuildTown, TEXT("rf_guild_town")); Find(GuildReport, TEXT("rf_guild_report")); Find(GuildStats, TEXT("rf_guild_stats")); Find(GuildSkills, TEXT("rf_guild_skills")); Find(GuildTalents, TEXT("rf_guild_talents"));
+			Find(GuildLearn, TEXT("rf_guild_learn")); Find(GuildTrain, TEXT("rf_guild_train")); Find(GuildUnlearn, TEXT("rf_guild_unlearn")); Find(GuildDrill, TEXT("rf_guild_drill")); Find(GuildShop, TEXT("rf_guild_shop"));
+			Find(GuildShelf, TEXT("rf_guild_shelf")); Find(GuildBuy, TEXT("rf_guild_buy")); Find(GuildSell, TEXT("rf_guild_sell")); Find(GuildQuests, TEXT("rf_guild_quests")); Find(GuildSwap, TEXT("rf_guild_swap"));
+			Find(GuildPick, TEXT("rf_guild_pick")); Find(GuildRecruits, TEXT("rf_guild_recruits")); Find(GuildHire, TEXT("rf_guild_hire")); Find(GuildDismiss, TEXT("rf_guild_dismiss"));
 			Find(ClassList, TEXT("rf_classes")); Find(TalentList, TEXT("rf_talents")); Find(Practice, TEXT("rf_practice")); Find(Actions, TEXT("rf_actions"));
 			Find(Perform, TEXT("rf_perform")); Find(Rotate, TEXT("rf_rotate")); Find(Measure, TEXT("rf_measure"));
 		}
@@ -207,6 +230,55 @@ bool FGuild::Give(const FString& Item, const FString& Member)
 	if (Answer < 0) UE_LOGF(LogRules, Error, "The item could not be given: %ls", *Library().Why());
 	return Answer == 1;
 }
+
+// ---- the town ----
+
+namespace
+{
+	/** Whether something was done. What is not possible is no mistake, so only those are written down. */
+	bool Done(int32 Answer)
+	{
+		if (Answer < 0) UE_LOGF(LogRules, Error, "The guild could not do that: %ls", *Library().Why());
+		return Answer > 0;
+	}
+}
+
+RfTown FGuild::Town()
+{
+	RfTown Is{};
+	if (Open()) Done(Library().GuildTown(&Is));
+	return Is;
+}
+
+bool FGuild::Report(RfReport& Into, TArray<RfQuest>& Quests)
+{
+	Quests.SetNumZeroed(8);
+	const bool bIs = Open() && Done(Library().GuildReport(&Into, Quests.GetData(), Quests.Num()));
+	Quests.SetNum(bIs ? FMath::Clamp(Into.Quests, 0, 8) : 0);
+	return bIs;
+}
+
+TArray<RfStat> FGuild::Stats(const FString& Member) { return List<RfStat>([&](RfStat* Into, int32 Room) { return Library().GuildStats(TCHAR_TO_UTF8(*Member), Into, Room); }); }
+TArray<RfSkill> FGuild::Skills(const FString& Member) { return List<RfSkill>([&](RfSkill* Into, int32 Room) { return Library().GuildSkills(TCHAR_TO_UTF8(*Member), Into, Room); }); }
+TArray<RfPick> FGuild::Talents(const FString& Member) { return List<RfPick>([&](RfPick* Into, int32 Room) { return Library().GuildTalents(TCHAR_TO_UTF8(*Member), Into, Room); }); }
+TArray<RfOffer> FGuild::Offers() { return List<RfOffer>([](RfOffer* Into, int32 Room) { return Library().GuildShop(Into, Room); }); }
+TArray<RfItem> FGuild::Shelf() { return List<RfItem>([](RfItem* Into, int32 Room) { return Library().GuildShelf(Into, Room); }); }
+TArray<RfQuest> FGuild::Quests() { return List<RfQuest>([](RfQuest* Into, int32 Room) { return Library().GuildQuests(Into, Room); }); }
+TArray<RfMember> FGuild::Recruits() { return List<RfMember>([](RfMember* Into, int32 Room) { return Library().GuildRecruits(Into, Room); }); }
+bool FGuild::Learn(const FString& Member, const FString& Talent) { return Done(Library().GuildLearn(TCHAR_TO_UTF8(*Member), TCHAR_TO_UTF8(*Talent))); }
+bool FGuild::Train(const FString& Member, const FString& Spell) { return Done(Library().GuildTrain(TCHAR_TO_UTF8(*Member), TCHAR_TO_UTF8(*Spell))); }
+bool FGuild::Unlearn(const FString& Member) { return Done(Library().GuildUnlearn(TCHAR_TO_UTF8(*Member))); }
+bool FGuild::Drill(const FString& Member, const FString& Habit) { return Done(Library().GuildDrill(TCHAR_TO_UTF8(*Member), TCHAR_TO_UTF8(*Habit))); }
+bool FGuild::Buy(const FString& What) { return Done(Library().GuildBuy(TCHAR_TO_UTF8(*What))); }
+int32 FGuild::Sell(const FString& Item)
+{
+	const int32 Paid = Library().GuildSell(TCHAR_TO_UTF8(*Item));
+	return Done(Paid) ? Paid : 0;
+}
+bool FGuild::Swap(const FString& Quest) { return Done(Library().GuildSwap(TCHAR_TO_UTF8(*Quest))); }
+bool FGuild::Pick(const FString& Member, bool bComes) { return Done(Library().GuildPick(TCHAR_TO_UTF8(*Member), bComes ? 1 : 0)); }
+bool FGuild::Hire(const FString& Recruit) { return Done(Library().GuildHire(TCHAR_TO_UTF8(*Recruit))); }
+bool FGuild::Dismiss(const FString& Member) { return Done(Library().GuildDismiss(TCHAR_TO_UTF8(*Member))); }
 
 FString FGuild::Says(const RfItem& Item)
 {

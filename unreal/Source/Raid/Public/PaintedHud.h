@@ -71,6 +71,7 @@ protected:
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** Takes a picture of somebody's face, once. Call it in every frame until everybody has been, one at a time is enough. In Portraits.cpp. */
 	void Meet(int32 Id, AFighter* Who);
+	bool Met(int32 Id) const { return FaceShots.Contains(Id); }
 	/** A Gem with the face of whoever this is, or the symbol of their class as long as there is no picture. */
 	void Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** The picture in a square. */
@@ -110,6 +111,10 @@ protected:
 	void Section(const FString& Text, float X, float Y, float W);
 	/** The look of a button. */
 	void Press(float X, float Y, float W, float H, const FString& Text, bool bOver, bool bCan = true);
+	/** Gold coins and how many. Answers how wide that is. Align as for Say. */
+	float Coins(int32 Count, float X, float Y, int32 Size, const FLinearColor& Colour, float Align = 0);
+	/** A button that costs something, or with Price 0 just a button. */
+	void Priced(float X, float Y, float W, float H, const FString& Text, int32 Price, bool bOver, bool bCan = true);
 	/** Darkens the world behind a full screen. */
 	void Curtain();
 	/** A page of its own on the right, with gold on top. */

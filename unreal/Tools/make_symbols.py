@@ -34,7 +34,7 @@ slot/3 big-diamond-ring
 slot/4 gem-pendant
 stat/power upgrade
 stat/crit targeted
-stat/toughness strong
+stat/toughness bordered-shield
 stat/spirit drop
 kneel kneeling
 bark tree-face
@@ -573,6 +573,76 @@ back/boneling graveyard
 back/gravecaller fog
 key/coins two-coins gold
 key/purse swap-bag leather+gold
+shield_of_the_broken_gate broken-shield wood+iron
+battering_beam siege-ram wood+iron
+hinge-iron_blades crossed-swords iron+leather@30
+gatewatch_bow bow-arrow wood+iron
+greaves_that_held_the_door leg-armor iron+bronze
+ashen_bulwark fire-shield iron+ember
+morvane's_claws claws ember
+cinderstring flaming-arrow ember+iron
+frozen_aegis ice-shield ice+steel
+icicles_of_the_queen ice-spear ice
+winter's_reach frozen-arrow ice+steel
+staff_of_the_frozen_hymn orb-wand wood+ice
+coffin-lid_shield skull-shield bone+iron
+sinew_bow bow-string bone+ruby
+gravedigger's_greaves metal-boot iron+bone
+stormwall lightning-shield steel+storm
+thunderhead_bow lightning-bow storm+gold
+conductor's_staff lightning-helix storm+gold
+shipwreck_shield trident-shield wood+pearl
+glass_fishing_knives kitchen-knives ice+leather@30
+harpoon_bow harpoon-trident steel+wood
+staff_of_the_last_boat old-lantern bronze+soul
+temple_door_shield cross-shield gold+steel
+candle_snuffers sacrificial-dagger gold+leather@25
+bow_of_the_last_vigil winged-arrow gold+pearl
+staff_of_the_empty_hall incense gold+soul
+barkwall_shield tribal-shield wood+moss
+reed-thin_blades curvy-knife moss+leather@30
+willow_recurve thorned-arrow wood+moss
+slab_that_held cracked-shield stone+iron
+quarry_longbow pocket-bow wood+stone
+shield_of_the_last_guard bell-shield iron+soul
+lantern_hooks sharp-axe iron+soul
+bow_of_the_long_goodbye spiral-arrow soul+bone
+soulkeeper's_plate spiked-shoulder-armor iron+soul
+shield_of_the_old_alpha viking-shield wood+iron
+milk_teeth saber-tooth bone
+howling_bow broadhead-arrow bone+storm
+packleader's_hauberk fur-shirt hide+iron
+wolfhide_greaves leg-armor iron+hide
+band_cut_from_a_collar spiked-collar leather+iron
+warchief's_wall spiked-shield iron+ruby
+younger_brother's_knives thrown-daggers steel+leather
+horn-tipped_bow high-shot bone+wood
+staff_of_the_bad_news hunting-horn bone+gold
+look/shield round-shield steel+gold
+look/twohander battle-axe steel+wood
+look/blades crossed-swords steel+leather@30
+look/bow pocket-bow wood+steel
+look/staff wizard-staff wood+ruby
+offer/stew hot-meal bronze+wood
+offer/potions health-potion ruby+wood
+offer/salts powder-bag cloth+pearl
+offer/ale beer-stein wood+pearl
+stat/main/1 biceps
+stat/main/2 wingfoot
+stat/main/3 brain
+habit/mood half-heart
+key/stall swap-bag
+key/lock padlock
+key/packed check-mark
+key/swap cycle
+key/xp laurels
+quest/keep_the_roads_safe crossroad wood+moss
+quest/everybody_comes_home family-house wood+ruby
+quest/before_the_bell_rings ringing-bell gold
+quest/silence,_please sharp-lips ruby
+quest/clean_boots boots leather+bronze
+quest/a_song lyre gold+wood
+quest/bring_back_news tied-scroll bone+ruby
 """.split('\n') if line.strip()]
 SYMBOLS = {ours: theirs for ours, theirs, *_ in LINES}
 STUFFS = {ours: of[0] for ours, _, *of in LINES if of}
