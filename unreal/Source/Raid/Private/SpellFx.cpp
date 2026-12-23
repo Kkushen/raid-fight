@@ -232,6 +232,14 @@ void USpellFx::Charges(const AFighter* On, int32 Count, const FLinearColor& Colo
 	}
 }
 
+void USpellFx::Forget(const AFighter* Who)
+{
+	Charges(Who, 0, FLinearColor::White);
+	Saved.Remove(Who);
+	Scatter(Who);
+	for (int32 i = Stays.Num() - 1; i >= 0; i--) if (Stays[i].On == Who) { Drop(Stays[i]); Stays.RemoveAt(i); }
+}
+
 void USpellFx::Tick(float Seconds)
 {
 	Super::Tick(Seconds);

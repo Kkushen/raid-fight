@@ -5,6 +5,7 @@
 #include "Engine/Font.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HandPlayer.h"
 #include "Misc/App.h"
 #include "Options.h"
 #include "Styling/CoreStyle.h"
@@ -115,6 +116,23 @@ float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32
 	}
 	Say(Line, X, Y, Size, Colour, 0, false);
 	return Y + Size * 1.95f;
+}
+
+bool APaintedHud::Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do)
+{
+	const FBox2D Where(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit);
+	const AHandPlayer* Hand = Cast<AHandPlayer>(PlayerOwner);
+	const bool bOver = Hand && Where.IsInside(Hand->Mouse);
+	if (bChosen) { Box(X, Y, W, H, Faded(FLinearColor(0.42f, 0.20f, 0.05f, 0.75f), Shown)); Outline(X, Y, W, H, 1.5f, Faded(Gold, Shown)); }
+	else if (bOver) Box(X, Y, W, H, FLinearColor(1, 0.85f, 0.6f, 0.07f * Shown));
+	Spots.Add({ Where, MoveTemp(Do) });
+	return bOver;
+}
+
+bool APaintedHud::Click(const FVector2D& Pixel)
+{
+	for (int32 i = Spots.Num() - 1; i >= 0; i--) if (Spots[i].Where.IsInside(Pixel)) { const TFunction<void()> Do = Spots[i].Do; Do(); return true; } // the last one drawn is on top
+	return false;
 }
 
 // ---- settings ----

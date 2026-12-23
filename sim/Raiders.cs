@@ -9,6 +9,7 @@ public sealed partial class Fight
 
     private void StepRaider(Raider r)
     {
+        if (_practice && r.Index > 0) return; // friends only stand there and suffer
         r.Stress = MathF.Max(0f, r.Stress - 0.06f * Dt);
         r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + r.ComesBack * r.RefuelMod * Dt);
         if (r.Moving) r.StillSince = Time;
@@ -20,6 +21,7 @@ public sealed partial class Fight
         }
 
         StepCast(r);
+        if (_practice && !_rotates) { StepPerformer(r); return; }
         StepSpecial(r);
         SaveThemselves(r);
         NoticeZones(r);

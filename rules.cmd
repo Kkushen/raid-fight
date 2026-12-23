@@ -5,4 +5,5 @@ set "PATH=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer;%PATH%"
 dotnet publish bridge -c Release -r win-x64 -p:Native=true -o bridge\out -nologo -v q || exit /b 1
 copy /y bridge\out\RaidRules.dll unreal\ThirdParty\RaidRules\ >nul || exit /b 1
 copy /y bridge\RaidRules.h unreal\ThirdParty\RaidRules\ >nul || exit /b 1
-copy /y bridge\GuildRules.h unreal\ThirdParty\RaidRules\ >nul
+copy /y bridge\GuildRules.h unreal\ThirdParty\RaidRules\ >nul || exit /b 1
+copy /y bridge\PracticeRules.h unreal\ThirdParty\RaidRules\ >nul

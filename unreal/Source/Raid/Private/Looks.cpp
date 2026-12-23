@@ -88,6 +88,7 @@ namespace
 			{ TEXT("shadowblade"), { TEXT("Kallari/Rogue"), TEXT("Kallari/Tough"), TEXT("Kallari/Plain") } },
 			{ TEXT("pyromancer"), { TEXT("Gideon/Tough"), TEXT("Gideon/Mephisto"), TEXT("Gideon/Inquisitor") } },
 			{ TEXT("ranger"), { TEXT("Sparrow/Rogue"), TEXT("Sparrow/Zechin"), TEXT("Sparrow/AutumnFire"), TEXT("Sparrow/Raven") } },
+			{ TEXT("dummy"), { TEXT("Dummy") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 		};
@@ -117,6 +118,14 @@ FFighterLook LoadLook(FName Part)
 	FString Name, SkinName;
 	// Hero:Mesh:Idle shows a hero nobody plays yet
 	TArray<FString> Bits;
+	if (Part == TEXT("Dummy"))
+	{
+		const FString Place = TEXT("/Game/ParagonMinions/Characters/Minions/Down_Minions");
+		Look.Mesh = Load<USkeletalMesh>(Place / TEXT("Meshes/Minion_Lane_Super_Core_Dawn"));
+		Look.Idle = Load<UAnimSequenceBase>(Place / TEXT("Animations/Super/Idle"));
+		Look.Flinch = Load<UAnimSequenceBase>(Place / TEXT("Animations/Super/Hit_React_Front"));
+		return Look;
+	}
 	if (Part.ToString().ParseIntoArray(Bits, TEXT(":")) == 3)
 	{
 		const FString Place = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), *Bits[0], *Bits[0]);

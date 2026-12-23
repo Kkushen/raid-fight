@@ -39,6 +39,13 @@ namespace
 		rf_guild_worn_t GuildWorn = nullptr;
 		rf_guild_gains_t GuildGains = nullptr;
 		rf_guild_give_t GuildGive = nullptr;
+		rf_classes_t ClassList = nullptr;
+		rf_talents_t TalentList = nullptr;
+		rf_practice_t Practice = nullptr;
+		rf_actions_t Actions = nullptr;
+		rf_perform_t Perform = nullptr;
+		rf_rotate_t Rotate = nullptr;
+		rf_measure_t Measure = nullptr;
 		bool bReady = false;
 
 		FLibrary()
@@ -61,6 +68,8 @@ namespace
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
 			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
+			Find(ClassList, TEXT("rf_classes")); Find(TalentList, TEXT("rf_talents")); Find(Practice, TEXT("rf_practice")); Find(Actions, TEXT("rf_actions"));
+			Find(Perform, TEXT("rf_perform")); Find(Rotate, TEXT("rf_rotate")); Find(Measure, TEXT("rf_measure"));
 		}
 
 		FString Why() const
@@ -95,6 +104,54 @@ TUniquePtr<FRules> FRules::StartGuild(const FString& Boss, int32 Difficulty, int
 	Rules->Read();
 	return Rules;
 }
+
+// ---- practice ----
+
+TUniquePtr<FRules> FRules::StartPractice(const FString& Class, const FString& Talents, int32 Targets, int32 Seed)
+{
+	const FLibrary& L = Library();
+	if (!L.bReady) return nullptr;
+	const int32 Handle = L.Practice(TCHAR_TO_UTF8(*Class), TCHAR_TO_UTF8(*Talents), Targets, Seed);
+	if (Handle < 0) { UE_LOGF(LogRules, Error, "Nobody to practise with: %ls", *L.Why()); return nullptr; }
+	TUniquePtr<FRules> Rules(new FRules(Handle));
+	Rules->Read();
+	return Rules;
+}
+
+TArray<RfAction> FRules::Actions() const
+{
+	TArray<RfAction> All;
+	All.SetNumZeroed(32);
+	All.SetNum(FMath::Max(0, Library().Actions(Handle, All.GetData(), All.Num())));
+	return All;
+}
+
+void FRules::Perform(int32 Action, bool bAgain) { if (Library().Perform(Handle, Action, bAgain ? 1 : 0) < 0) UE_LOGF(LogRules, Warning, "Not performed: %ls", *Library().Why()); }
+void FRules::Rotate(bool bOn) { Library().Rotate(Handle, bOn ? 1 : 0); }
+
+TArray<RfClass> FPractice::Classes()
+{
+	TArray<RfClass> All;
+	if (!Library().bReady) return All;
+	All.SetNumZeroed(64);
+	All.SetNum(FMath::Max(0, Library().ClassList(All.GetData(), All.Num())));
+	return All;
+}
+
+TArray<RfTalent> FPractice::Talents(const FString& Class)
+{
+	TArray<RfTalent> All;
+	All.SetNumZeroed(32);
+	All.SetNum(FMath::Max(0, Library().TalentList(TCHAR_TO_UTF8(*Class), All.GetData(), All.Num())));
+	return All;
+}
+
+bool FPractice::Measure(const FString& Class, const FString& Talents, int32 Targets, RfMeasured& Into)
+{
+	return Library().Measure(TCHAR_TO_UTF8(*Class), TCHAR_TO_UTF8(*Talents), Targets, &Into) == 0;
+}
+
+// ---- after the fight ----
 
 TArray<RfItem> FRules::Finish()
 {
@@ -265,6 +322,12 @@ bool FRulesTest::RunTest(const FString&)
 		while (Rules->Step(true) && Steps < 20000) Steps++;
 		TestTrue(TEXT("it ends"), Rules->State.Over != 0);
 		AddInfo(FString::Printf(TEXT("%s, %d raiders: %s after %.0f s, %.4f ms a step"), Bosses[i], Sizes[i], Rules->State.Won ? TEXT("won") : TEXT("lost"), Rules->State.Time, (FPlatformTime::Seconds() - Began) * 1000 / Steps));
+	}
+	for (const RfClass& Class : FPractice::Classes())
+	{
+		TUniquePtr<FRules> Yard = FRules::StartPractice(FRules::Text(Class.Id), FString(), 3, 1);
+		if (!TestTrue(TEXT("somebody practises"), Yard.IsValid())) return false;
+		TestTrue(TEXT("and can do something"), Yard->Actions().Num() > 3);
 	}
 	AddExpectedError(TEXT("There is no boss"), EAutomationExpectedErrorFlags::Contains, 1);
 	TestFalse(TEXT("nonsense is refused"), FRules::Start(TEXT("nobody"), 0, 5, 1).IsValid());

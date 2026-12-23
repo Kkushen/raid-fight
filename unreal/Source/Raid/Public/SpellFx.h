@@ -113,6 +113,8 @@ public:
 	void Begin(FName Spell, const AFighter* On, float Seconds);
 	void End(FName Spell, const AFighter* On);
 	void Charges(const AFighter* On, int32 Count, const FLinearColor& Colour);
+	/** Somebody leaves: everything around them goes too. */
+	void Forget(const AFighter* Who);
 	void Hit(int32 School, const FVector& Where, float Size = 1);
 	void Blast(int32 School, const FVector& Where, float Size = 1);
 

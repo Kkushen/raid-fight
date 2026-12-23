@@ -348,6 +348,7 @@ public sealed partial class Fight
             if (a.AbsorbLeft <= 0f) continue;
             float taken = MathF.Min(a.AbsorbLeft, amount);
             a.AbsorbLeft -= taken;
+            if (a.Source is Raider shielder && target is Raider) shielder.HealingDone += taken;
             amount -= taken;
             if (a.AbsorbLeft <= 0f) RemoveAura(target, i--);
         }

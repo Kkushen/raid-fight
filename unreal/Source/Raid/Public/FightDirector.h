@@ -47,6 +47,12 @@ public:
 
 	/** With bGuild the guild's own five fight, and what falls is theirs. */
 	bool Begin(const FString& Boss, int32 Size, int32 Seed, float StartAt, bool bWaits, int32 Difficulty = 0, bool bGuild = false);
+	/** One raider and dummies that never hit back. */
+	bool BeginPractice(const FString& Class, const FString& Talents, int32 Targets);
+	void Perform(int32 Action, bool bAgain);
+	void Rotate(bool bOn);
+	/** Takes everybody off the field, before somebody else begins. */
+	void Clear();
 	/** What fell, once the fight is won. */
 	const TArray<RfItem>& Drops() const { return Fallen; }
 	bool IsGuild() const { return bOurs; }
@@ -105,7 +111,7 @@ private:
 	int32 Raiders = 0, BossId = 0, Phase = 0;
 	TArray<RfItem> Fallen;
 	bool bOurs = false;
-	bool bLesson = false;
+	bool bLesson = false, bDummies = false;
 	float Waiting = 0;
 
 	// the great ring behind the boss turns red when something bad is about to happen

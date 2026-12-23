@@ -28,6 +28,7 @@ public sealed record EnemyDef(string Id, string Name, string ModelId, float Heal
     public float MeleeDamage { get; init; }
     public float SwingEvery { get; init; } = 1.8f;
     public bool Fixates { get; init; }           // picks a random victim and ignores tanks until that victim dies
+    public bool Still { get; init; }             // a training dummy: never moves, never hits
     public BossAbility[] Abilities { get; init; } = [];
 }
 
@@ -491,6 +492,7 @@ public sealed partial class Fight
 
     private void StepEnemy(Enemy e)
     {
+        if (e.Def.Still) return;
         if (StepAbilities(e)) { e.Moving = false; return; }
         if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
         if (e.Target is not Raider target) return;

@@ -59,10 +59,11 @@ namespace
 	}
 }
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[5] = {
+const ALoungeGame::FGoal ALoungeGame::Bosses[6] = {
 	{ TEXT("brannoch"), TEXT("Brannoch, the Gatebreaker"), TEXT("Your five. Slow and forgiving, start here"), 5 },
 	{ TEXT("morvane"), TEXT("Morvane, the Ashbound"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen"), TEXT("20 raiders, borrowed for now"), 20 },
-	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders, borrowed for now"), 20 } };
+	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders, borrowed for now"), 20 },
+	{ TEXT("dummy"), TEXT("Training yard"), TEXT("Watch one hero perform every spell, and compare classes"), 1 } };
 
 // ---- the room ----
 
@@ -218,6 +219,7 @@ void ALoungeGame::SetOut()
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
+		if (Bosses[Boss].Size == 1) { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
 		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d%ls"), Bosses[Boss].Id, Bosses[Boss].Size, Bosses[Boss].Size == 5 ? Difficulty : 0, Bosses[Boss].Size == 5 ? TEXT("?Guild") : TEXT("")));
 	}), 0.75f, false);
 }
@@ -261,8 +263,8 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (Opened == EPlace::War)
 	{
 		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
-		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
-		for (int32 i = 0; i < 5; i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
+		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+		for (int32 i = 0; i < 6; i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
 		if (WasInputKeyJustPressed(EKeys::Enter)) Game->SetOut();
 	}
 }
@@ -292,12 +294,6 @@ void ALoungeCamera::Tick(float Seconds)
 
 // ---- the screens ----
 
-bool ALoungeHud::Click(const FVector2D& Pixel)
-{
-	for (const FSpot& Spot : Spots) if (Spot.Where.IsInside(Pixel)) { const TFunction<void()> Do = Spot.Do; Do(); return true; }
-	return false;
-}
-
 void ALoungeHud::Page(const FString& Title, const FString& Under, bool bLeft, float W, float H)
 {
 	Shown = FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp(Player->Since / 0.22f, 0.f, 1.f), 3.f);
@@ -311,16 +307,6 @@ void ALoungeHud::Page(const FString& Title, const FString& Under, bool bLeft, fl
 	Say(Under, PX + 33, PY + 66, 11, Faded(Dim, Shown), 0, false);
 	Box(PX + 32, PY + 96, PW - 64, 1, Faded(Edge, Shown * 0.7f));
 	Say(TEXT("Esc  Close"), PX + PW - 30, PY + 34, 10, Faded(Dim, Shown), 1);
-}
-
-bool ALoungeHud::Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do)
-{
-	const FBox2D Where(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit);
-	const bool bOver = Where.IsInside(Player->Mouse);
-	if (bChosen) { Box(X, Y, W, H, Faded(FLinearColor(0.42f, 0.20f, 0.05f, 0.75f), Shown)); Outline(X, Y, W, H, 1.5f, Faded(Gold, Shown)); }
-	else if (bOver) Box(X, Y, W, H, FLinearColor(1, 0.85f, 0.6f, 0.07f * Shown));
-	Spots.Add({ Where, MoveTemp(Do) });
-	return bOver;
 }
 
 void ALoungeHud::DrawRoster()
@@ -410,14 +396,14 @@ void ALoungeHud::DrawChest()
 
 void ALoungeHud::DrawWar()
 {
-	Page(TEXT("War table"), TEXT("Choose where the raid goes tonight. Harder fights carry better loot."), true, 620, 700);
-	for (int32 i = 0; i < 5; i++)
+	Page(TEXT("War table"), TEXT("Choose where the raid goes tonight. Harder fights carry better loot."), true, 620, 780);
+	for (int32 i = 0; i < 6; i++)
 	{
 		const float Y = PY + 122 + i * 76;
 		Row(PX + 32, Y, PW - 64, 66, Game->Boss == i, [this, i] { Game->Boss = i; });
 		Say(FString::FromInt(i + 1), PX + 52, Y + 21, 13, Faded(Gold, Shown));
 		Say(Game->Bosses[i].Name, PX + 88, Y + 9, 16, Faded(Paper, Shown));
-		Say(Game->Bosses[i].Note, PX + 88, Y + 38, 11, Faded(Game->Bosses[i].Size == 5 ? Gold : Dim, Shown), 0, false);
+		Say(Game->Bosses[i].Note, PX + 88, Y + 38, 11, Faded(Game->Bosses[i].Size < 20 ? Gold : Dim, Shown), 0, false);
 	}
 	if (Game->Bosses[Game->Boss].Size == 5)
 		for (int32 i = 0; i < 3; i++)

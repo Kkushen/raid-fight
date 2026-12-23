@@ -58,6 +58,28 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	return true;
 }
 
+bool AFightDirector::BeginPractice(const FString& Class, const FString& Talents, int32 Targets)
+{
+	Fight = MakeShareable(FRules::StartPractice(Class, Talents, Targets, 1).Release());
+	if (!Fight) return false;
+	Raiders = Fight->Units.FilterByPredicate([](const RfUnit& U) { return U.Role < RoleBoss; }).Num();
+	bDummies = true;
+	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
+	PlaceAll(true);
+	return true;
+}
+
+void AFightDirector::Perform(int32 Action, bool bAgain) { if (Fight) Fight->Perform(Action, bAgain); }
+void AFightDirector::Rotate(bool bOn) { if (Fight) Fight->Rotate(bOn); }
+
+void AFightDirector::Clear()
+{
+	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
+	for (TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters) if (Pair.Value) { if (Fx) Fx->Forget(Pair.Value); Pair.Value->Destroy(); }
+	Fighters.Reset();
+	Fight.Reset();
+}
+
 void AFightDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
 	Fight.Reset();
@@ -74,7 +96,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 {
 	const RfUnit& Unit = Fight->Units[Index];
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
-	const float Scale = Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
+	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
 	int32 Same = 0; // the first of a class wears its own look, the next one another
 	for (int32 i = 0; i < Index; i++) if (Fight->Units[i].Kind == Unit.Kind) Same++;
 	Fighter->Dress(LookFor(CastFor(FRules::Text(Unit.Kind), Unit.Role, Same)), Scale);

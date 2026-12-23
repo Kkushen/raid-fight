@@ -278,11 +278,11 @@ void AFightHud::DrawComing()
 	float Y = 190;
 	if (Rules->Coming.IsEmpty() || Rules->State.Over) return;
 	Say(TEXT("Coming up"), X - 44, Y - 38, 15, Paper);
-	int32 Shown = 0;
+	int32 Listed = 0;
 	for (const FComing& Next : Rules->Coming)
 	{
 		const float In = Next.At - Now;
-		if (In < -0.5f || In > 30 || ++Shown > 5) continue;
+		if (In < -0.5f || In > 30 || ++Listed > 5) continue;
 		const auto& Call = Calls[(int32)Next.Call];
 		const bool bWindow = In >= 2 && In <= 8, bSoon = In < 2;
 		const FLinearColor School = AFightDirector::ColourOf(Next.School);

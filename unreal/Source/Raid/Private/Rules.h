@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "RaidRules.h"
 #include "GuildRules.h"
+#include "PracticeRules.h"
 
 // These follow the enums of the same meaning in sim/. BridgeTests checks that the numbers match.
 enum class EOrder : int32 { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt, TurnBoss, DragBoss, Shift, GetIn, GetOut, Behind, Hold, Home, Burn, PlaySafe, HealUp, Calm, Hype, Special, Save, Raise };
@@ -38,6 +39,11 @@ class FRules
 public:
 	/** Null if the library is missing or refuses; the reason is in the log. */
 	static TUniquePtr<FRules> Start(const FString& Boss, int32 Difficulty, int32 Size, int32 Seed, bool bWaits = false);
+	/** One raider and dummies that never hit back. Talents are ids with commas between. */
+	static TUniquePtr<FRules> StartPractice(const FString& Class, const FString& Talents, int32 Targets, int32 Seed);
+	TArray<RfAction> Actions() const;
+	void Perform(int32 Action, bool bAgain);
+	void Rotate(bool bOn);
 	/** With the guild's own five and what they wear. */
 	static TUniquePtr<FRules> StartGuild(const FString& Boss, int32 Difficulty, int32 Seed, bool bWaits);
 	/** Ends the fight for the guild: loot, moods, kills. Walking out of a pulled fight counts as a wipe. Answers the new items, once. */
@@ -81,6 +87,15 @@ private:
 	void ReadComing();
 	int32 Handle;
 	bool bGuild = false;     // and not booked yet
+};
+
+/** What there is to practise, and what it is worth. */
+struct FPractice
+{
+	static TArray<RfClass> Classes();
+	static TArray<RfTalent> Talents(const FString& Class);
+	/** Plays several long fights in a moment. On any thread, once Classes has been asked for. */
+	static bool Measure(const FString& Class, const FString& Talents, int32 Targets, RfMeasured& Into);
 };
 
 /** The five between fights: who they are, what they wear, and the chest. Every change is saved at once. */

@@ -24,6 +24,8 @@ public:
 	static FLinearColor QualityColour(int32 Quality);
 	/** Changes the setting at this pixel, or closes the settings. False when they are to stay open. */
 	bool ClickOptions(const FVector2D& Pixel);
+	/** Does what was clicked on a screen, if anything. */
+	bool Click(const FVector2D& Pixel);
 
 protected:
 	/** Call first in DrawHUD. */
@@ -38,6 +40,8 @@ protected:
 	int32 Fit(const FString& Text, int32 Size, float Room) const;
 	/** Text on as many lines as it needs. Answers where the next one would be. */
 	float Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour);
+	/** Something to click on, lit when chosen or under the mouse. True while the mouse is on it. Empty Spots first in every frame. */
+	bool Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do);
 	/** The settings, on top of everything. Call last. */
 	void DrawOptions(const FVector2D& Mouse);
 	/** To whole pixels, or edges and letters blur. */
@@ -45,6 +49,9 @@ protected:
 
 	float Unit = 1;    // one pixel on a 1080 line screen
 	float Across = 1920;
+	float Shown = 1;   // of a page that is still coming in
+	struct FSpot { FBox2D Where; TFunction<void()> Do; };
+	TArray<FSpot> Spots; // everything pressable, in pixels, as last drawn
 
 private:
 	struct FSetting { FBox2D Where; int32* What; int32 To; };

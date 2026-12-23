@@ -70,7 +70,7 @@ public:
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
 	struct FGoal { const TCHAR* Id; const TCHAR* Name; const TCHAR* Note; int32 Size; };
-	static const FGoal Bosses[5];
+	static const FGoal Bosses[6]; // the last one is no boss but the training yard
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }
@@ -126,12 +126,9 @@ public:
 	virtual void DrawHUD() override;
 	/** Whether the mouse is on a screen instead of in the room. */
 	bool Covers(const FVector2D& Pixel) const { return Panel.bIsValid && Panel.IsInside(Pixel); }
-	/** Does what was clicked on a screen, if anything. */
-	bool Click(const FVector2D& Pixel);
 
 private:
 	void Page(const FString& Title, const FString& Under, bool bLeft, float W, float H);
-	bool Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do);
 	void DrawRoster();
 	void DrawWar();
 	void DrawRaider(const RfUnit& Who, const RfPerson& Person);
@@ -141,8 +138,6 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<ALoungeGame> Game;
 	UPROPERTY(Transient) TObjectPtr<ALoungePlayer> Player;
-	struct FSpot { FBox2D Where; TFunction<void()> Do; };
-	TArray<FSpot> Spots;        // everything pressable, in pixels, as last drawn
 	FBox2D Panel = FBox2D(ForceInit);
-	float PX = 0, PY = 0, PW = 0, PH = 0, Shown = 1; // the open page
+	float PX = 0, PY = 0, PW = 0, PH = 0; // the open page
 };

@@ -54,7 +54,7 @@ void AFightCamera::Tick(float Seconds)
 	float Reach = 0;
 	const FVector Middle = Director->Middle(&Reach);
 	// far enough to see everyone, without breathing along with every step
-	const float WantDistance = Fixed > 0 ? Fixed : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : Director->Arrived() ? 1.4f : 2.1f); // wide while they walk in
+	const float WantDistance = Fixed > 0 ? Fixed * Zoom : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : Director->Arrived() ? 1.4f : 2.1f); // wide while they walk in
 	const FVector Want = Star ? Star->GetActorLocation() + FVector(0, 0, 100) : Middle + FVector(0, 0, 110);
 	if (Star) bSettled = false;
 	Focus = bSettled ? FMath::VInterpTo(Focus, Want, Seconds, 2.2f) : Want;
