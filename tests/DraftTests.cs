@@ -167,4 +167,81 @@ public class DraftTests
         Assert.True(stepped);
         Assert.True(Vector2.Distance(f.Get("me").Pos, f.Boss.Pos) < f.Boss.Reach + 2f);
     }
+
+    // ---- Reaver ---------------------------------------------------------------------------
+
+    [Fact]
+    public void FrenzyMakesHimFasterUntilHeStops()
+    {
+        Fight f = With("reaver", "", Sim.Boss());
+        var hacks = new List<float>();
+        void Watch(Fight x) { if (x.Events.Any(e => e.Kind == EventKind.CastDone && e.SourceId == "me" && e.Text == "hack")) hacks.Add(x.Time); }
+        Sim.Run(f, Watch, 40f);
+        Assert.Equal(10, f.Get("me").FindAura("frenzy")!.Stacks);
+        Assert.InRange(hacks[^1] - hacks[^11], 9.5f, 12.8f); // ten swings
+        f.Get("me").NextActionAt = f.Time + 6f;
+        Sim.Run(f, until: f.Time + 5.5f);
+        Assert.Null(f.Get("me").FindAura("frenzy"));
+        hacks.Clear();
+        Sim.Run(f, Watch, f.Time + 6f);
+        Assert.InRange(hacks[1] - hacks[0], 1.35f, 1.8f); // and slowly again
+    }
+
+    [Fact]
+    public void ARoarBringsAllTheFrenzyAtOnce()
+    {
+        Fight f = Practice.Begin("reaver", [], 1, 1);
+        f.Perform(0);
+        Sim.Run(f, until: 6f);
+        Assert.Equal(10, f.Raiders[0].FindAura("frenzy")?.Stacks);
+    }
+
+    // ---- Frostweaver ----------------------------------------------------------------------
+
+    [Fact]
+    public void ShatterNeedsFrostAndHitsTheOthersForLess()
+    {
+        var hits = new List<float>();
+        Fight f = Practice.Begin("frostweaver", [], 3, 1);
+        f.Rotates = true;
+        Sim.Run(f, x => hits.AddRange(x.Events.Where(e => e.Kind == EventKind.Damage && e.Text == "Shatter").Select(e => e.Amount)), 60f);
+        Assert.Contains(hits, d => MathF.Abs(d - 36f) < 0.01f);
+        Assert.Contains(hits, d => MathF.Abs(d - 12f) < 0.01f);
+        Assert.All(hits, d => Assert.True(MathF.Abs(d - 36f) < 0.01f || MathF.Abs(d - 12f) < 0.01f));
+    }
+
+    [Fact]
+    public void IceHoldsAddsButNoBoss()
+    {
+        bool held = false;
+        var spots = new Dictionary<string, Vector2>();
+        Sim.Run(With("frostweaver", "", Sim.Boss(Adds(4))), f =>
+        {
+            Assert.Null(f.Boss.FindAura("frozen"));
+            foreach (Enemy e in f.Enemies.Where(e => e.FindAura("frozen") is { } a && a.AppliedAt < f.Time - 0.1f))
+            {
+                held = true;
+                Assert.True(Vector2.Distance(e.Pos, spots[e.Id]) < 0.01f);
+            }
+            foreach (Enemy e in f.Enemies) spots[e.Id] = e.Pos;
+        }, 60f);
+        Assert.True(held);
+    }
+
+    // ---- Sunwing --------------------------------------------------------------------------
+
+    [Fact]
+    public void NothingHurtsHerInTheAir()
+    {
+        EncounterDef rain = Sim.Boss(new BossAbility(new SpellDef("rain", "Rain", School.Fire, 0.1f), 1f, 1f) { OnFinish = [new HitRaid("Rain", School.Fire, 1f)] });
+        int inTheAir = 0, elsewhere = 0;
+        Sim.Run(With("sunwing", "", rain), f =>
+        {
+            bool flying = f.Get("me").Casting is { Aloft: true };
+            bool hurt = f.Events.Any(e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Rain");
+            if (flying) { inTheAir++; Assert.False(hurt); }
+            else if (hurt) elsewhere++;
+        }, 60f);
+        Assert.True(inTheAir > 40 && elsewhere > 10);
+    }
 }

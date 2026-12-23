@@ -188,7 +188,7 @@ public sealed partial class Fight
                 break;
         }
         if (spell.Hides) Hide(by);
-        if (spell.CasterAura is not null && by.Alive) ApplyAura(by, spell.CasterAura, by);
+        if (spell.CasterAura is not null && by.Alive) ApplyAura(by, spell.CasterAura, by, spell.CasterStacks);
         by.Charges = Math.Min(by.MostCharges, by.Charges + spell.Lights);
         if (spell.Then is SpellDef then)
         {
@@ -277,7 +277,7 @@ public sealed partial class Fight
             else Strike(by, spell, (Enemy)target, amount);
         }
         if (!target.Alive) return;
-        if (spell.Aura is not null) ApplyAura(target, spell.Aura, by);
+        if (spell.Aura is not null && !(spell.Aura.AddsOnly && target is Enemy { IsBoss: true })) ApplyAura(target, spell.Aura, by);
     }
 
     /// <summary>What an aura on the caster adds to this one hit. It is gone afterwards.</summary>
@@ -333,7 +333,7 @@ public sealed partial class Fight
     /// <summary>Returns the damage that reached the target's health.</summary>
     private float Hurt(Unit target, float amount, Unit? source, string what, School school)
     {
-        if (!target.Alive) return 0f;
+        if (!target.Alive || target.Casting is { Aloft: true }) return 0f;
         if (source is not null) amount *= source.DamageDoneMod * Luck(source);
         amount *= target.DamageTakenMod;
         Raider? raider = target as Raider;
@@ -414,7 +414,7 @@ public sealed partial class Fight
 
     // ---- auras ----------------------------------------------------------------------------
 
-    private Aura ApplyAura(Unit target, AuraDef def, Unit source)
+    private Aura ApplyAura(Unit target, AuraDef def, Unit source, int stacks = 1)
     {
         if (def.OnlyOne) TakeBack(def, source, target);
         Aura? aura = null;
@@ -424,12 +424,12 @@ public sealed partial class Fight
         }
         if (aura is null)
         {
-            aura = new Aura { Def = def, Source = source, SourceId = source.Id, NextTickAt = Time + def.TickEvery };
+            aura = new Aura { Def = def, Source = source, SourceId = source.Id, NextTickAt = Time + def.TickEvery, Stacks = Math.Min(def.MaxStacks, stacks) };
             target.Auras.Add(aura);
         }
         else
         {
-            aura.Stacks = Math.Max(aura.Stacks, Math.Min(def.MaxStacks, aura.Stacks + 1)); // another spell may allow fewer
+            aura.Stacks = Math.Max(aura.Stacks, Math.Min(def.MaxStacks, aura.Stacks + stacks)); // another spell may allow fewer
         }
         aura.AppliedAt = Time;
         aura.Spot = target.Pos;
