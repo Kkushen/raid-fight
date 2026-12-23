@@ -36,6 +36,9 @@ public struct RfEvent { public int Kind, Source, Target, Text, Zone, School; pub
 public struct RfTimer { public int Spell, Name, School, Call; public float At; }
 
 [StructLayout(LayoutKind.Sequential)]
+public struct RfLesson { public int Spell, Title, Text, Call; }
+
+[StructLayout(LayoutKind.Sequential)]
 public unsafe struct RfChoice { public int Title, Text; public fixed int Names[4]; public fixed int Texts[4]; }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -325,6 +328,19 @@ public static unsafe partial class Exports
             Get(fight).Fight.Upcoming(_timers);
             int n = 0;
             foreach (BossTimer t in _timers) if (n < room) into[n++] = new RfTimer { Spell = Number(t.SpellId), Name = Number(t.Name), School = (int)t.School, Call = (int)t.Call, At = t.At };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>The cards for what is new about this boss.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_lessons", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Lessons(int fight, RfLesson* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (Teaching t in Get(fight).Fight.Encounter.Teaches) if (n < room) into[n++] = new RfLesson { Spell = Number(t.SpellId), Title = Number(t.Title), Text = Number(t.Text), Call = (int)t.Answer };
             return n;
         }
         catch (Exception e) { return Fail(e); }

@@ -42,6 +42,7 @@ struct FFighterLook
 	UPROPERTY(Transient) TMap<FName, FFighterMove> Moves; // by spell
 	UPROPERTY(Transient) TObjectPtr<UParticleSystem> Trail; // follows the blades
 	TArray<FName> Blades;  // sockets, two for each weapon: hilt and tip
+	FName Vanish;          // the effect of somebody who has no clip for dying and fades away instead
 	FName Launcher;        // where missiles leave, if not from the hand
 	FName Spine = TEXT("spine_01"), HandBone = TEXT("hand_r");
 	bool bWeaves = false;  // Cast is one gesture that takes as long as the spell, otherwise it loops
@@ -75,6 +76,10 @@ public:
 	bool IsCasting() const { return bCasting; }
 	/** Off the ground for a moment. */
 	void Hop(float Seconds, float High);
+	/** An enemy jumps at somebody, with the clip for that spell. */
+	void Pounce(FName Spell, float Seconds);
+	/** Comes out of nowhere, if they are that kind. */
+	void Appear();
 	void Hurt();
 	void Fall();
 	/** Back from the dead. */

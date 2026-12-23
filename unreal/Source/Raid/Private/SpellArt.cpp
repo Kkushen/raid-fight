@@ -51,6 +51,8 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("serpent_sting"), .Colour = Venom, .Missile = EMissile::Arrow, .Size = 1, .Hit = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .HitSize = 0.8f },
 		{ .Spell = TEXT("volley"), .Colour = Amber, .Ground = SPARROW("RainOfArrows/FX/P_RainofArrows") },
 		{ .Spell = TEXT("leap_back"), .Colour = Amber, .Self = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Effects/P_Sparrow_DustKickUp") },
+		// the bosses
+		{ .Spell = TEXT("wolf_gone"), .Colour = FLinearColor(0.35f, 0.5f, 1), .Self = TEXT("/Game/ParagonShinbi/FX/Particles/Abilities/CirclingWolves/FX/P_Mudang_WolfRemoval"), .SelfSize = 1.6f },
 		// what everybody has once: their own defence
 		{ .Spell = TEXT("defence:dawnguard"), .Colour = Gold, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:wildkeeper"), .Colour = FLinearColor(0.45f, 0.8f, 0.15f), .Ground = LEAVES, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },

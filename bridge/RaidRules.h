@@ -32,6 +32,9 @@ typedef struct RfEvent { int32_t Kind, Source, Target, Text, Zone, School; float
 // What the boss does next. Call: 0 dodge, 1 brace, 2 kick, 3 adds, 4 gather. At is when the raid has to react.
 typedef struct RfTimer { int32_t Spell, Name, School, Call; float At; } RfTimer;
 
+// Something new about this boss: a card to show before Spell comes, and the call that answers it.
+typedef struct RfLesson { int32_t Spell, Title, Text, Call; } RfLesson;
+
 // Something the player has to decide while the game crawls.
 typedef struct RfChoice { int32_t Title, Text, Names[4], Texts[4]; } RfChoice;
 
@@ -50,6 +53,7 @@ typedef int32_t (*rf_order_t)(int32_t Fight, const char* Who, int32_t Kind, floa
 typedef int32_t (*rf_call_t)(int32_t Fight, int32_t Kind);
 typedef int32_t (*rf_calls_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_timers_t)(int32_t Fight, RfTimer* Into, int32_t Room);
+typedef int32_t (*rf_lessons_t)(int32_t Fight, RfLesson* Into, int32_t Room);
 typedef int32_t (*rf_people_t)(int32_t Fight, RfPerson* Into, int32_t Room);
 typedef int32_t (*rf_choice_t)(int32_t Fight, RfChoice* Into);
 typedef int32_t (*rf_choose_t)(int32_t Fight, int32_t Option);

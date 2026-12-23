@@ -88,6 +88,7 @@ void AFighter::Show(float Between, float Seconds)
 void AFighter::Swing()
 {
 	UFighterAnim* A = Anim();
+	if (A && !bDown && !bCasting && Look.Moves.Contains(TEXT("swing"))) { if (HopTook >= HopLasts) Act(TEXT("swing")); return; }
 	if (!A || bDown || bCasting || Look.Swings.IsEmpty()) return;
 	// a new blow may cut the end of the last one, never its middle
 	if (A->IsActing() && !Look.Swings.Contains(A->Action())) return;
@@ -120,6 +121,7 @@ void AFighter::StartCast(FName Spell, float Seconds, int32 School)
 		if (Glow && Look.bWeaves) OtherGlow = Fx->Glow(School, Body, TEXT("hand_l"));
 	}
 	const FFighterMove* Move = Look.Moves.Find(Spell);
+	if (!Look.Idle && Move && !Move->Charge) { A->StopAction(); A->SetLow(true); return; }
 	UAnimSequenceBase* Clip = Move && Move->Charge ? Move->Charge : Look.Cast;
 	if (!Clip) return;
 	if (Move && Move->Charge && Move->To > 0) A->PlayAction(Clip, FMath::Clamp((Move->To - Move->From) / Seconds, 0.12f, 3.f), false, true, Move->From, Move->To);
@@ -134,11 +136,24 @@ void AFighter::EndCast(FName Spell, bool bReleased)
 	StopGlow();
 	if (!A || bDown) return;
 	const FFighterMove* Move = Look.Moves.Find(Spell);
+	if (!Look.Idle && Move && !Move->Charge) { if (!bReleased) A->SetLow(false); return; } // stays low until the jump
 	if (!bReleased || (Move && Move->Blows.IsEmpty())) A->StopAction();
 	else if (!Act(Spell)) { if (Look.Release) A->PlayAction(Look.Release, 1.2f); else A->StopAction(); }
 }
 
 void AFighter::Hop(float Seconds, float High) { HopTook = 0; HopLasts = Seconds; HopHigh = High; }
+
+void AFighter::Pounce(FName Spell, float Seconds)
+{
+	Hop(Seconds, FMath::Max(130.f, Tall * 0.9f));
+	UFighterAnim* A = Anim();
+	const FFighterMove* Move = Look.Moves.Find(Spell);
+	if (!A || bDown || !Move || Move->Blows.IsEmpty()) return;
+	A->SetLow(false);
+	A->PlayAction(Move->Blows[0], (Move->Untils[0] - Move->Hits[0]) / FMath::Max(0.1f, Seconds), false, false, Move->Hits[0], Move->Untils[0]);
+}
+
+void AFighter::Appear() { if (UFighterAnim* A = Anim(); A && !Look.Vanish.IsNone()) A->Fade(0, 1, 0.8f); }
 
 void AFighter::DrawTrail()
 {
@@ -173,12 +188,17 @@ void AFighter::Fall()
 	bDown = true;
 	StopGlow();
 	EndTrail();
-	if (UFighterAnim* A = Anim()) A->PlayAction(Look.Death, 1, false, true);
+	UFighterAnim* A = Anim();
+	if (!A) return;
+	A->SetLow(false);
+	if (Look.Death) { A->PlayAction(Look.Death, 1, false, true); return; }
+	A->Fade(1, 0, 1.4f);
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Cast(Look.Vanish, this);
 }
 
 void AFighter::Rise()
 {
 	if (!bDown) return;
 	bDown = bCasting = false;
-	if (UFighterAnim* A = Anim()) A->StopAction();
+	if (UFighterAnim* A = Anim()) { A->StopAction(); A->Fade(1, 1, 1); }
 }

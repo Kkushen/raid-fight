@@ -81,7 +81,7 @@ void ALookGame::LayOut(const FString& Sheet)
 	bSheet = true;
 	for (int32 Row = 1; Row < Parts.Num(); Row++)
 	{
-		UAnimSequence* Moves = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls/Animations/%ls.%ls"), *Hero, *Hero, *Parts[Row], *Parts[Row]));
+		UAnimSequence* Moves = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls/%ls%ls.%ls"), *Hero, *Hero, Parts[Row].Contains(TEXT("/")) ? TEXT("") : TEXT("Animations/"), *Parts[Row], *FPaths::GetBaseFilename(Parts[Row])));
 		if (!Moves) { UE_LOGF(LogTemp, Warning, "LogLooks: no %ls", *Parts[Row]); continue; }
 		for (int32 i = 0; i < Poses; i++)
 		{

@@ -24,6 +24,15 @@ struct FComing
 	int32 School = 0;
 	ECall Call = ECall::Dodge;
 	float At = 0;
+	FName Spell;
+};
+
+/** Something new about a boss, told a moment before it happens for the first time. */
+struct FLesson
+{
+	FName Spell;
+	FString Title, Text;
+	ECall Answer = ECall::Dodge;
 };
 
 /** A turning point the player decides. Empty when there is none. */
@@ -63,6 +72,7 @@ public:
 	void Choose(int32 Option);
 	/** What the raiders are like, in raid order. */
 	TArray<RfPerson> People() const;
+	TArray<FLesson> Lessons() const;
 	bool Engaged() const { return State.PulledAt >= 0; }
 	/** Seconds since the pull. */
 	float Clock() const { return Engaged() ? State.Time - State.PulledAt : 0; }

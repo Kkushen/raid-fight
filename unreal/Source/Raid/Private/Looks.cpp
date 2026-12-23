@@ -33,6 +33,9 @@ namespace
 		const TCHAR* Trail = nullptr;   // from the particles of the hero
 		TArray<const TCHAR*> Blades;
 		const TCHAR* Launcher = nullptr;
+		const TCHAR* Vanish = nullptr;  // the effect that takes them away, for those who cannot fall over
+		float Scale = 1;
+		const TCHAR* Spine = nullptr;
 	};
 
 	const TArray<FHero>& Heroes()
@@ -78,6 +81,10 @@ namespace
 					{ TEXT("Opaline"), TEXT("Skins/Opaline/Meshes/Fey_Opaline") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Ability_LMB_A_Medium"), TEXT("Ability_R"), TEXT("HitReact_Fwd"), TEXT("Death_Fwd"),
 				{ TEXT("Ability_LMB_A_Medium"), TEXT("Ability_LMB_B_Medium") }, 600 },
+			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
+			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
+				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
+				{}, 420, nullptr, false, nullptr, {}, nullptr, TEXT("wolf_gone"), 1.35f, TEXT("j_spine") },
 		};
 		return All;
 	}
@@ -94,6 +101,7 @@ namespace
 			{ TEXT("dummy"), { TEXT("Dummy") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
+			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;
 	}
@@ -182,7 +190,7 @@ FFighterLook LoadLook(FName Part)
 	if (!Skin) { UE_LOGF(LogLooks, Error, "Nobody is called %ls", *Part.ToString()); return Look; }
 
 	const FString Home = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), Hero->Name, Hero->Name);
-	auto Move = [&](const TCHAR* Clip) { return Load<UAnimSequenceBase>(Home / TEXT("Animations") / Clip); };
+	auto Move = [&](const TCHAR* Clip) { return !Clip ? nullptr : Load<UAnimSequenceBase>(FCString::Strchr(Clip, TEXT('/')) ? Home / Clip : Home / TEXT("Animations") / Clip); };
 	Look.Mesh = Load<USkeletalMesh>(Home / Skin->Mesh);
 	CalmCloth(Look.Mesh, Name == TEXT("Kallari") ? TEXT("/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kallari_Physics") : Name == TEXT("Sparrow") ? TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Skins/Tough/Meshes/ToughPhysicsAsset") : nullptr, Name == TEXT("Kallari") ? 8 : 1.5f); // she fights bent over, so hers has to fall harder
 	Look.Idle = Move(Hero->Idle); Look.Run = Move(Hero->Run); Look.Cast = Move(Hero->Cast); Look.Release = Move(Hero->Release);
@@ -191,6 +199,9 @@ FFighterLook LoadLook(FName Part)
 	if (Hero->Rest) Look.Rest = Move(Hero->Rest);
 	Look.RunSpeed = Hero->RunSpeed;
 	Look.bWeaves = Hero->bWeaves;
+	Look.Scale = Hero->Scale;
+	if (Hero->Vanish) Look.Vanish = Hero->Vanish;
+	if (Hero->Spine) Look.Spine = Hero->Spine;
 	const FString Sparks = FString::Printf(TEXT("/Game/Paragon%ls/FX/Particles"), Hero->Name);
 	if (Hero->Trail) Look.Trail = Load<UParticleSystem>(Sparks / Hero->Trail);
 	for (const TCHAR* Blade : Hero->Blades) Look.Blades.Add(Blade);

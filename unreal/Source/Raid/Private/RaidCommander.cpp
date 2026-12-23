@@ -63,16 +63,25 @@ void ARaidCommander::Teach()
 {
 	static TSet<FName> Learned; // once an evening is enough
 	const FRules& Rules = *Director->Rules();
-	const bool bTeaches = Director->IsLesson() && !Director->bLead && !Rules.State.Over;
+	const bool bTeaches = !Director->bLead && !Rules.State.Over;
 	if (!bTeaches) Card.Reset();
 	else if (!Card)
 	{
-		auto Show = [&](FName Id, const TCHAR* Title, const TCHAR* Text, EButton Answer)
+		auto Show = [&](FName Id, const FString& Title, const FString& Text, EButton Answer)
 		{
 			if (Card || Learned.Contains(Id)) return;
 			Learned.Add(Id);
 			Card = FLessonCard{ Id, Title, Text, Answer };
 		};
+		if (!Director->IsLesson())
+		{
+			for (const FLesson& One : Rules.Lessons())
+				for (const FComing& Next : Rules.Coming)
+					if (const float In = Next.At - Rules.State.Time; Next.Spell == One.Spell && In >= 2.5f && In <= 5 && Rules.Engaged())
+						Show(One.Spell, One.Title, One.Text, (EButton)((int32)EButton::Dodge + (int32)One.Answer));
+			Director->bHold = Card.IsSet();
+			return;
+		}
 		if (!Rules.Engaged() && Rules.State.PullAt < 0 && Director->Arrived())
 			Show(TEXT("welcome"), TEXT("You are the raid leader"), TEXT("Your five know how to fight, so let them. Your job is to see what the boss does next and to warn them in time. The list on the right tells you what is coming. The fight stops whenever there is something new to learn."), EButton::Pull);
 		const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });

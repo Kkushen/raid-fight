@@ -52,6 +52,10 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("leap_back"), { { C("Knock_Bwd"), 0.10f, 0.75f, 1 } } },
 			{ C("kick"), { { C("Primary_Fire_Fast"), 0 } } },
 			{ C("defence"), { { C("Cast"), 0.13f } } } } },
+		{ C("Shinbi"), { // the wolf
+			{ C("swing"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_Attack"), 0.33f, 0.62f, 0.9f } } },
+			{ C("pounce"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_LeapAttack"), 0.15f, 0.75f } } },
+			{ C("the_pack"), {}, C("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A") } } },
 		{ C("Grux"), {
 			{ C("great_roar"), {}, C("Ultimate_Roar") },
 			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },

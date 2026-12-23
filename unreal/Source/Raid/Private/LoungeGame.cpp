@@ -58,8 +58,9 @@ namespace
 	}
 }
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[6] = {
+const ALoungeGame::FGoal ALoungeGame::Bosses[7] = {
 	{ TEXT("brannoch"), TEXT("Brannoch, the Gatebreaker"), TEXT("Your five. Slow and forgiving, start here"), 5 },
+	{ TEXT("ashka"), TEXT("Ashka, Mother of the Pack"), TEXT("Your five. Her pups hunt together"), 5 },
 	{ TEXT("morvane"), TEXT("Morvane, the Ashbound"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen"), TEXT("20 raiders, borrowed for now"), 20 },
 	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders, borrowed for now"), 20 },
 	{ TEXT("dummy"), TEXT("Training yard"), TEXT("Watch one hero perform every spell, and compare classes"), 1 } };
@@ -269,8 +270,8 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (Opened == EPlace::War)
 	{
 		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
-		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
-		for (int32 i = 0; i < 6; i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
+		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), UE_ARRAY_COUNT(ALoungeGame::Bosses)); i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
 		if (WasInputKeyJustPressed(EKeys::Enter)) Game->SetOut();
 	}
 }

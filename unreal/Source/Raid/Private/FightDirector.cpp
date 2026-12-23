@@ -225,7 +225,7 @@ void AFightDirector::Step(bool bQuiet)
 	if (Fight->State.Over) Fallen = Fight->Finish();
 	if ((bLead || bQuiet) && Fight->Choice.Options.Num()) Fight->Choose(-1); // scripts do not ponder
 	if (bLead && !Fight->Engaged() && Now() > 9 && Fight->State.PullAt < 0) Fight->Pull();
-	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i);
+	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i)->Appear();
 	PlaceAll(false);
 	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
 	for (const RfEvent& Event : Fight->Events)
@@ -258,7 +258,9 @@ void AFightDirector::Step(bool bQuiet)
 				Source->Act(TEXT("defence"));
 				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Fx) Fx->Begin(*(TEXT("defence:") + FRules::Text(Who->Kind)), Source, Event.Duration);
 				break;
-			case EHappening::Leap: if (Source && Event.Duration > 0.1f) Source->Hop(Event.Duration, 130); if (Source && Fx) Fx->Cast(Spell, Source); break;
+			case EHappening::Leap:
+				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Who->Role >= RoleBoss && Source) { Source->Pounce(Spell, Event.Duration); break; }
+				if (Source && Event.Duration > 0.1f) Source->Hop(Event.Duration, 130); if (Source && Fx) Fx->Cast(Spell, Source); break;
 			case EHappening::Knockback: if (Target) Target->Hop(Event.Duration, 90); break;
 			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 12) Target->Hurt(); break;
 			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;

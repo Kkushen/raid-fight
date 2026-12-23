@@ -22,6 +22,7 @@ namespace
 		rf_call_t Call = nullptr;
 		rf_calls_t Calls = nullptr;
 		rf_timers_t Timers = nullptr;
+		rf_lessons_t Lessons = nullptr;
 		rf_pull_t Pull = nullptr;
 		rf_rage_t Rage = nullptr;
 		rf_ready_t Ready = nullptr;
@@ -62,7 +63,7 @@ namespace
 			};
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
-			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Timers, TEXT("rf_timers"));
+			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Timers, TEXT("rf_timers")); Find(Lessons, TEXT("rf_lessons"));
 			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
@@ -265,12 +266,21 @@ void FRules::Choose(int32 Option) { Library().Choose(Handle, Option); Choice.Opt
 void FRules::Pull() { Library().Pull(Handle); Library().State(Handle, &State); }
 void FRules::SetRage(float Rage) { Library().Rage(Handle, Rage); State.Rage = FMath::Clamp(Rage, 0.f, 1.f); }
 
+TArray<FLesson> FRules::Lessons() const
+{
+	RfLesson Raw[8];
+	const int32 Count = Library().Lessons(Handle, Raw, UE_ARRAY_COUNT(Raw));
+	TArray<FLesson> All;
+	for (int32 i = 0; i < Count; i++) All.Add({ *Text(Raw[i].Spell), Text(Raw[i].Title), Text(Raw[i].Text), (ECall)Raw[i].Call });
+	return All;
+}
+
 void FRules::ReadComing()
 {
 	RfTimer Raw[16];
 	const int32 Count = Library().Timers(Handle, Raw, UE_ARRAY_COUNT(Raw));
 	Coming.Reset();
-	for (int32 i = 0; i < Count; i++) Coming.Add({ Text(Raw[i].Name), Raw[i].School, (ECall)Raw[i].Call, Raw[i].At });
+	for (int32 i = 0; i < Count; i++) Coming.Add({ Text(Raw[i].Name), Raw[i].School, (ECall)Raw[i].Call, Raw[i].At, *Text(Raw[i].Spell) });
 	// The boss changes at a share of his health, so the time is a guess from how fast it has gone so far.
 	const RfUnit* Boss = Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
 	if (!Boss || State.NextPhaseCall < 0 || State.NextPhase <= 0 || Clock() < 8) return;
