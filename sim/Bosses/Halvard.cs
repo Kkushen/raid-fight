@@ -61,7 +61,7 @@ public static class Halvard
         Holds = 9f, OnFinish = [new HitRaid("Winter Court", Frost, 21f)],
     };
 
-    internal static readonly Loot.Set Drops = new("halvard", ["Crown Splitter", "Icicle That Never Fell", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
+    internal static readonly Loot.Set Drops = new("halvard", ["Door of the Frozen Hall", "Crown Splitter", "Icicles That Never Fell", "Bow of the Silent Hunt", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
         ["Glacier Greaves", "Leathers of the Silent Hunt", "Leggings of Black Ice"], ["Ring with Your Name on It", "Signet of the Last Guest"],
         [("The Fifth Bullet", Quirk.KillRush), ("Frozen Heartbeat", Quirk.CheatDeath)]);
 }
