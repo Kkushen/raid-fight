@@ -50,8 +50,6 @@ public:
 	const RfMember* Who(EPlace What) const;
 	/** Somebody as they stand in the room, or null. */
 	AFighter* Body(int32 Id) const;
-	/** Somebody who is not in the room comes for their picture. Nobody sees them. Null until they stand still. */
-	AFighter* Pose(const RfMember& Of);
 
 	/** Reads the guild again. Call after every change. */
 	void Reread();
@@ -100,14 +98,9 @@ private:
 	struct FGuest { int32 Id, Spot; int32 At = 0; float Until = 0; FVector2D Now; bool bWalks = false; };
 	/** The party comes in, and whoever went to the bench leaves. */
 	void Gather();
-	/** How many of the same class come before them. The first wears its own look, the next one another. */
-	int32 SameBefore(const RfMember& Of, bool bParty) const;
 	EPlace PlaceOf(int32 Id) const;
 
 	TArray<FGuest> Guests;
-	UPROPERTY(Transient) TObjectPtr<AFighter> Model; // for a picture
-	int32 Posing = 0;
-	float PosesAt = 0;
 	UPROPERTY(Transient) TArray<TObjectPtr<AFighter>> Bodies; // as Guests
 	struct FFlame { TWeakObjectPtr<UPointLightComponent> Lamp; float Power, Offset; };
 	TArray<FFlame> Flames;

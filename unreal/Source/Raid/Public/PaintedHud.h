@@ -8,6 +8,7 @@ class AFighter;
 class USceneCaptureComponent2D;
 class UTexture2D;
 class UTextureRenderTarget2D;
+struct FFighterLook;
 struct RfItem;
 
 namespace Paints
@@ -69,9 +70,10 @@ protected:
 	void Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
 	/** Black, with a gold or coloured edge and something white inside. Classes and bosses get their Crest. */
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
-	/** Takes a picture of somebody's face, once. Call it in every frame until everybody has been, one at a time is enough. Of a boss it is more than the face, or nobody would know what it is. In Portraits.cpp. */
-	void Meet(int32 Id, AFighter* Who, bool bBoss = false);
-	bool Met(int32 Id) const { return FaceShots.Contains(Id); }
+	/** Gets the picture of whoever wears this, once for every look and for as long as the game runs. Call it in every frame until everybody has one.
+	    They stand in a studio of their own far below the ground, so the light is always the same. Of a boss it is more than the face, or nobody would know what it is. In Portraits.cpp. */
+	void Meet(int32 Id, FName Part, const FFighterLook* Look = nullptr, bool bBoss = false);
+	void Meet(int32 Id, const AFighter* Who, bool bBoss = false);
 	/** A Gem with the face of whoever this is, or the symbol of their class as long as there is no picture. */
 	void Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** The picture in a square. */
@@ -160,8 +162,13 @@ private:
 	UPROPERTY(Transient) TObjectPtr<USceneCaptureComponent2D> Eye;
 	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> EyeColours;
 	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> EyeDepths; // how far away everything is
-	TMap<int32, TArray<FColor>> FaceShots; // the pictures. Alpha is where somebody is
-	TMap<int32, TPair<int32, uint64>> FaceTries; // of those who had something in front of their face
+	TMap<int32, FName> FaceOf;  // which picture is whose
+	struct FSitter { TWeakObjectPtr<AFighter> Who; int32 Seat = 0, Tries = 0; float From = 0; };
+	TMap<FName, FSitter> Sitters; // in the studio, waiting for their picture
+	/** The picture itself, or null. Alpha is where somebody is. */
+	const TArray<FColor>* ShotOf(int32 Id) const;
+	void Sit(FName Key, FName Part, const FFighterLook* Look);
+	bool Shoot(FName Key, FSitter& Sitter, bool bBoss);
 	uint64 NextFace = 0; // the frame in which the next one may be taken
 
 	struct FSetting { FBox2D Where; int32* What; int32 To; };

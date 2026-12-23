@@ -174,6 +174,7 @@ static void CalmCloth(USkeletalMesh* Mesh, const TCHAR* Body, float Heavy)
 FFighterLook LoadLook(FName Part)
 {
 	FFighterLook Look;
+	Look.Part = Part;
 	FString Name, SkinName;
 	// Hero:Mesh:Idle shows a hero nobody plays yet
 	TArray<FString> Bits;

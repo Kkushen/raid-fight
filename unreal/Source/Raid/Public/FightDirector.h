@@ -106,6 +106,7 @@ private:
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<AFighter>> Fighters;
 	UPROPERTY(Transient) TMap<int32, FZoneMark> Zones;
 	UPROPERTY(Transient) TMap<FName, FFighterLook> Looks;
+	TMap<int32, int32> Outfits; // of the guild, by unit
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZonePaint;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Boulder;
 	int32 Raiders = 0, BossId = 0, Phase = 0;

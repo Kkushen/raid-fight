@@ -25,6 +25,9 @@ namespace
 {
 	const TCHAR* Difficulties[] = { TEXT("Normal"), TEXT("Heroic"), TEXT("Mythic") };
 
+	/** What somebody of the guild wears, for LoadLook. */
+	FName PartOf(const RfMember& Of) { return CastFor(FRules::Text(Of.Class), Of.Role, Of.Outfit); }
+
 	/** Where people of the party like to be: centimetres, then where they look. Between its two places somebody walks in a straight line, so nothing may stand there. */
 	const struct { FVector2D Spots[2], Looks[2]; } Haunts[] = {
 		{ { { -170, -330 }, { -170, -330 } }, { { 0.4f, -1 }, { 0.4f, -1 } } },
@@ -72,17 +75,6 @@ void ALoungeGame::BeginPlay()
 	Gather();
 }
 
-int32 ALoungeGame::SameBefore(const RfMember& Of, bool bParty) const
-{
-	int32 Same = 0;
-	for (const RfMember& One : Members)
-	{
-		if (One.Id == Of.Id) break;
-		if (One.Class == Of.Class && (One.InParty || !bParty)) Same++;
-	}
-	return Same;
-}
-
 void ALoungeGame::Gather()
 {
 	for (int32 i = Guests.Num() - 1; i >= 0; i--)
@@ -98,7 +90,7 @@ void ALoungeGame::Gather()
 		int32 Spot = 0;
 		while (Guests.ContainsByPredicate([Spot](const FGuest& Guest) { return Guest.Spot == Spot; })) Spot++;
 		AFighter* Body = GetWorld()->SpawnActor<AFighter>();
-		FFighterLook Dress = LoadLook(CastFor(FRules::Text(One.Class), One.Role, SameBefore(One, true)));
+		FFighterLook Dress = LoadLook(PartOf(One));
 		if (Dress.Rest) Dress.Idle = Dress.Rest;
 		Body->Dress(Dress, 1);
 		FGuest& Guest = Guests.Add_GetRef({ One.Id, Spot });
@@ -108,28 +100,6 @@ void ALoungeGame::Gather()
 		Body->Snap();
 		Bodies.Add(Body);
 	}
-}
-
-AFighter* ALoungeGame::Pose(const RfMember& Of)
-{
-	const float Beat = GetWorld()->GetTimeSeconds();
-	if (Posing != Of.Id)
-	{
-		if (Model) Model->Destroy();
-		Posing = Of.Id;
-		PosesAt = Beat + 1; // the pictures on them have to arrive first
-		Model = GetWorld()->SpawnActor<AFighter>();
-		FFighterLook Dress = LoadLook(CastFor(FRules::Text(Of.Class), Of.Role, SameBefore(Of, false)));
-		if (Dress.Rest) Dress.Idle = Dress.Rest;
-		Model->Dress(Dress, 1);
-		Model->Place(Haunts[1].Spots[0], Haunts[1].Looks[0], false); // where the light is good
-		Model->Snap();
-		TInlineComponentArray<UPrimitiveComponent*> Parts(Model.Get());
-		for (UPrimitiveComponent* Part : Parts) { Part->SetVisibleInSceneCaptureOnly(true); Part->SetCastShadow(false); }
-		Model->Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
-		Model->Body->PrestreamTextures(10, true);
-	}
-	return Beat >= PosesAt && Model && Model->Body->GetSkeletalMeshAsset() ? Model.Get() : nullptr;
 }
 
 void ALoungeGame::Tick(float Seconds)
@@ -510,12 +480,9 @@ void ALoungeHud::DrawHUD()
 	Spots.Reset();
 	bFull = false;
 	Shown = 1;
-	const RfMember* Missing = nullptr; // a picture of somebody who is not in the room
-	auto Greet = [&](const RfMember& One) { if (AFighter* Body = Game->Body(One.Id)) Meet(One.Id, Body); else if (!Missing && !Met(One.Id)) Missing = &One; };
-	for (const RfMember& One : Game->Members) Greet(One);
-	for (const RfMember& One : Game->Recruits) Greet(One);
 	const EPlace On = Player->Opened;
-	if (Missing && (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider)) if (AFighter* Body = Game->Pose(*Missing)) Meet(Missing->Id, Body);
+	for (const RfMember& One : Game->Members) Meet(One.Id, PartOf(One));
+	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) for (const RfMember& One : Game->Recruits) Meet(One.Id, PartOf(One));
 	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) DrawRoster();
 	else if (On == EPlace::War) DrawWar();
 	else if (On == EPlace::Loot && Game->Chest.Num()) DrawChest();

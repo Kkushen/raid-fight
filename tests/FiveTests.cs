@@ -170,6 +170,39 @@ public unsafe class FiveTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void EverybodyKeepsTheirOutfit()
+    {
+        Guild g = Guild.FoundFive("Test", 3);
+        Assert.All(g.Members, m => Assert.Equal(0, m.Outfit));
+        var worn = new Dictionary<string, int>();
+        void Check()
+        {
+            Member[] all = [.. g.Members, .. g.Applicants];
+            Assert.Equal(all.Length, all.Select(m => (m.Def.Class, m.Outfit)).Distinct().Count());
+            Assert.All(all, m => Assert.True(m.Outfit >= 0));
+            foreach (string gone in worn.Keys.Except(g.Members.Select(m => m.Id)).ToArray()) worn.Remove(gone);
+            foreach (Member m in g.Members) Assert.Equal(m.Outfit, worn.TryGetValue(m.Id, out int had) ? had : worn[m.Id] = m.Outfit);
+        }
+        for (int round = 0; round < 6; round++)
+        {
+            Check();
+            g.Gold = 1000;
+            Assert.True(g.Pick(g.Members[0], false));
+            Assert.True(g.HireOne(g.Applicants[0])); // they take the free place
+            Check();
+            if (round % 2 == 1) Assert.True(g.LetGo(g.Members[1]));
+            if (g.Party.Count() < Guild.PartySize) g.Pick(g.Members.First(m => !m.InParty), true);
+            Win(g, Encounters.Brannoch);
+            Check();
+            g = Guild.Load(g.Save());
+        }
+        // a save from before there were outfits
+        g = Guild.Load(System.Text.RegularExpressions.Regex.Replace(g.Save(), "\"Outfit\":\\d+,?", "").Replace(",}", "}"));
+        worn.Clear();
+        Check();
+    }
+
+    [Fact]
     public void ASaveSurvivesNewClasses()
     {
         Guild g = Guild.FoundFive("Test", 4);

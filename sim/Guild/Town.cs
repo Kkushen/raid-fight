@@ -47,6 +47,7 @@ public sealed partial class Guild
         Version = Newest;
         Quests.RemoveAll(q => q.Boss != "" && FiveBosses.IndexOf(q.Boss) < 0);
         FillTheBoard();
+        HandOutOutfits();
     }
 
     // ---- who fights -----------------------------------------------------------------------------------
@@ -92,6 +93,15 @@ public sealed partial class Guild
             m.InParty = false;
             return m;
         })];
+        HandOutOutfits();
+    }
+
+    /// <summary>Everybody gets a look of their own once and keeps it: the first one nobody else of their class wears.</summary>
+    private void HandOutOutfits()
+    {
+        Member[] all = [.. Members, .. Applicants];
+        foreach (Member m in all)
+            while (m.Outfit < 0 || all.Any(o => o != m && o.Def.Class == m.Def.Class && o.Outfit == m.Outfit)) m.Outfit++;
     }
 
     public bool HireOne(Member applicant)
