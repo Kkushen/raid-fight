@@ -130,15 +130,17 @@ private:
 
 	/** A white picture of this many pixels, worked out once: How gives how much of a pixel is covered. */
 	UTexture2D* Made(const FString& Name, int32 W, int32 H, TFunctionRef<float(float X, float Y)> How);
+	/** The same with colours. */
+	UTexture2D* Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How);
 	void Stamp(UTexture2D* Picture, const FVector2D& At, const FVector2D& Size, const FLinearColor& Colour);
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Pictures;
 
 	UPROPERTY(Transient) TObjectPtr<USceneCaptureComponent2D> Eye;
-	UPROPERTY(Transient) TMap<int32, TObjectPtr<UTextureRenderTarget2D>> Faces;
-	uint64 NextFace = 0; // the frame in which the last picture is there
-
-	/** Null until it is there. */
-	UTextureRenderTarget2D* Taken(int32 Id) const;
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> EyeColours;
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> EyeDepths; // how far away everything is
+	TMap<int32, TArray<FColor>> FaceShots; // the pictures. Alpha is where somebody is
+	TMap<int32, TPair<int32, uint64>> FaceTries; // of those who had something in front of their face
+	uint64 NextFace = 0; // the frame in which the next one may be taken
 
 	struct FSetting { FBox2D Where; int32* What; int32 To; };
 	TArray<FSetting> Settings;  // as last drawn, in pixels
