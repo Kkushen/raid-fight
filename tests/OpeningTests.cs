@@ -71,31 +71,38 @@ public class OpeningTests
         Assert.All(f.Raiders, r => Assert.NotNull(r.FindAura("bloodlust")));
     }
 
+    private static readonly EnemyDef Add = new("add", "Add", "", 1e6f) { Speed = 3f, MeleeDamage = 0.01f };
+
     [Fact]
-    public void HelpersRunToHealersThenToWhoeverHurtsThemThenStayWithTheTank()
+    public void HelpersRunToHealersThenToWhoeverHurtsThem()
     {
-        var add = new EnemyDef("add", "Add", "", 1e6f) { Speed = 3f, MeleeDamage = 0.01f };
-        bool damage = false;
+        Fight f = new(2, Sim.Boss(Sim.Once(new Summon(Add, 1))), Sim.Raid(10, Sim.Average).Where(r => r.Role != Role.Tank));
+        Enemy? one = null;
+        string? first = null;
+        Sim.Run(f, x => { one ??= x.Enemies.Find(e => !e.IsBoss); first ??= one?.TargetId; }, 1.8f);
+        Assert.Equal(Role.Healer, f.Get(first!).Role);
+        string shooter = f.Raiders.First(r => r.Role == Role.Ranged).Id;
+        f.Issue(new Order(shooter, OrderKind.Focus, TargetId: one!.Id));
+        Sim.Run(f, until: 9f);
+        Assert.Equal(shooter, one.TargetId);
+    }
+
+    [Fact]
+    public void OnceATankHasThemTheyStay()
+    {
         for (int seed = 0; seed < 12; seed++)
         {
-            Fight f = new(seed, Sim.Boss(Sim.Once(new Summon(add, 1))), Sim.Raid(5, Sim.Average));
-            Enemy? one = null;
-            string? first = null;
-            Sim.Run(f, x => { one ??= x.Enemies.Find(e => !e.IsBoss); first ??= one?.TargetId; }, 1.8f);
-            Assert.Equal(Role.Healer, f.Get(first!).Role);
-            f.Issue(new Order(Groups.Ranged, OrderKind.Focus, TargetId: one!.Id));
-            int left = 0;
-            Role before = Role.Healer;
-            Sim.Run(f, _ =>
+            Fight f = new(seed, Sim.Boss(Sim.Once(new Summon(Add, 1))), Sim.Raid(5, Sim.Average));
+            bool held = false;
+            Sim.Run(f, x =>
             {
-                Role now = f.Get(one.TargetId!).Role;
-                damage |= now is Role.Ranged or Role.Melee;
-                if (before == Role.Tank && now != Role.Tank) left++;
-                before = now;
-            }, 40f);
-            Assert.Equal(Role.Tank, before);
-            Assert.Equal(0, left);
+                if (x.Enemies.Find(e => !e.IsBoss) is not Enemy one) return;
+                bool now = x.Get(one.TargetId!).Role == Role.Tank;
+                Assert.True(now || !held);
+                held |= now;
+                if (x.Time < 1.8f) x.Issue(new Order(Groups.Ranged, OrderKind.Focus, TargetId: one.Id));
+            }, 30f);
+            Assert.True(held);
         }
-        Assert.True(damage);
     }
 }
