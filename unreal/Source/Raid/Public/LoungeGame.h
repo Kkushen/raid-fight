@@ -67,7 +67,8 @@ public:
 	int32 Picked = 0, Above0 = 0; // in the chest, and the first one shown
 	FString Thanks;             // what the last one to get something said
 	int32 Difficulty = 0;
-	static constexpr int32 ChestAcross = 4, ChestSeen = 2 * ChestAcross; // cards
+	static constexpr int32 ChestAcross = 4;
+	static constexpr int32 ChestSeen = 2 * ChestAcross; // cards
 	/** The furthest the chest can be scrolled, always by whole rows. */
 	int32 LastAbove() const { return FMath::Max(0, FMath::DivideAndRoundUp(Chest.Num(), ChestAcross) * ChestAcross - ChestSeen); }
 
