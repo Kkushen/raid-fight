@@ -65,6 +65,12 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("swing"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_Attack"), 0.33f, 0.62f, 0.9f } } },
 			{ C("pounce"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_LeapAttack"), 0.15f, 0.75f } } },
 			{ C("the_pack"), {}, C("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A") } } },
+		{ C("Revenant"), { // a clip begins with the shot, then the arm comes down
+			{ C("four_shots"), {}, C("RMB_Reload_Slow"), 0, 1.95f },
+			{ C("shot"), { { C("Primary_Fire_Slow"), 0 } } },
+			{ C("last_shot"), { { C("Q_Ability"), 0.18f } } },
+			{ C("cold_coffin"), { { C("E_Ability"), 0.15f } }, C("E_Targeting_Loop") },
+			{ C("winter_court"), { { C("R_Ability"), 0.18f } }, C("R_Ability_Targeting_Loop") } } },
 		{ C("Grux"), {
 			{ C("great_roar"), {}, C("Ultimate_Roar") },
 			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },

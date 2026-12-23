@@ -5,6 +5,9 @@
 #include "Fighter.generated.h"
 
 class UAnimSequenceBase;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UMaterialInterface;
 class UParticleSystem;
 class UFighterAnim;
 class USkeletalMesh;
@@ -30,6 +33,8 @@ struct FFighterLook
 	GENERATED_BODY()
 
 	FName Part;                                                // what LoadLook was asked for
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Block;        // a thing that stands there instead of a body, and what it is made of
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> Stuff;
 	UPROPERTY(Transient) TObjectPtr<USkeletalMesh> Mesh;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Idle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Rest;    // stands around with nothing to fear. May be missing
@@ -76,6 +81,10 @@ public:
 	void StartCast(FName Spell, float Seconds, int32 School);
 	void EndCast(FName Spell, bool bReleased);
 	bool IsCasting() const { return bCasting; }
+	/** Turns to somebody else for a moment, whatever the rules say. */
+	void Glance(const FVector& At, float Seconds);
+	/** Cannot move a finger. */
+	void Freeze(bool bStiff);
 	/** Off the ground for a moment. */
 	void Hop(float Seconds, float High);
 	/** An enemy jumps at somebody, with the clip for that spell. */
@@ -102,6 +111,7 @@ public:
 
 private:
 	UPROPERTY(Transient) FFighterLook Look;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Thing; // for a look with a Block
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Glow;
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> OtherGlow; // of the left hand
 	UFighterAnim* Anim() const;
@@ -109,6 +119,8 @@ private:
 	void DrawTrail();
 	void EndTrail();
 	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Trails;
+	FVector2D Glancing = FVector2D::ZeroVector;
+	float GlanceLeft = 0;
 	float TrailLeft = 0, HopTook = 0, HopLasts = 0, HopHigh = 0;
 	TMap<FName, int32> NextBlow; // which blow comes next
 

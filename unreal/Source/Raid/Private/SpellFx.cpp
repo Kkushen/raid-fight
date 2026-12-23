@@ -48,7 +48,7 @@ void USpellFx::OnWorldBeginPlay(UWorld& World)
 	ShellPaint = Paint(TEXT("M_Shell")); RunePaint = Paint(TEXT("M_Rune")); OrbPaint = Paint(TEXT("M_Orb")); TailPaint = Paint(TEXT("M_Tail"));
 	Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	for (const FSpellArt& Art : AllArt()) for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self }) if (What) Known.FindOrAdd(What) = Load(What); // now, not in the middle of a fight
+	for (const FSpellArt& Art : AllArt()) for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self }) if (What) if (!(Known.FindOrAdd(What) = Load(What))) UE_LOG(LogTemp, Warning, TEXT("LogRaid no effect %s"), What); // now, not in the middle of a fight
 	Stage = World.SpawnActor<AActor>();
 	USceneComponent* Root = NewObject<USceneComponent>(Stage);
 	Stage->SetRootComponent(Root);
@@ -140,7 +140,7 @@ void USpellFx::Cast(FName Spell, const AFighter* By)
 {
 	const FSpellArt* Art = ArtOf(Spell);
 	if (!Art || !By) return;
-	Burst(Art->Self, By->GetActorLocation() + FVector(0, 0, 10), Art->SelfSize);
+	if (!Art->bMuzzle) Burst(Art->Self, By->GetActorLocation() + FVector(0, 0, 10), Art->SelfSize);
 	if (!Art->bLasts && (Art->Rune > 0 || Art->Shell > 0)) Begin(Spell, By, 0.9f);
 }
 
@@ -155,6 +155,15 @@ void USpellFx::Land(FName Spell, int32 School, const AFighter* By, const AFighte
 
 // ---- missiles ----
 
+void USpellFx::Flash(FName Spell, const AFighter* By, const FRotator& Way)
+{
+	const FSpellArt* Art = ArtOf(Spell);
+	if (!Art || !Art->Self || !By) return;
+	TObjectPtr<UParticleSystem>& Found = Known.FindOrAdd(Art->Self);
+	if (!Found) Found = Load(Art->Self);
+	if (Found) UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Found, FTransform(Way, By->Hand(), FVector(Art->SelfSize)), true, EPSCPoolMethod::AutoRelease);
+}
+
 void USpellFx::Shoot(FName Spell, int32 School, const AFighter* By, const AFighter* Target, float Takes)
 {
 	if (!By || !Target) return;
@@ -163,6 +172,7 @@ void USpellFx::Shoot(FName Spell, int32 School, const AFighter* By, const AFight
 	if (!bOwn && (!Schools.IsValidIndex(School) || !Schools[School].Missile)) return;
 	FSpellFlight& Flight = Flights.AddDefaulted_GetRef();
 	Flight.From = By->Hand();
+	if (Art && Art->bMuzzle) Flash(Spell, By, (Target->Chest() - Flight.From).Rotation());
 	Flight.To = Target->Chest();
 	Flight.Target = Target;
 	Flight.Takes = FMath::Max(0.05f, Takes);

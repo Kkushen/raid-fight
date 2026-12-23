@@ -21,6 +21,7 @@ struct FSpellArt
 	float Rune = 0;                  // a circle on the ground for as long as it lasts
 	float Shell = 0;                 // a dome of light for as long as it lasts
 	float Strength = 1;              // how bright those two are
+	bool bMuzzle = false;            // Self comes out of the weapon with the missile
 	bool bWall = false;              // only the front of it
 	bool bStays = false;             // where it was cast, instead of going along
 	bool bLasts = false;             // Rune and Shell stay until the effect is gone

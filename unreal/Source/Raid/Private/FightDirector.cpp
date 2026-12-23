@@ -249,7 +249,10 @@ void AFightDirector::Step(bool bQuiet)
 		if (Kind == EHappening::Launch) Flown.Add(Spell); // its hit comes with the missile
 		switch (Kind)
 		{
-			case EHappening::Swing: if (Source) Source->Swing(); break;
+			case EHappening::Swing:
+				if (Source) Source->Swing();
+				if (Source && Fx && Source->Wears().Moves.Contains(TEXT("shot"))) Fx->Flash(TEXT("shot"), Source, FRotator(0, Source->Heading(), 0));
+				break;
 			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (Fx) Fx->Gather(Spell, Source, Event.Duration); } break;
 			case EHappening::CastDone: if (Source) { Source->EndCast(Spell, true); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
 			case EHappening::CastCancelled: if (Source) { Source->EndCast(Spell, false); if (Fx) Fx->Scatter(Source); } break;
@@ -266,9 +269,28 @@ void AFightDirector::Step(bool bQuiet)
 			case EHappening::Knockback: if (Target) Target->Hop(Event.Duration, 90); break;
 			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 12) Target->Hurt(); break;
 			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;
-			case EHappening::AuraApplied: if (Target && Fx && (Target == Source || Spell != TEXT("hold_the_dawn"))) Fx->Begin(Spell, Target, Event.Duration > 0 ? Event.Duration : 60); break;
-			case EHappening::AuraRemoved: if (Target && Fx) Fx->End(Spell, Target); break;
+			case EHappening::AuraApplied:
+				if (const FString Which = Spell.ToString(); Which == TEXT("last_shot") || Which.StartsWith(TEXT("shot_")))
+				{
+					Named.RemoveAll([&](const FNamed& N) { return N.At < Now() - 1; });
+					Named.Add({ Event.Target, FCString::Atoi(*Which.RightChop(5)), Which == TEXT("last_shot"), Now() + Event.Duration });
+				}
+				if (Spell == TEXT("frozen")) { Frozen.Add(Event.Target); if (Target) Target->Freeze(true); }
+				if (Target && Fx && (Target == Source || Spell != TEXT("hold_the_dawn"))) Fx->Begin(Spell, Target, Event.Duration > 0 ? Event.Duration : 60); break;
+			case EHappening::AuraRemoved:
+				if (Spell == TEXT("frozen")) { Frozen.Remove(Event.Target); if (Target) Target->Freeze(false); }
+				if (Target && Fx) Fx->End(Spell, Target); break;
 			case EHappening::Launch:
+				if (Spell == TEXT("four_shots") && Source && Target) // he looks at whoever he shoots
+				{
+					const FNamed* Mine = Named.FindByPredicate([&](const FNamed& N) { return N.Who == Event.Target && FMath::Abs(N.At - Now()) < 0.3f; });
+					const FName Shot = Mine && Mine->bLast ? TEXT("last_shot") : TEXT("shot");
+					Source->Glance(Target->GetActorLocation(), 1);
+					Source->Act(Shot);
+					if (Fx) Fx->Shoot(Shot, Event.School, Source, Target, 0.09f);
+					if (Mine && Mine->bLast) Quake = FMath::Max(Quake, 0.5f);
+					break;
+				}
 				if (Source && Source->IsCasting()) Source->Act(Spell); // one arrow of many
 				if (Source && Target && Fx) Fx->Shoot(Spell, Event.School, Source, Target, Event.Duration);
 				break;

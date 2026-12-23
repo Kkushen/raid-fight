@@ -63,6 +63,8 @@ private:
 	/** The only one selected, or null. */
 	const RfUnit* Alone() const;
 	void DrawOverHeads();
+	/** Over whoever the boss will shoot. */
+	void DrawNamed();
 	void DrawNews();
 	void Happened(const RfEvent& Event);
 	bool Above(const AFighter* Who, float Up, FVector2D& At) const;

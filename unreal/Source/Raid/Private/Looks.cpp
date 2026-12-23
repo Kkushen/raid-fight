@@ -5,6 +5,8 @@
 #include "ClothingAsset.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Moves.h"
 #include "Particles/ParticleSystem.h"
 
@@ -88,6 +90,10 @@ namespace
 				TEXT("Idle_Pose"), TEXT("Jog_Fwd_Combat"), TEXT("Cast"), TEXT("Ability_E"), TEXT("Ability_RMB"), TEXT("Hitreact_Fwd"), TEXT("Death"),
 				{ TEXT("Primary_Attack_A_Normal"), TEXT("Primary_Attack_B_Normal"), TEXT("Primary_Attack_Normal") }, 600, TEXT("Idle_Relaxed"), false,
 				TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_WeaponBase_R"), TEXT("FX_WeaponTip_R"), TEXT("FX_WeaponBase_L"), TEXT("FX_WeaponTip_L") } },
+			{ TEXT("Revenant"), {
+					{ TEXT("Plain"), TEXT("Meshes/Revenant") }, { TEXT("FrostKing"), TEXT("Skins/FrostKing/Meshes/Revenant_FrostKing") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("E_Targeting_Loop"), nullptr, TEXT("E_Ability"), TEXT("HitReact_Front"), TEXT("Death_Backward"),
+				{ TEXT("Fire_Fast_Var_A"), TEXT("Primary_Fire_Med"), TEXT("Fire_Fast_Var_B") }, 600, TEXT("Idle_NonCombat_Loop"), false, nullptr, {}, TEXT("gun_blade_top_l") },
 			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
 			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
 				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
@@ -109,6 +115,7 @@ namespace
 			{ TEXT("dummy"), { TEXT("Dummy") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
+			{ TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;
@@ -178,6 +185,13 @@ FFighterLook LoadLook(FName Part)
 	FString Name, SkinName;
 	// Hero:Mesh:Idle shows a hero nobody plays yet
 	TArray<FString> Bits;
+	if (Part == TEXT("Ice"))
+	{
+		Look.Block = Load<UStaticMesh>(TEXT("/Game/ParagonAurora/FX/Meshes/Aurora/SM_Aurora_Sculpture_StarterChunked"));
+		Look.Stuff = Load<UMaterialInterface>(TEXT("/Game/Raid/M_Ice"));
+		Look.Vanish = TEXT("ice_breaks");
+		return Look;
+	}
 	if (Part == TEXT("Dummy"))
 	{
 		const FString Place = TEXT("/Game/ParagonMinions/Characters/Minions/Down_Minions");

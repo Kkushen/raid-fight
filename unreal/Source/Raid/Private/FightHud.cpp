@@ -158,7 +158,7 @@ void AFightHud::DrawHUD()
 	if (!Rules->State.Over) // the end has the screen for itself
 	{
 		Fade(0, 800, Across, 280, FLinearColor(0, 0, 0, 0.6f)); // or bright ground swallows the names of the buttons
-		DrawOverHeads();
+		DrawOverHeads(); DrawNamed();
 		if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) DrawBoss(Rules->Units[Director->RaidSize()]);
 		DrawRaid();
 		DrawComing();
@@ -337,7 +337,9 @@ void AFightHud::DrawBoss(const RfUnit& Boss)
 	for (int32 n = 0; n < Boss.Poison; n++) Diamond(NameAt + 6 + n * 18, Y + H + 18, 6, Hex(TEXT("7fe04a"))); // venom of the rogues
 	if (!Boss.Casting || Boss.CastEnd <= Boss.CastStart) return;
 	const float Beat = 0.6f + 0.4f * FMath::Sin(Clock * 12), CW = 420, CX = (Across - CW) / 2 + 50, CY = 146;
-	const FString Name = Pretty(FRules::Text(Boss.Casting));
+	const FString Cast = FRules::Text(Boss.Casting);
+	const FComing* Same = Rules->Coming.FindByPredicate([&](const FComing& T) { return T.Spell == FName(*Cast); });
+	const FString Name = Same ? Same->Name : Pretty(Cast); // the name the timers use
 	Slant(CX, CY - 20, CW, 40, Faded(Night, 0.88f));
 	Say(Name, CX + 44, CY - 15, 14, FLinearColor::White);
 	Thin(CX + 30, CY + 13, CW - 50, (Now - Boss.CastStart) / (Boss.CastEnd - Boss.CastStart), Boss.CanStop ? Hex(TEXT("5aa9ff")) : Hurt, 0, 5);
@@ -442,6 +444,7 @@ void AFightHud::DrawRaid()
 		const bool bChosen = Leader->Selected.Contains(Who.Id), bOver = Leader->Hovered == Who.Id, bAimed = Boss.Casting && Boss.CastTarget == Who.Id;
 		Slant(X, Y, W, H, Faded(Night, 0.86f));
 		Slant(X, Y, W * Part, H, FLinearColor(Class.R * 0.34f, Class.G * 0.34f, Class.B * 0.34f, 0.95f));
+		if (Director->IsFrozen(Who.Id) && Who.Alive) Slant(X, Y, W, H, Faded(Hex(TEXT("a8e4ff")), 0.45f));
 		if (Who.Alive && Part < 0.35f) Slant(X, Y, W, H, Faded(Blood, 0.28f + 0.2f * FMath::Sin(Clock * 9)));
 		if (Who.Alive && Who.Shield > 0) Fill(X, Y, (W - 12) * FMath::Min(1.f, Who.Shield / Who.MaxHp), 4, Faded(FLinearColor::White, 0.85f));
 		if (Who.Alive && Who.Resource)
@@ -465,7 +468,19 @@ void AFightHud::DrawRaid()
 			const float Small = bSmall ? 4 : 6;
 			for (int32 n = 0; n < 3; n++) if (bCan[n]) Diamond(End - n * Small * 2.4f, Middle, Small, Lamps[n]);
 			for (int32 n = 0; n < Who.MostCharges; n++) Diamond(In + 4 + n * (bSmall ? 9 : 12), bSmall ? Y + H - 4 : Y - 3, bSmall ? 3.5f : 5, n < Who.Charges ? Glint : Faded(Night, 0.8f));
-			if (Who.Harm > 1) Say(FString::FromInt(Who.Harm), X + W + 12, Middle - 11, 12, Hex(TEXT("ff5ae0")));
+			if (const AFightDirector::FNamed* N = Director->NamedOnes().FindByPredicate([&](const AFightDirector::FNamed& One) { return One.Who == Who.Id && One.At > Now; }))
+			{
+				const float Side = X + W + (bSmall ? 0 : 22);
+				if (N->bLast)
+				{
+					const float From = bSmall ? X - 3 : X + R + 2;
+					Frame(From, Y - 3, X + W + 3 - From, H + 6, 3, Hex(TEXT("ff3a1c")));
+					Fill(Side - 22, Middle - 13, 44, 26, Hex(TEXT("a01208")));
+					Say(FString::Printf(TEXT("%.1f"), N->At - Now), Side, Middle - 11, 13, FLinearColor::White, 0.5f);
+				}
+				else if (!bSmall) Say(FString::FromInt(N->Number), Side, Middle - 11, 13, Hex(TEXT("7fd0ff")), 0.5f);
+			}
+			else if (Who.Harm > 1) Say(FString::FromInt(Who.Harm), X + W + 12, Middle - 11, 12, Hex(TEXT("ff5ae0")));
 		}
 		Places.Add({ FBox2D(FVector2D(X - R, Middle - Step / 2) * Unit, FVector2D(X + W, Middle + Step / 2) * Unit), (EButton)((int32)EButton::Frame + i) });
 	}
@@ -827,6 +842,32 @@ void AFightHud::DrawOverHeads()
 		Fill(Where.Min.X, Where.Min.Y, W, 26, Faded(Night, 0.88f * Part));
 		Fill(Where.Min.X, Where.Max.Y - 2, W, 2, Faded(Brass, Part));
 		Say(Bubble.Text, Where.GetCenter().X, Where.Min.Y + 4, 11, Faded(Paper, Part), 0.5f);
+	}
+}
+
+void AFightHud::DrawNamed()
+{
+	// Numbers for the first shots. The last one kills, so it is large, red and counts down
+	const float Now = Rules->State.Time;
+	for (const AFightDirector::FNamed& N : Director->NamedOnes())
+	{
+		const RfUnit* U = Rules->Units.FindByPredicate([&](const RfUnit& One) { return One.Id == N.Who; });
+		const AFighter* Who = U && U->Alive && N.At > Now ? Director->Find(N.Who) : nullptr;
+		FVector2D At;
+		if (!Who || !Above(Who, N.bLast ? 78 : 50, At)) continue;
+		if (!N.bLast)
+		{
+			Diamond(At.X, At.Y, 17, Faded(Night, 0.9f));
+			Diamond(At.X, At.Y, 17, Hex(TEXT("7fd0ff")), 2);
+			Say(FString::FromInt(N.Number), At.X, At.Y - 12, 14, FLinearColor::White, 0.5f);
+			continue;
+		}
+		const float Left = N.At - Now, Beat = Left < 2.5f ? 0.5f + 0.5f * FMath::Sin(Clock * 14) : 0; // now is the time
+		const float R = 34 + 5 * Beat;
+		Diamond(At.X, At.Y, R + 5, Faded(Night, 0.92f));
+		Diamond(At.X, At.Y, R, FMath::Lerp(Hex(TEXT("a01208")), Hex(TEXT("ff3a1c")), Beat));
+		Diamond(At.X, At.Y, R + 5, Hex(TEXT("ffb08a")), 2.5f);
+		Head(FString::Printf(TEXT("%.1f"), Left), At.X, At.Y - 17, 25, FLinearColor::White, 0.5f);
 	}
 }
 

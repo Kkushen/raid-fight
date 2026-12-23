@@ -3,7 +3,9 @@
 #include "Animation/AnimSequenceBase.h"
 #include "CascadeFunctionLibrary.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "FighterAnim.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Rules.h"
@@ -31,6 +33,19 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 	Look = InLook;
 	Body->SetSkeletalMeshAsset(Look.Mesh);
 	Body->SetWorldScale3D(FVector(Look.Scale * Scale));
+	if (Look.Block)
+	{
+		Thing = NewObject<UStaticMeshComponent>(this);
+		Thing->SetStaticMesh(Look.Block);
+		if (Look.Stuff) for (int32 i = 0; i < Thing->GetNumMaterials(); i++) Thing->SetMaterial(i, Look.Stuff);
+		Thing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Thing->SetReceivesDecals(false);
+		Thing->SetupAttachment(Body);
+		Thing->SetRelativeScale3D(FVector(1.35, 1.35, 1) / (Look.Scale * Scale)); // as large as it is, whoever it stands for
+		Thing->RegisterComponent();
+		Tall = Look.Block->GetBoundingBox().Max.Z;
+		return;
+	}
 	Tall = Look.Mesh ? Look.Mesh->GetBounds().BoxExtent.Z * 2 * Look.Scale * Scale : 180;
 	NextSwing = FMath::RandHelper(FMath::Max(1, Look.Swings.Num()));
 	if (UFighterAnim* A = Anim()) A->SetGround(Look.Idle, Look.Run, Look.Spine, FMath::FRandRange(0.0, 3.0));
@@ -63,13 +78,14 @@ void AFighter::Show(float Between, float Seconds)
 	const FVector2D At = FMath::Lerp(Before, Now, (double)Between);
 	// feet follow the way somebody runs, otherwise they look where the rules say
 	const bool bHops = HopTook < HopLasts;
-	const FVector2D Way = bMoving && Pace > 60 && !bHops ? (Now - Before) : Facing;
+	const FVector2D Way = GlanceLeft > 0 ? Glancing : bMoving && Pace > 60 && !bHops ? (Now - Before) : Facing;
 	FRotator Turn = GetActorRotation();
 	if (!bDown && !Way.IsNearlyZero())
 	{
 		const FRotator Want(0, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)) + Look.Yaw, 0);
-		Turn = FMath::RInterpTo(Turn, Want, Seconds, 11);
+		Turn = FMath::RInterpTo(Turn, Want, Seconds, GlanceLeft > 0 ? 24 : 11);
 	}
+	GlanceLeft -= Seconds;
 	float Up = 0;
 	if (bHops)
 	{
@@ -84,6 +100,9 @@ void AFighter::Show(float Between, float Seconds)
 		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f));
 	}
 }
+
+void AFighter::Glance(const FVector& At, float Seconds) { Glancing = FVector2D(At - GetActorLocation()); GlanceLeft = Seconds; }
+void AFighter::Freeze(bool bStiff) { Body->bPauseAnims = bStiff; Body->bNoSkeletonUpdate = bStiff; }
 
 void AFighter::Swing()
 {
@@ -190,6 +209,13 @@ void AFighter::Fall()
 	bDown = true;
 	StopGlow();
 	EndTrail();
+	Freeze(false);
+	if (Thing)
+	{
+		Thing->SetVisibility(false);
+		if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Cast(Look.Vanish, this);
+		return;
+	}
 	UFighterAnim* A = Anim();
 	if (!A) return;
 	A->SetLow(false);

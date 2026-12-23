@@ -79,6 +79,11 @@ public:
 	/** How much the ground shakes, 0 to 1. */
 	float Shaking() const { return Quake; }
 
+	/** Whom the boss will shoot, and when. The last shot is the one that kills. */
+	struct FNamed { int32 Who, Number; bool bLast; float At; };
+	const TArray<FNamed>& NamedOnes() const { return Named; }
+	bool IsFrozen(int32 Id) const { return Frozen.Contains(Id); }
+
 	/** Everything that happens, right after the step in which it did. */
 	FOnHappening OnHappening;
 	/** A script gives the orders instead of the player. */
@@ -123,6 +128,8 @@ private:
 	float Threat = 0;
 	float Entrance = 1, Quake = 0, Roar = 0;   // Entrance: 0 inside the ring, 1 landed
 
+	TArray<FNamed> Named;
+	TSet<int32> Frozen;
 	TArray<FString> Lately;
 	TSet<FName> Flown; // spells that travel
 };

@@ -106,6 +106,8 @@ public:
 	void Scatter(const AFighter* By);
 	/** The spell leaves whoever casts it. */
 	void Cast(FName Spell, const AFighter* By);
+	/** Fire out of the barrel. */
+	void Flash(FName Spell, const AFighter* By, const FRotator& Way);
 	void Shoot(FName Spell, int32 School, const AFighter* By, const AFighter* Target, float Takes);
 	/** It reaches somebody without having flown there. */
 	void Land(FName Spell, int32 School, const AFighter* By, const AFighter* Target);

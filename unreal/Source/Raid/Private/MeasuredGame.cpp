@@ -33,7 +33,7 @@ void AMeasuredGame::Tick(float Seconds)
 		return;
 	}
 	if (Film > 0) return;
-	if (!Shot.IsEmpty() && !bShotTaken && Lived >= Wait) { FScreenshotRequest::RequestScreenshot(Shot, true, false); bShotTaken = true; }
+	if (!Shot.IsEmpty() && Bench <= 0 && !bShotTaken && Lived >= Wait) { FScreenshotRequest::RequestScreenshot(Shot, true, false); bShotTaken = true; }
 	if (Bench > 0 && Lived >= Wait)
 	{
 		if (FApp::GetDeltaTime() > 0.02) UE_LOGF(LogRaid, Display, "SLOW %.1f ms: %ls", FApp::GetDeltaTime() * 1000, *Doing());

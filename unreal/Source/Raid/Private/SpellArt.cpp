@@ -9,12 +9,14 @@
 #define GIDEON(Name) TEXT("/Game/ParagonGideon/FX/Particles/Gideon/Abilities/" Name)
 #define MAGMA(Name) TEXT("/Game/ParagonGrux/FX/Particles/Skins/Grux_Beetle_Magma/" Name)
 #define SPARROW(Name) TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/" Name)
+#define KING(Name) TEXT("/Game/ParagonRevenant/FX/Particles/Revenant/Skins/FrostKing/Abilities/" Name)
+#define AURORA(Name) TEXT("/Game/ParagonAurora/FX/Particles/Abilities/" Name)
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
 #define LEAVES FEY("Nettles/FX/P_Fey_Nettles_HitWorld_Plants")
 
 const TArray<FSpellArt>& AllArt()
 {
-	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f);
+	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1);
 	static const TArray<FSpellArt> All = {
 		// the tank. A shell always means: protected
 		{ .Spell = TEXT("sunstrike"), .Colour = Gold, .Hit = GOLD_HIT },
@@ -62,6 +64,12 @@ const TArray<FSpellArt>& AllArt()
 		// the bosses
 		{ .Spell = TEXT("wolf_gone"), .Colour = FLinearColor(0.35f, 0.5f, 1), .Self = TEXT("/Game/ParagonShinbi/FX/Particles/Abilities/CirclingWolves/FX/P_Mudang_WolfRemoval"), .SelfSize = 1.6f },
 		{ .Spell = TEXT("mothers_fury"), .Colour = FLinearColor(1, 0.04f, 0.04f), .Rune = 2.4f, .bLasts = true },
+		{ .Spell = TEXT("shot"), .Colour = Ice, .Missile = EMissile::Arrow, .Size = 1.8f, .Hit = KING("Primary/FX/P_Revenant_FrostKing_Primary_HitCharacter"), .Self = KING("Primary/FX/P_Revenant_FrostKing_Primary_MuzzleFlash"), .SelfSize = 1.8f, .bMuzzle = true },
+		{ .Spell = TEXT("last_shot"), .Colour = FLinearColor(1, 0.10f, 0.05f), .Missile = EMissile::Arrow, .Size = 3.2f, .Hit = KING("Obliterate/FX/P_Revenant_FrostKing_Obliterate_Hit"), .HitSize = 1.3f, .Self = KING("Primary/FX/P_Revenant_FrostKing_LastShot_MuzzleFlash"), .SelfSize = 2.4f, .Rune = 1.7f, .bMuzzle = true, .bLasts = true },
+		{ .Spell = TEXT("cold_coffin"), .Colour = Ice, .Hit = AURORA("Ultimate/FX/P_Aurora_Ultimate_InitialBlast"), .HitSize = 0.5f },
+		{ .Spell = TEXT("frozen"), .Colour = Ice, .Rune = 1.6f, .bLasts = true },
+		{ .Spell = TEXT("ice_breaks"), .Colour = Ice, .Self = AURORA("Leap/FX/P_Aurora_Decoy_Explode_Fragments"), .SelfSize = 1.4f },
+		{ .Spell = TEXT("winter_court"), .Colour = Ice, .Self = AURORA("Ultimate/FX/P_Aurora_Ultimate_Explode"), .SelfSize = 2.2f, .Rune = 24 },
 		// what everybody has once: their own defence
 		{ .Spell = TEXT("defence:dawnguard"), .Colour = Gold, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:wildkeeper"), .Colour = FLinearColor(0.45f, 0.8f, 0.15f), .Ground = LEAVES, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
