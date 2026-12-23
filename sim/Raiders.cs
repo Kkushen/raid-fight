@@ -51,12 +51,12 @@ public sealed partial class Fight
             {
                 if (h.Impacted || h.Rotating) continue;
                 // Seeing a circle is quick. Working out that it is yours takes longer.
-                if (notices < 0f) notices = Time + Reaction(r) * (h.Spread ? 1.6f : 1f);
+                if (notices < 0f) notices = Time + Reaction(r) * (h.Spread ? 1.6f : 1f) * (1f - 0.45f * Prepared(r, h.Soak ? CallKind.Gather : CallKind.Dodge));
                 else if (Time >= notices && Time - Dt < notices) TakeDuty(r, h);
             }
             else if (notices < 0f && Fears(r, h) && h.Threatens(r.Pos, Margin))
             {
-                notices = Time + Reaction(r);
+                notices = Time + Reaction(r) * (1f - 0.45f * Prepared(r, CallKind.Dodge));
             }
         }
     }
@@ -142,7 +142,7 @@ public sealed partial class Fight
         // Greedy raiders shave their safety margin, and the greediest gamble on a negative one.
         float greed = MathF.Min(1f, r.Def.Personality.Greed + (r.Racing ? 0.25f : 0f));
         float timeNeeded = threat.WayOut(r.Pos) / SpeedOf(r);
-        float margin = 0.7f - greed;
+        float margin = 0.7f - greed * (1f - 0.4f * Prepared(r, CallKind.Dodge)); // told to move, even the greedy think twice
         bool greedy = r.CastEndsAt + timeNeeded + margin < arrives;
         if (greedy && greed > 0.7f && Roll() < 0.02f) Say(r, Moment.Greedy);
         return greedy;
@@ -231,10 +231,11 @@ public sealed partial class Fight
         }
         if (h.Follow == r || Boss.Target == r) return; // others come to the marked one, and somebody has to hold the boss
 
+        float ready = Prepared(r, CallKind.Gather);
         if (h.Follow is not null)
         {
             // Everybody is wanted. The willing come, the distracted finish what they were doing.
-            if (Roll() < 0.35f + 0.5f * p.Discipline + 0.15f * r.Morale) StandIn(r, h);
+            if (Roll() < 0.35f + 0.5f * p.Discipline + 0.15f * r.Morale + 0.4f * ready) StandIn(r, h);
             return;
         }
         int going = 0, able = 0;
@@ -248,7 +249,7 @@ public sealed partial class Fight
         // In a crowd everybody assumes somebody else will go.
         float will = 0.35f + 0.6f * p.Discipline + 0.25f * r.Morale;
         float near = Vector2.DistanceSquared(r.Pos, h.Center) < 121f ? 1.3f : 0.6f;
-        if (Roll() < will * near * h.SoakNeeded * 1.3f / able)
+        if (Roll() < will * near * (1f + ready) * h.SoakNeeded * 1.3f / able)
         {
             StandIn(r, h);
             if (Roll() < 0.7f) Say(r, Moment.Soaking);
@@ -342,11 +343,12 @@ public sealed partial class Fight
     {
         if (r.Role == Role.Healer || Time < r.InterruptReadyAt) return;
         bool keen = r.Has(Quirk.QuickKick); // they were waiting for it
+        float ready = 0f;
         foreach (Enemy e in Enemies)
         {
-            if (!e.Alive || e.Casting is not { Interruptible: true } || Time - e.CastStartedAt < (keen ? 1.2f : 1.8f)) continue;
+            if (!e.Alive || e.Casting is not { Interruptible: true } || Time - e.CastStartedAt < (keen ? 1.2f : 1.8f) - 0.5f * (ready = Prepared(r, CallKind.Kick))) continue;
             // On their own they only sometimes catch it, and late. In a crowd everybody waits for somebody else.
-            if (Roll() < r.Def.Personality.Awareness * (keen ? 0.15f : 0.048f) / _kickers && TryInterrupt(r)) Say(r, Moment.Kicked);
+            if (Roll() < r.Def.Personality.Awareness * (keen ? 0.15f : 0.048f) * (1f + 2f * ready) / _kickers && TryInterrupt(r)) Say(r, Moment.Kicked);
             return;
         }
     }
@@ -483,7 +485,8 @@ public sealed partial class Fight
         {
             if (!r.Alive || r.Role is Role.Healer or Role.Tank || r.MindsAddsAt < float.MaxValue) continue;
             Personality p = r.Def.Personality;
-            if (Roll() < p.Awareness * p.Discipline * 0.7f) r.MindsAddsAt = Time + 3f + (1f - p.Awareness) * 5f;
+            float ready = Prepared(r, CallKind.Adds), minds = p.Awareness * p.Discipline * 0.7f;
+            if (Roll() < minds + (1f - minds) * ready) r.MindsAddsAt = Time + (3f + (1f - p.Awareness) * 5f) * (1f - 0.75f * ready);
         }
     }
 

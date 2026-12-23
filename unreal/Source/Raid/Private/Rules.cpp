@@ -17,6 +17,9 @@ namespace
 		rf_zones_t Zones = nullptr;
 		rf_events_t Events = nullptr;
 		rf_order_t Order = nullptr;
+		rf_call_t Call = nullptr;
+		rf_calls_t Calls = nullptr;
+		rf_timers_t Timers = nullptr;
 		rf_text_t Text = nullptr;
 		rf_error_t Error = nullptr;
 		rf_end_t End = nullptr;
@@ -36,6 +39,7 @@ namespace
 			};
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
+			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Timers, TEXT("rf_timers"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 		}
 
@@ -81,6 +85,31 @@ void FRules::Read()
 	Units.SetNum(FMath::Max(0, L.Units(Handle, Units.GetData(), Units.Num())), EAllowShrinking::No);
 	Zones.SetNum(FMath::Max(0, L.Zones(Handle, Zones.GetData(), Zones.Num())), EAllowShrinking::No);
 	Events.SetNum(FMath::Max(0, L.Events(Handle, Events.GetData(), Events.Num())), EAllowShrinking::No);
+	L.Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
+	ReadComing();
+}
+
+void FRules::ReadComing()
+{
+	RfTimer Raw[16];
+	const int32 Count = Library().Timers(Handle, Raw, UE_ARRAY_COUNT(Raw));
+	Coming.Reset();
+	for (int32 i = 0; i < Count; i++) Coming.Add({ Text(Raw[i].Name), Raw[i].School, (ECall)Raw[i].Call, Raw[i].At });
+	// The boss changes at a share of his health, so the time is a guess from how fast it has gone so far.
+	const RfUnit* Boss = Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
+	if (!Boss || State.NextPhaseCall < 0 || State.NextPhase <= 0 || State.Time < 8) return;
+	const float Left = Boss->Hp / Boss->MaxHp, Rate = (1 - Left) / State.Time;
+	const float In = Rate > 0 ? (Left - State.NextPhase) / Rate : 1000;
+	if (In < 0 || In > 25) return;
+	Coming.Add({ FString::Printf(TEXT("Helpers at %.0f%%"), State.NextPhase * 100), 5, (ECall)State.NextPhaseCall, State.Time + In });
+	Coming.StableSort([](const FComing& A, const FComing& B) { return A.At < B.At; });
+}
+
+bool FRules::Call(ECall Kind)
+{
+	const bool bHeard = Library().Call(Handle, (int32)Kind) == 1;
+	if (bHeard) Library().Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt)); // also while the fight is paused
+	return bHeard;
 }
 
 void FRules::Order(const FString& Who, int32 Kind, FVector2f Point, const FString& Target)

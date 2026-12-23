@@ -151,8 +151,8 @@ CLOUD(w, q + T * 0.05, 3)
 CLOUD(n, q * 1.3 + (w - 0.5) * 3.2 + float2(4.1, -T * 0.09), 5)
 float veins = pow(saturate(1 - abs(n - 0.5) * 5.5), 4), fog = smoothstep(0.3, 0.75, n), rim = pow(saturate(r), 10);
 float3 cold = float3(0.002, 0.018, 0.035) + float3(0.01, 0.16, 0.24) * fog + float3(0.12, 0.75, 1) * veins * 0.9;
-float3 hot = float3(0.03, 0.003, 0.001) + float3(0.35, 0.03, 0.004) * fog + float3(1, 0.34, 0.06) * veins * 1.4;
-return lerp(cold, hot, C) * (0.45 + 0.75 * r) * (1 + C * 2) + lerp(float3(0.05, 0.6, 0.85), float3(1, 0.25, 0.03), C) * rim * (1.6 + C * 4);""", 3, UV=uv, T=T, C=charge), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+float3 hot = float3(0.03, 0.003, 0.001) + float3(0.35, 0.03, 0.004) * fog + float3(1, 0.17, 0.02) * veins * 1.2;
+return (cold * pow(1 - C, 2) + hot * C) * (0.45 + 0.75 * r) * (1 + C * 0.5) + (float3(0.05, 0.6, 0.85) * pow(1 - C, 2) + float3(1, 0.13, 0.015) * C) * rim * (1.6 + C * 1.4);""", 3, UV=uv, T=T, C=charge), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     k.out(k.code('return length((UV - 0.5) * 2) < 0.99;', 1, UV=uv), unreal.MaterialProperty.MP_OPACITY_MASK)
     return k.done()
 
@@ -196,7 +196,9 @@ return lerp(float3(1, 0.10, 0.01), float3(1, 0.60, 0.18), saturate(body * 1.3 - 
 
 def put(kind, where=(0, 0, 0), turn=(0, 0, 0), name=None):
     a = actors.spawn_actor_from_class(kind, unreal.Vector(*[v * 100 for v in where]), unreal.Rotator(roll=turn[0], pitch=turn[1], yaw=turn[2]))
-    if name: a.set_actor_label(name)
+    if name:
+        a.set_actor_label(name)
+        a.tags = [name]  # the fight finds the portal by its tag
     return a
 
 def model(path, where, yaw=0, size=1, name=None, paint=None, tilt=(0, 0), middle=True, shadow=True):

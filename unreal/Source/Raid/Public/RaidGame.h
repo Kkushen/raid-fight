@@ -8,7 +8,7 @@
 class AFightDirector;
 class UCameraComponent;
 
-/** Looks at the fight from above. Drag with the right button to turn, wheel to zoom, WASD to move, space to go back. */
+/** Looks at the fight from above. Drag with the right button to turn, wheel to zoom, arrow keys to move, Home to go back. */
 UCLASS(Transient)
 class RAID_API AFightCamera : public APawn
 {
@@ -17,6 +17,7 @@ class RAID_API AFightCamera : public APawn
 public:
 	AFightCamera();
 	virtual void Tick(float Seconds) override;
+	void Turn(const FVector2D& Degrees);
 
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;

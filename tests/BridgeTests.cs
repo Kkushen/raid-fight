@@ -118,9 +118,11 @@ public unsafe class BridgeTests
     [Fact]
     public void UnrealCountsTheEventsTheSameWay()
     {
-        string code = Source("unreal", "Source", "Raid", "Private", "FightDirector.cpp");
+        string code = Source("unreal", "Source", "Raid", "Private", "Rules.h");
         string body = Regex.Match(code, @"enum class EHappening : int32\s*\{(.*?)\}", RegexOptions.Singleline).Groups[1].Value;
         Assert.Equal(Enum.GetNames<EventKind>(), body.Split(',').Select(n => n.Trim()));
+        Assert.Equal(Enum.GetNames<OrderKind>(), Regex.Match(code, @"enum class EOrder : int32 \{(.*?)\}").Groups[1].Value.Split(',').Select(n => n.Trim()));
+        Assert.Equal([.. Enum.GetNames<CallKind>(), "Count"], Regex.Match(code, @"enum class ECall : int32 \{(.*?)\}").Groups[1].Value.Split(',').Select(n => n.Trim()));
     }
 
     private static string Source(params string[] path)

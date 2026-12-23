@@ -1,24 +1,28 @@
 # Raid Fight
 
 You are the raid leader. Five to forty raiders fight a boss on their own judgement, and you select them and give orders while it happens.
-Start it with `play.cmd`.
+Start it with `fight.cmd`, or `fight.cmd ysolde 10` for another boss and size. That needs Unreal 5.9 and the free packs named in `unreal/Tools/make_arena.py`.
+The older Godot version is still here and starts with `play.cmd`.
 
 ## Controls
 
 | Input | Does |
 |---|---|
-| Click, drag a box, 1 to 9, F1 to F5 | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add |
+| Click, drag a box, F1 to F5 | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add. With nobody selected, orders go to the whole raid |
 | Right-click | Move there, or attack that enemy |
-| Q W E R | Interrupt, defensive, focus target, taunt |
-| A S D | Spread, stack at the mouse, burst |
-| Space | Pause. Orders still work |
-| Wheel, middle-drag | Zoom, turn the camera |
-| Enter, Esc after a fight | Pull again, back to raid setup |
+| Q W E R A S | Interrupt, defensive, focus target, taunt, spread, stack at the mouse |
+| 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. Works best 8 to 2 seconds before it happens, and each call has a cooldown |
+| F | Bloodlust: 20% haste for everybody, once per fight |
+| Space | Pause. Orders and calls still work |
+| Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |
+| L | Autopilot: a script gives the orders |
+| Enter after a fight | Pull again |
 
 ## How it is built
 
 - `sim/` is the whole fight: 20 steps a second, no engine code, and the same seed with the same orders always gives the same fight.
-- `game/` shows it. It reads the state of a `Fight` and its `Events`, and the only thing it ever sends back is an `Order`.
+- `unreal/` shows it, through the C functions in `bridge/`. After changing `sim/`, run `rules.cmd`.
+- `game/` is the older Godot version. It reads the state of a `Fight` and its `Events`, and the only thing it ever sends back is an `Order`.
 - `tests/` checks the simulation. `dotnet test tests`
 
 No bought or downloaded art, apart from the free CC0 Quaternius files in `game/art`, of which only the Knight's body movements are used.

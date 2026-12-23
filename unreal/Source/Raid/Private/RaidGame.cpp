@@ -10,6 +10,7 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "RaidCommander.h"
 #include "RenderTimer.h"
 #include "UnrealClient.h"
 
@@ -19,9 +20,16 @@ AFightCamera::AFightCamera()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
+	PrimaryActorTick.bTickEvenWhenPaused = true;
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
 	Camera->FieldOfView = 62;
+}
+
+void AFightCamera::Turn(const FVector2D& By)
+{
+	Yaw += By.X;
+	Pitch = FMath::Clamp(Pitch - By.Y, -80.f, -8.f);
 }
 
 void AFightCamera::Tick(float Seconds)
@@ -29,26 +37,20 @@ void AFightCamera::Tick(float Seconds)
 	Super::Tick(Seconds);
 	if (Eye.Num() == 5) { SetActorLocationAndRotation(FVector(Eye[0], Eye[1], Eye[2]), FRotator(Eye[3], Eye[4], 0)); return; }
 	if (!Director) return;
+	if (ARaidCommander* Leader = Cast<ARaidCommander>(GetController())) Leader->ShowMarks(Seconds);
 	if (APlayerController* Player = Cast<APlayerController>(GetController()))
 	{
-		float X = 0, Y = 0;
-		if (Player->IsInputKeyDown(EKeys::RightMouseButton))
-		{
-			Player->GetInputMouseDelta(X, Y);
-			Yaw += X * 2.5f;
-			Pitch = FMath::Clamp(Pitch + Y * 2.5f, -80.f, -8.f);
-		}
 		if (Player->WasInputKeyJustPressed(EKeys::MouseScrollUp)) Zoom *= 0.88f;
 		if (Player->WasInputKeyJustPressed(EKeys::MouseScrollDown)) Zoom *= 1.14f;
 		Zoom = FMath::Clamp(Zoom, 0.25f, 2.5f);
 		const FVector Ahead = FRotator(0, Yaw, 0).Vector(), Right = FRotator(0, Yaw + 90, 0).Vector();
 		FVector Go = FVector::ZeroVector;
-		if (Player->IsInputKeyDown(EKeys::W)) Go += Ahead;
-		if (Player->IsInputKeyDown(EKeys::S)) Go -= Ahead;
-		if (Player->IsInputKeyDown(EKeys::D)) Go += Right;
-		if (Player->IsInputKeyDown(EKeys::A)) Go -= Right;
+		if (Player->IsInputKeyDown(EKeys::Up)) Go += Ahead;
+		if (Player->IsInputKeyDown(EKeys::Down)) Go -= Ahead;
+		if (Player->IsInputKeyDown(EKeys::Right)) Go += Right;
+		if (Player->IsInputKeyDown(EKeys::Left)) Go -= Right;
 		Shift += Go.GetSafeNormal() * Seconds * Distance;
-		if (Player->WasInputKeyJustPressed(EKeys::SpaceBar)) Shift = FVector::ZeroVector;
+		if (Player->WasInputKeyJustPressed(EKeys::Home)) Shift = FVector::ZeroVector;
 	}
 	float Reach = 0;
 	const FVector Middle = Director->Middle(&Reach);
@@ -65,6 +67,8 @@ void AFightCamera::Tick(float Seconds)
 ARaidGame::ARaidGame()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true; // pictures of a paused fight
+	PlayerControllerClass = ARaidCommander::StaticClass();
 	DefaultPawnClass = AFightCamera::StaticClass();
 	HUDClass = AFightHud::StaticClass();
 }
@@ -95,11 +99,12 @@ void ARaidGame::BeginPlay()
 	}
 	if (Boss == TEXT("none")) return;
 	Director = GetWorld()->SpawnActor<AFightDirector>();
+	Director->bLead = Bench > 0 || FParse::Param(Line, TEXT("FightLead"));
 	if (!Director->Begin(Boss, Size, Seed, At)) { UE_LOGF(LogRaid, Error, "No fight."); return; }
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController())
 	{
-		Player->bShowMouseCursor = true;
-		if (AFightHud* Hud = Cast<AFightHud>(Player->GetHUD())) Hud->Director = Director;
+		if (ARaidCommander* Leader = Cast<ARaidCommander>(Player)) Leader->Director = Director;
+		if (AFightHud* Hud = Cast<AFightHud>(Player->GetHUD())) Hud->Watch(Director);
 		if (AFightCamera* Eye = Cast<AFightCamera>(Player->GetPawn()))
 		{
 			Eye->Director = Director;

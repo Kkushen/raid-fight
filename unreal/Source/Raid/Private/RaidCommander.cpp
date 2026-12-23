@@ -1,0 +1,310 @@
+#include "RaidCommander.h"
+
+#include "Components/DecalComponent.h"
+#include "Engine/DecalActor.h"
+#include "Engine/World.h"
+#include "FightDirector.h"
+#include "FightHud.h"
+#include "InputKeyEventArgs.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "RaidGame.h"
+#include "Rules.h"
+
+ARaidCommander::ARaidCommander()
+{
+	bShowMouseCursor = true;
+	bShouldPerformFullTickWhenPaused = true; // orders are welcome while everything stands still
+}
+
+void ARaidCommander::BeginPlay()
+{
+	Super::BeginPlay();
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(Mode);
+	MarkPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Mark.M_Mark"));
+	if (FString Script; FParse::Value(FCommandLine::Get(), TEXT("-FightTry="), Script, false))
+	{
+		TArray<FString> Parts;
+		Script.ParseIntoArray(Parts, TEXT(";"));
+		for (const FString& Part : Parts)
+			if (FString When, What; Part.Split(TEXT(":"), &When, &What)) Tries.Add({ FCString::Atof(*When), What });
+	}
+}
+
+AFightHud* ARaidCommander::Screen() const { return Cast<AFightHud>(GetHUD()); }
+
+void ARaidCommander::RunTry(float Seconds)
+{
+	Lived += Seconds;
+	auto Send = [this](const FKey& Key, EInputEvent Event) { InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, FPlatformTime::Cycles64())); };
+	for (const FKey& Key : Held) Send(Key, IE_Released);
+	Held.Reset();
+	while (Tries.Num() && Lived >= Tries[0].At)
+	{
+		FString What = Tries[0].What, X, Y;
+		Tries.RemoveAt(0);
+		if (What.RemoveFromStart(TEXT("To@")))
+		{
+			if (What.Split(TEXT("/"), &X, &Y)) Mouse = FVector2D(FCString::Atof(*X), FCString::Atof(*Y));
+			bTestMouse = true;
+		}
+		else if (What.RemoveFromStart(TEXT("+"))) Send(FKey(*What), IE_Pressed);
+		else if (What.RemoveFromStart(TEXT("-"))) Send(FKey(*What), IE_Released);
+		else { Send(FKey(*What), IE_Pressed); Held.Add(FKey(*What)); }
+		break; // one a frame, as fingers would
+	}
+}
+
+void ARaidCommander::PlayerTick(float Seconds)
+{
+	RunTry(Seconds);
+	Super::PlayerTick(Seconds);
+	if (!Director || !Director->Rules()) return;
+	Selected.RemoveAll([this](int32 Id) { const AFighter* Who = Director->Find(Id); return !Who || Who->IsDown(); });
+	ReadMouse();
+	Buttons(Seconds);
+}
+
+void ARaidCommander::ReadMouse()
+{
+	if (!bTestMouse) { double X, Y; if (GetMousePosition(X, Y)) Mouse = FVector2D(X, Y); }
+	const EButton Under = Screen() ? Screen()->Under(Mouse) : EButton::None;
+	if ((int32)Under >= (int32)EButton::Frame)
+	{
+		const int32 Index = (int32)Under - (int32)EButton::Frame;
+		Hovered = Director->Rules()->Units.IsValidIndex(Index) ? Director->Rules()->Units[Index].Id : 0;
+	}
+	else Hovered = Under == EButton::None && !bTurning ? UnitAt(Mouse) : 0;
+}
+
+void ARaidCommander::Buttons(float Seconds)
+{
+	const bool bAdd = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+	const EButton Under = Screen() ? Screen()->Under(Mouse) : EButton::None;
+	constexpr double Shake = 6; // pixels a hand moves during a click
+
+	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
+	{
+		if (Under == EButton::None) { bBoxing = true; BoxStart = Mouse; }
+		else if ((int32)Under >= (int32)EButton::Frame) Select(Hovered, bAdd);
+		else { bByMouse = true; Press(Under); bByMouse = false; }
+	}
+	if (bBoxing && !IsInputKeyDown(EKeys::LeftMouseButton))
+	{
+		bBoxing = false;
+		if (FVector2D::Distance(BoxStart, Mouse) > Shake) SelectBox(bAdd);
+		else Select(Hovered, bAdd);
+	}
+
+	if (WasInputKeyJustPressed(EKeys::RightMouseButton)) { TurnFrom = TurnStart = Mouse; bTurning = false; }
+	if (IsInputKeyDown(EKeys::RightMouseButton))
+	{
+		if (FVector2D::Distance(TurnStart, Mouse) > Shake) bTurning = true;
+		if (AFightCamera* Eye = Cast<AFightCamera>(GetPawn()); Eye && bTurning) Eye->Turn((Mouse - TurnFrom) * 0.18);
+		TurnFrom = Mouse;
+	}
+	if (WasInputKeyJustReleased(EKeys::RightMouseButton)) { if (!bTurning && (Under == EButton::None || Hovered)) SendThem(); bTurning = false; }
+
+	static const TPair<FKey, EButton> Keys[] = {
+		{ EKeys::One, EButton::Dodge }, { EKeys::Two, EButton::Brace }, { EKeys::Three, EButton::Kick }, { EKeys::Four, EButton::Adds }, { EKeys::Five, EButton::Gather },
+		{ EKeys::F, EButton::Bloodlust },
+		{ EKeys::Q, EButton::Interrupt }, { EKeys::W, EButton::Defensive }, { EKeys::E, EButton::Focus }, { EKeys::R, EButton::Taunt }, { EKeys::A, EButton::Spread }, { EKeys::S, EButton::Stack },
+		{ EKeys::F1, EButton::All }, { EKeys::F2, EButton::Tanks }, { EKeys::F3, EButton::Healers }, { EKeys::F4, EButton::Melee }, { EKeys::F5, EButton::Ranged },
+		{ EKeys::SpaceBar, EButton::Pause }, { EKeys::L, EButton::Lead },
+	};
+	for (const TPair<FKey, EButton>& Key : Keys) if (WasInputKeyJustPressed(Key.Key)) Press(Key.Value);
+	if (WasInputKeyJustPressed(EKeys::Escape)) Selected.Reset();
+	if (WasInputKeyJustPressed(EKeys::Enter) && Director->Rules()->State.Over) { SetPause(false); ConsoleCommand(TEXT("RestartLevel")); }
+}
+
+void ARaidCommander::Press(EButton What)
+{
+	if (AFightHud* Hud = Screen()) Hud->Flash(What);
+	switch (What)
+	{
+		case EButton::Dodge: case EButton::Brace: case EButton::Kick: case EButton::Adds: case EButton::Gather:
+			MakeCall((ECall)((int32)What - (int32)EButton::Dodge)); break;
+		case EButton::Bloodlust: Director->Order(EOrder::Burst, {}); break;
+		case EButton::Interrupt: OrderInterrupt(); break;
+		case EButton::Defensive: Director->Order(EOrder::Defensive, Selected); break;
+		case EButton::Taunt: OrderTaunt(); break;
+		case EButton::Spread: Director->Order(EOrder::Spread, Selected); break;
+		case EButton::Stack:
+		{
+			// at the mouse, or in front of the boss when the button itself was clicked
+			const FVector Where = bByMouse ? FVector(0, 800, 0) : Ground(Mouse);
+			const AFighter* On = bByMouse ? nullptr : Director->Find(Hovered);
+			const RfUnit* Raider = On ? Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return U.Id == Hovered && U.Role < RoleBoss; }) : nullptr;
+			Director->Order(EOrder::Stack, Selected, Where, Raider ? Hovered : 0);
+			Spots.Add({ Raider ? On->GetActorLocation() : Where, 0, FLinearColor(0.3f, 0.8f, 1) });
+			break;
+		}
+		case EButton::Focus:
+		{
+			// the enemy under the mouse, or else the first helper, or else the boss
+			const TArray<RfUnit>& Units = Director->Rules()->Units;
+			const RfUnit* Enemy = Units.FindByPredicate([this](const RfUnit& U) { return U.Role >= RoleBoss && U.Alive && U.Id == Hovered; });
+			if (!Enemy) Enemy = Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleAdd && U.Alive; });
+			if (!Enemy) Enemy = Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss && U.Alive; });
+			if (Enemy) Director->Order(EOrder::Focus, Selected, FVector::ZeroVector, Enemy->Id);
+			break;
+		}
+		case EButton::All: SelectRole(-1); break;
+		case EButton::Tanks: SelectRole(0); break;
+		case EButton::Healers: SelectRole(1); break;
+		case EButton::Melee: SelectRole(2); break;
+		case EButton::Ranged: SelectRole(3); break;
+		case EButton::Pause: SetPause(!IsPaused()); break;
+		case EButton::Lead: Director->bLead = !Director->bLead; break;
+		default: break;
+	}
+}
+
+void ARaidCommander::MakeCall(ECall Kind)
+{
+	const FRules& Rules = *Director->Rules();
+	// the first one of its kind that a word can still help with
+	const FComing* Next = Rules.Coming.FindByPredicate([&](const FComing& C) { return C.Call == Kind && C.At > Rules.State.Time; });
+	const float Ahead = Next ? Next->At - Rules.State.Time : 1000;
+	if (Director->Call(Kind)) if (AFightHud* Hud = Screen()) Hud->Called(Kind, Ahead);
+}
+
+void ARaidCommander::OrderInterrupt()
+{
+	const FRules& Rules = *Director->Rules();
+	if (Selected.IsEmpty()) { Director->Order(EOrder::Interrupt, {}); return; }
+	const RfUnit* Who = nullptr;
+	for (const RfUnit& U : Rules.Units)
+		if (U.Role < RoleBoss && U.Role != RoleHealer && Selected.Contains(U.Id) && (!Who || (Who->InterruptAt > Rules.State.Time && U.InterruptAt < Who->InterruptAt))) Who = &U;
+	Director->Order(EOrder::Interrupt, { Who ? Who->Id : Selected[0] });
+}
+
+void ARaidCommander::OrderTaunt()
+{
+	// of the tanks in question, the one the boss is not looking at
+	const FRules& Rules = *Director->Rules();
+	const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
+	const RfUnit* Who = nullptr;
+	float Least = 2;
+	for (const RfUnit& U : Rules.Units)
+	{
+		if (!Boss || U.Role != RoleTank || !U.Alive || (Selected.Num() && !Selected.Contains(U.Id))) continue;
+		const FVector2f Way = FVector2f(U.X - Boss->X, U.Y - Boss->Y).GetSafeNormal();
+		if (const float Looks = Way.X * Boss->FaceX + Way.Y * Boss->FaceY; Looks < Least) { Least = Looks; Who = &U; }
+	}
+	if (Who) Director->Order(EOrder::Taunt, { Who->Id });
+	else if (Selected.Num()) Director->Order(EOrder::Taunt, { Selected[0] }); // and they will say what they think of that
+}
+
+void ARaidCommander::SendThem()
+{
+	const RfUnit* On = Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return Hovered && U.Id == Hovered; });
+	if (On && On->Role >= RoleBoss)
+	{
+		Director->Order(EOrder::Focus, Selected, FVector::ZeroVector, On->Id);
+		if (const AFighter* Enemy = Director->Find(On->Id)) Spots.Add({ Enemy->GetActorLocation(), 0, FLinearColor(1, 0.12f, 0.05f) });
+		return;
+	}
+	if (Selected.IsEmpty()) { if (AFightHud* Hud = Screen()) Hud->Hint(TEXT("Select somebody first")); return; }
+	const FVector Where = Ground(Mouse);
+	Director->Order(EOrder::Move, Selected, Where);
+	Spots.Add({ Where, 0, FLinearColor(0.25f, 1, 0.35f) });
+}
+
+// ---- selecting ----
+
+void ARaidCommander::Select(int32 Id, bool bAdd)
+{
+	const RfUnit* Who = Director->Rules()->Units.FindByPredicate([Id](const RfUnit& U) { return Id && U.Id == Id; });
+	if (Who && Who->Role >= RoleBoss) return;
+	if (!bAdd) Selected.Reset();
+	if (!Who || !Who->Alive) return;
+	if (Selected.Contains(Id)) Selected.Remove(Id); else Selected.Add(Id);
+}
+
+void ARaidCommander::SelectRole(int32 Which)
+{
+	Selected.Reset();
+	for (const RfUnit& U : Director->Rules()->Units) if (U.Role < RoleBoss && U.Alive && (Which < 0 || U.Role == Which)) Selected.Add(U.Id);
+}
+
+void ARaidCommander::SelectBox(bool bAdd)
+{
+	if (!bAdd) Selected.Reset();
+	const FBox2D Box(FVector2D::Min(BoxStart, Mouse), FVector2D::Max(BoxStart, Mouse));
+	for (const RfUnit& U : Director->Rules()->Units)
+	{
+		const AFighter* Who = U.Role < RoleBoss && U.Alive ? Director->Find(U.Id) : nullptr;
+		if (FVector2D At; Who && ProjectWorldLocationToScreen(Who->Chest(), At) && Box.IsInside(At)) Selected.AddUnique(U.Id);
+	}
+}
+
+int32 ARaidCommander::UnitAt(const FVector2D& Pixel) const
+{
+	// Distance to the line from feet to head on the screen. Raiders win against the big boss behind them.
+	int32 Best = 0;
+	double Nearest = 1;
+	for (const RfUnit& U : Director->Rules()->Units)
+	{
+		const AFighter* Who = U.Alive ? Director->Find(U.Id) : nullptr;
+		FVector2D Feet, Head;
+		if (!Who || !ProjectWorldLocationToScreen(Who->GetActorLocation(), Feet) || !ProjectWorldLocationToScreen(Who->GetActorLocation() + FVector(0, 0, Who->Height()), Head)) continue;
+		const double Tall = FMath::Max(20.0, FVector2D::Distance(Feet, Head));
+		const double Away = FVector2D::Distance(FMath::ClosestPointOnSegment2D(Pixel, Feet, Head), Pixel) / (Tall * 0.32) * (U.Role < RoleBoss ? 0.6 : 1);
+		if (Away < Nearest) { Nearest = Away; Best = U.Id; }
+	}
+	return Best;
+}
+
+FVector ARaidCommander::Ground(const FVector2D& Pixel) const
+{
+	FVector From, Way;
+	if (!DeprojectScreenPositionToWorld(Pixel.X, Pixel.Y, From, Way) || Way.Z > -0.01) return FVector(0, 800, 0);
+	return FVector(FVector2D(From - Way * (From.Z / Way.Z)), 0);
+}
+
+// ---- rings on the ground ----
+
+void ARaidCommander::ShowMark(const FVector& Where, float Size, const FLinearColor& Colour, float Strength)
+{
+	if (!MarkPaint) return;
+	if (!Marks.IsValidIndex(MarksUsed))
+	{
+		FGroundMark& Mark = Marks.AddDefaulted_GetRef();
+		Mark.Decal = GetWorld()->SpawnActor<ADecalActor>();
+		Mark.Paint = UMaterialInstanceDynamic::Create(MarkPaint, this);
+		Mark.Decal->GetDecal()->SetDecalMaterial(Mark.Paint);
+		Mark.Decal->GetDecal()->DecalSize = FVector(60, 100, 100);
+		Mark.Decal->GetDecal()->SetSortOrder(5);
+	}
+	FGroundMark& Mark = Marks[MarksUsed++];
+	Mark.Decal->SetActorHiddenInGame(false);
+	Mark.Decal->SetActorLocationAndRotation(FVector(Where.X, Where.Y, 0), FRotator(-90, 0, 0));
+	Mark.Decal->SetActorScale3D(FVector(1, Size / 100, Size / 100));
+	Mark.Paint->SetVectorParameterValue(TEXT("Colour"), Colour);
+	Mark.Paint->SetScalarParameterValue(TEXT("Strength"), Strength);
+}
+
+void ARaidCommander::ShowMarks(float Seconds)
+{
+	MarksUsed = 0;
+	for (const RfUnit& U : Director->Rules()->Units)
+	{
+		const bool bSelected = Selected.Contains(U.Id), bHovered = U.Id == Hovered && U.Alive;
+		if (!bSelected && !bHovered) continue;
+		const FLinearColor Colour = U.Role >= RoleBoss ? FLinearColor(1, 0.1f, 0.04f) : FMath::Lerp(AFightHud::ClassColour(FRules::Text(U.Kind)), FLinearColor::White, 0.15f);
+		if (const AFighter* Who = Director->Find(U.Id)) ShowMark(Who->GetActorLocation(), U.Role == RoleBoss ? 260 : 75, Colour, bSelected ? 1 : 0.45f);
+	}
+	for (int32 i = Spots.Num() - 1; i >= 0; i--)
+	{
+		FSpot& Spot = Spots[i];
+		Spot.Age += Seconds;
+		if (Spot.Age > 0.9f) { Spots.RemoveAt(i); continue; }
+		ShowMark(Spot.Where, FMath::Lerp(150.f, 45.f, FMath::Min(1.f, Spot.Age * 2.5f)), Spot.Colour, 1.5f * (1 - Spot.Age / 0.9f));
+	}
+	for (int32 i = MarksUsed; i < Marks.Num(); i++) Marks[i].Decal->SetActorHiddenInGame(true);
+}

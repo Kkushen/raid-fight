@@ -172,7 +172,7 @@ public sealed partial class Fight
         Raider? culprit = null;
         foreach (Raider r in Raiders)
         {
-            if (r.Alive && r.Role != Role.Healer && Time >= r.InterruptReadyAt && (culprit is null || _chatter.Next(3) == 0)) culprit = r;
+            if (r.Alive && r.Role != Role.Healer && Time >= r.InterruptReadyAt && (culprit is null || Roll() < 0.33f)) culprit = r;
         }
         if (culprit is not null && Accuser(culprit) is Raider by) Blame(by, culprit, Moment.BlameKick);
     }
@@ -238,5 +238,7 @@ public sealed partial class Fight
 
     /// <summary>Answers to the leader are always heard.</summary>
     private void Shout(Raider r, Moment moment, Raider? about = null) =>
-        Emit(EventKind.Callout, r.Id, about?.Id, Callouts.Pick(moment, r, about, _chatter));
+        Emit(EventKind.Callout, r.Id, about?.Id, Callouts.Pick(moment, r, about, _chatter, _heard));
+
+    private readonly Queue<string> _heard = new();
 }

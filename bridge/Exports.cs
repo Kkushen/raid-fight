@@ -9,7 +9,7 @@ namespace RaidFight.Bridge;
 // Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfState { public float Time, ArenaRadius, BurstAt; public int Over, Won, Units, Zones, Events; }
+public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase; public int NextPhaseCall, Over, Won, Units, Zones, Events; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfUnit
@@ -27,6 +27,9 @@ public struct RfZone
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfEvent { public int Kind, Source, Target, Text, Zone, School; public float Time, Amount, Duration; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfTimer { public int Spell, Name, School, Call; public float At; }
 
 /// <summary>
 /// The fight behind a handful of C functions. Every function answers -1 when something went wrong and never lets an
@@ -112,7 +115,7 @@ public static unsafe class Exports
         try
         {
             Fight f = Get(fight).Fight;
-            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
             return 0;
         }
         catch (Exception e) { return Fail(e); }
@@ -197,6 +200,49 @@ public static unsafe class Exports
             if (!Enum.IsDefined((OrderKind)kind)) throw new ArgumentException($"There is no order {kind}.");
             Get(fight).Fight.Issue(new Order(Read(who), (OrderKind)kind, new Vector2(x, y), target is null ? null : Read(target)));
             return 0;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>The player shouts a <see cref="CallKind"/>. Answers 1, or 0 while that call is on cooldown.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_call", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Call(int fight, int kind)
+    {
+        try
+        {
+            if (!Enum.IsDefined((CallKind)kind)) throw new ArgumentException($"There is no call {kind}.");
+            return Get(fight).Fight.Call((CallKind)kind) ? 1 : 0;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>When each call is ready again, in the order of <see cref="CallKind"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_calls", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Calls(int fight, float* into, int room)
+    {
+        try
+        {
+            Fight f = Get(fight).Fight;
+            int n = 0;
+            foreach (CallKind kind in Enum.GetValues<CallKind>()) if (n < room) into[n++] = f.CallReadyAt(kind);
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [ThreadStatic] private static List<BossTimer>? _timers;
+
+    /// <summary>What the boss does next, soonest first.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_timers", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Timers(int fight, RfTimer* into, int room)
+    {
+        try
+        {
+            _timers ??= [];
+            Get(fight).Fight.Upcoming(_timers);
+            int n = 0;
+            foreach (BossTimer t in _timers) if (n < room) into[n++] = new RfTimer { Spell = Number(t.SpellId), Name = Number(t.Name), School = (int)t.School, Call = (int)t.Call, At = t.At };
+            return n;
         }
         catch (Exception e) { return Fail(e); }
     }

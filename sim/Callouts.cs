@@ -5,7 +5,7 @@ public enum Moment
 {
     // answers to the leader
     Moving, KickedOnOrder, CannotKick, DefensiveOnOrder, NotReady, Switching, AlreadyDead,
-    Spreading, Stacking, Bursting, BurstSpent, Taunt, NotATank,
+    Spreading, Stacking, Bursting, BurstSpent, Taunt, NotATank, Warned,
     // their own idea
     Dodge, Panic, Greedy, Defensive, Kicked, Marked, Soaking, NotMySoak, CheatDeath,
     // about somebody
@@ -89,6 +89,11 @@ public static class Callouts
         ],
         [Moment.NotATank] = [new(Tone.Anyone, "I'm not a tank!"), new(Tone.Nervous, "You want me to WHAT?"), new(Tone.Dozy, "Sure. Wait, no.")],
 
+        [Moment.Warned] =
+        [
+            new(Tone.Anyone, "Ready!"), new(Tone.Anyone, "Heard you!"), new(Tone.Dutiful, "Understood, everybody watch it!"), new(Tone.Calm, "We know. We're ready."),
+            new(Tone.Nervous, "Already? Okay. Okay!"), new(Tone.Sharp, "I see it coming."), new(Tone.Stubborn, "I had that, but fine."),
+        ],
         [Moment.Dodge] =
         [
             new(Tone.Anyone, "Moving out!"), new(Tone.Sharp, "Saw that coming."), new(Tone.Greedy, "Ugh, fine, moving."),
@@ -199,28 +204,30 @@ public static class Callouts
     }
 
     /// <summary>A line that fits the moment and the speaker. Lines in character come up three times as often.</summary>
-    internal static string Pick(Moment moment, Raider speaker, Raider? about, Random chatter)
+    internal static string Pick(Moment moment, Raider speaker, Raider? about, Random chatter, Queue<string> heard)
     {
         Line[] lines = Lines[moment];
         Tone tone = ToneOf(speaker.Def.Personality);
         int total = 0;
-        foreach (Line l in lines) total += Weight(l, speaker, tone);
+        foreach (Line l in lines) total += Weight(l, speaker, tone, heard);
         Line said = lines[0]; // if all they could say is what they just said
         int roll = total > 0 ? chatter.Next(total) : 0;
         foreach (Line l in lines)
         {
-            roll -= Weight(l, speaker, tone);
+            roll -= Weight(l, speaker, tone, heard);
             if (roll >= 0) continue;
             said = l;
             break;
         }
         speaker.LastLine = said.Text;
+        heard.Enqueue(said.Text); // the next ones say something else
+        if (heard.Count > 3) heard.Dequeue();
         return about is null ? said.Text : said.Text.Replace("{0}", about.Name);
     }
 
-    private static int Weight(Line l, Raider speaker, Tone tone)
+    private static int Weight(Line l, Raider speaker, Tone tone, Queue<string> heard)
     {
-        if (l.Text == speaker.LastLine) return 0;
+        if (l.Text == speaker.LastLine || heard.Contains(l.Text)) return 0;
         if (l.OnlyFrom is not null) return l.OnlyFrom == speaker.Id ? 4 : 0;
         return l.Tone == Tone.Anyone ? 1 : (l.Tone & tone) != 0 ? 3 : 0;
     }

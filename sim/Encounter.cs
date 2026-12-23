@@ -417,7 +417,7 @@ public sealed partial class Fight
         foreach (Raider r in Raiders)
         {
             if (!r.Alive) continue;
-            Hurt(r, hit.Damage * (hit.Steady ? _tuning.Attrition : _tuning.Mechanics), by, hit.Name, hit.School);
+            Hurt(r, hit.Damage * (hit.Steady ? _tuning.Attrition : _tuning.Mechanics * Braced(r)), by, hit.Name, hit.School);
             if (hit.Aura is not null) ApplyAura(r, hit.Aura, by);
         }
     }
@@ -425,7 +425,7 @@ public sealed partial class Fight
     internal void HitCastTarget(HitTarget hit, Enemy by)
     {
         if (by.CastTarget is not Raider { Alive: true } target) return;
-        if (hit.Damage > 0f) Hurt(target, hit.Damage * _tuning.Tank, by, hit.Name, hit.School);
+        if (hit.Damage > 0f) Hurt(target, hit.Damage * _tuning.Tank * Braced(target), by, hit.Name, hit.School);
         AuraDef? aura = _tanks < 2 && hit.SoloAura is not null ? hit.SoloAura : hit.Aura;
         if (aura is not null) ApplyAura(target, aura, by);
     }
@@ -457,11 +457,12 @@ public sealed partial class Fight
         {
             if (!r.Alive) continue;
             Vector2 away = Geometry.DirectionOr(r.Pos - by.Pos, new Vector2(0, 1));
-            r.KnockVelocity = away * (distance / airtime);
+            float thrown = distance * (1f - 0.6f * Prepared(r, CallKind.Brace));
+            r.KnockVelocity = away * (thrown / airtime);
             r.KnockedUntil = Time + airtime;
             r.Facing = -away;
             CancelCast(r);
-            Emit(EventKind.Knockback, by.Id, r.Id, by.Casting?.Id, distance, airtime);
+            Emit(EventKind.Knockback, by.Id, r.Id, by.Casting?.Id, thrown, airtime);
         }
     }
 

@@ -58,6 +58,7 @@ public:
 	FVector Hand() const;
 	/** Chest height, for spells and names. */
 	FVector Chest() const;
+	float Height() const { return Tall; }
 
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<USkeletalMeshComponent> Body;
 

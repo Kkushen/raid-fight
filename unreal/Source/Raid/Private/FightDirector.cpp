@@ -1,8 +1,12 @@
 #include "FightDirector.h"
 
 #include "Components/DecalComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/DecalActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Looks.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Rules.h"
@@ -11,29 +15,20 @@
 namespace
 {
 	constexpr float Metre = 100;
-	constexpr int32 RoleBoss = 100;
+}
 
-	// In the order of EventKind in sim/Model.cs. BridgeTests checks that they match.
-	enum class EHappening : int32
+FLinearColor AFightDirector::ColourOf(int32 School)
+{
+	switch (School)
 	{
-		CastStart, CastDone, CastCancelled, Interrupted, Launch, Damage, Heal, Swing,
-		HazardSpawn, HazardImpact, Death, Callout, OrderFollowed, Defensive, AddSpawn, Phase, Victory, Wipe,
-		SpellHit, AuraApplied, AuraRemoved, Absorb, Knockback, Taunt, Soaked, Social
-	};
-
-	FLinearColor ColourOf(int32 School)
-	{
-		switch (School)
-		{
-			case 1: return FLinearColor(1.0f, 0.22f, 0.03f);  // fire
-			case 2: return FLinearColor(0.15f, 0.6f, 1.0f);   // frost
-			case 3: return FLinearColor(1.0f, 0.72f, 0.2f);   // holy
-			case 4: return FLinearColor(0.25f, 0.9f, 0.15f);  // nature
-			case 5: return FLinearColor(0.5f, 0.1f, 0.95f);   // shadow
-			case 6: return FLinearColor(0.2f, 0.45f, 1.0f);   // storm
-			case 7: return FLinearColor(0.95f, 0.25f, 0.9f);  // arcane
-			default: return FLinearColor(0.9f, 0.35f, 0.15f); // physical
-		}
+		case 1: return FLinearColor(1.0f, 0.22f, 0.03f);  // fire
+		case 2: return FLinearColor(0.15f, 0.6f, 1.0f);   // frost
+		case 3: return FLinearColor(1.0f, 0.72f, 0.2f);   // holy
+		case 4: return FLinearColor(0.25f, 0.9f, 0.15f);  // nature
+		case 5: return FLinearColor(0.5f, 0.1f, 0.95f);   // shadow
+		case 6: return FLinearColor(0.2f, 0.45f, 1.0f);   // storm
+		case 7: return FLinearColor(0.95f, 0.25f, 0.9f);  // arcane
+		default: return FLinearColor(0.9f, 0.35f, 0.15f); // physical
 	}
 }
 
@@ -52,6 +47,7 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
 	while (Fight->State.Time < StartAt && !Fight->State.Over) Step(true);
 	PlaceAll(true);
+	FindPortal();
 	return true;
 }
 
@@ -108,12 +104,61 @@ void AFightDirector::Tick(float Seconds)
 	const float Between = Waiting / FRules::StepSeconds;
 	for (TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters) Pair.Value->Show(Between, Seconds);
 	MarkZones();
+	ShowThreat(Seconds);
 }
+
+void AFightDirector::FindPortal()
+{
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("Portal")))
+		{
+			if (UStaticMeshComponent* Mesh = It->FindComponentByClass<UStaticMeshComponent>()) Portal = Mesh->CreateDynamicMaterialInstance(0);
+		}
+		else if (It->ActorHasTag(TEXT("PortalLight")) || It->ActorHasTag(TEXT("PortalGlow")))
+		{
+			if (ULightComponent* Light = It->FindComponentByClass<ULightComponent>()) { PortalLights.Add(Light); PortalPower.Add(Light->Intensity); PortalColour = Light->GetLightColor(); }
+		}
+	}
+}
+
+void AFightDirector::ShowThreat(float Seconds)
+{
+	if (!Portal) return;
+	float Want = 0;
+	if (!Fight->State.Over)
+		for (const FComing& Next : Fight->Coming) Want = FMath::Max(Want, 1 - (Next.At - Now()) / 4); // red over the last four seconds
+	if (const RfUnit* Him = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; }); Him && Him->Alive && Him->Casting) Want = 1;
+	Threat = FMath::FInterpTo(Threat, FMath::Clamp(Want, 0.f, 1.f), Seconds, Want > Threat ? 5 : 1.6f);
+	Portal->SetScalarParameterValue(TEXT("Charge"), Threat);
+	for (int32 i = 0; i < PortalLights.Num(); i++)
+	{
+		if (!PortalLights[i]) continue;
+		PortalLights[i]->SetLightColor(FMath::Lerp(PortalColour, FLinearColor(1, 0.16f, 0.03f), Threat));
+		PortalLights[i]->SetIntensity(PortalPower[i] * (1 + 0.5f * Threat));
+	}
+}
+
+void AFightDirector::Order(EOrder Kind, const TArray<int32>& Who, const FVector& Point, int32 Target)
+{
+	if (!Fight || Fight->State.Over) return;
+	const FVector2f Where(Point.X / Metre, Point.Y / Metre);
+	const FString On = Target ? FRules::Text(Target) : FString();
+	if (Who.IsEmpty()) Fight->Order(TEXT("*"), (int32)Kind, Where, On);
+	const bool bPlaces = Kind == EOrder::Move || Kind == EOrder::Stack;
+	for (int32 i = 0; i < Who.Num(); i++) // one goes exactly there, more stand around it
+	{
+		const float Angle = i * 2.4f, Out = bPlaces ? 1.4f * FMath::Sqrt((float)i) : 0;
+		Fight->Order(FRules::Text(Who[i]), (int32)Kind, Where + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * Out, On);
+	}
+}
+
+bool AFightDirector::Call(ECall Kind) { return Fight && Fight->Call(Kind); }
 
 void AFightDirector::Step(bool bQuiet)
 {
 	if (Fight->State.Over) { PlaceAll(false); return; }
-	Fight->Step(true);
+	Fight->Step(bLead || bQuiet);
 	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i);
 	PlaceAll(false);
 	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
@@ -129,6 +174,7 @@ void AFightDirector::Step(bool bQuiet)
 		const EHappening Kind = static_cast<EHappening>(Event.Kind);
 		if (Kind == EHappening::Death && Source) Source->Fall();
 		if (bQuiet) continue;
+		OnHappening.Broadcast(Event);
 		switch (Kind)
 		{
 			case EHappening::Swing: if (Source) Source->Swing(); break;

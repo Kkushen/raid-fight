@@ -7,8 +7,14 @@
 
 class ADecalActor;
 class FRules;
+class ULightComponent;
+enum class ECall : int32;
+enum class EOrder : int32;
+struct RfEvent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnHappening, const RfEvent&);
 
 /** A marked area on the ground. */
 USTRUCT()
@@ -44,6 +50,17 @@ public:
 	FString Recent() const { return FString::Join(Lately, TEXT(" ")); }
 	FVector Middle(float* Reach = nullptr) const;
 	int32 RaidSize() const { return Raiders; }
+	AFighter* Find(int32 Id) const;
+	static FLinearColor ColourOf(int32 School);
+
+	/** Nobody named means the whole raid. Point is in centimetres, Target a unit or 0. */
+	void Order(EOrder Kind, const TArray<int32>& Who, const FVector& Point = FVector::ZeroVector, int32 Target = 0);
+	bool Call(ECall Kind);
+
+	/** Everything that happens, right after the step in which it did. */
+	FOnHappening OnHappening;
+	/** A script gives the orders instead of the player. */
+	bool bLead = false;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -52,7 +69,8 @@ private:
 	void Step(bool bQuiet);
 	void PlaceAll(bool bSnap);
 	void MarkZones();
-	AFighter* Find(int32 Id) const;
+	void FindPortal();
+	void ShowThreat(float Seconds);
 	AFighter* Bring(int32 Index);
 	const FFighterLook& LookFor(FName Part);
 
@@ -63,6 +81,13 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZonePaint;
 	int32 Raiders = 0, BossId = 0;
 	float Waiting = 0;
+
+	// the great ring behind the boss turns red when something bad is about to happen
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Portal;
+	UPROPERTY(Transient) TArray<TObjectPtr<ULightComponent>> PortalLights;
+	TArray<float> PortalPower;
+	FLinearColor PortalColour = FLinearColor::White;
+	float Threat = 0;
 
 	TArray<FString> Lately;
 };

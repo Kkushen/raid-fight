@@ -6,11 +6,11 @@ namespace RaidFight.Sim;
 public sealed partial class Fight
 {
     private const float FormationLasts = 9f;
-    private const float BurstLasts = 18f;
+    private const float BurstLasts = 27f;
 
     private readonly record struct Pending(float At, Raider Raider, Order Order, Vector2 Spot, bool Answers);
 
-    private static readonly AuraDef Heroism = new("heroism", "Heroism", School.Storm, BurstLasts) { Haste = 1.3f };
+    private static readonly AuraDef Bloodlust = new("bloodlust", "Bloodlust", School.Fire, BurstLasts) { Haste = 1.2f };
 
     private readonly List<Pending> _pending = new();
 
@@ -187,7 +187,7 @@ public sealed partial class Fight
                 return (true, Moment.Switching);
 
             case OrderKind.Burst:
-                ApplyAura(r, Heroism, r);
+                ApplyAura(r, Bloodlust, r);
                 for (int i = 0; i < r.Kit.Count; i++)
                 {
                     if (r.Kit[i] is { Aim: Aim.Self, Use: Use.Always }) r.KitReadyAt[i] = 0f; // their own cooldowns join in

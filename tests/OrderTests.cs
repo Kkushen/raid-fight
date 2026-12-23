@@ -64,14 +64,14 @@ public class OrderTests
         Fight f = Calm(10);
         f.Issue(new Order(Groups.Everyone, OrderKind.Burst));
         Sim.Run(f, until: 7f);
-        Assert.All(f.Raiders, r => Assert.NotNull(r.FindAura("heroism")));
+        Assert.All(f.Raiders, r => Assert.NotNull(r.FindAura("bloodlust")));
         Assert.True(f.BurstUntil > f.Time && f.BurstReadyAt > f.Time + 100f);
 
         Sim.Run(f, until: 40f);
-        Assert.All(f.Raiders, r => Assert.Null(r.FindAura("heroism")));
+        Assert.All(f.Raiders, r => Assert.Null(r.FindAura("bloodlust")));
         f.Issue(new Order(Groups.Everyone, OrderKind.Burst));
         Sim.Run(f, until: 43f);
-        Assert.All(f.Raiders, r => Assert.Null(r.FindAura("heroism")));
+        Assert.All(f.Raiders, r => Assert.Null(r.FindAura("bloodlust")));
     }
 
     [Fact]

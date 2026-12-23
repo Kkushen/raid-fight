@@ -8,7 +8,8 @@
 extern "C" {
 #endif
 
-typedef struct RfState { float Time, ArenaRadius, BurstAt; int32_t Over, Won, Units, Zones, Events; } RfState;
+// NextPhase is the share of health at which the boss changes next, or 0. NextPhaseCall is what to call for that, or -1.
+typedef struct RfState { float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase; int32_t NextPhaseCall, Over, Won, Units, Zones, Events; } RfState;
 
 // Harm: stacks of the worst thing on a raider. CanStop: the cast can be interrupted. The ...At times say when that is ready again.
 // Kind is the class of a raider or the kind of enemy. Role: 0 tank, 1 healer, 2 melee, 3 ranged, 100 boss, 101 add.
@@ -25,6 +26,9 @@ typedef struct RfZone {
 
 typedef struct RfEvent { int32_t Kind, Source, Target, Text, Zone, School; float Time, Amount, Duration; } RfEvent;
 
+// What the boss does next. Call: 0 dodge, 1 brace, 2 kick, 3 adds, 4 gather. At is when the raid has to react.
+typedef struct RfTimer { int32_t Spell, Name, School, Call; float At; } RfTimer;
+
 // Loaded from the dll by name.
 typedef int32_t (*rf_start_t)(const char* Boss, int32_t Difficulty, int32_t Size, int32_t Seed);
 typedef int32_t (*rf_step_t)(int32_t Fight, int32_t Lead);
@@ -33,6 +37,10 @@ typedef int32_t (*rf_units_t)(int32_t Fight, RfUnit* Into, int32_t Room);
 typedef int32_t (*rf_zones_t)(int32_t Fight, RfZone* Into, int32_t Room);
 typedef int32_t (*rf_events_t)(int32_t Fight, RfEvent* Into, int32_t Room);
 typedef int32_t (*rf_order_t)(int32_t Fight, const char* Who, int32_t Kind, float X, float Y, const char* Target);
+// A call answers 1, or 0 while it is on cooldown. rf_calls writes when each call is ready again.
+typedef int32_t (*rf_call_t)(int32_t Fight, int32_t Kind);
+typedef int32_t (*rf_calls_t)(int32_t Fight, float* Into, int32_t Room);
+typedef int32_t (*rf_timers_t)(int32_t Fight, RfTimer* Into, int32_t Room);
 typedef int32_t (*rf_text_t)(int32_t Number, char* Into, int32_t Room);
 typedef int32_t (*rf_error_t)(char* Into, int32_t Room);
 typedef int32_t (*rf_end_t)(int32_t Fight);

@@ -78,7 +78,19 @@ private:
 		Clip->GetAnimationPose(Data, FAnimExtractContext(Time, false, {}, bLoop));
 		// the fight decides where somebody stands, never the animation
 		const FCompactPoseBoneIndex Root(0);
-		Into.Pose[Root] = Into.Pose.GetBoneContainer().GetRefPoseTransform(Root);
+		const FBoneContainer& Bones = Into.Pose.GetBoneContainer();
+		Into.Pose[Root] = Bones.GetRefPoseTransform(Root);
+		// Some blows carry the hips metres ahead. A lunge is fine, leaving is not.
+		constexpr double Lunge = 35;
+		const int32 Hips = Bones.GetPoseBoneIndexForBoneName(TEXT("pelvis"));
+		const FCompactPoseBoneIndex Bone = Hips == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Hips));
+		if (!Bone.IsValid()) return;
+		const FQuat Turn = Into.Pose[Root].GetRotation();
+		const FVector Rest = Bones.GetRefPoseTransform(Bone).GetTranslation();
+		FVector Off = Turn.RotateVector(Into.Pose[Bone].GetTranslation() - Rest);
+		const FVector2D Flat = FVector2D(Off).GetClampedToMaxSize(Lunge);
+		Off.X = Flat.X; Off.Y = Flat.Y;
+		Into.Pose[Bone].SetTranslation(Rest + Turn.UnrotateVector(Off));
 	}
 
 	void FindUpperBody(const FBoneContainer& Bones)

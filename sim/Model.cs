@@ -198,6 +198,8 @@ public enum EventKind
     Soaked,
     /// <summary>Something between two raiders. Text is one of <see cref="Social"/>.</summary>
     Social,
+    /// <summary>The player called something out. Text is the <see cref="CallKind"/>.</summary>
+    Called,
 }
 
 public static class Social
