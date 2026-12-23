@@ -78,7 +78,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         Guild g = Guild.FoundFive("Test", 1);
         Member mage = g.Find("cruella")!, hunter = g.Find("yolofant")!, tank = g.Find("varedan")!;
         var ring = new Item("r1", "Ring", Slot.Ring, Quality.Rare, 1, MainStat.Any) { Bonus = Bonus.Crit, Amount = 2 };
-        var staff = new Item("s1", "Staff", Slot.Weapon, Quality.Uncommon, 1, MainStat.Intellect);
+        var staff = new Item("s1", "Staff", Slot.Weapon, Quality.Uncommon, 1, MainStat.Intellect) { Kind = WeaponKind.Staff };
         g.Unclaimed.AddRange([ring, staff]);
         (float hers, float his) = (mage.Mood, hunter.Mood);
         g.Award(ring, hunter);
@@ -125,7 +125,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         Assert.All(g.Members, m => Assert.InRange(m.Mood, 0.35f, 0.6f));
         Assert.All(g.Members, m => Assert.Equal(1f, m.Rest));
         Assert.Single(g.Members[0].Gear);
-        Assert.Equal((5, 0, 1), (g.Members.Count, g.Gold, g.Week));
+        Assert.Equal((5, Prices.Start, 1), (g.Members.Count, g.Gold, g.Week));
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         Guild g = Guild.FoundFive("Test", 4);
         Member m = g.Find("wurstbrot")!;
-        var sword = new Item("x", "Blade", Slot.Weapon, Quality.Uncommon, 1, m.Main);
+        var sword = new Item("x", "Blade", Slot.Weapon, Quality.Uncommon, 1, m.Main) { Kind = WeaponKind.Blades };
         var robe = new Item("y", "Robe", Slot.Upper, Quality.Uncommon, 1, MainStat.Intellect); // from a time when he was a caster
         m.Gear.AddRange([sword, robe]);
         m.Mood = 0.42f;
@@ -267,7 +267,8 @@ public unsafe class FiveTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(typeof(RfMember)), InlineData(typeof(RfItem)), InlineData(typeof(RfGain))]
+    [InlineData(typeof(RfMember)), InlineData(typeof(RfItem)), InlineData(typeof(RfGain)), InlineData(typeof(RfTown)), InlineData(typeof(RfReport))]
+    [InlineData(typeof(RfStat)), InlineData(typeof(RfSkill)), InlineData(typeof(RfPick)), InlineData(typeof(RfQuest)), InlineData(typeof(RfOffer))]
     public void TheHeaderDescribesTheSameStructs(Type type)
     {
         string dir = AppContext.BaseDirectory;

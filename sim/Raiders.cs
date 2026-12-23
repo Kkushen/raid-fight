@@ -352,6 +352,11 @@ public sealed partial class Fight
     {
         // Careful raiders press their defensive early. Others forget until it is nearly too late.
         Personality p = r.Def.Personality;
+        if (r.Potions > 0 && r.HpFraction < 0.35f && Time >= r.DefensiveUntil)
+        {
+            r.Potions--;
+            Heal(r, r.MaxHp * 0.3f, r, "Healing Potion", School.Nature);
+        }
         if (r.HpFraction < 0.2f + 0.2f * p.Awareness && TryDefensive(r)) Say(r, Moment.Defensive);
         else if (Boss.Casting is { Danger: Danger.TankHit } && Boss.CastTarget == r && Boss.CastEndsAt - Time < 1.2f
             && Roll() < p.Awareness * 0.018f && TryDefensive(r)) Say(r, Moment.Defensive);
@@ -407,6 +412,7 @@ public sealed partial class Fight
         }
         if (target is null || !CanInterrupt(r, target)) return false;
         r.InterruptReadyAt = Time + (r.Has(Quirk.QuickKick) ? 7f : 14f);
+        r.Kicks++;
         string what = target.Casting!.Name;
         target.Casting = null;
         target.NextCastAt = Time + Breather;

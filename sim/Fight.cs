@@ -71,6 +71,8 @@ public sealed partial class Fight
     {
         ClassDef cls = Classes.Get(def.Class);
         (SpellDef[] kit, Quirk quirks) = Talents.Apply(cls, def.Talents);
+        int special = SpecialOf(kit);
+        kit = Skills.Trained(kit, def.Ranks);
         var raider = new Raider
         {
             Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
@@ -78,7 +80,7 @@ public sealed partial class Fight
             Crit = def.Stats.Crit / 100f, Toughness = 1f - def.Stats.Toughness / 100f, DamageTakenMod = 1f - def.Stats.Toughness / 100f,
             Class = cls, Fuel = cls.Resource == Resource.None ? 0f : cls.StartsWith,
             ComesBack = cls.ComesBack + (cls.Resource == Resource.Mana ? def.Stats.ManaPerSecond : 0f), MostCharges = Math.Max(cls.MostCharges, kit.Max(s => s.Spends)),
-            Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = SpecialOf(kit), Morale = def.Morale,
+            Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = special, Morale = def.Morale, Potions = def.Potions,
         };
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");
         Raiders.Add(raider);

@@ -23,6 +23,9 @@ public sealed record RaiderDef(string Id, string Name, string Class, Role Role, 
     public float Power { get; init; } = 1f;     // what their gear is worth: scales damage, healing and health alike
     public Stats Stats { get; init; }           // bonuses from gear
     public Quirk Boons { get; init; }           // reflexes that come from gear instead of talents
+    /// <summary>How far each spell was trained, by its id: see <see cref="Skills"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyDictionary<string, int> Ranks { get; init; } = Skills.None;
+    [System.Text.Json.Serialization.JsonIgnore] public int Potions { get; init; } // drunk one by one when they are in trouble
 }
 
 public enum OrderKind
@@ -151,6 +154,9 @@ public sealed class Raider : Unit
     public float DamageDone { get; set; }
     public float HealingDone { get; set; }
     public float AvoidableTaken { get; set; }
+    public int Kicks { get; internal set; }     // casts they interrupted
+    public int Falls { get; internal set; }     // how often they died, also when somebody brought them back
+    public int Potions { get; internal set; }
 
     public required ClassDef Class { get; init; }
     /// <summary>What is left of what they pay with, 0..100, and their charges, such as embers.</summary>
@@ -262,6 +268,8 @@ public enum EventKind
     Leap,
     /// <summary>TargetId blocked Amount of a hit from SourceId.</summary>
     Blocked,
+    /// <summary>The next Damage or Heal from SourceId to TargetId counts double.</summary>
+    Critical,
 }
 
 public static class Social

@@ -62,7 +62,7 @@ public static class Lisbeth
         Holds = 9f, OnFinish = [new HitRaid("Last Note", Frost, 22f)],
     };
 
-    internal static readonly Loot.Set Drops = new("lisbeth", ["Anchor Splinter", "Glass Fishing Knife", "Lantern of the Last Boat"], ["Barnacle Plate", "Drowned Sailor's Coat", "Gown of Still Water"],
+    internal static readonly Loot.Set Drops = new("lisbeth", ["Shipwreck Shield", "Anchor Splinter", "Glass Fishing Knives", "Harpoon Bow", "Staff of the Last Boat"], ["Barnacle Plate", "Drowned Sailor's Coat", "Gown of Still Water"],
         ["Diver's Leaden Greaves", "Saltstiff Leathers", "Tideline Leggings"], ["Ring of the Front Row", "Pearl She Cried"],
         [("Note Nobody Heard", Quirk.QuickKick), ("Bottled Encore", Quirk.HealingDefense)]);
 }

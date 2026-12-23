@@ -292,8 +292,10 @@ public sealed partial class Fight
         if (spell.Finisher > 1f && target.HpFraction < 0.3f) amount *= spell.Finisher;
         if (amount > 0f)
         {
+            _lucky = false;
             if (target is Raider friend) Heal(friend, amount, by, spell.Name, spell.School);
             else Strike(by, spell, (Enemy)target, amount);
+            if (_lucky) Thrive(by, spell);
         }
         if (!target.Alive) return;
         if (spell.Aura is { Pool: > 0f }) ApplyAura(by, spell.Aura, by).Spot = target.Pos;
@@ -355,7 +357,7 @@ public sealed partial class Fight
     private float Hurt(Unit target, float amount, Unit? source, string what, School school)
     {
         if (!target.Alive || target is Enemy { Def.Twin: true } || target.Casting is { Aloft: true }) return 0f;
-        if (source is not null) amount *= source.DamageDoneMod * Luck(source);
+        if (source is not null) amount *= source.DamageDoneMod * Luck(source, target);
         if (target.Bonded) amount = PayTolls(target, amount, source);
         amount *= target.DamageTakenMod;
         if (target.Marked && source is not null)
@@ -448,7 +450,25 @@ public sealed partial class Fight
     }
 
     /// <summary>2 for a critical hit, otherwise 1. Nobody without crit costs a roll, so their fights stay as they were.</summary>
-    private float Luck(Unit by) => by.Crit > 0f && Roll() < by.Crit ? 2f : 1f;
+    private float Luck(Unit by, Unit on)
+    {
+        if (by.Crit <= 0f || Roll() >= by.Crit) return 1f;
+        _lucky = true;
+        Emit(EventKind.Critical, by.Id, on.Id);
+        return 2f;
+    }
+
+    private bool _lucky; // since LandOn last looked
+
+    /// <summary>
+    /// A critical hit or heal gives a little of what the class lives off: one more charge if the spell builds them, otherwise
+    /// some fuel. Damage and healing over time do not count.
+    /// </summary>
+    private static void Thrive(Raider r, SpellDef spell)
+    {
+        if (spell.Lights > 0) r.Charges = Math.Min(r.MostCharges, r.Charges + 1);
+        else if (r.Class.MostCharges == 0) r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + Skills.CritGives(r.Class));
+    }
 
     private float SoakIntoShields(Unit target, float amount)
     {
@@ -479,7 +499,7 @@ public sealed partial class Fight
     private void Heal(Raider target, float amount, Raider healer, string what, School school)
     {
         if (!target.Alive) return;
-        amount *= healer.HealingDoneMod * Luck(healer);
+        amount *= healer.HealingDoneMod * Luck(healer, target);
         float real = MathF.Min(amount, target.MaxHp - target.Hp);
         target.Hp += real;
         healer.HealingDone += real;
@@ -686,7 +706,7 @@ public sealed partial class Fight
 
         CancelCast(unit);
         unit.Moving = false;
-        if (unit is Raider gone) { gone.Raising = null; gone.SpecialUntil = 0f; }
+        if (unit is Raider gone) { gone.Falls++; gone.Raising = null; gone.SpecialUntil = 0f; }
         for (int i = unit.Auras.Count - 1; i >= 0; i--)
         {
             Aura a = unit.Auras[i];

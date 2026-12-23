@@ -1,4 +1,4 @@
-// The guild between fights as C functions: five raiders, their gear and the chest. See RaidRules.h for how names and errors work.
+// The guild between fights as C functions: raiders, gear, the chest, levels, quests and the merchant. See RaidRules.h for how names and errors work.
 // There is one guild at a time. Everything that changes it also saves it. Use the game thread.
 #pragma once
 #include <stdint.h>
@@ -10,20 +10,26 @@ extern "C" {
 // Main: 0 any, 1 strength, 2 agility, 3 intellect. A class uses exactly one of them.
 // Power is how much of its main stat: "+1 Strength". One point is 1% more damage, healing and health. On an item for any class
 // it counts as the main stat of whoever wears it. Crit and toughness are in percent; one spirit is one more mana a minute.
+// Xp counts from the last level, out of XpNeeded, which is 0 at the highest. Points are free skill points. Undecided is how many things
+// wait for the player: skill points to spend and open talent rows without a choice. InParty 0 is the bench. Fee is what hiring them costs.
 // Mood runs from 0 to 1: below 0.4 unhappy, above 0.7 happy. Role as in RfUnit. Class is the id, as in RfUnit.Kind.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper; } RfMember;
 
 // Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 toughness, 3 spirit, and Amount how much.
+// Kind, for weapons: 1 shield (with sword or mace), 2 two-hander, 3 blades (a pair), 4 bow, 5 staff; otherwise 0. Armour is plate for strength,
+// leather for agility, cloth for intellect. Look names the picture: the boss, then what it is, such as "brannoch_shield", "ashka_leather_upper",
+// "osric_ring_2", "brannoch_trinket_1". Without a picture of its own, take the general one for what comes after the boss.
+// Price is what the merchant asks for it on his shelf, and what he pays for it anywhere else.
 // Quality is the colour: 1 green (main stat only), 2 blue (with a bonus), 3 purple (trinket). Text says what a trinket does, or 0.
-typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From; } RfItem;
+typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; } RfItem;
 
-// What an item from the chest would mean for one raider. CanWear 0 or 1. Gain compares it with what they wear, above 0 is better.
+// What an item from the chest or the shelf would mean for one raider. CanWear 0 or 1. Gain compares it with what they wear, above 0 is better.
 // The other four are the change.
 typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Toughness, Spirit; } RfGain;
 
 // Loads the guild from this file (UTF-8 path), or founds one. Answers 1 loaded, 0 new, 2 new because the file was damaged (it is kept as .broken).
 typedef int32_t (*rf_guild_open_t)(const char* Path);
-// Like rf_start, but with the guild's own five and their gear. Answers a fight for all the functions in RaidRules.h.
+// Like rf_start, but with the guild's party, their gear, training and what was bought for the fight. Answers a fight for all the functions in RaidRules.h.
 typedef int32_t (*rf_guild_fight_t)(const char* Boss, int32_t Difficulty, int32_t Seed, int32_t Waits);
 // Books a fight from rf_guild_fight: loot, moods, kills. Call it before rf_end, also when the player walks out, which counts as a wipe.
 // Writes the new items and answers how many there are. A second call changes nothing and answers 0.
@@ -33,10 +39,61 @@ typedef int32_t (*rf_guild_members_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_chest_t)(RfItem* Into, int32_t Room);
 // What a raider wears, by slot.
 typedef int32_t (*rf_guild_worn_t)(const char* Member, RfItem* Into, int32_t Room);
-// Everybody in the order of rf_guild_members, for one item from the chest.
+// Everybody in the order of rf_guild_members, for one item from the chest or the shelf.
 typedef int32_t (*rf_guild_gains_t)(const char* Item, RfGain* Into, int32_t Room);
 // Hands an item over. What they wore goes back into the chest if anybody has a use for it. Answers 1, or 0 if they cannot wear it.
 typedef int32_t (*rf_guild_give_t)(const char* Item, const char* Member);
+
+// ---- the town ----
+// Everything that can be refused answers 1 if it was done and 0 if not (too little gold, no points, no room). -1 is a mistake in the call.
+
+// CanSwap: a quest can still be sent back before the next fight. Warning is what to say before leaving, such as "Nobody can heal.", or 0.
+typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; } RfTown;
+// The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
+// who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
+typedef struct RfReport { int32_t Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; float Seconds, BossLeft; } RfReport;
+// A line on somebody's sheet. Value is text, such as "+3" or "4%". Means explains the stat, Now says what it does for this raider in real
+// numbers. Habit 1: how they play. Those with a DrillPrice above 0 can be improved for gold, and AfterDrill is what Now would become.
+typedef struct RfStat { int32_t Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; } RfStat;
+// Text has the numbers with gear and training in them, Next is the same one rank higher, or 0. MostRanks 0: cannot be trained at all.
+typedef struct RfSkill { int32_t Id, Name, School, Rank, MostRanks, CanTrain, Text, Next; } RfSkill;
+// A talent. One of each row can be Chosen once the row is Open, which happens at level OpensAt.
+typedef struct RfPick { int32_t Id, Name, Text, Row, Chosen, Open, OpensAt; } RfPick;
+// Counts 1: show Done of Goal.
+typedef struct RfQuest { int32_t Id, Name, Text, Gold, Counts, Done, Goal; } RfQuest;
+// What the merchant always has. Bought: it is packed for the next fight and cannot be bought twice.
+typedef struct RfOffer { int32_t Id, Name, Text, Price, Bought; } RfOffer;
+
+typedef int32_t (*rf_guild_town_t)(RfTown* Into);
+// Answers 1, or 0 if there was no fight since the game started.
+typedef int32_t (*rf_guild_report_t)(RfReport* Into, RfQuest* Quests, int32_t Room);
+// The next three also work for recruits.
+typedef int32_t (*rf_guild_stats_t)(const char* Member, RfStat* Into, int32_t Room);
+typedef int32_t (*rf_guild_skills_t)(const char* Member, RfSkill* Into, int32_t Room);
+typedef int32_t (*rf_guild_talents_t)(const char* Member, RfPick* Into, int32_t Room);
+// Chooses a talent instead of the other one in its row, or drops it if it was chosen. Free.
+typedef int32_t (*rf_guild_learn_t)(const char* Member, const char* Talent);
+// Spends a skill point on a spell. rf_guild_unlearn gives all of them back, free.
+typedef int32_t (*rf_guild_train_t)(const char* Member, const char* Spell);
+typedef int32_t (*rf_guild_unlearn_t)(const char* Member);
+// Pays for a drill. Habit is an RfStat.Id with a DrillPrice.
+typedef int32_t (*rf_guild_drill_t)(const char* Member, const char* Habit);
+typedef int32_t (*rf_guild_shop_t)(RfOffer* Into, int32_t Room);
+// Items the merchant has just now. New ones after every win.
+typedef int32_t (*rf_guild_shelf_t)(RfItem* Into, int32_t Room);
+// An RfOffer.Id, or an RfItem.Id from the shelf. The item then lies in the chest.
+typedef int32_t (*rf_guild_buy_t)(const char* What);
+// Something from the chest. Answers the gold.
+typedef int32_t (*rf_guild_sell_t)(const char* Item);
+typedef int32_t (*rf_guild_quests_t)(RfQuest* Into, int32_t Room);
+typedef int32_t (*rf_guild_swap_t)(const char* Quest);
+// Comes 1: into the party. 0: onto the bench. Answers 0 if the party is full.
+typedef int32_t (*rf_guild_pick_t)(const char* Member, int32_t Comes);
+// Who would like to join. New faces after every win.
+typedef int32_t (*rf_guild_recruits_t)(RfMember* Into, int32_t Room);
+typedef int32_t (*rf_guild_hire_t)(const char* Recruit);
+// For good. Their gear stays. Answers 0 if only five are left.
+typedef int32_t (*rf_guild_dismiss_t)(const char* Member);
 
 #ifdef __cplusplus
 }

@@ -13,7 +13,11 @@ public sealed partial class Fight
 
     /// <summary>How many of the fallen can still be brought back. One returns after a while.</summary>
     public int Raises { get; private set; }
-    public int MostRaises => Math.Max(1, Raiders.Count / 10);
+    public int MostRaises => Math.Max(1, Raiders.Count / 10) + _extraRaises;
+    private int _extraRaises;
+
+    /// <summary>One more, bought before the fight.</summary>
+    internal void BringSalts() { _extraRaises++; Raises++; }
     /// <summary>When the next one returns, or 0 if none is missing.</summary>
     public float RaiseBackAt => Raises < MostRaises ? _raiseBackAt : 0f;
 

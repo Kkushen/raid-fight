@@ -57,7 +57,7 @@ public static class Brothers
         Target = TargetRule.CurrentTank, Holds = 8f, OnFinish = [new Flurry("Four Strikes", Physical, 14f, 4, 0.35f)],
     };
 
-    internal static readonly Loot.Set Drops = new("brothers", ["Older Brother's Fist", "Younger Brother's Fist", "Horn of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
+    internal static readonly Loot.Set Drops = new("brothers", ["Warchief's Wall", "Older Brother's Fist", "Younger Brother's Knives", "Horn-Tipped Bow", "Staff of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
         ["Hoof-Dented Greaves", "Stampede Leathers", "Leggings for Standing Behind Someone"], ["Ring They Fought Over", "Band of the Other One"],
         [("Tooth, Lent by Dorn", Quirk.KillRush), ("Letter About Brannoch", Quirk.Unshaken)]);
 }

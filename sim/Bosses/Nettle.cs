@@ -64,7 +64,7 @@ public static class Nettle
         OnFinish = [new Zone("bog_leap", "Bog Leap", Nature, HazardShape.Circle, 4.2f) { Delay = 2.8f, Damage = 30f, Lands = true }],
     };
 
-    internal static readonly Loot.Set Drops = new("nettle", ["Root That Bit Back", "Reed-Thin Blade", "Staff of Slow Rot"], ["Barkmail Hauberk", "Mudlark's Coat", "Robes of Wet Moss"],
+    internal static readonly Loot.Set Drops = new("nettle", ["Barkwall Shield", "Root That Bit Back", "Reed-Thin Blades", "Willow Recurve", "Staff of Slow Rot"], ["Barkmail Hauberk", "Mudlark's Coat", "Robes of Wet Moss"],
         ["Stilts of the Mire", "Leech-Proof Leathers", "Fen-Walker Leggings"], ["Ring of Clinging Ivy", "Toadstool Signet"],
         [("Last Sip of the Brew", Quirk.Vampiric), ("Seed That Never Burst", Quirk.QuickDefense)]);
 }
