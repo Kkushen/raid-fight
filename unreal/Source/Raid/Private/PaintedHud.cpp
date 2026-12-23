@@ -3,18 +3,141 @@
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Engine/Texture2D.h"
+#include "Fonts/CompositeFont.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HandPlayer.h"
 #include "Misc/App.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Options.h"
+#include "Rules.h"
 #include "Styling/CoreStyle.h"
+#include "TextureResource.h"
 
 using namespace Paints;
 
+DEFINE_LOG_CATEGORY_STATIC(LogPaint, Log, All);
+
 namespace
 {
-	FSlateFontInfo FontOf(float Size, bool bBold) { return FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::Max(6, FMath::RoundToInt(Size))); }
+	FString Interface(const TCHAR* File) { return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Interface") / File); }
+
+	/** The game's own letters, straight from the files. */
+	const TSharedPtr<const FCompositeFont>& Letters()
+	{
+		static const TSharedPtr<const FCompositeFont> All = []() -> TSharedPtr<const FCompositeFont>
+		{
+			const TPair<const TCHAR*, const TCHAR*> Files[] = { { TEXT("Regular"), TEXT("Fonts/OpenSans-400.ttf") }, { TEXT("Bold"), TEXT("Fonts/OpenSans-600.ttf") }, { TEXT("Head"), TEXT("Fonts/Jost-400.ttf") }, { TEXT("Press"), TEXT("Fonts/Jost-500.ttf") } };
+			TSharedRef<FStandaloneCompositeFont> Made = MakeShared<FStandaloneCompositeFont>();
+			for (const auto& File : Files)
+			{
+				if (!FPaths::FileExists(Interface(File.Value))) { UE_LOGF(LogPaint, Error, "Missing: %ls", *Interface(File.Value)); return nullptr; }
+				Made->DefaultTypeface.AppendFont(File.Key, Interface(File.Value), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+			}
+			return Made;
+		}();
+		return All;
+	}
+
+	FSlateFontInfo FontOf(const TCHAR* Face, float Size)
+	{
+		const int32 Points = FMath::Max(6, FMath::RoundToInt(Size));
+		if (Letters()) return FSlateFontInfo(Letters(), Points, FName(Face));
+		return FCoreStyle::GetDefaultFontStyle(FCString::Strcmp(Face, TEXT("Regular")) ? "Bold" : "Regular", Points);
+	}
+
+	FSlateFontInfo FontOf(float Size, bool bBold) { return FontOf(bBold ? TEXT("Bold") : TEXT("Regular"), Size); }
+
+	constexpr float Points = 0.75f; // of a unit: letters are measured in 72 to an inch, pixels in 96
+
+	FSlateFontInfo HeadOf(float Size, bool bWide)
+	{
+		FSlateFontInfo Font = FontOf(TEXT("Head"), Size * Points);
+		if (bWide) Font.LetterSpacing = 70;
+		return Font;
+	}
+
+	double WideOf(const FString& Text, const FSlateFontInfo& Font) { return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font).X; }
+
+	void Write(UCanvas* Canvas, const FString& Text, FVector2D At, const FSlateFontInfo& Font, const FLinearColor& Colour, float Align, float Shadow)
+	{
+		if (Align > 0) At.X -= WideOf(Text, Font) * Align;
+		FCanvasTextItem Item(FVector2D(FMath::RoundToDouble(At.X), FMath::RoundToDouble(At.Y)), FText::FromString(Text), Font, Colour);
+		static TWeakObjectPtr<const UFont> Any; // the canvas skips text without one, even though it draws with the info above
+		if (!Any.IsValid()) Any = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+		Item.Font = Any.Get();
+		Item.EnableShadow(FLinearColor(0, 0, 0, 0.75f * Colour.A), FVector2D(Shadow));
+		Canvas->DrawItem(Item);
+	}
+
+	/** The drawings by their names, each as corners on a field of 512. */
+	const TArray<TArray<FVector2f>>* Drawing(const FString& Name)
+	{
+		static TMap<FString, int32> Names;
+		static TArray<FString> Lines;
+		static TMap<int32, TArray<TArray<FVector2f>>> Read;
+		if (Lines.IsEmpty())
+		{
+			if (!FFileHelper::LoadFileToStringArray(Lines, *Interface(TEXT("symbols.txt")))) UE_LOGF(LogPaint, Error, "Missing: %ls", *Interface(TEXT("symbols.txt")));
+			if (Lines.IsEmpty()) Lines.Add(FString()); // once is enough
+			for (int32 i = 0; i < Lines.Num(); i++)
+			{
+				FString Ours, Rest;
+				if (!Lines[i].Split(TEXT("|"), &Ours, &Rest)) continue;
+				TArray<FString> Each;
+				Ours.ParseIntoArray(Each, TEXT(" "));
+				for (const FString& One : Each) Names.Add(One, i);
+				Lines[i] = Rest;
+			}
+		}
+		const int32* Line = Names.Find(Name);
+		if (!Line) return nullptr;
+		TArray<TArray<FVector2f>>* Known = Read.Find(*Line);
+		if (Known) return Known;
+		TArray<TArray<FVector2f>>& Into = Read.Add(*Line);
+		TArray<FString> Rounds, Numbers;
+		Lines[*Line].ParseIntoArray(Rounds, TEXT("|"));
+		for (const FString& Round : Rounds)
+		{
+			Round.ParseIntoArray(Numbers, TEXT(" "));
+			TArray<FVector2f>& Corners = Into.AddDefaulted_GetRef();
+			for (int32 n = 0; n + 1 < Numbers.Num(); n += 2) Corners.Add(FVector2f(FCString::Atof(*Numbers[n]), FCString::Atof(*Numbers[n + 1])));
+		}
+		return &Into;
+	}
+
+	/** How much of each pixel lies inside, for a picture of Size by Size. */
+	TArray<float> Covered(const TArray<TArray<FVector2f>>& Rounds, int32 Size)
+	{
+		constexpr int32 Rows = 5; // looked at in each pixel
+		TArray<float> Is;
+		Is.SetNumZeroed(Size * Size);
+		const float Scale = Size / 512.f;
+		struct FCross { float X; int32 Way; };
+		TArray<FCross> Line;
+		for (int32 Row = 0; Row < Size * Rows; Row++)
+		{
+			const float Y = (Row + 0.5f) / Rows;
+			Line.Reset();
+			for (const TArray<FVector2f>& Round : Rounds)
+				for (int32 i = 0; i < Round.Num(); i++)
+				{
+					const FVector2f A = Round[i] * Scale, B = Round[(i + 1) % Round.Num()] * Scale;
+					if ((A.Y <= Y) != (B.Y <= Y)) Line.Add({ A.X + (B.X - A.X) * (Y - A.Y) / (B.Y - A.Y), A.Y <= Y ? 1 : -1 });
+				}
+			Line.Sort([](const FCross& A, const FCross& B) { return A.X < B.X; });
+			for (int32 i = 0, Deep = 0; i + 1 < Line.Num(); i++)
+			{
+				Deep += Line[i].Way;
+				if (!Deep) continue;
+				const float From = FMath::Clamp(Line[i].X, 0.f, (float)Size), To = FMath::Clamp(Line[i + 1].X, 0.f, (float)Size);
+				for (int32 X = FMath::FloorToInt(From); X < Size && X < To; X++) Is[Row / Rows * Size + X] += FMath::Max(0.f, FMath::Min(To, X + 1.f) - FMath::Max(From, (float)X)) / Rows;
+			}
+		}
+		return Is;
+	}
 }
 
 FString Paints::Pretty(const FString& Id)
@@ -35,7 +158,7 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 	static const TMap<FString, FLinearColor> Known = [] {
 		TMap<FString, FLinearColor> Map;
 		const TCHAR* All[][2] = {
-			{ TEXT("dawnguard"), TEXT("ffd766") }, { TEXT("wildkeeper"), TEXT("6fdc4f") }, { TEXT("shadowblade"), TEXT("c98bff") }, { TEXT("pyromancer"), TEXT("ff7a3c") }, { TEXT("ranger"), TEXT("4fc8c0") } };
+			{ TEXT("dawnguard"), TEXT("f0c04a") }, { TEXT("wildkeeper"), TEXT("6fdc5a") }, { TEXT("shadowblade"), TEXT("b98aff") }, { TEXT("pyromancer"), TEXT("ff7a45") }, { TEXT("ranger"), TEXT("45d6c8") } };
 		for (const auto& One : All) Map.Add(One[0], FLinearColor(FColor::FromHex(One[1])));
 		return Map;
 	}();
@@ -45,7 +168,7 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 
 FLinearColor APaintedHud::QualityColour(int32 Quality)
 {
-	static const TCHAR* All[] = { TEXT("b8b2a4"), TEXT("5fd84a"), TEXT("4f9dff"), TEXT("c070ff"), TEXT("ffa030") };
+	static const TCHAR* All[] = { TEXT("b8b2a4"), TEXT("62d15a"), TEXT("5aa9ff"), TEXT("c070ff"), TEXT("ffa030") };
 	return FLinearColor(FColor::FromHex(All[FMath::Clamp(Quality, 0, 4)]));
 }
 
@@ -77,22 +200,12 @@ void APaintedHud::Bar(float X, float Y, float W, float H, float Part, const FLin
 	Box(X, Y + H * 0.8f, Full, H * 0.2f, FLinearColor(0, 0, 0, 0.22f));
 }
 
-float APaintedHud::Wide(const FString& Text, int32 Size) const
-{
-	return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, FontOf(Size * Unit, true)).X / Unit;
-}
+float APaintedHud::Wide(const FString& Text, int32 Size) const { return WideOf(Text, FontOf(Size * Unit, true)) / Unit; }
 
 void APaintedHud::Say(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Colour, float Align, bool bBold)
 {
-	const FSlateFontInfo Font = FontOf(Size * Unit, bBold);
-	FCanvasTextItem Item(Snap(X, Y), FText::FromString(Text), Font, Colour);
-	static TWeakObjectPtr<const UFont> Any; // the canvas skips text without one, even though it draws with the info above
-	if (!Any.IsValid()) Any = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
-	Item.Font = Any.Get();
-	if (Align > 0) Item.Position.X -= FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font).X * Align;
-	Item.Position.X = FMath::RoundToDouble(Item.Position.X);
-	Item.EnableShadow(FLinearColor(0, 0, 0, 0.9f * Colour.A), FVector2D(FMath::Max(1, FMath::RoundToInt(Unit))));
-	Canvas->DrawItem(Item);
+	const float Up = Letters() ? Size / Points * 0.14f : 0; // these letters sit lower in their line than the engine's, for which all places were chosen
+	Write(Canvas, Text, FVector2D(X, Y - Up) * Unit, FontOf(Size * Unit, bBold), Colour, Align, FMath::Max(1, FMath::RoundToInt(Unit)));
 }
 
 int32 APaintedHud::Fit(const FString& Text, int32 Size, float Room) const
@@ -116,6 +229,292 @@ float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32
 	}
 	Say(Line, X, Y, Size, Colour, 0, false);
 	return Y + Size * 1.95f;
+}
+
+// ---- the style ----
+
+UTexture2D* APaintedHud::Made(const FString& Name, int32 W, int32 H, TFunctionRef<float(float X, float Y)> How)
+{
+	if (const TObjectPtr<UTexture2D>* Known = Pictures.Find(Name)) return *Known;
+	if (Pictures.Num() > 600) Pictures.Reset(); // another window size, over and over
+	UTexture2D* Picture = UTexture2D::CreateTransient(W, H, PF_B8G8R8A8);
+	if (!Picture) return nullptr;
+	Picture->Filter = TF_Bilinear;
+	Picture->AddressX = Picture->AddressY = TA_Clamp;
+	Picture->NeverStream = true;
+	FTexture2DMipMap& Mip = Picture->GetPlatformData()->Mips[0];
+	FColor* Into = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
+	for (int32 Y = 0; Y < H; Y++)
+		for (int32 X = 0; X < W; X++) *Into++ = FColor(255, 255, 255, FMath::RoundToInt(255 * FMath::Clamp(How(X + 0.5f, Y + 0.5f), 0.f, 1.f)));
+	Mip.BulkData.Unlock();
+	Picture->UpdateResource();
+	Pictures.Add(Name, Picture);
+	return Picture;
+}
+
+void APaintedHud::Stamp(UTexture2D* Picture, const FVector2D& At, const FVector2D& Size, const FLinearColor& Colour)
+{
+	if (!Picture || !Picture->GetResource() || Colour.A <= 0) return;
+	FCanvasTileItem Item(At, Picture->GetResource(), Size, Colour);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
+}
+
+void APaintedHud::Fill(float X, float Y, float W, float H, const FLinearColor& Colour)
+{
+	const FVector2D From = Snap(X, Y);
+	FVector2D Size = Snap(X + W, Y + H) - From;
+	if (W > 0.3f) Size.X = FMath::Max(1.0, Size.X); // thin lines stay
+	if (H > 0.3f) Size.Y = FMath::Max(1.0, Size.Y);
+	if (Size.X < 1 || Size.Y < 1) return;
+	FCanvasTileItem Item(From, Size, Colour);
+	Item.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Item);
+}
+
+void APaintedHud::Frame(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour)
+{
+	Fill(X, Y, W, Thick, Colour); Fill(X, Y + H - Thick, W, Thick, Colour);
+	Fill(X, Y + Thick, Thick, H - 2 * Thick, Colour); Fill(X + W - Thick, Y + Thick, Thick, H - 2 * Thick, Colour);
+}
+
+void APaintedHud::Shape(TConstArrayView<FVector2D> Corners, const FLinearColor& Colour, float Thick, float Glow)
+{
+	FBox2D Room(ForceInit);
+	for (const FVector2D& Corner : Corners) Room += Corner * Unit;
+	const float Around = FMath::CeilToFloat(Glow * Unit) + 1;
+	const FVector2D From(FMath::FloorToDouble(Room.Min.X) - Around, FMath::FloorToDouble(Room.Min.Y) - Around);
+	const int32 W = FMath::CeilToInt(Room.Max.X - From.X + Around), H = FMath::CeilToInt(Room.Max.Y - From.Y + Around);
+	TArray<FVector2f, TInlineAllocator<8>> At;
+	FString Name = FString::Printf(TEXT("%.1f %.1f"), Thick * Unit, Glow * Unit);
+	for (const FVector2D& Corner : Corners)
+	{
+		const FVector2D Is = Corner * Unit - From;
+		At.Add(FVector2f(FMath::RoundToFloat(Is.X * 4) / 4, FMath::RoundToFloat(Is.Y * 4) / 4)); // quarters of a pixel, so that what moves does not make new pictures without end
+		Name += FString::Printf(TEXT(" %.2f %.2f"), At.Last().X, At.Last().Y);
+	}
+	const float Line = FMath::Max(1.f, Thick * Unit), Light = Glow * Unit;
+	Stamp(Made(Name, W, H, [&](float X, float Y)
+	{
+		float Out = -1e6f; // how far outside, below zero inside
+		for (int32 i = 0; i < At.Num(); i++)
+		{
+			const FVector2f A = At[i], Way = (At[(i + 1) % At.Num()] - A).GetSafeNormal();
+			Out = FMath::Max(Out, (X - A.X) * Way.Y - (Y - A.Y) * Way.X);
+		}
+		if (Light > 0) return Out < 0 ? 0.f : FMath::Square(FMath::Max(0.f, 1 - Out / Light));
+		return FMath::Clamp(0.5f - Out, 0.f, 1.f) * (Thick > 0 ? FMath::Clamp(0.5f + Out + Line, 0.f, 1.f) : 1);
+	}), From, FVector2D(W, H), Colour);
+}
+
+void APaintedHud::Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick, float Glow)
+{
+	X = FMath::RoundToFloat(X * Unit) / Unit; Y = FMath::RoundToFloat(Y * Unit) / Unit;
+	Shape({ FVector2D(X, Y - R), FVector2D(X + R, Y), FVector2D(X, Y + R), FVector2D(X - R, Y) }, Colour, Thick, Glow);
+}
+
+void APaintedHud::Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit, float Strength)
+{
+	if (bLit) Diamond(X, Y, R, Faded(Glint, 0.55f * Strength), 0, R * 0.45f);
+	Diamond(X, Y, R, Faded(Night, 0.92f * Strength));
+	Diamond(X, Y, R, Faded(bLit ? Glint : Line, Strength), bLit ? 2.5f : 1.5f);
+	Symbol(Name, X, Y, R * 0.98f, Faded(White, Strength), TEXT("key/talent"));
+}
+
+void APaintedHud::Card(float X, float Y, float W, float H, float Cut, const FLinearColor& Colour, float Thick)
+{
+	const FVector2D A = Snap(X, Y) / Unit, B = Snap(X + W, Y + H) / Unit;
+	Shape({ A, FVector2D(B.X, A.Y), FVector2D(B.X, B.Y - Cut), FVector2D(B.X - Cut, B.Y), FVector2D(A.X, B.Y) }, Colour, Thick);
+}
+
+void APaintedHud::Slant(float X, float Y, float W, float H, const FLinearColor& Colour)
+{
+	const float End = H * 0.32f;
+	if (W <= End) return;
+	const FVector2D From = Snap(X, Y), To = Snap(X + W - End, Y + H);
+	const int32 Pixels = FMath::Max(1, FMath::RoundToInt(End * Unit)), Rows = To.Y - From.Y;
+	if (Rows < 1) return;
+	Fill(X, Y, W - End, H, Colour);
+	Stamp(Made(FString::Printf(TEXT("slant %d %d"), Pixels, Rows), Pixels, Rows, [=](float PX, float PY) { return 0.5f + (1 - PY / Rows) * Pixels - PX; }), FVector2D(To.X, From.Y), FVector2D(Pixels, Rows), Colour);
+}
+
+void APaintedHud::Ring(float X, float Y, float R, float Thick, float Part, const FLinearColor& Colour)
+{
+	const int32 Size = FMath::CeilToInt(2 * R * Unit) + 2, Steps = FMath::RoundToInt(FMath::Clamp(Part, 0.f, 1.f) * 100);
+	const float Middle = Size / 2.f, Out = R * Unit, Line = FMath::Max(1.f, Thick * Unit);
+	if (!Steps) return;
+	Stamp(Made(FString::Printf(TEXT("ring %d %.1f %d"), Size, Line, Steps), Size, Size, [=](float PX, float PY)
+	{
+		const float Far = FMath::Sqrt(FMath::Square(PX - Middle) + FMath::Square(PY - Middle));
+		float Turn = FMath::Atan2(PX - Middle, Middle - PY) / UE_TWO_PI;
+		if (Turn < 0) Turn += 1;
+		return FMath::Clamp(Out + 0.5f - Far, 0.f, 1.f) * FMath::Clamp(Far - Out + Line + 0.5f, 0.f, 1.f) * (Steps == 100 ? 1 : FMath::Clamp((Steps / 100.f - Turn) * UE_TWO_PI * Out + 0.5f, 0.f, 1.f));
+	}), FVector2D(FMath::RoundToDouble(X * Unit - Middle), FMath::RoundToDouble(Y * Unit - Middle)), FVector2D(Size), Colour);
+}
+
+void APaintedHud::Shine(float X, float Y, float R, const FLinearColor& Colour)
+{
+	Stamp(Made(TEXT("shine"), 128, 128, [](float PX, float PY) { return FMath::Square(FMath::Max(0.f, 1 - FMath::Sqrt(FMath::Square(PX - 64) + FMath::Square(PY - 64)) / 64)); }), Snap(X - R, Y - R), FVector2D(2 * R * Unit), Colour);
+}
+
+void APaintedHud::Fade(float X, float Y, float W, float H, const FLinearColor& Colour, bool bDown)
+{
+	const FVector2D From = Snap(X, Y);
+	Stamp(Made(bDown ? TEXT("fade down") : TEXT("fade up"), 1, 128, [bDown](float, float PY) { return FMath::SmoothStep(0.f, 1.f, bDown ? 1 - PY / 128 : PY / 128); }), From, Snap(X + W, Y + H) - From, Colour);
+}
+
+void APaintedHud::Symbol(const FString& Name, float X, float Y, float Size, const FLinearColor& Colour, const FString& Else)
+{
+	auto Ours = [](const FString& Text) { return Text.ToLower().Replace(TEXT(" "), TEXT("_")).Replace(TEXT("\u2019"), TEXT("'")); };
+	FString Is = Ours(Name);
+	if (!Drawing(Is)) Is = Ours(Else);
+	const TArray<TArray<FVector2f>>* Rounds = Drawing(Is);
+	if (!Rounds) return;
+	const int32 Pixels = FMath::Max(8, FMath::RoundToInt(Size * Unit));
+	const FString Known = FString::Printf(TEXT("%ls %d"), *Is, Pixels);
+	TArray<float> Part;
+	if (!Pictures.Contains(Known)) Part = Covered(*Rounds, Pixels);
+	Stamp(Made(Known, Pixels, Pixels, [&](float PX, float PY) { return Part[(int32)PY * Pixels + (int32)PX]; }), FVector2D(FMath::RoundToDouble(X * Unit - Pixels / 2.f), FMath::RoundToDouble(Y * Unit - Pixels / 2.f)), FVector2D(Pixels), Colour);
+}
+
+float APaintedHud::HeadWide(const FString& Text, float Size, bool bWide) const { return WideOf(bWide ? Text.ToUpper() : Text, HeadOf(Size * Unit, bWide)) / Unit; }
+
+void APaintedHud::Head(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, float Align, bool bWide)
+{
+	Write(Canvas, bWide ? Text.ToUpper() : Text, FVector2D(X, Y - Size * 0.37f) * Unit, HeadOf(Size * Unit, bWide), Colour, Align, FMath::Max(1, FMath::RoundToInt(Unit)));
+}
+
+void APaintedHud::Thin(float X, float Y, float W, float Part, const FLinearColor& Colour, float More, float H)
+{
+	const float Has = W * FMath::Clamp(Part, 0.f, 1.f), Then = W * FMath::Clamp(Part + More, 0.f, 1.f);
+	Fill(X, Y, W, H, Faded(FLinearColor::White, 0.14f * Shown));
+	Fill(X, Y, FMath::Min(Has, Then), H, Colour);
+	if (More > 0) Fill(X + Has, Y, Then - Has, H, Faded(Better, Shown));
+	else if (More < 0) Fill(X + Then, Y, Has - Then, H, Faded(Worse, Shown));
+}
+
+float APaintedHud::KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour)
+{
+	const float W = FMath::Max(24.f, Wide(Key, 10) + 14);
+	Fill(X, Y, W, 24, Faded(Night, 0.8f * Colour.A));
+	Frame(X, Y, W, 24, 1, Faded(Colour, 0.8f));
+	Say(Key, X + W / 2, Y + 4, 10, Colour, 0.5f);
+	return W;
+}
+
+void APaintedHud::Section(const FString& Text, float X, float Y, float W)
+{
+	Head(Text, X, Y, 26, Faded(White, Shown));
+	Fill(X, Y + 33, W, 1, Faded(Hair, Shown));
+}
+
+void APaintedHud::Press(float X, float Y, float W, float H, const FString& Text, bool bOver, bool bCan)
+{
+	const float Lit = Shown * (bCan ? 1 : 0.35f);
+	Fill(X, Y, W, H, Faded(Hex(TEXT("2a2018")), Lit));
+	Fade(X, Y, W, H, Faded(Brass, (bOver ? 0.45f : 0.16f) * Lit));
+	Frame(X, Y, W, H, 2, Faded(bOver ? Glint : Brass, Lit));
+	const float Size = FMath::Min(H * 0.42f, 28.f), Room = HeadWide(Text, Size);
+	const float Fits = Room > W - 30 ? Size * (W - 30) / Room : Size;
+	Head(Text, X + W / 2, Y + (H - Fits * 0.7f) / 2, Fits, Faded(bOver ? FLinearColor::White : Glint, Lit), 0.5f);
+}
+
+void APaintedHud::Curtain()
+{
+	Fill(0, 0, Across, 1080, Faded(Hex(TEXT("060709")), 0.88f * Shown));
+}
+
+void APaintedHud::Sheet(float X, float Y, float W, float H)
+{
+	Fill(X, Y, W, H, Faded(Night, 0.86f * Shown));
+	Frame(X, Y, W, H, 1, Faded(Hair, Shown));
+	Fill(X, Y, W, 3, Faded(Brass, Shown));
+}
+
+void APaintedHud::Halves(const FString& Name, FString& First, FString& Second)
+{
+	if (!Name.Split(TEXT(", "), &First, &Second)) { First = Name; Second.Empty(); }
+}
+
+void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)
+{
+	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/toughness"), TEXT("stat/spirit") };
+	const int32 Bonus = Item.Amount ? FMath::Clamp(Item.Bonus, 0, 3) : 0;
+	const FString Texts[] = { FString::Printf(TEXT("+%d%%"), Item.Power), FString::Printf(TEXT("+%d%ls"), Item.Amount, Bonus == 3 ? TEXT("") : TEXT("%")) };
+	const int32 Count = Bonus ? 2 : 1;
+	for (int32 i = 0; i < Count; i++)
+	{
+		const float At = X + (i - (Count - 1) / 2.f) * 78;
+		Symbol(Kinds[i ? Bonus : 0], At - 17, Y + 9, 20, Faded(White, Shown));
+		Say(Texts[i], At - 3, Y - 1, 12, Faded(White, Shown));
+	}
+}
+
+void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float H, bool bLit)
+{
+	constexpr float Cut = 22;
+	const FLinearColor Colour = QualityColour(Item.Quality);
+	const FString Name = FRules::Text(Item.Name);
+	const float Middle = X + W / 2, High = Y + H * 0.37f, R = H * 0.27f;
+	Card(X, Y, W, H, Cut, Faded(Hex(TEXT("101214")), Shown));
+	Shine(Middle, High, W * 0.5f, Faded(Colour, 0.42f * Shown));
+	Diamond(Middle, High, R * 1.22f, Faded(Colour, 0.45f * Shown), 1);
+	Ring(Middle, High, R * 0.88f, 1, 1, Faded(Colour, 0.5f * Shown));
+	Symbol(Name, Middle, High, R * 1.05f, Faded(White, Shown), FString::Printf(TEXT("slot/%d"), Item.Slot));
+	Shape({ FVector2D(X + W - 26, Y), FVector2D(X + W, Y), FVector2D(X + W, Y + 26) }, Faded(Colour, Shown));
+	Card(X, Y, W, H, Cut, Faded(bLit ? Glint : Bronze, Shown), bLit ? 3 : 1.5f);
+	Say(Name, Middle, Y + H - 80, Fit(Name, 12, W - 20), Faded(White, Shown), 0.5f);
+	ItemStats(Item, Middle, Y + H - 40);
+}
+
+void APaintedHud::Strip()
+{
+	Fade(0, 0, Across, 130, Faded(FLinearColor::Black, 0.75f * Shown), true);
+	Fill(0, 0, Across, 78, Faded(Night, 0.7f * Shown));
+	Fill(0, 78, Across, 2, Faded(Brass, Shown));
+}
+
+float APaintedHud::NavTab(float X, const FString& Key, const FString& Text, bool bOn, TFunction<void()> Do, bool bRight)
+{
+	const float Room = Key.IsEmpty() ? 0 : FMath::Max(24.f, Wide(Key, 10) + 14) + 12, W = 20 + Room + HeadWide(Text, 24) + 20;
+	if (bRight) X -= W;
+	const bool bOver = Spot(X, 0, W, 78, MoveTemp(Do));
+	if (bOn) { Fade(X, 0, W, 78, Faded(FLinearColor::White, 0.16f * Shown)); Fill(X, 76, W, 4, Faded(FLinearColor::White, Shown)); }
+	if (Room > 0) KeyBox(X + 20, 27, Key, Faded(Brass, Shown));
+	Head(Text, X + 20 + Room, 31, 24, Faded(bOn || bOver ? FLinearColor::White : Hex(TEXT("c4c7ca")), Shown));
+	return bRight ? X - 8 : X + W + 8;
+}
+
+void APaintedHud::DrawTip()
+{
+	if (TipTitle.IsEmpty()) return;
+	TArray<FString> Lines, Words;
+	TipText.ParseIntoArray(Words, TEXT(" "));
+	constexpr float Room = 300;
+	for (const FString& Word : Words)
+	{
+		if (Lines.Num() && Wide(Lines.Last() + TEXT(" ") + Word, 11) <= Room) Lines.Last() += TEXT(" ") + Word;
+		else Lines.Add(Word);
+	}
+	const float W = Room + 40, H = 52 + Lines.Num() * 22 + (Lines.Num() ? 10 : 0), X = FMath::Clamp(TipAt.X, 12.0, Across - W - 12.0), Y = FMath::Clamp(TipAt.Y, 12.0, 1068.0 - H);
+	Fill(X, Y, W, H, Faded(Night, 0.96f));
+	Frame(X, Y, W, H, 1, Bronze);
+	Fill(X, Y, W, 2, Brass);
+	Say(TipTitle, X + 20, Y + 14, 13, FLinearColor::White);
+	for (int32 i = 0; i < Lines.Num(); i++) Say(Lines[i], X + 20, Y + 46 + i * 22, 11, Grey, 0, false);
+	TipTitle.Empty();
+}
+
+bool APaintedHud::Over(float X, float Y, float W, float H) const
+{
+	const AHandPlayer* Hand = Cast<AHandPlayer>(PlayerOwner);
+	return Hand && FBox2D(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit).IsInside(Hand->Mouse);
+}
+
+bool APaintedHud::Spot(float X, float Y, float W, float H, TFunction<void()> Do)
+{
+	Spots.Add({ FBox2D(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit), MoveTemp(Do) });
+	return Over(X, Y, W, H);
 }
 
 bool APaintedHud::Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do)
@@ -166,39 +565,43 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Only the basics hides commands, rage and the list of specials."), &Few, { { TEXT("The basics"), 1 }, { TEXT("All of them"), 0 } } },
 	};
-	constexpr float W = 860, H = 690;
-	const float X = (Across - W) / 2, Y = (1080 - H) / 2;
+	constexpr float W = 940, H = 600;
+	const float X = (Across - W) / 2, Y = (1080 - H) / 2, Was = Shown;
+	Shown = 1;
 	Settings.Reset();
 	OptionsPage = FBox2D(Snap(X, Y), Snap(X + W, Y + H));
-	Box(0, 0, Across, 1080, FLinearColor(0, 0, 0, 0.35f));
-	Box(X, Y, W, H, FLinearColor(0.016f, 0.012f, 0.011f, 0.96f));
-	Outline(X, Y, W, H, 2, Edge);
-	Say(TEXT("Settings"), X + 36, Y + 24, 24, Gold);
-	Say(FString::Printf(TEXT("%.0f frames a second"), 1000 / FMath::Max(1.f, Smooth)), X + 36, Y + 68, 12, Dim);
-	const FBox2D Shut(Snap(X + W - 150, Y + 28), Snap(X + W - 36, Y + 62));
-	Box(X + W - 150, Y + 28, 114, 34, Shut.IsInside(Mouse) ? FLinearColor(0.3f, 0.17f, 0.05f) : FLinearColor(0.09f, 0.06f, 0.04f));
-	Outline(X + W - 150, Y + 28, 114, 34, 1, Edge);
-	Say(TEXT("O  Close"), X + W - 93, Y + 35, 12, Paper, 0.5f);
+	Fill(0, 0, Across, 1080, FLinearColor(0, 0, 0, 0.5f));
+	Fill(X, Y, W, H, Faded(Night, 0.97f));
+	Frame(X, Y, W, H, 1, Hair);
+	Fill(X, Y, W, 3, Brass);
+	Head(TEXT("Settings"), X + 40, Y + 36, 34, FLinearColor::White);
+	Say(FString::Printf(TEXT("%.0f fps"), 1000 / FMath::Max(1.f, Smooth)), X + 60 + HeadWide(TEXT("Settings"), 34), Y + 36, 12, Grey, 0, false);
+	const float Room = 24 + 12 + HeadWide(TEXT("Close"), 22);
+	const FBox2D Shut(Snap(X + W - 54 - Room, Y + 26), Snap(X + W - 26, Y + 70));
+	KeyBox(X + W - 40 - Room, Y + 36, TEXT("O"), Brass);
+	Head(TEXT("Close"), X + W - 40 - Room + 36, Y + 41, 22, Shut.IsInside(Mouse) ? FLinearColor::White : White);
 	Settings.Add({ Shut, nullptr, 0 });
-	float Down = Y + 112;
+	float Down = Y + 92;
 	for (const FRow& Row : Rows)
 	{
-		Box(X + 36, Down, W - 72, 1, Faded(Edge, 0.5f));
-		Say(Row.Name, X + 36, Down + 18, 16, Paper);
-		Say(Row.Note, X + 36, Down + 74, 11, Dim, 0, false);
-		constexpr float Each = 100, Gap = 8;
-		const float Wider = Row.Picks.Num() == 2 ? 154 : Each;
-		float At = X + W - 36 - Row.Picks.Num() * (Wider + Gap) + Gap;
+		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
+		Say(Row.Name, X + 40, Down + 34, 16, White);
+		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 96)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
+		constexpr float Gap = 8, All = 620;
+		const float Each = (All - (Row.Picks.Num() - 1) * Gap) / Row.Picks.Num();
+		float At = X + W - 40 - All;
 		for (const auto& Pick : Row.Picks)
 		{
-			const FBox2D Where(Snap(At, Down + 18), Snap(At + Wider, Down + 54));
+			const FBox2D Where(Snap(At, Down + 24), Snap(At + Each, Down + 72));
 			const bool bOn = *Row.What == Pick.Value, bOver = Where.IsInside(Mouse);
-			Box(At, Down + 18, Wider, 36, bOn ? FLinearColor(0.48f, 0.22f, 0.05f) : bOver ? FLinearColor(0.2f, 0.13f, 0.07f) : FLinearColor(0.07f, 0.05f, 0.04f));
-			Outline(At, Down + 18, Wider, 36, bOn ? 2 : 1, bOn || bOver ? Gold : Edge);
-			Say(Pick.Key, At + Wider / 2, Down + 26, 13, bOn ? Paper : Dim, 0.5f);
+			Fill(At, Down + 24, Each, 48, Faded(bOn ? Brass : FLinearColor::White, bOn ? 0.18f : bOver ? 0.08f : 0.03f));
+			Frame(At, Down + 24, Each, 48, bOn ? 2 : 1, bOn ? Glint : bOver ? Brass : Hair);
+			Say(Pick.Key, At + Each / 2, Down + 36, 13, bOn ? FLinearColor::White : Grey, 0.5f);
 			Settings.Add({ Where, Row.What, Pick.Value });
-			At += Wider + Gap;
+			At += Each + Gap;
 		}
-		Down += 112;
+		Down += 98;
 	}
+	DrawTip();
+	Shown = Was;
 }

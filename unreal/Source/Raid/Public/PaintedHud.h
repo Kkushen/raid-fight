@@ -4,9 +4,19 @@
 #include "GameFramework/HUD.h"
 #include "PaintedHud.generated.h"
 
+class AFighter;
+class USceneCaptureComponent2D;
+class UTexture2D;
+class UTextureRenderTarget2D;
+struct RfItem;
+
 namespace Paints
 {
 	inline const FLinearColor Ink(0.012f, 0.011f, 0.014f, 0.82f), Edge(0.42f, 0.30f, 0.14f, 0.9f), Paper(0.93f, 0.89f, 0.80f), Dim(0.55f, 0.52f, 0.46f), Gold(1, 0.72f, 0.24f), Blood(0.9f, 0.09f, 0.04f);
+	// the style of the screens: near black, thin gold lines, white symbols. As on the web, so what a design shows is what comes out.
+	inline FLinearColor Hex(const TCHAR* Colour, float Alpha = 1) { FLinearColor Is(FColor::FromHex(Colour)); Is.A = Alpha; return Is; }
+	inline const FLinearColor Night = Hex(TEXT("0a0b0d")), Plate = Hex(TEXT("15171a")), White = Hex(TEXT("e8e9ea")), Grey = Hex(TEXT("a3a7ab")), Hair = Hex(TEXT("ffffff"), 0.2f),
+		Brass = Hex(TEXT("d9b27c")), Bronze = Hex(TEXT("8b7350")), Glint = Hex(TEXT("ffe2b4")), Better = Hex(TEXT("5ee04a")), Worse = Hex(TEXT("ff6a4a")), Hurt = Hex(TEXT("d8542c"));
 	inline FLinearColor Faded(FLinearColor Colour, float Part) { Colour.A *= FMath::Clamp(Part, 0.f, 1.f); return Colour; }
 	/** "bone_armor" as "Bone armor". */
 	FString Pretty(const FString& Id);
@@ -40,6 +50,67 @@ protected:
 	int32 Fit(const FString& Text, int32 Size, float Room) const;
 	/** Text on as many lines as it needs. Answers where the next one would be. */
 	float Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour);
+
+	// ---- the style ----
+
+	/** One colour, exactly as given. Box is a little deeper than its colour. */
+	void Fill(float X, float Y, float W, float H, const FLinearColor& Colour);
+	void Frame(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour);
+	/** A shape without dents, its corners clockwise. Thick draws only its edge, Glow a light around it. Its edges are smooth, so do not let it grow: it is worked out anew for every size. */
+	void Shape(TConstArrayView<FVector2D> Corners, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
+	/** Around X and Y, and R to every corner. */
+	void Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
+	/** Black, with a gold or coloured edge and something white inside. */
+	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
+	/** Takes a picture of somebody's face, once. Call it in every frame until everybody has been, one at a time is enough. In Portraits.cpp. */
+	void Meet(int32 Id, AFighter* Who);
+	/** A Gem with the face of whoever this is, or the symbol of their class as long as there is no picture. */
+	void Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit = false, float Strength = 1);
+	/** The picture in a square. */
+	void Painting(int32 Id, const FString& Class, float X, float Y, float Size, float Strength = 1);
+	/** A box without its lower right corner. */
+	void Card(float X, float Y, float W, float H, float Cut, const FLinearColor& Colour, float Thick = 0);
+	/** A box with a slanted right end. */
+	void Slant(float X, float Y, float W, float H, const FLinearColor& Colour);
+	/** Part of a circle, from the top. */
+	void Ring(float X, float Y, float R, float Thick, float Part, const FLinearColor& Colour);
+	/** A round light that fades out. */
+	void Shine(float X, float Y, float R, const FLinearColor& Colour);
+	/** Fades out upwards, or downwards. */
+	void Fade(float X, float Y, float W, float H, const FLinearColor& Colour, bool bDown = false);
+	/** A drawing from unreal/Interface/symbols.txt around X and Y, else the other one. "Twin Stab" finds twin_stab. */
+	void Symbol(const FString& Name, float X, float Y, float Size, const FLinearColor& Colour, const FString& Else = FString());
+	/** Capitals, for headings, buttons and big numbers. Y is where the letters begin, Size how high a line is in units. */
+	void Head(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, float Align = 0, bool bWide = true);
+	float HeadWide(const FString& Text, float Size, bool bWide = true) const;
+	/** "Brannoch, the Gatebreaker" in two. */
+	static void Halves(const FString& Name, FString& First, FString& Second);
+	/** A thin bar, and what would come on top. Changes below zero eat into it. */
+	void Thin(float X, float Y, float W, float Part, const FLinearColor& Colour, float More = 0, float H = 4);
+	/** A key in a small frame. Answers how wide it is. */
+	float KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour);
+	/** A heading with a line below. */
+	void Section(const FString& Text, float X, float Y, float W);
+	/** The look of a button. */
+	void Press(float X, float Y, float W, float H, const FString& Text, bool bOver, bool bCan = true);
+	/** Darkens the world behind a full screen. */
+	void Curtain();
+	/** A page of its own on the right, with gold on top. */
+	void Sheet(float X, float Y, float W, float H);
+	/** An item as a card. */
+	void ItemCard(const RfItem& Item, float X, float Y, float W, float H, bool bLit);
+	/** The symbols and numbers of what an item gives, around X. */
+	void ItemStats(const RfItem& Item, float X, float Y);
+	/** The strip along the top of a screen, then its tabs from left to right. Each answers where the next one begins, or with bRight, where the one before it ends. */
+	void Strip();
+	float NavTab(float X, const FString& Key, const FString& Text, bool bOn, TFunction<void()> Do, bool bRight = false);
+	/** A note next to what the mouse is on. Drawn on top by DrawTip, which comes last. */
+	void Tip(const FString& Title, const FString& Text, float X, float Y) { TipTitle = Title; TipText = Text; TipAt = FVector2D(X, Y); }
+	void DrawTip();
+	bool Over(float X, float Y, float W, float H) const;
+	/** Something to click on that draws itself. True while the mouse is on it. */
+	bool Spot(float X, float Y, float W, float H, TFunction<void()> Do);
+
 	/** Something to click on, lit when chosen or under the mouse. True while the mouse is on it. Empty Spots first in every frame. */
 	bool Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do);
 	/** The settings, on top of everything. Call last. */
@@ -54,6 +125,21 @@ protected:
 	TArray<FSpot> Spots; // everything pressable, in pixels, as last drawn
 
 private:
+	FString TipTitle, TipText;
+	FVector2D TipAt = FVector2D::ZeroVector;
+
+	/** A white picture of this many pixels, worked out once: How gives how much of a pixel is covered. */
+	UTexture2D* Made(const FString& Name, int32 W, int32 H, TFunctionRef<float(float X, float Y)> How);
+	void Stamp(UTexture2D* Picture, const FVector2D& At, const FVector2D& Size, const FLinearColor& Colour);
+	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Pictures;
+
+	UPROPERTY(Transient) TObjectPtr<USceneCaptureComponent2D> Eye;
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<UTextureRenderTarget2D>> Faces;
+	uint64 NextFace = 0; // the frame in which the last picture is there
+
+	/** Null until it is there. */
+	UTextureRenderTarget2D* Taken(int32 Id) const;
+
 	struct FSetting { FBox2D Where; int32* What; int32 To; };
 	TArray<FSetting> Settings;  // as last drawn, in pixels
 	FBox2D OptionsPage = FBox2D(ForceInit);

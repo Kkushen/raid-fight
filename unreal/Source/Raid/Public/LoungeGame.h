@@ -51,6 +51,8 @@ public:
 	const TArray<RfPerson>& People() const { return Persons; }
 	/** Whoever this is in raid order, or null. */
 	const RfUnit* Who(EPlace What) const;
+	/** Somebody in raid order as they stand in the room, or null. */
+	AFighter* Body(int32 Index) const;
 
 	/** Reads the guild again. Call after every change. */
 	void Reread();
@@ -65,7 +67,9 @@ public:
 	int32 Picked = 0, Above0 = 0; // in the chest, and the first one shown
 	FString Thanks;             // what the last one to get something said
 	int32 Difficulty = 0;
-	static constexpr int32 ChestRows = 9;
+	static constexpr int32 ChestAcross = 4, ChestSeen = 2 * ChestAcross; // cards
+	/** The furthest the chest can be scrolled, always by whole rows. */
+	int32 LastAbove() const { return FMath::Max(0, FMath::DivideAndRoundUp(Chest.Num(), ChestAcross) * ChestAcross - ChestSeen); }
 
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
@@ -125,19 +129,22 @@ class RAID_API ALoungeHud : public APaintedHud
 public:
 	virtual void DrawHUD() override;
 	/** Whether the mouse is on a screen instead of in the room. */
-	bool Covers(const FVector2D& Pixel) const { return Panel.bIsValid && Panel.IsInside(Pixel); }
+	bool Covers(const FVector2D& Pixel) const { return bFull || Pixel.Y < 80 * Unit; }
 
 private:
-	void Page(const FString& Title, const FString& Under, bool bLeft, float W, float H);
-	void DrawRoster();
+	/** Darkens the room and finds the places: a list on the left from PX on, LW wide, and a sheet on the right from SX on, SW wide. */
+	void Page();
+	void DrawNav();
+	void DrawRoster(int32 Index);
 	void DrawWar();
-	void DrawRaider(const RfUnit& Who, const RfPerson& Person);
 	void DrawChest();
-	void DrawEmpty(EPlace What);
+	void DrawEmpty(const FString& Symbol, const FString& Text);
 	void DrawNames();
+	FString Named(int32 Member) const;
 
 	UPROPERTY(Transient) TObjectPtr<ALoungeGame> Game;
 	UPROPERTY(Transient) TObjectPtr<ALoungePlayer> Player;
-	FBox2D Panel = FBox2D(ForceInit);
-	float PX = 0, PY = 0, PW = 0, PH = 0; // the open page
+	bool bFull = false;         // a page covers the room
+	float PX = 0, LW = 0, SX = 0, SW = 0;
+	int32 Taker = 0, TakerOf = 0; // who is to get the piece from the chest, and which piece that was
 };

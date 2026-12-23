@@ -37,7 +37,7 @@ The older Godot version is still here and starts with `play.cmd`.
 - `game/` is the older Godot version. It reads the state of a `Fight` and its `Events`, and the only thing it ever sends back is an `Order`.
 - `tests/` checks the simulation. `dotnet test tests`
 
-No bought or downloaded art, apart from the free CC0 Quaternius files in `game/art`, of which only the Knight's body movements are used.
+No bought or downloaded art, apart from the free CC0 Quaternius files in `game/art`, of which only the Knight's body movements are used. The interface uses free fonts and symbols, see [CREDITS.md](CREDITS.md).
 Models, armour, spells, arenas, sounds and music are made by code.
 
 | To add | Edit |
