@@ -18,6 +18,7 @@ namespace
 		rf_units_t Units = nullptr;
 		rf_zones_t Zones = nullptr;
 		rf_events_t Events = nullptr;
+		rf_auras_t Auras = nullptr;
 		rf_order_t Order = nullptr;
 		rf_call_t Call = nullptr;
 		rf_calls_t Calls = nullptr;
@@ -85,7 +86,7 @@ namespace
 				if (!Into) { bReady = false; UE_LOGF(LogRules, Error, "The rules have no %ls. Run rules.cmd.", Name); }
 			};
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
-			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
+			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events")); Find(Auras, TEXT("rf_auras"));
 			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Curve, TEXT("rf_curve")); Find(Timers, TEXT("rf_timers")); Find(Lessons, TEXT("rf_lessons"));
 			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
@@ -323,6 +324,8 @@ void FRules::Read()
 	Events.SetNum(FMath::Max(0, L.Events(Handle, Events.GetData(), Events.Num())), EAllowShrinking::No);
 	L.Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
 	L.Ready(Handle, OrderAt, UE_ARRAY_COUNT(OrderAt));
+	Auras.SetNumUninitialized(256, EAllowShrinking::No);
+	Auras.SetNum(FMath::Max(0, L.Auras(Handle, Auras.GetData(), Auras.Num())), EAllowShrinking::No);
 	ReadComing();
 	ReadCurve();
 	RfChoice Raw;

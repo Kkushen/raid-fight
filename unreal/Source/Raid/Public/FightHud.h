@@ -13,6 +13,7 @@ enum class EButton : int32;
 enum class ECall : int32;
 enum class EOrder : int32;
 struct FComing;
+struct RfAura;
 struct RfEvent;
 struct RfUnit;
 
@@ -81,7 +82,8 @@ private:
 	void Remember(const RfEvent& Event, const RfUnit* From, const RfUnit* To);
 	struct FHit { float At; FString What; int32 From; float Amount; int32 School, Times; };
 	struct FFall { int32 Who; float At; TArray<FHit> Hits; };
-	struct FIll { FString What; int32 School = 0, Stacks = 0; float Until = 0; };
+	/** What the enemy has put on this raider. What a healer can take off comes first. */
+	TArray<const RfAura*> IllsOf(int32 Who) const;
 	const FFall* LastFall(int32 Who) const;
 	/** Answers where the next one would begin. */
 	float DrawFall(const FFall& Fall, float X, float Y, float W, int32 Most = 5);
@@ -117,7 +119,6 @@ private:
 	TMap<int32, float> Healed, Suffered;
 	TMap<int32, TArray<FHit>> Hits; // of the last seconds
 	TArray<FFall> Falls;
-	TMap<int32, TArray<FIll>> Ills;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	FString SecondName;             // of whoever leads next to the player
 	int32 Meter = 0;                // damage, healing, taken, or -1: folded away

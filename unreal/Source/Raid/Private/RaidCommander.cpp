@@ -88,7 +88,7 @@ void ARaidCommander::Teach()
 {
 	static TSet<FName> Learned; // once an evening is enough
 	const FRules& Rules = *Director->Rules();
-	const bool bTeaches = !Director->bLead && !Rules.State.Over;
+	const bool bTeaches = Rules.State.Teaches && !Director->bLead && !Rules.State.Over;
 	if (!bTeaches) Card.Reset();
 	else if (!Card)
 	{
@@ -279,6 +279,7 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Interrupt: OrderInterrupt(); break;
 		case EButton::Defensive: Director->Order(EOrder::Defensive, Selected); break;
 		case EButton::Taunt: OrderTaunt(); break;
+		case EButton::Dispel: OrderDispel(); break;
 		case EButton::Spread: Director->Order(EOrder::Spread, Selected); break;
 		case EButton::Stack: Placing = Placing == What ? EButton::None : What; break;
 		case EButton::Focus:
@@ -385,6 +386,14 @@ void ARaidCommander::OrderTaunt()
 	}
 	if (Who) Director->Order(EOrder::Taunt, { Who->Id });
 	else if (Selected.Num()) Director->Order(EOrder::Taunt, { Selected[0] }); // and they will say what they think of that
+}
+
+void ARaidCommander::OrderDispel()
+{
+	// the raider under the mouse or the only one selected, if there is something to take off. Otherwise the healer decides
+	const FRules& Rules = *Director->Rules();
+	auto Suffers = [&](int32 Id) { return Id && Rules.Auras.ContainsByPredicate([Id](const RfAura& A) { return A.Unit == Id && A.Cleansable; }); };
+	Director->Order(EOrder::Dispel, {}, FVector::ZeroVector, Suffers(Hovered) ? Hovered : Selected.Num() == 1 && Suffers(Selected[0]) ? Selected[0] : 0);
 }
 
 void ARaidCommander::OrderSpecial(int32 Index)

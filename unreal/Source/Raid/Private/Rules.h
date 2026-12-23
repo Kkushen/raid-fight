@@ -91,6 +91,7 @@ public:
 	TArray<RfUnit> Units;    // raiders in raid order, then the boss, then adds
 	TArray<RfZone> Zones;
 	TArray<RfEvent> Events;  // of the latest step
+	TArray<RfAura> Auras;    // on everybody
 	TArray<FComing> Coming;  // soonest first
 	FChoice Choice;
 	float CallAt[(int32)ECall::Count] = {}; // when each call is ready again

@@ -20,7 +20,7 @@ enum class EButton : int32
 	None,
 	Dodge, Brace, Kick, Adds, Gather,                          // calls, in the order of ECall
 	Bloodlust,
-	Interrupt, Defensive, Focus, Taunt, Spread, Stack,         // orders
+	Interrupt, Defensive, Focus, Taunt, Spread, Stack, Dispel, // orders
 	All, Tanks, Healers, Melee, Ranged,                        // whom to select
 	Turn, Drag, Left, Right, In, Out, Behind, Hold, Home,      // commands: where to be
 	AllIn, Safe, HealUp, Calm, Hype,                           // and how to play
@@ -110,6 +110,7 @@ private:
 	void Command(EOrder Kind, const FVector& Point = FVector::ZeroVector);
 	void OrderInterrupt();
 	void OrderTaunt();
+	void OrderDispel();
 	void OrderSpecial(int32 Index);
 	void OrderRaise(int32 Id);       // 0: whoever is needed most
 	void SlowDown();

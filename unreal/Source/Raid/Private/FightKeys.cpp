@@ -16,7 +16,7 @@ FFightKeys& FFightKeys::Get()
 	const struct { EButton What; const TCHAR* Id; const TCHAR* Name; FKey Usual; } Known[] = {
 		{ EButton::Dodge, TEXT("Dodge"), TEXT("Dodge"), EKeys::One }, { EButton::Brace, TEXT("Brace"), TEXT("Brace"), EKeys::Two }, { EButton::Kick, TEXT("Kick"), TEXT("Kick"), EKeys::Three },
 		{ EButton::Adds, TEXT("Adds"), TEXT("Adds"), EKeys::Four }, { EButton::Gather, TEXT("Gather"), TEXT("Gather"), EKeys::Five },
-		{ EButton::Interrupt, TEXT("Interrupt"), TEXT("Interrupt"), EKeys::Q }, { EButton::Defensive, TEXT("Defensive"), TEXT("Defensive"), EKeys::W }, { EButton::Focus, TEXT("Focus"), TEXT("Focus target"), EKeys::F },
+		{ EButton::Interrupt, TEXT("Interrupt"), TEXT("Interrupt"), EKeys::Q }, { EButton::Defensive, TEXT("Defensive"), TEXT("Defensive"), EKeys::W }, { EButton::Dispel, TEXT("Dispel"), TEXT("Dispel"), EKeys::E }, { EButton::Focus, TEXT("Focus"), TEXT("Focus target"), EKeys::F },
 		{ EButton::Taunt, TEXT("Taunt"), TEXT("Taunt"), EKeys::R }, { EButton::Spread, TEXT("Spread"), TEXT("Spread"), EKeys::A }, { EButton::Stack, TEXT("Stack"), TEXT("Stack"), EKeys::S },
 		{ EButton::Bloodlust, TEXT("Bloodlust"), TEXT("Bloodlust"), EKeys::Z },
 		{ EButton::AllIn, TEXT("AllIn"), TEXT("All in"), EKeys::Six }, { EButton::Safe, TEXT("Safe"), TEXT("Play safe"), EKeys::Seven }, { EButton::HealUp, TEXT("HealUp"), TEXT("Heal up"), EKeys::Eight },
@@ -95,7 +95,7 @@ EButton FFightKeys::At(EButton Place) const
 	return Who ? (EButton)*Who : Place;
 }
 
-bool FFightKeys::CanMove(EButton What) { return (What >= EButton::Dodge && What <= EButton::Gather) || (What >= EButton::Interrupt && What <= EButton::Stack) || (What >= EButton::Turn && What <= EButton::Hype); }
+bool FFightKeys::CanMove(EButton What) { return (What >= EButton::Dodge && What <= EButton::Gather) || (What >= EButton::Interrupt && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype); }
 
 void FFightKeys::Swap(EButton One, EButton Other)
 {
