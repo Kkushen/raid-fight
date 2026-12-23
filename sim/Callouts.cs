@@ -121,7 +121,7 @@ public static class Callouts
         ],
         [Moment.ReadyToPull] =
         [
-            new(Tone.Anyone, "Ready!"), new(Tone.Nervous, "Is it too late to go home?"), new(Tone.Greedy, "Pull already."), new(Tone.Calm, "Whenever you like."), new(Tone.Dozy, "Wait, which boss is this?"), new(Tone.Dutiful, "In position."), new(Tone.Sharp, "Watch his right arm."), new(Tone.Stubborn, "I know the fight."),
+            new(Tone.Anyone, "Ready!"), new(Tone.Nervous, "Is it too late to go home?"), new(Tone.Greedy, "Pull already."), new(Tone.Calm, "Whenever you like."), new(Tone.Dozy, "Wait, which boss is this?"), new(Tone.Dutiful, "In position."), new(Tone.Sharp, "Watch the feet, not the face."), new(Tone.Stubborn, "I know the fight."),
         ],
         [Moment.SpecialNow] =
         [
