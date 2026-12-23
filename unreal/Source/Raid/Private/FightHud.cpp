@@ -138,6 +138,7 @@ void AFightHud::Happened(const RfEvent& Event)
 				if (SecondName.IsEmpty()) for (const RfLeader& One : FGuild::Leaders()) if (One.Hired) SecondName = FRules::Text(One.Name);
 				OtherShout = { SecondName + TEXT(": ") + Shouts[Which], Acts[Which].Colour, 0 };
 			}
+			else if (Director->bLead) break; // the autopilot needs no marks
 			else if (bGood) Verdict = { TEXT("Perfect"), FLinearColor(0.4f, 1, 0.35f), 0 };
 			else if (Event.Duration < 0) Verdict = { TEXT("Nothing like that is coming"), Dim, 0 };
 			else if (Event.Duration < Now.Best) Verdict = { TEXT("Too late"), FLinearColor(1, 0.45f, 0.15f), 0 };

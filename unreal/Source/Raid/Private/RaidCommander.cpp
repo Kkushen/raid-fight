@@ -197,7 +197,7 @@ void ARaidCommander::Buttons(float Seconds)
 		if (AFightCamera* Eye = Cast<AFightCamera>(GetPawn()); Eye && bTurning) Eye->Turn((Mouse - TurnFrom) * 0.18);
 		TurnFrom = Mouse;
 	}
-	if (WasInputKeyJustReleased(EKeys::RightMouseButton)) 
+	if (WasInputKeyJustReleased(EKeys::RightMouseButton))
 	{
 		if (!bTurning && Placing != EButton::None) Placing = EButton::None;
 		else if (!bTurning && (Under == EButton::None || Hovered)) SendThem();
@@ -419,9 +419,10 @@ const RfUnit* ARaidCommander::RaiderUnder() const { return Director->Rules()->Un
 void ARaidCommander::Place()
 {
 	const EButton What = Placing;
+	const RfUnit* Raider = What == EButton::Stack ? RaiderUnder() : nullptr;
+	if (!Raider && Screen() && Screen()->Under(Mouse) != EButton::None) return; // a frame that is of no use here
 	Placing = EButton::None;
 	if (What == EButton::Drag) { Command(EOrder::DragBoss, Ground(Mouse)); return; }
-	const RfUnit* Raider = RaiderUnder();
 	const AFighter* On = Raider ? Director->Find(Raider->Id) : nullptr;
 	const FVector Where = On ? On->GetActorLocation() : Ground(Mouse);
 	Director->Order(EOrder::Stack, Selected, Where, On ? Raider->Id : 0);

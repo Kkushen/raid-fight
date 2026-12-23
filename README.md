@@ -13,9 +13,9 @@ The older Godot version is still here and starts with `play.cmd`.
 | Click, drag a box, F1 to F5, Shift and 1 to 5 for one raider, Ctrl and 1 to 5 for a group | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add. With nobody selected, orders go to the whole raid |
 | Right-click | Move there, or attack that enemy |
 | Click on an enemy | That is your target, until it falls |
-| Q W F R A S | Interrupt, defensive, focus target, taunt, spread, stack at the mouse |
+| Q W F R A S | Interrupt, defensive, focus target, taunt, spread, stack. After stack, click the spot or a raider. Right click or Escape cancels |
 | X C V B D | Go left, go right, get in, get out, get behind the boss. For whoever is selected |
-| T, M | Whoever holds the boss turns him away, or drags him to the mouse |
+| T, M | Whoever holds the boss turns him away, or drags him to where you click next |
 | G, H | Hold your ground whatever happens, back to your spots |
 | 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
 | Rage meter, + and - | High: calls are followed fast and exactly, but it stresses the raid and they look after themselves less. Low: followed roughly, in their own way |
