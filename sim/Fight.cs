@@ -74,6 +74,7 @@ public sealed partial class Fight
         {
             Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
             Power = def.Power, DamageDoneMod = def.Power, HealingDoneMod = def.Power,
+            Crit = def.Stats.Crit / 100f, Toughness = 1f - def.Stats.Toughness / 100f, DamageTakenMod = 1f - def.Stats.Toughness / 100f,
             Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = SpecialOf(kit), Morale = def.Morale,
         };
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");

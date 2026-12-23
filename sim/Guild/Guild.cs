@@ -21,19 +21,20 @@ public sealed class Member
     [JsonIgnore] public string Name => Def.Name;
     [JsonIgnore] public Role Role => Def.Role;
     [JsonIgnore] public float Power => Loot.Power(Gear);
+    [JsonIgnore] public MainStat Main => Loot.MainOf(Def.Class, Role);
+    [JsonIgnore] public Stats Stats => Loot.Bonuses(Gear);
 
     public Item? Worn(Slot slot) => Gear.Find(i => i.Slot == slot);
 
-    /// <summary>How much stronger this item would make them. Zero or less means it is no use to them.</summary>
-    public int Gain(Item item) => !item.Suits(Role) ? 0 : item.Level + Worth(item) - (Worn(item.Slot) is Item now ? now.Level + Worth(now) : 0);
-
-    private static int Worth(Item i) => i.Boon != Quirk.None ? 2 : 0;
+    /// <summary>How much better this item is than what they wear. Zero or less means it is no use to them.</summary>
+    public int Gain(Item item) => !item.Suits(Main) ? 0 : Loot.Worth(item, this) - (Worn(item.Slot) is Item now ? Loot.Worth(now, this) : 0);
 
     /// <summary>The raider as they walk into the next pull.</summary>
     public RaiderDef ForTheFight() => Def with
     {
         Morale = Math.Clamp(Mood * (0.6f + 0.4f * Rest), 0.05f, 1f),
         Power = Power * (0.94f + 0.06f * Rest),
+        Stats = Stats,
         Boons = Gear.Aggregate(Quirk.None, (q, i) => q | i.Boon),
     };
 }
@@ -61,6 +62,9 @@ public sealed record Dilemma(string Kind, string WhoId, string? OtherId, string 
 public sealed partial class Guild
 {
     public const int PullsPerWeek = 6, MaxMembers = 48;
+
+    /// <summary>False for a small guild that simply fights again: no weeks, wages, gold, rest or rivals. See <see cref="FoundFive"/>.</summary>
+    public bool Weekly { get; set; } = true;
 
     public string Name { get; set; } = "";
     public int Seed { get; set; }
@@ -117,6 +121,38 @@ public sealed partial class Guild
         g.FindApplicants();
         g.Tell(NewsKind.Info, $"{name} is founded. Ten raiders, one borrowed banner, and a gate full of cinders to walk into.");
         return g;
+    }
+
+    /// <summary>The five familiar faces and an empty chest. What they earn from bosses is all that changes.</summary>
+    public static Guild FoundFive(string name, int seed)
+    {
+        var g = new Guild { Name = name, Seed = seed, Weekly = false };
+        g.MeetTheFive();
+        g.Tell(NewsKind.Info, $"{name} is founded. Five raiders and an empty chest.");
+        return g;
+    }
+
+    /// <summary>
+    /// Brings saved raiders up to date with <see cref="Roster.Starting"/>, so that a save survives when classes and numbers
+    /// change. Gear, mood, friendships and what they learned stay. Gear they can no longer wear goes into the chest.
+    /// </summary>
+    private void MeetTheFive()
+    {
+        List<Member> before = Members;
+        Members = Roster.Starting.Select(now =>
+        {
+            if (before.Find(m => m.Id == now.Id) is not Member m) return Hire(now with { Morale = 0.6f });
+            string[] known = Classes.Get(now.Class).Tree.SelectMany(row => row).Select(t => t.Id).ToArray();
+            m.Def = now with { Personality = m.Def.Personality, Bonds = m.Def.Bonds, Talents = m.Def.Class == now.Class && m.Def.Talents.All(known.Contains) ? m.Def.Talents : now.Talents };
+            return m;
+        }).ToList();
+        foreach (Member gone in before.Except(Members)) Unclaimed.AddRange(gone.Gear);
+        foreach (Member m in Members)
+        {
+            Unclaimed.AddRange(m.Gear.Where(i => !i.Suits(m.Main)));
+            m.Gear.RemoveAll(i => !i.Suits(m.Main));
+        }
+        if (before.Count == 0) RebuildBonds();
     }
 
     private static Member Hire(RaiderDef d) => new() { Def = d, Mood = Math.Clamp(d.Morale + 0.05f, 0.3f, 0.9f), Wage = WageFor(d) };
@@ -212,14 +248,14 @@ public sealed partial class Guild
             Role role = i == 0 ? Scarcest() : (Role)rng.Next(4);
             RaiderDef d = Roster.Stranger(rng, role, skill + (rng.NextSingle() - 0.5f) * 0.3f, taken);
             Member m = Hire(d);
-            int level = Math.Max(0, Loot.LevelOf(StepAt(Math.Min(Progress, Steps - 1))) - 5);
+            int level = Loot.LevelOf(StepAt(Math.Min(Progress, Steps - 1))) - 2;
             if (Progress > 1) foreach (Slot slot in Enum.GetValues<Slot>())
-                if (slot != Slot.Trinket && rng.NextDouble() < 0.75) m.Gear.Add(new Item($"start{rng.NextInt64():x}", OldGear[(int)slot], slot, Quality.Common, Math.Max(1, level - rng.Next(4)), [d.Role]) { From = "Brought along" });
+                if (slot != Slot.Trinket && rng.NextDouble() < 0.75) m.Gear.Add(new Item($"start{rng.NextInt64():x}", OldGear[(int)slot], slot, Quality.Common, Math.Max(1, level - rng.Next(2)), m.Main) { From = "Brought along" });
             Applicants.Add(m);
         }
     }
 
-    private static readonly string[] OldGear = ["Trusty Old Weapon", "Dented Cap", "Patched Shoulders", "Hand-Me-Down Chest", "Threadbare Gloves"];
+    private static readonly string[] OldGear = ["Trusty Old Weapon", "Hand-Me-Down Jerkin", "Patched Trousers", "Curtain Ring"];
 
     private Role Scarcest()
     {
@@ -230,7 +266,12 @@ public sealed partial class Guild
     // ---- saving --------------------------------------------------------------------------------------
 
     public string Save() => JsonSerializer.Serialize(this, GuildJson.Default.Guild);
-    public static Guild Load(string json) => JsonSerializer.Deserialize(json, GuildJson.Default.Guild) ?? throw new InvalidDataException("Empty save.");
+    public static Guild Load(string json)
+    {
+        Guild g = JsonSerializer.Deserialize(json, GuildJson.Default.Guild) ?? throw new InvalidDataException("Empty save.");
+        if (!g.Weekly) g.MeetTheFive();
+        return g;
+    }
 }
 
 /// <summary>Written at build time, so saving also works where code cannot be generated at run time.</summary>

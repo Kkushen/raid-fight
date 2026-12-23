@@ -10,7 +10,7 @@ namespace RaidFight;
 public partial class GuildHall(Main main, Guild guild, string tab, PullReport? report) : Screen
 {
     private static readonly (string Id, string Label)[] Tabs = [("raid", "Raid night"), ("roster", "Raiders"), ("recruits", "Recruits"), ("loot", "Loot"), ("world", "The race")];
-    private static readonly string[] SlotNames = ["Weapon", "Head", "Shoulders", "Chest", "Hands", "Trinket"];
+    private static readonly string[] SlotNames = ["Weapon", "Upper armour", "Lower armour", "Ring", "Trinket"];
 
     private readonly HashSet<string> _raid = new();
     private string _tab = tab;

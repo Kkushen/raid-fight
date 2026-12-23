@@ -282,7 +282,7 @@ public sealed partial class Fight
     private float Hurt(Unit target, float amount, Unit? source, string what, School school)
     {
         if (!target.Alive) return 0f;
-        if (source is not null) amount *= source.DamageDoneMod;
+        if (source is not null) amount *= source.DamageDoneMod * Luck(source);
         amount *= target.DamageTakenMod;
         Raider? raider = target as Raider;
         if (raider is not null)
@@ -309,6 +309,9 @@ public sealed partial class Fight
         if (!target.Alive) Die(target);
         return real;
     }
+
+    /// <summary>2 for a critical hit, otherwise 1. Nobody without crit costs a roll, so their fights stay as they were.</summary>
+    private float Luck(Unit by) => by.Crit > 0f && Roll() < by.Crit ? 2f : 1f;
 
     private float SoakIntoShields(Unit target, float amount)
     {
@@ -345,7 +348,7 @@ public sealed partial class Fight
     private void Heal(Raider target, float amount, Raider healer, string what, School school)
     {
         if (!target.Alive) return;
-        amount *= healer.HealingDoneMod;
+        amount *= healer.HealingDoneMod * Luck(healer);
         float real = MathF.Min(amount, target.MaxHp - target.Hp);
         target.Hp += real;
         healer.HealingDone += real;
@@ -412,7 +415,7 @@ public sealed partial class Fight
             }
             shield += a.AbsorbLeft;
         }
-        (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power, taken, healing * unit.Power);
+        (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power, taken * unit.Toughness, healing * unit.Power);
         (unit.HasteMod, unit.SpeedMod, unit.Shield) = (haste, speed, shield);
     }
 

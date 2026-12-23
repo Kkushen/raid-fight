@@ -43,7 +43,7 @@ public struct RfPerson { public int Id, Temper; public float Awareness, Greed, C
 /// The fight behind a handful of C functions. Every function answers -1 when something went wrong and never lets an
 /// exception out, because one would take the whole game down; rf_error says what it was. One thread per fight.
 /// </summary>
-public static unsafe class Exports
+public static unsafe partial class Exports
 {
     private sealed record Session(Fight Fight, Leader Leader);
 

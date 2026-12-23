@@ -68,10 +68,10 @@ public partial class Main : Node
         Guild g = Guild.Found("Ashen Oath", seed);
         int weeks = (int)Number("weeks", 4);
         for (int w = 0; w < weeks; w++) Manager.PlayWeek(g, seed, finishWeek: w < weeks - 1 || tab != "loot");
-        if (tab == "loot") foreach (int step in new[] { 0, 1 }) g.Unclaimed.AddRange(Loot.Drop(Guild.StepAt(Math.Min(Guild.Steps - 1, g.Progress + step)), 10, new Random(seed + step)));
+        if (tab == "loot") foreach (int step in new[] { 0, 1 }) g.Unclaimed.AddRange(Loot.Drop(Guild.StepAt(Math.Min(Guild.Steps - 1, g.Progress + step)), [.. g.Members.Select(m => m.Main)], new Random(seed + step)));
         if (tab != "dilemma") while (g.Dilemmas.Count > 0) g.Answer(g.Dilemmas[0], 0);
         else if (g.Dilemmas.Count == 0) g.Dilemmas.Add(new Dilemma("feast", g.Members[0].Id, null, $"{g.Members[0].Name} suggests a feast to lift spirits. It would cost {g.FeastCost} gold.", ["Pour the ale", "Not this week"]));
-        PullReport? report = tab != "report" ? null : new PullReport(Guild.StepAt(4), true, true, 0f, 187f, Loot.Drop(Guild.StepAt(4), 10, new Random(seed)), 912);
+        PullReport? report = tab != "report" ? null : new PullReport(Guild.StepAt(4), true, true, 0f, 187f, Loot.Drop(Guild.StepAt(4), [.. g.Members.Select(m => m.Main)], new Random(seed)), 912);
         Show(new GuildHall(this, g, tab is "dilemma" or "report" ? "raid" : tab, report));
     }
 

@@ -36,7 +36,8 @@ public sealed partial class Guild
     {
         EncounterDef boss = fight.Encounter;
         Random rng = Dice();
-        PullsLeft--;
+        if (Weekly) PullsLeft--;
+        else Unclaimed.RemoveAll(i => Wanting(i).Count == 0); // nobody has a use for it any more
         string key = KeyOf(boss);
         bool won = fight.Won, first = won && !Kills.ContainsKey(key);
         float left = fight.Boss.HpFraction, before = Best.GetValueOrDefault(key, 1f);
@@ -44,12 +45,13 @@ public sealed partial class Guild
         foreach (Raider r in fight.Raiders)
         {
             if (Find(r.Id) is not Member m) continue;
-            m.Rest = Math.Max(0f, m.Rest - 0.09f);
+            if (Weekly) m.Rest = Math.Max(0f, m.Rest - 0.09f);
+            else m.Mood += (Settled - m.Mood) * 0.2f; // no week ends here to calm them down, so every fight does a little
             m.WeeksBenched = 0;
             if (!r.Alive) m.Deaths++;
             if (won) { m.Kills++; Cheer(m, first ? 0.2f : 0.05f); }
             else Cheer(m, left < before - 0.03f ? 0.005f : -0.035f); // progress keeps people going
-            if (first) m.Wage = (int)MathF.Ceiling(m.Wage * 1.08f); // fame has its price
+            if (first && Weekly) m.Wage = (int)MathF.Ceiling(m.Wage * 1.08f); // fame has its price
             if (r == mvp && won) Cheer(m, 0.04f + 0.05f * m.Def.Personality.Greed);
             Practise(m, won, r.AvoidableTaken / Math.Max(1f, r.MaxHp), rng);
         }
@@ -60,10 +62,13 @@ public sealed partial class Guild
         if (won)
         {
             Kills[key] = Kills.GetValueOrDefault(key) + 1;
-            Cleared.Add(key);
             Best.Remove(key);
-            drops = Loot.Drop(boss, fight.Raiders.Count, rng);
+            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Loot.MainOf(r.Def.Class, r.Role))], rng, Weekly ? null : i => Wanting(i).Count > 0);
             Unclaimed.AddRange(drops);
+        }
+        if (won && Weekly)
+        {
+            Cleared.Add(key);
             gold = (int)((25 + 9 * fight.Raiders.Count) * (1f + 0.08f * StepOf(boss)) * (first ? 1.8f : 1f));
             Gold += gold;
             Renown += first ? 30 + fight.Raiders.Count * 2 + 12 * StepOf(boss) : 4 + fight.Raiders.Count / 4;
@@ -74,7 +79,7 @@ public sealed partial class Guild
                 Tell(NewsKind.Good, $"{Label(boss)} is dead! {(ahead == 0 ? "First guild in the world." : $"{ahead} {(ahead == 1 ? "guild" : "guilds")} got there before you.")}");
             }
         }
-        else Best[key] = Math.Min(before, left);
+        if (!won) Best[key] = Math.Min(before, left);
         return new PullReport(boss, won, first, left, fight.Time, drops, gold);
     }
 
@@ -102,15 +107,20 @@ public sealed partial class Guild
             }
     }
 
+    private const float Settled = 0.6f; // where the mood of a small guild comes to rest
+
     // ---- loot ------------------------------------------------------------------------------------------
 
     /// <summary>Who would like this, most to gain first.</summary>
     public List<Member> Wanting(Item item) => Members.Where(m => m.Gain(item) > 0).OrderByDescending(m => m.Gain(item)).ThenByDescending(m => m.Kills).ToList();
 
-    /// <summary>Hands an item over. Everybody who needed it more notices, and their rivals notice twice.</summary>
+    /// <summary>
+    /// Hands an item over. Everybody who needed it more notices, and their rivals notice twice.
+    /// What they wore before goes back into the chest if anybody has a use for it.
+    /// </summary>
     public void Award(Item item, Member to)
     {
-        if (to.Gain(item) <= 0 || !Unclaimed.Remove(item)) return;
+        if (!item.Suits(to.Main) || !Unclaimed.Remove(item)) return;
         int gain = to.Gain(item);
         foreach (Member m in Wanting(item))
         {
@@ -121,9 +131,11 @@ public sealed partial class Guild
             Cheer(m, -Math.Min(0.12f, sting));
             if (m.Def.Personality.Greed > 0.7f && envy > 2) SetBond(m.Id, to.Id, Bond(m.Id, to.Id) - 0.08f);
         }
-        if (to.Worn(item.Slot) is Item old) to.Gear.Remove(old);
+        Item? old = to.Worn(item.Slot);
+        if (old is not null) to.Gear.Remove(old);
         to.Gear.Add(item);
-        Cheer(to, Math.Min(0.16f, 0.04f + 0.008f * gain) * (0.6f + 0.6f * to.Def.Personality.Greed));
+        if (!Weekly && old is not null && Wanting(old).Count > 0) Unclaimed.Add(old);
+        if (gain != 0) Cheer(to, Math.Sign(gain) * Math.Min(0.16f, 0.04f + 0.008f * Math.Abs(gain)) * (0.6f + 0.6f * to.Def.Personality.Greed)); // nobody likes a step down
         if (item.Quality >= Quality.Epic) Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
     }
 

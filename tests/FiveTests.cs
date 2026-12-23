@@ -1,0 +1,261 @@
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using RaidFight.Bridge;
+using RaidFight.Sim;
+using Xunit.Abstractions;
+
+namespace Tests;
+
+/// <summary>The small guild: win, open the chest, hand out two items, go again.</summary>
+public unsafe class FiveTests(ITestOutputHelper output)
+{
+    private static readonly Slot[] Slots = Enum.GetValues<Slot>();
+
+    /// <summary>A won fight against this boss, without playing it.</summary>
+    private static PullReport Win(Guild g, EncounterDef boss) => g.Finish(Beaten(boss, g));
+
+    private static Fight Beaten(EncounterDef boss, Guild g)
+    {
+        // hardly any health, so that only the bookkeeping matters
+        var easy = boss with { Tuning = boss.Tuning.Select(t => t with { Health = t.Health * 0.01f }).ToArray() };
+        return Sim.Run(g.StartPull(easy, g.Members));
+    }
+
+    [Fact]
+    public void EveryDropIsAChoiceAndAnUpgrade()
+    {
+        for (int seed = 0; seed < 200; seed++)
+        {
+            Guild g = Guild.FoundFive("Test", seed);
+            List<Item> drops = Win(g, Encounters.Brannoch).Drops;
+            Assert.Equal(2, drops.Count);
+            Assert.Equal(drops, g.Unclaimed);
+            foreach (Item i in drops)
+            {
+                Assert.True(i.Main == MainStat.Any == i.Slot is Slot.Ring or Slot.Trinket);
+                Assert.NotEmpty(g.Wanting(i));
+                Assert.Equal(1, i.Level);
+                Assert.True(i.Slot == Slot.Trinket ? i.Boon != Quirk.None && i.Bonus == Bonus.None : i.Slot != Slot.Ring || i.Bonus != Bonus.None);
+                Assert.True(i.Bonus == Bonus.None ? i.Amount == 0 : i.Amount == 2);
+            }
+        }
+    }
+
+    [Fact]
+    public void AFullSetComesInAfterAHandfulOfWins()
+    {
+        int[] half = new int[50], full = new int[50];
+        for (int seed = 0; seed < 50; seed++)
+        {
+            Guild g = Guild.FoundFive("Test", seed);
+            for (int win = 1; win <= 60 && full[seed] == 0; win++)
+            {
+                Win(g, Encounters.Brannoch);
+                while (g.Unclaimed.Find(i => g.Wanting(i).Count > 0) is Item i) g.Award(i, g.Wanting(i)[0]);
+                int worn = g.Members.Sum(m => m.Gear.Count);
+                if (half[seed] == 0 && worn >= 13) half[seed] = win;
+                if (worn == 25) full[seed] = win;
+            }
+            Assert.All(g.Members, m => Assert.Equal(m.Gear.Count, m.Gear.Select(i => i.Slot).Distinct().Count()));
+        }
+        output.WriteLine($"half dressed after {half.Average():0.0} wins, everything filled after {full.Average():0.0} (at most {full.Max()})");
+        Assert.All(full, n => Assert.InRange(n, 12, 40));
+    }
+
+    [Fact]
+    public void UpgradesStaySmall()
+    {
+        float Set(EncounterDef boss) => Loot.Power(Slots.Select(s => new Item("x", "", s, Quality.Rare, Loot.LevelOf(boss), MainStat.Any)));
+        Assert.Equal(1.05f, Set(Encounters.Brannoch), 3);
+        Assert.Equal(1.10f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
+        Assert.Equal(1.15f, Set(Encounters.Morvane), 3);
+    }
+
+    [Fact]
+    public void GivingAwayHasConsequences()
+    {
+        Guild g = Guild.FoundFive("Test", 1);
+        Member mage = g.Find("cruella")!, hunter = g.Find("yolofant")!, tank = g.Find("varedan")!;
+        var ring = new Item("r1", "Ring", Slot.Ring, Quality.Rare, 1, MainStat.Any) { Bonus = Bonus.Crit, Amount = 2 };
+        var staff = new Item("s1", "Staff", Slot.Weapon, Quality.Uncommon, 1, MainStat.Intellect);
+        g.Unclaimed.AddRange([ring, staff]);
+        (float hers, float his) = (mage.Mood, hunter.Mood);
+        g.Award(ring, hunter);
+        Assert.True(hunter.Mood > his && mage.Mood < hers, "he is glad, she is not");
+        Assert.Equal(new Stats(2, 0, 0), hunter.ForTheFight().Stats);
+        Assert.Equal(1.01f, hunter.ForTheFight().Power, 3);
+        g.Award(staff, tank); // cannot use it
+        Assert.Contains(staff, g.Unclaimed);
+        Assert.Empty(tank.Gear);
+
+        // a better ring sends the old one back into the chest for somebody else
+        var better = ring with { Id = "r2", Level = 2 };
+        g.Unclaimed.Add(better);
+        g.Award(better, hunter);
+        Assert.Same(better, Assert.Single(hunter.Gear));
+        Assert.Contains(ring, g.Unclaimed);
+    }
+
+    [Fact]
+    public void LosingNeverSpirals()
+    {
+        Guild g = Guild.FoundFive("Test", 3);
+        g.Members[0].Gear.Add(new Item("x", "Sword", Slot.Weapon, Quality.Uncommon, 1, MainStat.Strength));
+        for (int i = 0; i < 30; i++) g.Finish(g.StartPull(Encounters.Brannoch, g.Members)); // walks out every time
+        output.WriteLine("mood after 30 wipes: " + string.Join(' ', g.Members.Select(m => $"{m.Mood:0.00}")));
+        Assert.All(g.Members, m => Assert.InRange(m.Mood, 0.35f, 0.6f));
+        Assert.All(g.Members, m => Assert.Equal(1f, m.Rest));
+        Assert.Single(g.Members[0].Gear);
+        Assert.Equal((5, 0, 1), (g.Members.Count, g.Gold, g.Week));
+    }
+
+    [Fact]
+    public void BonusStatsDoWhatTheySay()
+    {
+        // twenty percent of both, far more than there is, so that it shows over the noise of many fights
+        (float Damage, float Taken) Measure(Stats stats)
+        {
+            float dealt = 0, taken = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var f = new Fight(seed, Sim.Boss(new BossAbility(new SpellDef("ache", "Ache", School.Arcane, 0f), 2f, 5f) { OnFinish = [new HitRaid("Ache", School.Arcane, 50f)] }), Sim.Raid(5, Sim.Average).Select(r => r with { Stats = stats }));
+                while (f.Time < 60f)
+                {
+                    f.Step();
+                    taken += f.Events.Where(e => e.Kind == EventKind.Damage && e.Text == "Ache").Sum(e => e.Amount);
+                }
+                dealt += f.Raiders.Sum(r => r.DamageDone);
+            }
+            return (dealt, taken);
+        }
+        var plain = Measure(default);
+        var crit = Measure(new(20, 0, 0));
+        var tough = Measure(new(0, 20, 0));
+        string line = $"damage with 20% crit x{crit.Damage / plain.Damage:0.00}; taken with 20% toughness x{tough.Taken / plain.Taken:0.00}";
+        output.WriteLine(line);
+        Assert.True(crit.Damage / plain.Damage is > 1.12f and < 1.28f, line);
+        Assert.Equal(0.8f, tough.Taken / plain.Taken, 0.01f);
+    }
+
+    /// <summary>Nobody leads here, so that there is room for gear to matter: with good calls this boss is won anyway.</summary>
+    [Fact]
+    public void AFullSetHelpsALittle()
+    {
+        const int seeds = 300;
+        int[] steps = [0, 1, 2, 3];
+        int[] wins = steps.Select(level => Enumerable.Range(0, seeds).AsParallel().Count(s =>
+            Sim.Run(new Fight(s, Encounters.Brannoch, Roster.Starting.Select(r => r with { Power = 1f + 0.05f * level }))).Won)).ToArray();
+        string line = $"Brannoch without a leader: {string.Join(", ", steps.Select(i => $"{100 * wins[i] / seeds}% at +{5 * i}%"))}";
+        output.WriteLine(line);
+        Assert.True(wins[3] > wins[0], line);
+    }
+
+    [Fact]
+    public void ASaveSurvivesNewClasses()
+    {
+        Guild g = Guild.FoundFive("Test", 4);
+        Member m = g.Find("wurstbrot")!;
+        var sword = new Item("x", "Blade", Slot.Weapon, Quality.Uncommon, 1, m.Main);
+        var robe = new Item("y", "Robe", Slot.Upper, Quality.Uncommon, 1, MainStat.Intellect); // from a time when he was a caster
+        m.Gear.AddRange([sword, robe]);
+        m.Mood = 0.42f;
+        m.Def = m.Def with { MaxHp = 12345f, Class = "a class long gone", Talents = ["old_talent"] };
+        g.Members.Add(new Member { Def = m.Def with { Id = "forgotten" }, Gear = [sword with { Id = "z" }] });
+        Guild back = Guild.Load(g.Save());
+        Assert.Equal(Roster.Starting.Select(r => (r.Id, r.Class, r.MaxHp)), back.Members.Select(x => (x.Id, x.Def.Class, x.Def.MaxHp)));
+        Assert.Equal((0.42f, "x"), (back.Find("wurstbrot")!.Mood, Assert.Single(back.Find("wurstbrot")!.Gear).Id));
+        Assert.Equal(["y", "z"], back.Unclaimed.Select(i => i.Id).Order());
+        Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
+        Sim.Run(back.StartPull(Encounters.Brannoch, back.Members)); // and they can fight
+    }
+
+    // ---- the same through the bridge, the way Unreal does it -----------------------------------------------
+
+    private static readonly delegate* unmanaged[Cdecl]<byte*, int> Open = &Exports.GuildOpen;
+    private static readonly delegate* unmanaged[Cdecl]<byte*, int, int, int, int> Fight = &Exports.GuildFight;
+    private static readonly delegate* unmanaged[Cdecl]<int, RfItem*, int, int> Finish = &Exports.GuildFinish;
+    private static readonly delegate* unmanaged[Cdecl]<RfMember*, int, int> Members = &Exports.GuildMembers;
+    private static readonly delegate* unmanaged[Cdecl]<RfItem*, int, int> Chest = &Exports.GuildChest;
+    private static readonly delegate* unmanaged[Cdecl]<byte*, RfItem*, int, int> Worn = &Exports.GuildWorn;
+    private static readonly delegate* unmanaged[Cdecl]<byte*, RfGain*, int, int> Gains = &Exports.GuildGains;
+    private static readonly delegate* unmanaged[Cdecl]<byte*, byte*, int> Give = &Exports.GuildGive;
+    private static readonly delegate* unmanaged[Cdecl]<int, int, int> Step = &Exports.Step;
+    private static readonly delegate* unmanaged[Cdecl]<int, int> End = &Exports.End;
+    private static readonly delegate* unmanaged[Cdecl]<int, byte*, int, int> Text = &Exports.Text;
+
+    private static byte[] C(string s) => Encoding.UTF8.GetBytes(s + "\0");
+    private static string Say(int number)
+    {
+        byte* room = stackalloc byte[256];
+        return Encoding.UTF8.GetString(room, Text(number, room, 256));
+    }
+
+    [Fact]
+    public void TheWholeRoundWorksFromUnrealAndIsSaved()
+    {
+        string folder = Directory.CreateTempSubdirectory("guild").FullName, file = Path.Combine(folder, "new folder", "guild.json");
+        try
+        {
+            fixed (byte* path = C(file), boss = C("brannoch"), nobody = C("nobody"))
+            {
+                Assert.Equal(0, Open(path));
+                var chest = stackalloc RfItem[16];
+                var gains = stackalloc RfGain[8];
+                var members = stackalloc RfMember[8];
+                Assert.Equal((5, 0), (Members(members, 8), Chest(chest, 16)));
+
+                int won = 0;
+                for (int seed = 1; won == 0 && seed < 20; seed++) // the script wins most of them
+                {
+                    int fight = Fight(boss, 0, seed, 0);
+                    Assert.True(fight > 0);
+                    while (Step(fight, 1) == 1) { }
+                    won = Finish(fight, chest, 16);
+                    Assert.Equal(0, Finish(fight, chest, 16)); // nobody is paid twice
+                    End(fight);
+                }
+                Assert.Equal(2, won);
+                Assert.Equal(2, Chest(chest, 16));
+
+                fixed (byte* item = C(Say(chest[0].Id)))
+                {
+                    Assert.Equal(5, Gains(item, gains, 8));
+                    int to = Enumerable.Range(0, 5).MaxBy(i => gains[i].Gain);
+                    Assert.Equal((1, 1), (gains[to].CanWear, gains[to].Power));
+                    fixed (byte* who = C(Say(gains[to].Member)))
+                    {
+                        for (int i = 0; i < 5; i++)
+                            if (gains[i].CanWear == 0) fixed (byte* wrong = C(Say(gains[i].Member))) Assert.Equal(0, Give(item, wrong));
+                        Assert.Equal(-1, Give(item, nobody));
+                        Assert.Equal(1, Give(item, who));
+                        Assert.Equal(-1, Give(item, who)); // it is gone
+
+                        Assert.Equal(1, Open(path)); // as after a restart
+                        var worn = stackalloc RfItem[5];
+                        Assert.Equal((1, 1), (Chest(chest, 16), Worn(who, worn, 5)));
+                        Members(members, 8);
+                        Assert.Equal((1, 1), (members[to].Power, worn[0].Power));
+                    }
+                }
+
+                File.WriteAllText(file, "{ half a fi");
+                Assert.Equal(2, Open(path));
+                Assert.Equal("{ half a fi", File.ReadAllText(file + ".broken"));
+                Assert.Equal(1, Open(path));
+            }
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Theory]
+    [InlineData(typeof(RfMember)), InlineData(typeof(RfItem)), InlineData(typeof(RfGain))]
+    public void TheHeaderDescribesTheSameStructs(Type type)
+    {
+        string dir = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(dir, "bridge"))) dir = Path.GetDirectoryName(dir)!;
+        string body = Regex.Match(File.ReadAllText(Path.Combine(dir, "bridge", "GuildRules.h")), $@"typedef struct {type.Name} \{{(.*?)\}} {type.Name};").Groups[1].Value;
+        var inHeader = Regex.Matches(body, @"(int32_t|float)\s+([^;]+);").SelectMany(m => m.Groups[2].Value.Split(',').Select(n => $"{m.Groups[1].Value} {n.Trim()}"));
+        Assert.Equal(type.GetFields(BindingFlags.Public | BindingFlags.Instance).Select(f => $"{(f.FieldType == typeof(int) ? "int32_t" : "float")} {f.Name}"), inHeader);
+    }
+}

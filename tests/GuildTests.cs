@@ -41,13 +41,13 @@ public class GuildTests(ITestOutputHelper output)
     public void LootMakesPeopleStrongerAndOthersJealous()
     {
         Guild g = Guild.Found("Test", 5);
-        var item = new Item("x", "Test Staff", Slot.Weapon, Quality.Epic, 20, [Role.Ranged]);
+        var item = new Item("x", "Test Staff", Slot.Weapon, Quality.Epic, 20, MainStat.Intellect);
         g.Unclaimed.Add(item);
         List<Member> wanting = g.Wanting(item);
-        Assert.True(wanting.Count >= 2 && wanting.All(m => m.Role == Role.Ranged));
+        Assert.True(wanting.Count >= 2 && wanting.All(m => m.Role is Role.Ranged or Role.Healer));
         Member lucky = wanting[0], other = wanting[1];
         other.Gear.Clear();
-        lucky.Gear.Add(new Item("y", "Old Staff", Slot.Weapon, Quality.Rare, 10, [Role.Ranged]));
+        lucky.Gear.Add(new Item("y", "Old Staff", Slot.Weapon, Quality.Rare, 10, MainStat.Intellect));
         float power = lucky.Power, mood = other.Mood;
         g.Award(item, lucky);
         Assert.True(lucky.Power > power && lucky.Gear.Count == 1);

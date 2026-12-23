@@ -21,6 +21,7 @@ public sealed record RaiderDef(string Id, string Name, string Class, Role Role, 
     public string Temper { get; init; } = "";   // a word for the UI, such as "Hothead"
     public float Morale { get; init; } = 0.6f;  // how they walk into the fight, 0..1
     public float Power { get; init; } = 1f;     // what their gear is worth: scales damage, healing and health alike
+    public Stats Stats { get; init; }           // bonuses from gear
     public Quirk Boons { get; init; }           // reflexes that come from gear instead of talents
 }
 
@@ -100,6 +101,8 @@ public abstract class Unit
 
     // Products of all aura multipliers, refreshed whenever the aura list changes.
     internal float Power { get; init; } = 1f;
+    internal float Toughness { get; init; } = 1f; // from gear: of a hit, what is left
+    internal float Crit { get; init; }          // from gear: chance for a hit or heal to count double
     internal float DamageDoneMod { get; set; } = 1f;
     internal float DamageTakenMod { get; set; } = 1f;
     internal float HealingDoneMod { get; set; } = 1f;

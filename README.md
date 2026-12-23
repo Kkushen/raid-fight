@@ -32,6 +32,7 @@ The older Godot version is still here and starts with `play.cmd`.
 
 - `sim/` is the whole fight: 20 steps a second, no engine code, and the same seed with the same orders always gives the same fight.
 - `unreal/` shows it, through the C functions in `bridge/`. After changing `sim/`, run `rules.cmd`.
+- `sim/Guild/` is what lasts between fights: raiders, gear, moods, the chest. Unreal plays the small guild of five (`Guild.FoundFive`) through `bridge/Guild.cs`.
 - `game/` is the older Godot version. It reads the state of a `Fight` and its `Events`, and the only thing it ever sends back is an `Order`.
 - `tests/` checks the simulation. `dotnet test tests`
 
@@ -45,6 +46,7 @@ Models, armour, spells, arenas, sounds and music are made by code.
 | An arena | An `ArenaTheme` in `game/scripts/Arena.cs`, chosen by the boss's theme id |
 | A class, spell or talent | `sim/Classes.cs`, then its armour and weapon in `game/scripts/Looks.cs` |
 | How a school of magic looks and sounds | `game/scripts/SpellFx.cs`, `game/scripts/Synth.cs` |
+| Loot, or how much it gives | The numbers and names at the top of `sim/Guild/Items.cs` |
 | What raiders say | `sim/Callouts.cs` |
 
 ## Useful switches
