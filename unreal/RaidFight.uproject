@@ -3,7 +3,7 @@
 	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "A guild of raiders with minds of their own, and you calling the fight.",
-	"Modules": [{ "Name": "Raid", "Type": "Runtime", "LoadingPhase": "Default" }],
+	"Modules": [{ "Name": "Raid", "Type": "Runtime", "LoadingPhase": "Default" }, { "Name": "RaidLoading", "Type": "RuntimeNoCommandlet", "LoadingPhase": "PreLoadingScreen" }],
 	"Plugins": [
 		{ "Name": "Cascade", "Enabled": true },
 		{ "Name": "ModelContextProtocol", "Enabled": true, "TargetAllowList": ["Editor"] },
