@@ -304,7 +304,7 @@ void AFightHud::DrawComing()
 	for (const FComing& Next : Rules->Coming)
 	{
 		const float In = Next.At - Now;
-		if (In < -0.5f || In > 30 || ++Listed > 5) continue;
+		if (In < -0.5f || In > 30 || ++Listed > (Leader->Knows(EButton::AllIn) ? 3 : 5)) continue; // the specials begin below
 		const auto& Call = Calls[(int32)Next.Call];
 		const bool bWindow = In >= 2 && In <= 8, bSoon = In < 2, bCall = bWindow && Rules->CallAt[(int32)Next.Call] <= Now;
 		const float Beat = 0.7f + 0.3f * FMath::Sin(Clock * 8), Middle = Y + H / 2;

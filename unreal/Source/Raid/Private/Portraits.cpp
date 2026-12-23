@@ -24,6 +24,12 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 		Eye->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 		Eye->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 		Eye->FOVAngle = 20;
+		Eye->ShowFlags.SetEyeAdaptation(true);
+		Eye->bAlwaysPersistRenderingState = true;
+		FPostProcessSettings& Film = Eye->PostProcessSettings;
+		Film.bOverride_AutoExposureMethod = Film.bOverride_AutoExposureApplyPhysicalCameraExposure = Film.bOverride_AutoExposureBias = true;
+		Film.AutoExposureMethod = AEM_Manual;
+		Film.AutoExposureApplyPhysicalCameraExposure = false;
 		Eye->RegisterComponent();
 	}
 	UTextureRenderTarget2D* Into = NewObject<UTextureRenderTarget2D>(this);
@@ -38,7 +44,21 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 	Eye->ClearShowOnlyComponents();
 	Eye->ShowOnlyActorComponents(Who);
 	Eye->TextureTarget = Into;
-	Eye->CaptureSceneDeferred();
+	// One sits by the fire and the next in a dark corner: a first try tells how much light this face needs
+	Eye->PostProcessSettings.AutoExposureBias = 0;
+	Eye->CaptureScene();
+	TArray<FColor> Pixels;
+	if (FTextureRenderTargetResource* Read = Into->GameThread_GetRenderTargetResource(); Read && Read->ReadPixels(Pixels) && Pixels.Num() == Size * Size)
+	{
+		double Light = 0;
+		int32 Seen = 0;
+		for (int32 Y = Size * 3 / 10; Y < Size * 6 / 10; Y += 4)
+			for (int32 X = Size * 35 / 100; X < Size * 65 / 100; X += 4)
+				if (const float L = FLinearColor(Pixels[Y * Size + X]).GetLuminance(); L > 0.004f) { Light += FMath::Loge(L); Seen++; }
+		if (Seen > 0) Eye->PostProcessSettings.AutoExposureBias = FMath::Clamp(FMath::Log2(0.13f / FMath::Exp(Light / Seen)) * 1.2f, -5.f, 4.f);
+	}
+	Eye->CaptureScene();
+	UE_LOG(LogTemp, Display, TEXT("LogRaid face %d light %.2f"), Id, Eye->PostProcessSettings.AutoExposureBias);
 	Faces.Add(Id, Into);
 	NextFace = GFrameCounter + 3;
 }
@@ -46,7 +66,7 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 UTextureRenderTarget2D* APaintedHud::Taken(int32 Id) const
 {
 	const TObjectPtr<UTextureRenderTarget2D>* Found = Faces.Find(Id);
-	return Found && Found->Get() != (Eye && GFrameCounter < NextFace ? Eye->TextureTarget.Get() : nullptr) ? Found->Get() : nullptr;
+	return Found ? Found->Get() : nullptr;
 }
 
 void APaintedHud::Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit, float Strength)
