@@ -30,7 +30,9 @@ public enum OrderKind
     TurnBoss, DragBoss,                // whoever holds the boss: turn it away, or bring it to Point
     Shift, GetIn, GetOut, Behind,      // Shift goes the way Point says
     Hold, Home,                        // stand still whatever happens, or back to the places they came with
-    Burn, PlaySafe, HealUp, Calm, Hype // how to play for the next while
+    Burn, PlaySafe, HealUp, Calm, Hype, // how to play for the next while
+    Special, Save,                     // use the big ability soon, on TargetId if it can choose; or keep it (Point.X 1) or not (0)
+    Raise                              // bring the fallen TargetId back
 }
 
 /// <summary>RaiderId may also name a group: see <see cref="Groups"/>.</summary>
@@ -133,6 +135,14 @@ public sealed class Raider : Unit
     public float HealingDone { get; set; }
     public float AvoidableTaken { get; set; }
 
+    /// <summary>Their big ability, as an index into <see cref="Kit"/>, or -1. Saves: they keep it until told.</summary>
+    public int Special { get; init; } = -1;
+    public bool Saves { get; internal set; }
+    internal float SpecialUntil { get; set; }  // asked to use it, until then
+    internal Unit? SpecialTarget { get; set; }
+    internal Raider? Raising { get; set; }
+    internal float RaisingUntil { get; set; }
+
     /// <summary>When a kit spell comes off cooldown, by its index in <see cref="Kit"/>.</summary>
     public float ReadyAt(int kitIndex) => KitReadyAt[kitIndex];
 
@@ -214,6 +224,8 @@ public enum EventKind
     Called,
     /// <summary>Counting down to the pull: Amount seconds left, and 0 is the pull itself.</summary>
     Countdown,
+    /// <summary>SourceId brought TargetId back to life.</summary>
+    Raised,
 }
 
 public static class Social

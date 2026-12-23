@@ -25,8 +25,10 @@ public sealed partial class Fight
     public void Issue(Order order)
     {
         if (Over) return;
+        if (!Engaged && PullAt < 0f && order.Kind is OrderKind.Burst or OrderKind.Special or (>= OrderKind.Burn and <= OrderKind.Hype and not OrderKind.Calm)) return; // it would only be wasted
         if (order.Kind == OrderKind.Burst && !StartBurst(ref order)) return;
         if (!MayCommand(order.Kind)) return;
+        if (order.Kind == OrderKind.Raise && !SendRaiser(ref order)) return;
         if (order.Kind is OrderKind.TurnBoss or OrderKind.DragBoss)
         {
             if (WhoHoldsTheBoss() is not Raider holder) return;

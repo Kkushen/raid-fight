@@ -121,7 +121,7 @@ void ARaidGame::BeginPlay()
 void ARaidGame::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
-	Lived += Seconds;
+	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
 	if (!Shot.IsEmpty() && !bShotTaken && Lived >= Wait) { FScreenshotRequest::RequestScreenshot(Shot, true, false); bShotTaken = true; }
 	if (Bench > 0 && Lived >= Wait)
 	{

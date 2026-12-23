@@ -6,6 +6,7 @@ public enum Moment
     // answers to the leader
     Moving, KickedOnOrder, CannotKick, DefensiveOnOrder, NotReady, Switching, AlreadyDead,
     Spreading, Stacking, Bursting, BurstSpent, Taunt, NotATank, Warned, Turning, Holding, Burning, Careful, Healing, Calmed, Hyped, ReadyToPull,
+    SpecialNow, Saving, WontSave, Freed, Raising, Raised,
     // their own idea
     Dodge, Panic, Greedy, Defensive, Kicked, Marked, Soaking, NotMySoak, CheatDeath,
     // about somebody
@@ -121,6 +122,30 @@ public static class Callouts
         [Moment.ReadyToPull] =
         [
             new(Tone.Anyone, "Ready!"), new(Tone.Nervous, "Is it too late to go home?"), new(Tone.Greedy, "Pull already."), new(Tone.Calm, "Whenever you like."), new(Tone.Dozy, "Wait, which boss is this?"), new(Tone.Dutiful, "In position."), new(Tone.Sharp, "Watch his right arm."), new(Tone.Stubborn, "I know the fight."),
+        ],
+        [Moment.SpecialNow] =
+        [
+            new(Tone.Anyone, "Here it comes!"), new(Tone.Greedy, "Watch the numbers now!"), new(Tone.Calm, "Using it."), new(Tone.Dutiful, "On your word!"), new(Tone.Nervous, "Now? NOW?"), new(Tone.Stubborn, "I was about to anyway."),
+        ],
+        [Moment.Saving] =
+        [
+            new(Tone.Anyone, "Saving it."), new(Tone.Dutiful, "Waiting for your call."), new(Tone.Greedy, "This hurts, you know."), new(Tone.Dozy, "Saving what?"),
+        ],
+        [Moment.WontSave] =
+        [
+            new(Tone.Anyone, "I'll use it when I need it."), new(Tone.Greedy, "And lose the damage? No."), new(Tone.Stubborn, "My ability, my call."),
+        ],
+        [Moment.Freed] =
+        [
+            new(Tone.Anyone, "Using it when I can."), new(Tone.Greedy, "Finally!"), new(Tone.Calm, "As you like."),
+        ],
+        [Moment.Raising] =
+        [
+            new(Tone.Anyone, "Hold on, I'm getting them up!"), new(Tone.Calm, "Raising. Cover me."), new(Tone.Nervous, "Don't hit me, don't hit me!"), new(Tone.Stubborn, "Next time, dodge."),
+        ],
+        [Moment.Raised] =
+        [
+            new(Tone.Anyone, "Back! Thank you!"), new(Tone.Nervous, "I saw a light!"), new(Tone.Greedy, "How far behind am I?"), new(Tone.Dozy, "Did we win?"), new(Tone.Calm, "Where were we?"), new(Tone.Stubborn, "That wasn't my fault."),
         ],
         [Moment.Warned] =
         [

@@ -63,6 +63,7 @@ public sealed partial class Fight
         for (int i = 0; i < defs.Length; i++) AddRaider(defs[i], i);
         AssignPlaces();
         _bonds = ReadBonds(defs);
+        Raises = MostRaises;
         if (waits) WalkIn();
     }
 
@@ -73,7 +74,7 @@ public sealed partial class Fight
         {
             Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
             Power = def.Power, DamageDoneMod = def.Power, HealingDoneMod = def.Power,
-            Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Morale = def.Morale,
+            Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = SpecialOf(kit), Morale = def.Morale,
         };
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");
         Raiders.Add(raider);
@@ -94,6 +95,8 @@ public sealed partial class Fight
         StepFlights();
         StepAuras();
         StepSocial();
+        StepRaises();
+        StepChoices();
         foreach (Raider raider in Raiders)
         {
             if (raider.Alive) StepRaider(raider);
@@ -118,6 +121,7 @@ public sealed partial class Fight
     {
         Over = true;
         Won = won;
+        Offer = null;
         Emit(won ? EventKind.Victory : EventKind.Wipe, won ? "raid" : Boss.Id);
     }
 

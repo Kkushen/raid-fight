@@ -100,7 +100,8 @@ public sealed partial class Fight
         ForgetPromisedHeal(r);
         r.Casting = null;
         Emit(EventKind.CastDone, r.Id, r.CastTargetId, spell.Id, school: spell.School);
-        Release(r, spell, r.CastTarget!);
+        if (spell == RaiseSpell) GetUp(r);
+        else Release(r, spell, r.CastTarget!);
     }
 
     private void Release(Raider r, SpellDef spell, Unit target)
@@ -461,6 +462,7 @@ public sealed partial class Fight
 
         CancelCast(unit);
         unit.Moving = false;
+        if (unit is Raider gone) { gone.Raising = null; gone.SpecialUntil = 0f; }
         if (unit is Enemy enemy) PassOnDots(enemy);
         for (int i = unit.Auras.Count - 1; i >= 0; i--) RemoveAura(unit, i);
         RefreshMods(unit);

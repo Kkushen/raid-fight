@@ -10,13 +10,14 @@ extern "C" {
 
 // NextPhase is the share of health at which the boss changes next, or 0. NextPhaseCall is what to call for that, or -1.
 // PulledAt is when the fight began, or -1 while the raid still waits. PullAt is when the countdown ends, or -1.
-typedef struct RfState { float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage; int32_t NextPhaseCall, Over, Won, Units, Zones, Events; } RfState;
+typedef struct RfState { float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt; int32_t NextPhaseCall, Over, Won, Units, Zones, Events, Raises; } RfState;
 
 // Harm: stacks of the worst thing on a raider. CanStop: the cast can be interrupted. The ...At times say when that is ready again.
 // Kind is the class of a raider or the kind of enemy. Role: 0 tank, 1 healer, 2 melee, 3 ranged, 100 boss, 101 add.
 typedef struct RfUnit {
 	int32_t Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget, CanStop, Harm;
 	float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DamageDone;
+	int32_t Special, Saves; float SpecialAt, SpecialCool; // their big ability: its name, whether they keep it, when it is ready, how long it takes
 } RfUnit;
 
 // Shape: 0 circle, 1 cone, 2 ring, 3 line. Lengths are in metres.
@@ -30,6 +31,9 @@ typedef struct RfEvent { int32_t Kind, Source, Target, Text, Zone, School; float
 // What the boss does next. Call: 0 dodge, 1 brace, 2 kick, 3 adds, 4 gather. At is when the raid has to react.
 typedef struct RfTimer { int32_t Spell, Name, School, Call; float At; } RfTimer;
 
+// Something the player has to decide while the game crawls.
+typedef struct RfChoice { int32_t Title, Text, Names[4], Texts[4]; } RfChoice;
+
 // Loaded from the dll by name.
 typedef int32_t (*rf_start_t)(const char* Boss, int32_t Difficulty, int32_t Size, int32_t Seed, int32_t Waits);
 typedef int32_t (*rf_step_t)(int32_t Fight, int32_t Lead);
@@ -42,6 +46,8 @@ typedef int32_t (*rf_order_t)(int32_t Fight, const char* Who, int32_t Kind, floa
 typedef int32_t (*rf_call_t)(int32_t Fight, int32_t Kind);
 typedef int32_t (*rf_calls_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_timers_t)(int32_t Fight, RfTimer* Into, int32_t Room);
+typedef int32_t (*rf_choice_t)(int32_t Fight, RfChoice* Into);
+typedef int32_t (*rf_choose_t)(int32_t Fight, int32_t Option);
 typedef int32_t (*rf_pull_t)(int32_t Fight);
 typedef int32_t (*rf_rage_t)(int32_t Fight, float Rage);
 typedef int32_t (*rf_ready_t)(int32_t Fight, float* Into, int32_t Room);

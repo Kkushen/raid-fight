@@ -58,6 +58,7 @@ public:
 	bool Call(ECall Kind);
 	void Pull();
 	void SetRage(float Rage);
+	void Choose(int32 Option);
 	/** The boss has made his entrance. */
 	bool Arrived() const { return Entrance >= 1; }
 	/** How much the ground shakes, 0 to 1. */

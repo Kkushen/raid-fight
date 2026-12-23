@@ -3,6 +3,8 @@
 #include "Components/DecalComponent.h"
 #include "Engine/DecalActor.h"
 #include "Engine/World.h"
+#include "GameFramework/WorldSettings.h"
+#include "Misc/App.h"
 #include "FightDirector.h"
 #include "FightHud.h"
 #include "InputKeyEventArgs.h"
@@ -39,7 +41,7 @@ AFightHud* ARaidCommander::Screen() const { return Cast<AFightHud>(GetHUD()); }
 
 void ARaidCommander::RunTry(float Seconds)
 {
-	Lived += Seconds;
+	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
 	auto Send = [this](const FKey& Key, EInputEvent Event) { InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, FPlatformTime::Cycles64())); };
 	for (const FKey& Key : Held) Send(Key, IE_Released);
 	Held.Reset();
@@ -65,8 +67,27 @@ void ARaidCommander::PlayerTick(float Seconds)
 	Super::PlayerTick(Seconds);
 	if (!Director || !Director->Rules()) return;
 	Selected.RemoveAll([this](int32 Id) { const AFighter* Who = Director->Find(Id); return !Who || Who->IsDown(); });
+	SlowDown();
 	ReadMouse();
 	Buttons(Seconds);
+}
+
+void ARaidCommander::SlowDown()
+{
+	constexpr float Think = 10; // seconds on the player's own clock
+	const float Real = FMath::Min(0.1f, (float)FApp::GetDeltaTime());
+	const bool bAsked = Director->Rules()->Choice.Options.Num() > 0;
+	if (!bAsked) Thinking = 0;
+	else if (Thinking <= 0) Thinking = 1;
+	else if (!IsPaused() && (Thinking -= Real / Think) <= 0)
+	{
+		Thinking = 0;
+		Director->Choose(-1);
+		if (AFightHud* Hud = Screen()) Hud->Hint(TEXT("You said nothing. They carry on."));
+	}
+	Speed = FMath::FInterpTo(Speed, bAsked ? 0.025f : 1.f, Real, bAsked ? 9 : 5);
+	if (FMath::IsNearlyEqual(Speed, 1, 0.01f)) Speed = 1;
+	if (AWorldSettings* World = GetWorldSettings(); World && World->TimeDilation != Speed) World->SetTimeDilation(Speed);
 }
 
 void ARaidCommander::ReadMouse()
@@ -75,7 +96,7 @@ void ARaidCommander::ReadMouse()
 	const EButton Under = Screen() ? Screen()->Under(Mouse) : EButton::None;
 	if ((int32)Under >= (int32)EButton::Frame)
 	{
-		const int32 Index = (int32)Under - (int32)EButton::Frame;
+		const int32 Index = ((int32)Under - (int32)EButton::Frame) % 100; // frames and specials alike
 		Hovered = Director->Rules()->Units.IsValidIndex(Index) ? Director->Rules()->Units[Index].Id : 0;
 	}
 	else Hovered = Under == EButton::None && !bTurning ? UnitAt(Mouse) : 0;
@@ -91,7 +112,12 @@ void ARaidCommander::Buttons(float Seconds)
 	{
 		if (Under == EButton::None) { bBoxing = true; BoxStart = Mouse; }
 		else if (Under == EButton::Rage) bRaging = true;
-		else if ((int32)Under >= (int32)EButton::Frame) Select(Hovered, bAdd);
+		else if ((int32)Under >= (int32)EButton::Special) { if (AFightHud* Hud = Screen()) Hud->Flash(Under); OrderSpecial((int32)Under - (int32)EButton::Special); }
+		else if ((int32)Under >= (int32)EButton::Frame)
+		{
+			const RfUnit* Who = Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return U.Id == Hovered; });
+			if (Who && !Who->Alive) OrderRaise(Hovered); else Select(Hovered, bAdd);
+		}
 		else { bByMouse = true; Press(Under); bByMouse = false; }
 	}
 	bRaging &= IsInputKeyDown(EKeys::LeftMouseButton);
@@ -122,9 +148,12 @@ void ARaidCommander::Buttons(float Seconds)
 		{ EKeys::T, EButton::Turn }, { EKeys::M, EButton::Drag }, { EKeys::X, EButton::Left }, { EKeys::C, EButton::Right }, { EKeys::V, EButton::In }, { EKeys::B, EButton::Out },
 		{ EKeys::D, EButton::Behind }, { EKeys::G, EButton::Hold }, { EKeys::H, EButton::Home },
 		{ EKeys::Six, EButton::AllIn }, { EKeys::Seven, EButton::Safe }, { EKeys::Eight, EButton::HealUp }, { EKeys::Nine, EButton::Calm }, { EKeys::Zero, EButton::Hype },
-		{ EKeys::Enter, EButton::Pull },
+		{ EKeys::Enter, EButton::Pull }, { EKeys::J, EButton::AllSpecials }, { EKeys::K, EButton::Save }, { EKeys::U, EButton::Raise },
 		{ EKeys::SpaceBar, EButton::Pause }, { EKeys::L, EButton::Lead },
 	};
+	const int32 Options = Director->Rules()->Choice.Options.Num();
+	const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+	for (int32 i = 0; i < Options; i++) if (WasInputKeyJustPressed(Numbers[i])) { Press((EButton)((int32)EButton::Option + i)); return; }
 	for (const TPair<FKey, EButton>& Key : Keys) if (WasInputKeyJustPressed(Key.Key)) Press(Key.Value);
 	if (WasInputKeyJustPressed(EKeys::Escape)) Selected.Reset();
 	if (WasInputKeyJustPressed(EKeys::Enter) && Director->Rules()->State.Over) { SetPause(false); ConsoleCommand(TEXT("RestartLevel")); }
@@ -133,6 +162,15 @@ void ARaidCommander::Buttons(float Seconds)
 void ARaidCommander::Press(EButton What)
 {
 	if (AFightHud* Hud = Screen()) Hud->Flash(What);
+	if (What >= EButton::Option && What <= EButton::LastOption)
+	{
+		const int32 Which = (int32)What - (int32)EButton::Option;
+		const TArray<TPair<FString, FString>>& Options = Director->Rules()->Choice.Options;
+		if (!Options.IsValidIndex(Which)) return;
+		if (AFightHud* Hud = Screen()) Hud->Decided(Options[Which].Key);
+		Director->Choose(Which);
+		return;
+	}
 	switch (What)
 	{
 		case EButton::Dodge: case EButton::Brace: case EButton::Kick: case EButton::Adds: case EButton::Gather:
@@ -177,6 +215,24 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Calm: Command(EOrder::Calm); break;
 		case EButton::Hype: Command(EOrder::Hype); break;
 		case EButton::Pull: if (!Director->Rules()->State.Over) Director->Pull(); break;
+		case EButton::AllSpecials: Command(EOrder::Special); break;
+		case EButton::Save:
+		{
+			// the other way round from what most of them do now
+			int32 Saving = 0, Asked = 0;
+			for (const RfUnit& U : Director->Rules()->Units)
+				if (U.Role < RoleBoss && U.Alive && (Selected.IsEmpty() || Selected.Contains(U.Id))) { Asked++; Saving += U.Saves; }
+			const bool bSave = Saving * 2 < Asked;
+			Command(EOrder::Save, FVector(bSave ? 100 : 0, 0, 0));
+			if (AFightHud* Hud = Screen()) Hud->Decided(bSave ? TEXT("Save your specials!") : TEXT("Use them as you like!"));
+			break;
+		}
+		case EButton::Raise:
+		{
+			const RfUnit* On = Director->Rules()->Units.FindByPredicate([this](const RfUnit& U) { return Hovered && U.Id == Hovered && U.Role < RoleBoss && !U.Alive; });
+			OrderRaise(On ? On->Id : 0);
+			break;
+		}
 		case EButton::All: SelectRole(-1); break;
 		case EButton::Tanks: SelectRole(0); break;
 		case EButton::Healers: SelectRole(1); break;
@@ -236,6 +292,33 @@ void ARaidCommander::OrderTaunt()
 	}
 	if (Who) Director->Order(EOrder::Taunt, { Who->Id });
 	else if (Selected.Num()) Director->Order(EOrder::Taunt, { Selected[0] }); // and they will say what they think of that
+}
+
+void ARaidCommander::OrderSpecial(int32 Index)
+{
+	const FRules& Rules = *Director->Rules();
+	if (!Rules.Units.IsValidIndex(Index) || !Rules.Units[Index].Alive) return;
+	const RfUnit& Who = Rules.Units[Index];
+	AFightHud* Hud = Screen();
+	const float Wait = Who.SpecialAt - Rules.State.Time;
+	if (Wait > 8) { if (Hud) Hud->Hint(FString::Printf(TEXT("%ls needs %.0f more seconds"), *FRules::Text(Who.Name), Wait)); return; }
+	// somebody else selected: it is meant for them
+	const int32 On = Selected.Num() == 1 && Selected[0] != Who.Id ? Selected[0] : 0;
+	Director->Order(EOrder::Special, { Who.Id }, FVector::ZeroVector, On);
+	if (Hud) Hud->Decided(FRules::Text(Who.Name) + TEXT(", ") + FRules::Text(Who.Special) + (On ? TEXT(" on ") + FRules::Text(Rules.Units.FindByPredicate([On](const RfUnit& U) { return U.Id == On; })->Name) : FString()) + TEXT("!"));
+}
+
+void ARaidCommander::OrderRaise(int32 Id)
+{
+	const FRules& Rules = *Director->Rules();
+	AFightHud* Hud = Screen();
+	const RfUnit* Fallen = nullptr;
+	for (const RfUnit& U : Rules.Units)
+		if (U.Role < RoleBoss && !U.Alive && (Id ? U.Id == Id : !Fallen || U.Role < Fallen->Role)) Fallen = &U;
+	if (!Fallen) { if (Hud) Hud->Hint(TEXT("Nobody needs to be raised")); return; }
+	if (Rules.State.Raises <= 0) { if (Hud) Hud->Hint(FString::Printf(TEXT("No raise left for another %.0f seconds"), Rules.State.RaiseAt - Rules.State.Time)); return; }
+	Director->Order(EOrder::Raise, Selected, FVector::ZeroVector, Fallen->Id);
+	if (Hud) Hud->Decided(TEXT("Get ") + FRules::Text(Fallen->Name) + TEXT(" up!"));
 }
 
 void ARaidCommander::SendThem()

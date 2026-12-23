@@ -52,6 +52,8 @@ public:
 	void EndCast(bool bReleased);
 	void Hurt();
 	void Fall();
+	/** Back from the dead. */
+	void Rise();
 	bool IsDown() const { return bDown; }
 	/** Added to where the rules say, for entrances. */
 	FVector Aside = FVector::ZeroVector;

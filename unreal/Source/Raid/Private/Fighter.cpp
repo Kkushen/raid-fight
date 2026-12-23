@@ -121,3 +121,10 @@ void AFighter::Fall()
 	StopGlow();
 	if (UFighterAnim* A = Anim()) A->PlayAction(Look.Death, 1, false, true);
 }
+
+void AFighter::Rise()
+{
+	if (!bDown) return;
+	bDown = bCasting = false;
+	if (UFighterAnim* A = Anim()) A->StopAction();
+}

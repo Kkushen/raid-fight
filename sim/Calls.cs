@@ -65,15 +65,17 @@ public sealed partial class Fight
         _ => 0f,
     };
 
+    private const float Weight = 0.5f; // of a word alone, so that orders and choices still matter
+
     /// <summary>How prepared a raider is for this kind of trouble if it happens now, 0..1.</summary>
     private float Prepared(Raider r, CallKind kind)
     {
         float timing = Timing(Time - _calledAt[(int)kind]);
-        return timing <= 0f ? 0f : timing * Listens(r);
+        return timing <= 0f ? 0f : Weight * timing * Listens(r);
     }
 
     /// <summary>Those who brace take less of a blow.</summary>
-    private float Braced(Raider r) => 1f - 0.3f * Prepared(r, CallKind.Brace);
+    private float Braced(Raider r) => 1f - 0.6f * Prepared(r, CallKind.Brace);
 
     // ---- what the boss does next --------------------------------------------------------------
 

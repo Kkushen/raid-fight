@@ -9,13 +9,15 @@ namespace RaidFight.Bridge;
 // Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage; public int NextPhaseCall, Over, Won, Units, Zones, Events; }
+public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt; public int NextPhaseCall, Over, Won, Units, Zones, Events, Raises; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfUnit
 {
     public int Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget, CanStop, Harm;
     public float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DamageDone;
+    public int Special, Saves;
+    public float SpecialAt, SpecialCool;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -30,6 +32,9 @@ public struct RfEvent { public int Kind, Source, Target, Text, Zone, School; pub
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfTimer { public int Spell, Name, School, Call; public float At; }
+
+[StructLayout(LayoutKind.Sequential)]
+public unsafe struct RfChoice { public int Title, Text; public fixed int Names[4]; public fixed int Texts[4]; }
 
 /// <summary>
 /// The fight behind a handful of C functions. Every function answers -1 when something went wrong and never lets an
@@ -115,7 +120,7 @@ public static unsafe class Exports
         try
         {
             Fight f = Get(fight).Fight;
-            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, RaiseAt = f.RaiseBackAt, Raises = f.Raises, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
             return 0;
         }
         catch (Exception e) { return Fail(e); }
@@ -132,6 +137,7 @@ public static unsafe class Exports
             foreach (Raider r in f.Raiders) if (n < room) into[n++] = Of(r, r.Def.Class, (int)r.Role) with
             {
                 Stress = r.Stress, InterruptAt = r.InterruptReadyAt, DefensiveAt = r.DefensiveReadyAt, TauntAt = r.TauntReadyAt, DamageDone = r.DamageDone, Harm = Worst(r),
+                Special = r.Special < 0 ? 0 : Number(r.Kit[r.Special].Name), SpecialAt = r.Special < 0 ? 0 : r.ReadyAt(r.Special), SpecialCool = r.Special < 0 ? 0 : r.Kit[r.Special].Cooldown, Saves = r.Saves ? 1 : 0,
             };
             foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101);
             return n;
@@ -227,6 +233,29 @@ public static unsafe class Exports
             foreach (CallKind kind in Enum.GetValues<CallKind>()) if (n < room) into[n++] = f.CallReadyAt(kind);
             return n;
         }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>What the player has to decide right now. Answers how many options there are, or 0.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_choice", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Choice(int fight, RfChoice* into)
+    {
+        try
+        {
+            if (Get(fight).Fight.Offer is not Choice c) return 0;
+            *into = new RfChoice { Title = Number(c.Title), Text = Number(c.Text) };
+            int n = Math.Min(4, c.Options.Length);
+            for (int i = 0; i < n; i++) (into->Names[i], into->Texts[i]) = (Number(c.Options[i].Name), Number(c.Options[i].Text));
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>Answers the choice; -1 says nothing. Answers 1 if the raid heard something.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_choose", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Choose(int fight, int option)
+    {
+        try { return Get(fight).Fight.Choose(option) ? 1 : 0; }
         catch (Exception e) { return Fail(e); }
     }
 

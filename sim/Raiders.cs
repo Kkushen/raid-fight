@@ -18,6 +18,7 @@ public sealed partial class Fight
         }
 
         StepCast(r);
+        StepSpecial(r);
         SaveThemselves(r);
         NoticeZones(r);
         if (AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r))
@@ -26,7 +27,7 @@ public sealed partial class Fight
             return;
         }
 
-        if (r.Casting is not null) return;
+        if (r.Casting is not null || StepRaising(r)) return;
         AutoInterrupt(r);
         if (r.Role == Role.Tank) MindThreat(r);
         DoJob(r);
@@ -676,7 +677,7 @@ public sealed partial class Fight
         for (int i = 0; i < kit.Count; i++)
         {
             SpellDef spell = kit[i];
-            if (Time < r.KitReadyAt[i]) continue;
+            if (Time < r.KitReadyAt[i] || (r.Saves && i == r.Special)) continue;
             if (onTheRun && (spell.CastTime > 0f || spell.Channel) && r.Primed != spell.Id) continue;
             if (onTheRun && spell.Channel) continue;
             if (WhoFor(r, spell, enemy) is not Unit target) continue;

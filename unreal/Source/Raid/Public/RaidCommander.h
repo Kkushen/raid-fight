@@ -23,8 +23,12 @@ enum class EButton : int32
 	Turn, Drag, Left, Right, In, Out, Behind, Hold, Home,      // commands: where to be
 	AllIn, Safe, HealUp, Calm, Hype,                           // and how to play
 	Pull, Rage,
+	AllSpecials, Save, Raise,                                  // big abilities, and the fallen
+	Option,                                                    // the answers to a choice, up to four
+	LastOption = Option + 3,
 	Pause, Lead,
 	Frame = 100,
+	Special = 200,                                             // one for each raider, as the frames
 };
 
 /** A ring on the ground. */
@@ -61,6 +65,8 @@ public:
 	int32 Hovered = 0;              // the unit under the mouse, or 0
 	FVector2D Mouse = FVector2D::ZeroVector, BoxStart = FVector2D::ZeroVector; // in pixels
 	bool bBoxing = false;
+	/** The share of the thinking time left for a choice, or 0 without one. */
+	float Thinking = 0;
 
 private:
 	AFightHud* Screen() const;
@@ -74,6 +80,9 @@ private:
 	void Command(EOrder Kind, const FVector& Point = FVector::ZeroVector);
 	void OrderInterrupt();
 	void OrderTaunt();
+	void OrderSpecial(int32 Index);
+	void OrderRaise(int32 Id);       // 0: whoever is needed most
+	void SlowDown();
 	int32 UnitAt(const FVector2D& Pixel) const;
 	FVector Ground(const FVector2D& Pixel) const;
 	FVector Sideways() const;       // to the right as the player sees it
@@ -87,6 +96,7 @@ private:
 	TArray<FSpot> Spots;            // where people were sent, fading
 
 	FVector2D TurnFrom = FVector2D::ZeroVector, TurnStart = FVector2D::ZeroVector;
+	float Speed = 1;                // of the whole game, slow while there is something to decide
 	bool bTurning = false, bByMouse = false, bRaging = false;
 
 	// -FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton" presses real keys at those seconds, for tests without a player

@@ -457,7 +457,7 @@ public sealed partial class Fight
         {
             if (!r.Alive) continue;
             Vector2 away = Geometry.DirectionOr(r.Pos - by.Pos, new Vector2(0, 1));
-            float thrown = distance * (1f - 0.6f * Prepared(r, CallKind.Brace));
+            float thrown = distance * (1f - 1.2f * Prepared(r, CallKind.Brace));
             r.KnockVelocity = away * (thrown / airtime);
             r.KnockedUntil = Time + airtime;
             r.Facing = -away;

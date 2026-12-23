@@ -23,6 +23,8 @@ namespace
 		rf_pull_t Pull = nullptr;
 		rf_rage_t Rage = nullptr;
 		rf_ready_t Ready = nullptr;
+		rf_choice_t Choice = nullptr;
+		rf_choose_t Choose = nullptr;
 		rf_text_t Text = nullptr;
 		rf_error_t Error = nullptr;
 		rf_end_t End = nullptr;
@@ -44,6 +46,7 @@ namespace
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
 			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Timers, TEXT("rf_timers"));
 			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
+			Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 		}
 
@@ -92,8 +95,17 @@ void FRules::Read()
 	L.Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
 	L.Ready(Handle, OrderAt, UE_ARRAY_COUNT(OrderAt));
 	ReadComing();
+	RfChoice Raw;
+	const int32 Options = L.Choice(Handle, &Raw);
+	if (Options <= 0) Choice.Options.Reset();
+	else if (Choice.Options.IsEmpty() || Choice.Title != Text(Raw.Title))
+	{
+		Choice = { Text(Raw.Title), Text(Raw.Text) };
+		for (int32 i = 0; i < Options; i++) Choice.Options.Add({ Text(Raw.Names[i]), Text(Raw.Texts[i]) });
+	}
 }
 
+void FRules::Choose(int32 Option) { Library().Choose(Handle, Option); Choice.Options.Reset(); Library().State(Handle, &State); }
 void FRules::Pull() { Library().Pull(Handle); Library().State(Handle, &State); }
 void FRules::SetRage(float Rage) { Library().Rage(Handle, Rage); State.Rage = FMath::Clamp(Rage, 0.f, 1.f); }
 

@@ -181,6 +181,7 @@ void AFightDirector::Order(EOrder Kind, const TArray<int32>& Who, const FVector&
 	}
 }
 
+void AFightDirector::Choose(int32 Option) { if (Fight) Fight->Choose(Option); }
 void AFightDirector::Pull() { if (Fight && Arrived()) Fight->Pull(); }
 void AFightDirector::SetRage(float Rage) { if (Fight) Fight->SetRage(Rage); }
 
@@ -190,6 +191,7 @@ void AFightDirector::Step(bool bQuiet)
 {
 	if (Fight->State.Over) { PlaceAll(false); return; }
 	Fight->Step(bLead || bQuiet);
+	if ((bLead || bQuiet) && Fight->Choice.Options.Num()) Fight->Choose(-1); // scripts do not ponder
 	if (bLead && !Fight->Engaged() && Now() > 9 && Fight->State.PullAt < 0) Fight->Pull();
 	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i);
 	PlaceAll(false);
@@ -205,6 +207,7 @@ void AFightDirector::Step(bool bQuiet)
 		AFighter* Target = Find(Event.Target);
 		const EHappening Kind = static_cast<EHappening>(Event.Kind);
 		if (Kind == EHappening::Death && Source) Source->Fall();
+		if (Kind == EHappening::Raised && Target) Target->Rise();
 		if (bQuiet) continue;
 		OnHappening.Broadcast(Event);
 		switch (Kind)
@@ -215,6 +218,7 @@ void AFightDirector::Step(bool bQuiet)
 			case EHappening::CastCancelled: if (Source) Source->EndCast(false); break;
 			case EHappening::Interrupted: if (Target) Target->EndCast(false); break;
 			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 60) Target->Hurt(); break;
+			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;
 			case EHappening::Launch: if (Source && Target && Fx) Fx->Shoot(Event.School, Source->Hand(), Target, Event.Duration); break;
 			case EHappening::SpellHit:
 				if (!Source || !Target || Source == Target) break;

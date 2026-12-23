@@ -34,6 +34,7 @@ public sealed partial class Fight
         Personality p = r.Def.Personality;
         float base01 = 0.22f + 0.50f * Rage + 0.22f * p.Discipline + 0.12f * p.Awareness - 0.25f * r.Stress * (1f - p.Composure);
         float luck = (Roll() - 0.5f) * 0.5f * (1f - 0.85f * Rage);
+        if (Time < _clearUntil) luck += 0.2f;
         return Math.Clamp(base01 * Voice.Power + luck, 0.2f, 1f);
     }
 
@@ -138,6 +139,10 @@ public sealed partial class Fight
                 r.Morale = MathF.Min(1f, r.Morale + 0.15f * exact);
                 ApplyAura(r, Fired, r);
                 return (true, Moment.Hyped);
+
+            case OrderKind.Special: return AskForSpecial(r, order.TargetId);
+            case OrderKind.Save: return SaveSpecial(r, order.Point.X > 0.5f, exact);
+            case OrderKind.Raise: return StartRaising(r, order.TargetId);
         }
         return (false, Moment.NotReady);
     }

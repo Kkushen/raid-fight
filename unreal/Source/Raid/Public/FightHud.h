@@ -33,6 +33,8 @@ public:
 	void Called(ECall Kind, float Ahead);
 	/** The player gave a command. What the raid makes of it is shown as they carry it out. */
 	void Commanded(EOrder Kind);
+	/** The player said this out loud. */
+	void Decided(const FString& Words);
 	/** The setting of the rage meter at this pixel. */
 	float RageAt(const FVector2D& Pixel) const;
 	/** A short remark to the player. */
@@ -56,6 +58,8 @@ private:
 	void DrawCommands();
 	void DrawRage(float X, float Y, float W);
 	void DrawPull();
+	void DrawSpecials();
+	void DrawChoice();
 	void DrawOverHeads();
 	void DrawNews();
 	void Happened(const RfEvent& Event);
@@ -81,6 +85,7 @@ private:
 	FBox2D RageBar = FBox2D(ForceInit);
 	float FollowSum = 0, CountAge = 10;
 	int32 Followed = 0, Count = 0;
+	TSet<int32> Heard;              // who has answered the latest shout
 
 	float Unit = 1;    // one pixel on a 1080 line screen
 	float Across = 1920;
