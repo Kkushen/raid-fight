@@ -130,10 +130,10 @@ public sealed partial class Fight
                 r.HomeOffset = r.HomeSlot = r.FirstSlot;
                 r.OrderedSpot = r.Escape = null;
                 r.FormationUntil = r.HoldUntil = 0f;
+                r.Placed = false;
                 if (!Engaged)
                 {
                     r.GatherSpot = r.FirstGather;
-                    r.Placed = false;
                     return (true, Moment.Moving);
                 }
                 if (holds) { DragTo(Anchor); _holdWay = new Vector2(0, 1); _turned = true; }
@@ -167,6 +167,9 @@ public sealed partial class Fight
 
             case OrderKind.Special: return AskForSpecial(r, order.TargetId);
             case OrderKind.Save: return SaveSpecial(r, order.Point.X > 0.5f, exact);
+            case OrderKind.Dispel:
+                bool done = TryDispel(r, Find(order.TargetId) as Raider);
+                return (done, done ? Moment.Dispelled : Moment.NotReady);
             case OrderKind.Raise: return StartRaising(r, order.TargetId);
         }
         return (false, Moment.NotReady);

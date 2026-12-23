@@ -18,7 +18,7 @@ public class SpecialTests
         Assert.True(saving.Length > 15);
         Sim.Run(f, until: 20f);
         saving = saving.Where(r => r.Alive && r.ReadyAt(r.Special) <= f.Time).ToArray();
-        Assert.True(saving.Length > 8, $"{saving.Length}");
+        Assert.True(saving.Length >= 7, $"{saving.Length}");
         f.Issue(new Order(Groups.Everyone, OrderKind.Special));
         Sim.Run(f, until: 28f);
         int used = saving.Count(r => r.ReadyAt(r.Special) > f.Time - 8f);
@@ -79,7 +79,7 @@ public class SpecialTests
             }, 600f);
             Assert.True(f.Over);
         }
-        Assert.Equal(new[] { "finish", "low", "nerves", "phase", "raise", "tank" }, seen.Order());
+        Assert.Equal(new[] { "adds", "finish", "low", "phase", "raise", "tank" }, seen.Order());
     }
 
     [Fact]

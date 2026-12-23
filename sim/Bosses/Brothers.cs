@@ -28,6 +28,7 @@ public static class Brothers
         })
     {
         Intro = "Somebody told them about Brannoch.",
+        Story = "Dorn hits things. Krag runs into things. Together they broke every bridge toll and tavern door in three counties, and were happy. Then somebody told them that a certain Brannoch was the strongest of all. They have set out to correct this, and they practise on whoever is on the road. Krag has never learned to stop.",
         Briefing =
         [
             "Four Strikes: Dorn hits the tank four times in a row. Call Brace.",

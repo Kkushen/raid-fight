@@ -56,6 +56,12 @@ public sealed partial class Fight
             return;
         }
 
+        if (order.Kind == OrderKind.Dispel)
+        {
+            if (BestDispeller(order) is Raider healer) Hear(healer, order, default, answers: true);
+            return;
+        }
+
         var called = new List<Raider>();
         foreach (Raider r in Raiders) if (r.Alive && Groups.Includes(order.RaiderId, r)) called.Add(r);
         if (called.Count == 0) return;
@@ -76,7 +82,7 @@ public sealed partial class Fight
     {
         float delay = Habits.FollowsAfter(r.Def.Personality) + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
         delay *= (1.3f - 0.6f * Rage) * (0.75f + 0.5f * Roll());
-        if (order.Kind is OrderKind.Interrupt or OrderKind.Defensive or OrderKind.Taunt) delay *= 0.6f; // one button, nothing to think about
+        if (order.Kind is OrderKind.Interrupt or OrderKind.Defensive or OrderKind.Taunt or OrderKind.Dispel) delay *= 0.6f; // one button, nothing to think about
         Press(r);
         _pending.Add(new Pending(Time + delay, r, order, spot, answers));
     }
@@ -259,7 +265,11 @@ public sealed partial class Fight
         if (r.OrderedSpot is not Vector2 spot) return false;
         if (!Walk(r, spot, 0.15f, insist: true)) return true;
         r.OrderedSpot = null;
-        if (!r.UpClose) r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
+        if (!r.UpClose)
+        {
+            r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
+            r.Placed = true;
+        }
         else if (Engaged && Vector2.DistanceSquared(r.Pos, Boss.Pos) > MeleeReach(Boss) * MeleeReach(Boss))
         {
             r.FormationSpot = r.Pos; // out there they can do nothing, so only for a while

@@ -30,6 +30,7 @@ public static class Ashka
         })
     {
         Intro = "She has never lost a child. She has lost count of yours.",
+        Story = "Hunters took one of Ashka's pups for a rich man's garden. They found the garden the next morning, and the rich man in several places. Since then no caravan crosses the pass after dark. She does not hunt for food. She counts her young every night, and as long as one is missing she keeps looking.",
         Briefing =
         [
             "Pounce: a ring under somebody, then she lands on it. Call Dodge.",

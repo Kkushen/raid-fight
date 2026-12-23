@@ -68,6 +68,8 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public string ModelId => Boss.ModelId;
     public float Health => Boss.Health;
     public string Intro { get; init; } = "";
+    /// <summary>Who he is and why the raid is here, in a few sentences.</summary>
+    public string Story { get; init; } = "";
     /// <summary>What a raid leader should know, one line per mechanic.</summary>
     public string[] Briefing { get; init; } = [];
     public PhaseDef[] Phases { get; init; } = [];
@@ -141,7 +143,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public AuraDef? Leaves { get; init; }        // on everybody it hits, except whoever carries it
     public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
     public bool Dazzles { get; init; }           // a turning beam that strikes whoever it passes once, and is hard to read
-    public bool Rock { get; init; }              // what falls stays there, and one can hide behind it. Only the last one does
+    public bool Rock { get; init; }              // what falls stays there, and one can hide behind it, until a quake breaks it
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
 }
@@ -215,6 +217,7 @@ public sealed partial class Fight
                 if (a.FromPhase == _phase) Boss.AbilityReadyAt[i] = Time + a.First;
             }
             foreach (Piece piece in phase.OnEnter) piece.Run(this, Boss);
+            ReleaseSpecials();
         }
         if (Time >= _nextRageAt)
         {

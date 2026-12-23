@@ -24,6 +24,7 @@ public static class Lisbeth
         })
     {
         Intro = "She only wanted an audience. Now she keeps one.",
+        Story = "Lisbeth sang on the ferry for coins until the night it went down with everybody on board. They say she kept singing so that the others would not be afraid. The river never gave the ferry back. On still nights a lantern goes around and around on the water, and whoever follows it takes a seat.",
         Briefing =
         [
             "Grasp: a thread pulls one raider to her. Call Kick, then interrupt her before they arrive.",

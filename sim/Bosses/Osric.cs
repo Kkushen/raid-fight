@@ -28,6 +28,7 @@ public static class Osric
         })
     {
         Intro = "He is not angry. He is only collecting.",
+        Story = "Osric rang the bell for the dead of the town for forty years, and nobody ever thanked him. When his own time came there was nobody left to ring. So he stayed, and he took the lantern in which the souls wait. It is warm in his chapel now, and quite full. He still rings for everybody. He just does it earlier.",
         Briefing =
         [
             "Ghost Hand: a huge hand pushes everybody back. Call Brace.",

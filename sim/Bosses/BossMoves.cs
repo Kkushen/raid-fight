@@ -181,17 +181,60 @@ public sealed partial class Fight
 
     private const float RockSize = 1.7f, ShadeLength = 7f, ShadeWidth = 2.3f;
 
+    private const int MostRocks = 4;
+
+    private readonly List<Hazard> _rocks = new(); // those that lie on the floor, oldest first
+
+    /// <summary>It stays until the next quake breaks it.</summary>
     private void SetDown(Hazard rock)
     {
-        foreach (Hazard h in Hazards) if (h.Rock && h.Impacted && h != rock) h.ExpiresAt = Time;
+        _rocks.Add(rock);
         rock.Radius = RockSize;
         rock.ExpiresAt = float.MaxValue;
+        if (_rocks.Count > MostRocks) Shatter(_rocks[0]);
     }
 
-    private Hazard? LastRock()
+    private void Shatter(Hazard rock)
     {
-        for (int i = Hazards.Count - 1; i >= 0; i--) if (Hazards[i] is { Rock: true, Impacted: true } h) return h;
-        return null;
+        rock.ExpiresAt = Time;
+        _rocks.Remove(rock);
+    }
+
+    /// <summary>No rock in between. People see, shoot and heal past each other, but not through stone.</summary>
+    private bool Sees(Vector2 from, Vector2 to)
+    {
+        const float size = RockSize * 0.85f;
+        foreach (Hazard rock in _rocks)
+        {
+            Vector2 way = to - from, d = rock.Center - from;
+            float along = Math.Clamp(Vector2.Dot(d, way) / MathF.Max(0.01f, way.LengthSquared()), 0f, 1f);
+            if (Vector2.DistanceSquared(d, way * along) < size * size) return false;
+        }
+        return true;
+    }
+
+    /// <summary>The same place, or the nearest one beside the rock that lies on it.</summary>
+    private Vector2 BesideRocks(Vector2 spot)
+    {
+        const float room = RockSize + 0.7f;
+        foreach (Hazard rock in _rocks)
+            if (Vector2.DistanceSquared(spot, rock.Center) < room * room) spot = rock.Center + Geometry.DirectionOr(spot - rock.Center, new Vector2(1, 0)) * room;
+        return spot;
+    }
+
+    /// <summary>From there, or from the nearest place around the target, somebody can reach it with a spell.</summary>
+    private Vector2 WhereToAimFrom(Vector2 spot, Enemy target)
+    {
+        Vector2 way = spot - target.Pos;
+        float far = way.Length();
+        if (far > ShotRange - 1f) way *= (ShotRange - 1f) / far;
+        else if (Sees(spot, target.Pos)) return spot;
+        for (int i = 0; i < 12; i++)
+        {
+            Vector2 there = target.Pos + Geometry.Rotate(way, Fan(i, 0.18f));
+            if (there.LengthSquared() < ArenaRadius * ArenaRadius && Sees(there, target.Pos)) return there;
+        }
+        return spot;
     }
 
     private Hazard? Cover()
@@ -202,12 +245,16 @@ public sealed partial class Fight
 
     internal void CastShade(Shade s, Enemy by)
     {
-        Hazard? rock = LastRock();
+        if (_rocks.Count == 0) ShadeBehind(s, by, null); // nowhere to go, and an area without room says so
+        foreach (Hazard rock in _rocks) ShadeBehind(s, by, rock);
+    }
+
+    private void ShadeBehind(Shade s, Enemy by, Hazard? rock)
+    {
         int alive = 0;
         foreach (Raider r in Raiders) if (r.Alive) alive++;
         var noticed = new float[Raiders.Count];
         Array.Fill(noticed, -1f);
-        // Without a rock there is nowhere to go, and an area without room says so.
         var h = new Hazard
         {
             Id = _nextHazardId++, SpellId = s.Id, Name = s.Name, School = s.School, Shape = HazardShape.Line,
@@ -220,11 +267,23 @@ public sealed partial class Fight
         Emit(EventKind.HazardSpawn, by.Id, text: h.Name, duration: h.ImpactAt - Time, hazard: h.Id, school: h.School);
     }
 
+    private float _shookAt = -1f;
+
+    private bool IsCovered(Raider r)
+    {
+        foreach (Hazard h in Hazards) if (h.Cover && h.Contains(r.Pos, 0.2f)) return true;
+        return false;
+    }
+
+    /// <summary>Every rock has its shade, but there is only one quake. It breaks the rocks.</summary>
     private void HitTheUncovered(Hazard h)
     {
+        if (_shookAt == Time) return;
+        _shookAt = Time;
+        while (_rocks.Count > 0) Shatter(_rocks[0]);
         foreach (Raider r in Raiders)
         {
-            if (!r.Alive || h.Contains(r.Pos, 0.2f)) continue;
+            if (!r.Alive || IsCovered(r)) continue;
             r.AvoidableTaken += h.ImpactDamage;
             Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
             if (h.Leaves is not null && r.Alive) ApplyAura(r, h.Leaves, Boss);
@@ -234,7 +293,8 @@ public sealed partial class Fight
     /// <summary>It takes a sharp eye to see what the rock is good for. A warning helps a lot.</summary>
     private void SeekCover(Raider r, Hazard h)
     {
-        if (h.Radius <= 0f || Roll() > 0.1f + 0.35f * r.Def.Personality.Awareness + 1.6f * Prepared(r, CallKind.Gather)) return;
+        if (r.Duty is { Cover: true } || h.Radius <= 0f || Roll() > 0.1f + 0.35f * r.Def.Personality.Awareness + 1.6f * Prepared(r, CallKind.Gather)) return;
+        foreach (Hazard o in Hazards) if (o.Cover && !o.Impacted && Vector2.DistanceSquared(o.Center, r.Pos) < Vector2.DistanceSquared(h.Center, r.Pos)) h = o;
         r.Duty = h;
         r.DutySpot = h.Direction * (RockSize + 0.9f + r.Index / 2 % 4 * 1.1f) + Geometry.Rotate(h.Direction, MathF.PI / 2f) * (r.Index % 2 == 0 ? 0.8f : -0.8f);
         if (Roll() < 0.5f) Say(r, Moment.Moving);
@@ -243,12 +303,13 @@ public sealed partial class Fight
     /// <summary>Nobody walks through a rock, or stands in one.</summary>
     private void WalkAroundRocks()
     {
-        if (LastRock() is not Hazard rock) return;
+        foreach (Hazard rock in _rocks)
         foreach (Raider r in Raiders)
         {
             Vector2 d = r.Pos - rock.Center;
-            if (r.Alive && d.LengthSquared() < RockSize * RockSize && Time >= r.KnockedUntil)
-                r.Pos = ClampToArena(rock.Center + Geometry.Rotate(Geometry.DirectionOr(d, new Vector2(1, 0)), r.Moving ? 0.06f : 0f) * RockSize);
+            if (!r.Alive || d.LengthSquared() >= RockSize * RockSize || Time < r.KnockedUntil) continue;
+            float side = d.X * r.Facing.Y - d.Y * r.Facing.X >= 0f ? 0.06f : -0.06f; // the shorter way around
+            r.Pos = ClampToArena(rock.Center + Geometry.Rotate(Geometry.DirectionOr(d, new Vector2(1, 0)), r.Moving ? side : 0f) * RockSize);
         }
     }
 

@@ -6,14 +6,14 @@
 #include "PracticeRules.h"
 
 // These follow the enums of the same meaning in sim/. BridgeTests checks that the numbers match.
-enum class EOrder : int32 { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt, TurnBoss, DragBoss, Shift, GetIn, GetOut, Behind, Hold, Home, Burn, PlaySafe, HealUp, Calm, Hype, Special, Save, Raise };
-constexpr int32 OrderKinds = 24;
+enum class EOrder : int32 { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt, TurnBoss, DragBoss, Shift, GetIn, GetOut, Behind, Hold, Home, Burn, PlaySafe, HealUp, Calm, Hype, Special, Save, Raise, Dispel };
+constexpr int32 OrderKinds = 25;
 enum class ECall : int32 { Dodge, Brace, Kick, Adds, Gather, Count };
 enum class EHappening : int32
 {
 	CastStart, CastDone, CastCancelled, Interrupted, Launch, Damage, Heal, Swing,
 	HazardSpawn, HazardImpact, Death, Callout, OrderFollowed, Defensive, AddSpawn, Phase, Victory, Wipe,
-	SpellHit, AuraApplied, AuraRemoved, Absorb, Knockback, Taunt, Soaked, Social, Called, Countdown, Raised, Leap, Blocked, Critical
+	SpellHit, AuraApplied, AuraRemoved, Absorb, Knockback, Taunt, Soaked, Social, Called, Countdown, Raised, Leap, Blocked, Critical, Dispelled
 };
 constexpr int32 RoleTank = 0, RoleHealer = 1, RoleBoss = 100, RoleAdd = 101;
 
