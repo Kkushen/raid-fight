@@ -57,6 +57,7 @@ public unsafe class BridgeTests
                 Assert.Equal(s.Zones, Zones(h, z, 256));
                 Assert.Equal(s.Events, Events(h, e, 4096));
                 for (int i = 0; i < direct.Raiders.Count; i++) Assert.Equal((direct.Raiders[i].Hp, direct.Raiders[i].Pos.X, direct.Raiders[i].Pos.Y), (u[i].Hp, u[i].X, u[i].Y));
+                for (int i = 0; i < direct.Raiders.Count; i++) Assert.Equal((direct.Raiders[i].Stress, direct.Raiders[i].InterruptReadyAt, direct.Raiders[i].DamageDone), (u[i].Stress, u[i].InterruptAt, u[i].DamageDone));
                 for (int i = 0; i < direct.Hazards.Count; i++) Assert.Equal((direct.Hazards[i].Id, direct.Hazards[i].Radius), (z[i].Id, z[i].Radius));
                 for (int i = 0; i < direct.Events.Count; i++) Assert.Equal(((int)direct.Events[i].Kind, direct.Events[i].Amount), (e[i].Kind, e[i].Amount));
             }

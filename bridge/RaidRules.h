@@ -8,12 +8,13 @@
 extern "C" {
 #endif
 
-typedef struct RfState { float Time, ArenaRadius; int32_t Over, Won, Units, Zones, Events; } RfState;
+typedef struct RfState { float Time, ArenaRadius, BurstAt; int32_t Over, Won, Units, Zones, Events; } RfState;
 
+// Harm: stacks of the worst thing on a raider. CanStop: the cast can be interrupted. The ...At times say when that is ready again.
 // Kind is the class of a raider or the kind of enemy. Role: 0 tank, 1 healer, 2 melee, 3 ranged, 100 boss, 101 add.
 typedef struct RfUnit {
-	int32_t Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget;
-	float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd;
+	int32_t Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget, CanStop, Harm;
+	float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DamageDone;
 } RfUnit;
 
 // Shape: 0 circle, 1 cone, 2 ring, 3 line. Lengths are in metres.

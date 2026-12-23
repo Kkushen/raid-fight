@@ -9,13 +9,13 @@ namespace RaidFight.Bridge;
 // Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfState { public float Time, ArenaRadius; public int Over, Won, Units, Zones, Events; }
+public struct RfState { public float Time, ArenaRadius, BurstAt; public int Over, Won, Units, Zones, Events; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfUnit
 {
-    public int Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget;
-    public float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd;
+    public int Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget, CanStop, Harm;
+    public float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DamageDone;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -112,7 +112,7 @@ public static unsafe class Exports
         try
         {
             Fight f = Get(fight).Fight;
-            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
             return 0;
         }
         catch (Exception e) { return Fail(e); }
@@ -126,17 +126,27 @@ public static unsafe class Exports
         {
             Fight f = Get(fight).Fight;
             int n = 0;
-            foreach (Raider r in f.Raiders) if (n < room) into[n++] = Of(r, r.Def.Class, (int)r.Role);
+            foreach (Raider r in f.Raiders) if (n < room) into[n++] = Of(r, r.Def.Class, (int)r.Role) with
+            {
+                Stress = r.Stress, InterruptAt = r.InterruptReadyAt, DefensiveAt = r.DefensiveReadyAt, TauntAt = r.TauntReadyAt, DamageDone = r.DamageDone, Harm = Worst(r),
+            };
             foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101);
             return n;
         }
         catch (Exception e) { return Fail(e); }
     }
 
+    private static int Worst(Raider r)
+    {
+        int most = 0;
+        foreach (Aura a in r.Auras) if (a.Def.Harmful) most = Math.Max(most, a.Stacks);
+        return most;
+    }
+
     private static RfUnit Of(Unit u, string kind, int role) => new()
     {
         Id = Number(u.Id), Name = Number(u.Name), Kind = Number(kind), Role = role, Alive = u.Alive ? 1 : 0, Moving = u.Moving ? 1 : 0,
-        Casting = Number(u.Casting?.Id), CastTarget = Number(u.CastTargetId), X = u.Pos.X, Y = u.Pos.Y, FaceX = u.Facing.X, FaceY = u.Facing.Y,
+        Casting = Number(u.Casting?.Id), CastTarget = Number(u.CastTargetId), CanStop = u.Casting is { Interruptible: true } ? 1 : 0, X = u.Pos.X, Y = u.Pos.Y, FaceX = u.Facing.X, FaceY = u.Facing.Y,
         Hp = u.Hp, MaxHp = u.MaxHp, Shield = u.Shield, CastStart = u.CastStartedAt, CastEnd = u.CastEndsAt,
     };
 
