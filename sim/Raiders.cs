@@ -12,6 +12,11 @@ public sealed partial class Fight
         if (_practice && r.Index > 0) return; // friends only stand there and suffer
         r.Stress = MathF.Max(0f, r.Stress - 0.06f * Dt);
         r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + r.ComesBack * r.RefuelMod * Dt);
+        if (r.Class.ChargeEvery > 0f)
+        {
+            if (r.Charges >= r.MostCharges) r.NextChargeAt = Time + r.Class.ChargeEvery;
+            else if (Time >= r.NextChargeAt) (r.Charges, r.NextChargeAt) = (r.Charges + 1, Time + r.Class.ChargeEvery);
+        }
         if (r.Moving) r.StillSince = Time;
         if (Time < r.KnockedUntil + Dt * 0.5f)
         {
@@ -185,7 +190,7 @@ public sealed partial class Fight
     {
         // Composed raiders find the short, useful way out. Panicking ones misjudge it.
         float panic = r.Stress * (1f - r.Def.Personality.Composure);
-        float preferred = r.Role is Role.Tank or Role.Melee ? Boss.Reach : 14f;
+        float preferred = r.UpClose ? Boss.Reach : 14f;
         Vector2 best = r.Pos;
         float bestScore = float.MaxValue;
         for (int ring = 1; ring <= 6; ring++)
@@ -529,19 +534,19 @@ public sealed partial class Fight
         foreach (Raider r in Raiders)
         {
             if (r.Role == Role.Tank) _tanks++;
-            else if (r.Role == Role.Melee) melee++;
+            else if (r.UpClose) melee++;
             else back++;
         }
         Vector2[] rows = MakeRows(back);
         // Healers spread evenly through the rows so everybody has one near.
         int healers = 0;
-        foreach (Raider r in Raiders) if (r.Role == Role.Healer) healers++;
+        foreach (Raider r in Raiders) if (r.Role == Role.Healer && !r.UpClose) healers++;
         var taken = new bool[rows.Length];
         int nextHealer = 0, nextMelee = 0, nextTank = 0, nextRanged = 0;
 
         foreach (Raider r in Raiders)
         {
-            if (r.Role != Role.Healer) continue;
+            if (r.Role != Role.Healer || r.UpClose) continue;
             int slot = (int)((nextHealer++ + 0.5f) * back / healers);
             while (taken[slot]) slot = (slot + 1) % back;
             taken[slot] = true;
@@ -554,7 +559,7 @@ public sealed partial class Fight
                 while (taken[nextRanged]) nextRanged++;
                 r.HomeOffset = r.HomeSlot = rows[nextRanged++];
             }
-            else if (r.Role == Role.Melee)
+            else if (r.UpClose && r.Role != Role.Tank)
             {
                 PlaceMelee(r, nextMelee++, melee);
             }
@@ -570,7 +575,7 @@ public sealed partial class Fight
         {
             r.NextStrafeAt = 3f + Roll() * 4f;
             r.Facing = new Vector2(0, -1);
-            r.Pos = r.Role is Role.Tank or Role.Melee
+            r.Pos = r.UpClose
                 ? ClampToArena(Anchor + Geometry.Rotate(new Vector2(0, Boss.Reach + 4.5f), Fan(front++, 1.3f / (Boss.Reach + 4.5f))))
                 : ClampToArena(Anchor + r.HomeSlot + Vector2.Normalize(r.HomeSlot) * 2f);
             r.FirstSlot = r.HomeSlot;
@@ -621,7 +626,7 @@ public sealed partial class Fight
         Vector2 spot;
         float slack;
         bool inReach = true;
-        if (r.Role is Role.Tank or Role.Melee)
+        if (r.UpClose)
         {
             float distance = target.Reach - 0.4f + r.SlotDepth;
             if (target.IsBoss && target.Target == r) spot = WhereToHoldTheBoss(target, distance);
@@ -724,10 +729,16 @@ public sealed partial class Fight
             case Use.RaidHit:
                 return (Boss.Casting is { Danger: Danger.RaidHit } && Boss.CastEndsAt - Time < 1f) || Wounded(0.5f) * 2 > Raiders.Count ? r : null;
             case Use.Wounds:
-                return Wounded(spell.Below) < spell.Crowd ? null : spell.Aim == Aim.Chain ? _worst : r;
+                return Wounded(spell.Below) < spell.Crowd ? null : spell.Aim == Aim.Chain || spell.Aura is { Pool: > 0f } ? _worst ?? r : r;
             case Use.Hurt:
                 if (_worst is null || _worstFraction >= spell.Below || (spell.Eats is not null && !CarriesAny(_worst, spell.Eats, r))) return null;
                 return spell.After is null || _worstFraction < 0.35f || CarriesAny(_worst, spell.After, r) ? _worst : null;
+            case Use.Sore:
+                return r.HpFraction < spell.Below ? r : null;
+            case Use.Bond:
+                return WhoToBond(r, spell);
+            case Use.Empty:
+                return r.Charges == 0 ? r : null;
             case Use.Dry:
                 return r.Fuel < spell.Below ? r : null;
             case Use.Danger:
@@ -749,7 +760,7 @@ public sealed partial class Fight
                 if (InMelee(r, enemy)) return null;
                 break;
             case Use.Missing:
-                if (Carries(enemy, spell.Aura!, r)) return null;
+                if (Carries(enemy, spell.Aura!, r)) return spell.Spreads ? NearestClean(r, spell) : null;
                 break;
             case Use.Ripe:
                 if (!enemy.Auras.Exists(a => a.Def.Id == spell.Eats && a.Source == r && a.Stacks >= a.Def.MaxStacks)) return null;
@@ -763,6 +774,31 @@ public sealed partial class Fight
         if (spell.Aura is { Field: > 0f } field) return InBlast(r.Pos, field.Field * 0.7f, enemy) ? r : null;
         if (spell.Aim == Aim.Self) return enemy.IsBoss ? r : null; // save the big cooldowns for the boss
         return InRange(r, spell, enemy) ? enemy : null;
+    }
+
+    private Enemy? NearestClean(Raider r, SpellDef spell)
+    {
+        Enemy? best = null;
+        foreach (Enemy e in Enemies)
+        {
+            if (!e.Alive || !InRange(r, spell, e) || Carries(e, spell.Aura!, r)) continue;
+            if (best is null || Vector2.DistanceSquared(e.Pos, r.Pos) < Vector2.DistanceSquared(best.Pos, r.Pos)) best = e;
+        }
+        return best;
+    }
+
+    private Raider? WhoToBond(Raider r, SpellDef spell)
+    {
+        Raider? best = null;
+        int bonds = 0;
+        foreach (Raider o in Raiders)
+        {
+            if (!o.Alive || o == r) continue;
+            if (Carries(o, spell.Aura!, r)) { bonds++; continue; }
+            if (Vector2.DistanceSquared(o.Pos, r.Pos) > spell.Range * spell.Range) continue;
+            if (best is null || o.HpFraction < best.HpFraction) best = o;
+        }
+        return bonds < spell.Targets ? best : null;
     }
 
     private int Wounded(float below)

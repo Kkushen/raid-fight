@@ -489,7 +489,7 @@ public sealed partial class Fight
         const float airtime = 0.5f;
         foreach (Raider r in Raiders)
         {
-            if (!r.Alive) continue;
+            if (!r.Alive || r.Firm) continue;
             Vector2 away = Geometry.DirectionOr(r.Pos - by.Pos, new Vector2(0, 1));
             float thrown = distance * (1f - 1.2f * Prepared(r, CallKind.Brace));
             r.KnockVelocity = away * (thrown / airtime);
@@ -524,6 +524,7 @@ public sealed partial class Fight
     {
         if (e.Def.Twin) { StepTwin(e); return; }
         if (e.Def.Still || StepJump(e) || Time < _dazedUntil) return;
+        if (e.Stunned) { e.Moving = false; return; }
         if (StepAbilities(e)) { e.Moving = false; return; }
         if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
         if (e.Target is not Raider target) return;

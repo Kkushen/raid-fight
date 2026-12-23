@@ -170,7 +170,7 @@ public sealed partial class Fight
     private void Post(Raider r, Vector2 spot)
     {
         spot = spot.LengthSquared() > ArenaRadius * ArenaRadius ? Vector2.Normalize(spot) * ArenaRadius : spot;
-        if (r.Role is Role.Ranged or Role.Healer) { GoTo(r, spot); return; }
+        if (!r.UpClose) { GoTo(r, spot); return; }
         CancelCast(r);
         r.Escape = r.OrderedSpot = null;
         r.Duty = null;

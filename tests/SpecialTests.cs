@@ -62,7 +62,7 @@ public class SpecialTests
     public void ChoicesComeUpAndDoWhatTheySay()
     {
         var seen = new HashSet<string>();
-        for (int seed = 0; seed < 12; seed++)
+        for (int seed = 0; seed < 40; seed++)
         foreach (string boss in Encounters.All.Select(e => e.Id))
         {
             var f = new Fight(seed, Encounters.Get(boss), Roster.Generate(seed, 20));
