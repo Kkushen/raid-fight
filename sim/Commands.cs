@@ -84,6 +84,10 @@ public sealed partial class Fight
                 DragTo(_holdAt + (order.Point - _holdAt) * exact + new Vector2(wobble, -wobble) * 2f);
                 return (true, Moment.Moving);
 
+            case OrderKind.Shift when Beam() is Hazard beam:
+                Circle(r, beam, order.Point);
+                return (true, Moment.Moving);
+
             case OrderKind.Shift:
                 Vector2 way = Geometry.Rotate(Geometry.DirectionOr(order.Point, new Vector2(1, 0)), wobble * 0.8f);
                 if (holds) DragTo(_holdAt + way * 7f * exact);

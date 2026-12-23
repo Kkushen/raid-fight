@@ -58,6 +58,100 @@ public sealed partial class Fight
     /// <summary>The tank cannot leave a boss that would follow. One in the air, or busy with the floor, does not.</summary>
     private bool HasToHold(Raider r) => Boss.Target == r && Boss.JumpsTo is null && Cover() is null;
 
+    // ---- threads --------------------------------------------------------------------------------
+
+    private static bool IsDragged(Raider r, Enemy by) => by.Alive && by.Casting is not null && by.CastingAbility is { Drags: > 0f } && by.CastTarget == r;
+
+    private bool IsDragged(Raider r)
+    {
+        foreach (Enemy e in Enemies) if (IsDragged(r, e)) return true;
+        return false;
+    }
+
+    private void Drag(Enemy by)
+    {
+        if (by.CastTarget is not Raider { Alive: true } r || !IsDragged(r, by)) return;
+        CancelCast(r);
+        r.Moving = false;
+        Vector2 way = by.Pos - r.Pos;
+        float left = way.Length() - by.Reach * 0.6f;
+        if (left > 0f) r.Pos += Vector2.Normalize(way) * MathF.Min(left, by.CastingAbility!.Drags * Dt);
+        Face(r, by.Pos);
+    }
+
+    // ---- beams that turn, and walking ahead of them ---------------------------------------------
+
+    private const float CircleRadius = 8.5f; // further out, nobody can keep up
+
+    private Hazard? Beam()
+    {
+        foreach (Hazard h in Hazards) if (h.Rotating) return h;
+        return null;
+    }
+
+    /// <summary>
+    /// Left and right are as the player sees them: most of the raid goes that way across the screen, and the others
+    /// around her in the same sense. The wrong way leads into the beam.
+    /// </summary>
+    private void Circle(Raider r, Hazard beam, Vector2 way)
+    {
+        float sense = 0f;
+        foreach (Raider o in Raiders)
+        {
+            Vector2 d = o.Pos - beam.Center;
+            if (o.Alive) sense += d.X * way.Y - d.Y * way.X;
+        }
+        r.CircleWay = sense < 0f ? -1f : 1f;
+        r.CircleUntil = r.CircleWay * beam.TurnRate > 0f ? beam.ExpiresAt : MathF.Max(Time, beam.ImpactAt) + 2f;
+        r.Escape = r.OrderedSpot = null;
+        r.Duty = null;
+        r.FormationUntil = 0f;
+    }
+
+    /// <summary>On their own, they see that the light is coming but not always from where.</summary>
+    private void GuessTheWay(Raider r, Hazard beam)
+    {
+        if (r.CircleWay != 0f || Roll() < 0.25f + 0.45f * r.Def.Personality.Awareness + 0.4f * Prepared(r, CallKind.Dodge)) return;
+        r.CircleWay = -MathF.Sign(beam.TurnRate);
+        r.CircleUntil = Time + 3f;
+    }
+
+    private void Glare(Hazard h)
+    {
+        foreach (Raider r in Raiders)
+        {
+            ulong bit = 1UL << r.Index;
+            if (!h.Contains(r.Pos)) h.Struck &= ~bit;
+            if (!r.Alive || (h.Struck & bit) != 0 || !h.Contains(r.Pos)) continue;
+            h.Struck |= bit;
+            r.AvoidableTaken += h.ImpactDamage;
+            Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            if (h.Leaves is not null && r.Alive) ApplyAura(r, h.Leaves, Boss);
+        }
+    }
+
+    /// <summary>True while on the way around. With enough of a lead they stop and work.</summary>
+    private bool WalkTheCircle(Raider r)
+    {
+        if (r.CircleWay == 0f) return false;
+        if (Time >= r.CircleUntil || Beam() is not Hazard beam)
+        {
+            r.CircleWay = 0f;
+            return false;
+        }
+        Vector2 d = r.Pos - beam.Center;
+        bool ahead = r.CircleWay * beam.TurnRate > 0f;
+        if (ahead)
+        {
+            float lead = float.MaxValue;
+            foreach (Hazard h in Hazards) if (h.Rotating) lead = MathF.Min(lead, h.AngleAhead(r.Pos));
+            if (lead > (r.Moving ? 1.7f : 1.1f)) return false;
+        }
+        float radius = Math.Clamp(d.Length(), Boss.Reach, CircleRadius);
+        MoveToward(r, beam.Center + Geometry.Rotate(Geometry.DirectionOr(d, new Vector2(0, 1)), r.CircleWay * 0.35f) * radius, SpeedOf(r), 0.01f);
+        return true;
+    }
+
     // ---- rocks, and hiding behind them ----------------------------------------------------------
 
     private const float RockSize = 1.7f, ShadeLength = 7f, ShadeWidth = 2.3f;

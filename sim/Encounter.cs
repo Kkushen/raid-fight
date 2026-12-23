@@ -42,6 +42,8 @@ public sealed record BossAbility(SpellDef Spell, float First, float Every)
     public TargetRule Target { get; init; }
     /// <summary>Seconds after the cast before the caster starts anything else, so big mechanics have room to play out.</summary>
     public float Holds { get; init; } = 1.1f;
+    /// <summary>While it is cast, the target cannot walk and is pulled this many metres a second towards the caster.</summary>
+    public float Drags { get; init; }
     public int FromPhase { get; init; }
     public int UntilPhase { get; init; } = int.MaxValue;
     public Piece[] OnStart { get; init; } = [];
@@ -135,6 +137,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public AuraDef? Mark { get; init; }          // shown on whoever it is placed on
     public AuraDef? Leaves { get; init; }        // on everybody it hits, except whoever carries it
     public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
+    public bool Dazzles { get; init; }           // a turning beam that strikes whoever it passes once, and is hard to read
     public bool Rock { get; init; }              // what falls stays there, and one can hide behind it. Only the last one does
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
@@ -219,7 +222,7 @@ public sealed partial class Fight
     {
         if (e.Casting is not null)
         {
-            if (Time < e.CastEndsAt) return true;
+            if (Time < e.CastEndsAt) { Drag(e); return true; }
             BossAbility done = e.CastingAbility!;
             e.Casting = null;
             e.NextCastAt = Time + done.Holds;
@@ -327,7 +330,7 @@ public sealed partial class Fight
             SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
             Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
-            NoticedAt = noticed, Rock = z.Rock, Leaves = z.Leaves,
+            NoticedAt = noticed, Rock = z.Rock, Dazzles = z.Dazzles, Leaves = z.Leaves,
         };
         Hazards.Add(h);
         if (z.Lands) TakeOff(by, h);
@@ -362,10 +365,12 @@ public sealed partial class Fight
                 h.Impacted = true;
                 Emit(EventKind.HazardImpact, Boss.Id, text: h.Name, hazard: h.Id, school: h.School);
                 if (h.Soak) ResolveSoak(h);
+                else if (h.Dazzles) Glare(h);
                 else if (!h.Expanding) Impact(h);
                 if (h.Rock) SetDown(h);
             }
             else if (h.Expanding) Sweep(h);
+            else if (h.Dazzles) Glare(h);
             else if (h.BurnPerSecond > 0f && _tick % 10 == 0) Burn(h);
             if (Time >= h.ExpiresAt) Hazards.RemoveAt(i--);
         }

@@ -51,6 +51,9 @@ public sealed class Hazard
     /// <summary>Something heavy that stays where it fell, and is harmless from then on.</summary>
     public bool Rock { get; init; }
 
+    /// <summary>A turning beam that hits each time it passes somebody. Unasked, some misjudge which way it turns.</summary>
+    public bool Dazzles { get; init; }
+
     public bool Expanding => GrowSpeed > 0f;
     public bool Rotating => TurnRate != 0f;
     /// <summary>A personal mark: only the carrier can take it away from the others.</summary>
@@ -150,7 +153,7 @@ public sealed class Hazard
     }
 
     /// <summary>How far the beam still has to turn to reach this point, 0 to a full turn.</summary>
-    private float AngleAhead(Vector2 p)
+    internal float AngleAhead(Vector2 p)
     {
         Vector2 d = p - Center;
         float angle = MathF.Atan2(Cross(Direction, d), Vector2.Dot(Direction, d)) * MathF.Sign(TurnRate);

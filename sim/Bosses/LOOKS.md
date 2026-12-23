@@ -54,3 +54,16 @@ Hero: Muriel, `ParagonMuriel`, outfit Black.
 | `judgement` cast 1.2 s, then 6 s until she lands | `Ultimate_Prepare`, then hide her above the arena; the way down on the `Leap` event, `Ultimate_Land` when the zone goes off | a column of light on the marked raider. The zone wants people inside |
 | `holy_ground` cast 1.4 s, burns 6 s | `ConsecratedGround_Prepare`, `ConsecratedGround_Cast`, `ConsecratedGround_Loop` | glowing floor in the ring |
 | Death | none found | body fades out in light |
+
+## Lisbeth (`lisbeth`, model `drowned_voice`)
+
+Hero: Phase, `ParagonPhase`, with a see-through ghost material over all of her.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Idle, swing | `Primary_Attack_A_Medium` to `D_Medium` | |
+| `grasp` cast 5.5 s on one raider, can be kicked | `RMB_Intro`, `RMB_Loop`, then `RMB_Pull` when it ends | a thread from her hand to the target of the cast, who slides towards her and cannot act. It snaps when she is kicked |
+| `sweeping_light` cast 1.4 s | `Ability_R_Alt`, then `Ability_R_Alt_Loop` while the beam is there | the zone is a line that turns for 8 s after 3 s of warning. The warning needs an arrow for the way it turns; the rules know it (`Hazard.TurnRate`, above 0 is from x to y), the bridge does not send it yet |
+| Aura `dazzled` | | white shimmer in front of the eyes |
+| `last_note` cast 4 s | `R_Ability_Intro`, `R_Ability_Loop`, floating | rings of sound that grow over the floor |
+| Death | `Death` | |

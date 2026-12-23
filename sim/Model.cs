@@ -182,6 +182,8 @@ public sealed class Raider : Unit
     internal Vector2 DutySpot { get; set; }
     internal Vector2 FormationSpot { get; set; }
     internal float FormationUntil { get; set; }
+    internal float CircleWay { get; set; }     // told to walk around the boss ahead of a beam: 1 or -1, 0 for not
+    internal float CircleUntil { get; set; }
     internal float HoldUntil { get; set; }     // rooted by order
     internal float TangledUntil { get; set; }  // in vines: works on from where they are, and has to be told
     internal float RecklessUntil { get; set; } // damage first, everything else later

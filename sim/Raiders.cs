@@ -25,7 +25,8 @@ public sealed partial class Fight
         StepSpecial(r);
         SaveThemselves(r);
         NoticeZones(r);
-        if (AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r))
+        if (IsDragged(r)) return;
+        if (WalkTheCircle(r) || AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r))
         {
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, PickEnemy(r), onTheRun: true);
             return;
@@ -64,6 +65,7 @@ public sealed partial class Fight
             else if (notices < 0f && Fears(r, h) && h.Threatens(r.Pos, Margin))
             {
                 notices = Time + Reaction(r) * (1f - 0.45f * Prepared(r, CallKind.Dodge));
+                if (h.Dazzles) GuessTheWay(r, h);
             }
         }
     }
