@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "InputCoreTypes.h"
 #include "PaintedHud.generated.h"
 
 class AFighter;
@@ -42,6 +43,9 @@ public:
 	static FLinearColor QualityColour(int32 Quality);
 	/** Changes the setting at this pixel, or closes the settings. False when they are to stay open. */
 	bool ClickOptions(const FVector2D& Pixel);
+	/** The settings wait for a key. */
+	bool Listens() const { return Listening != 0; }
+	void HearKey(const FKey& Key);
 	/** Does what was clicked on a screen, if anything. */
 	bool Click(const FVector2D& Pixel);
 
@@ -180,7 +184,10 @@ private:
 	TArray<uint8> Solid;        // where that one is, for every pixel
 	uint64 NextFace = 0; // the frame in which the next one may be taken
 
-	struct FSetting { FBox2D Where; int32* What; int32 To; };
+	struct FSetting { FBox2D Where; TFunction<bool()> Do; }; // Do answers whether that closes the settings
+	void DrawKeys(float X, float Y, float W, const FVector2D& Mouse);
+	int32 OptionsTab = 0;
+	int32 Listening = 0;        // the button that gets the next key, see FFightKeys
 	TArray<FSetting> Settings;  // as last drawn, in pixels
 	FBox2D OptionsPage = FBox2D(ForceInit);
 	int32 Few = 0;              // FOptions::bFew as a number

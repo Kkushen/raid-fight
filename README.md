@@ -10,20 +10,23 @@ The older Godot version is still here and starts with `play.cmd`.
 
 | Input | Does |
 |---|---|
-| Click, drag a box, F1 to F5 | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add. With nobody selected, orders go to the whole raid |
+| Click, drag a box, F1 to F5, Shift and 1 to 5 for one raider, Ctrl and 1 to 5 for a group | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add. With nobody selected, orders go to the whole raid |
 | Right-click | Move there, or attack that enemy |
-| Q W E R A S | Interrupt, defensive, focus target, taunt, spread, stack at the mouse |
+| Click on an enemy | That is your target, until it falls |
+| Q W F R A S | Interrupt, defensive, focus target, taunt, spread, stack at the mouse |
 | X C V B D | Go left, go right, get in, get out, get behind the boss. For whoever is selected |
 | T, M | Whoever holds the boss turns him away, or drags him to the mouse |
 | G, H | Hold your ground whatever happens, back to your spots |
 | 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
-| Rage meter, Page Up and Down | High: calls are followed fast and exactly, but it stresses the raid and they look after themselves less. Low: followed roughly, in their own way |
+| Rage meter, + and - | High: calls are followed fast and exactly, but it stresses the raid and they look after themselves less. Low: followed roughly, in their own way |
 | Click a special on the right | That raider uses it as soon as possible. With somebody else selected, protective ones go to them |
 | J, K | Everybody uses their special now; everybody saves it for your call, or stops saving |
 | U, or click a fallen raider | Bring them back. Two per fight with 20 raiders, and one returns after 150 seconds |
 | 1 to 4 when the game slows down | Decide for the raid. You have 10 seconds |
 | 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. Works best 8 to 2 seconds before it happens, and each call has a cooldown |
-| F | Bloodlust: 20% haste for everybody, once per fight |
+| Z | Bloodlust: 20% haste for everybody, once per fight. Before the pull it is only set, and goes off with the first blow |
+| O, Keys | Give every button another key. Alt and drag swaps two buttons |
+| Abandon, twice | Gives up and goes back to the lounge. After the pull that counts as a wipe |
 | Space | Pause. Orders and calls still work |
 | Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |
 | L | Autopilot: a script gives the orders |

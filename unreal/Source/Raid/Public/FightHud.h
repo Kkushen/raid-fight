@@ -41,7 +41,10 @@ public:
 	void Hint(const FString& Text);
 
 private:
-	void Button(EButton What, int32 Icon, float X, float Y, float Size, const TCHAR* Key, const TCHAR* Name, const FLinearColor& Colour, float Cool, float Lit, float Left = 0);
+	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, float Left = 0);
+	/** Whoever stands at this place now, with their key. */
+	void Slot(EButton Place, float X, float Y, float Size);
+	void DrawLust();
 	void DrawEnd();
 	void Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn);
 
@@ -58,7 +61,7 @@ private:
 	void DrawSpecials();
 	void DrawChoice();
 	void DrawCard();
-	/** The raider the orders are for, and the enemy last pointed at, just above the buttons. */
+	/** The raider the orders are for, and the enemy last clicked on, to the left above the buttons. */
 	void DrawTargets();
 	/** The only one selected, or null. */
 	const RfUnit* Alone() const;
@@ -90,7 +93,6 @@ private:
 	int32 Followed = 0, Count = 0;
 	TSet<int32> Heard;              // who has answered the latest shout
 
-	int32 EnemyId = 0;              // whose frame is shown
 	float EndedAt = -1;             // by Clock
 	bool bBooked = false;           // the guild fought, and the rest says what it got
 	RfReport Report{};

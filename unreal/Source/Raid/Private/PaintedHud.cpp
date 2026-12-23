@@ -11,6 +11,7 @@
 #include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "FightKeys.h"
 #include "Options.h"
 #include "Rules.h"
 #include "Styling/CoreStyle.h"
@@ -591,18 +592,49 @@ bool APaintedHud::Click(const FVector2D& Pixel)
 
 bool APaintedHud::ClickOptions(const FVector2D& Pixel)
 {
-	for (const FSetting& Setting : Settings)
-	{
-		if (!Setting.Where.IsInside(Pixel)) continue;
-		if (!Setting.What) return true;
-		*Setting.What = Setting.To;
-		FOptions& Options = FOptions::Get();
-		Options.bFew = Few != 0;
-		Options.Apply();
-		Options.Save();
-		return false;
-	}
+	Listening = 0;
+	for (const FSetting& Setting : Settings) if (Setting.Where.IsInside(Pixel)) { const TFunction<bool()> Do = Setting.Do; return Do(); }
 	return !OptionsPage.IsInside(Pixel);
+}
+
+void APaintedHud::HearKey(const FKey& Key)
+{
+	if (Key == EKeys::Escape || Key == EKeys::LeftMouseButton || FFightKeys::Get().Set((EButton)Listening, Key)) Listening = 0;
+}
+
+void APaintedHud::DrawKeys(float X, float Y, float W, const FVector2D& Mouse)
+{
+	const TArray<FFightKeys::FBind>& All = FFightKeys::Get().All();
+	constexpr int32 Rows = 13;
+	constexpr float Step = 36, Gap = 30;
+	const float Each = (W - 2 * Gap) / 3;
+	for (int32 i = 0; i < All.Num(); i++)
+	{
+		const float Left = X + i / Rows * (Each + Gap), Top = Y + i % Rows * Step;
+		const FBox2D Where(Snap(Left, Top), Snap(Left + Each, Top + Step));
+		const int32 What = (int32)All[i].What;
+		const bool bWaits = Listening == What, bOver = Where.IsInside(Mouse);
+		if (bWaits || bOver) Fill(Left, Top, Each, Step, Faded(bWaits ? Brass : FLinearColor::White, bWaits ? 0.22f : 0.06f));
+		Fill(Left, Top + Step - 1, Each, 1, Faded(Hair, 0.5f));
+		Say(All[i].Name, Left + 10, Top + 7, 12, bWaits || bOver ? FLinearColor::White : White);
+		const FString Key = bWaits ? FString(TEXT("Press a key")) : FFightKeys::Get().Label(All[i].What);
+		KeyBox(Left + Each - 8 - FMath::Max(24.f, Wide(Key, 10) + 14), Top + 6, Key, bWaits ? Glint : Brass);
+		Settings.Add({ Where, [this, What] { Listening = What; return false; } });
+	}
+	const float Low = Y + Rows * Step + 22;
+	const struct { const TCHAR* Key; const TCHAR* Does; } Fixed[] = { { TEXT("Shift 1-5"), TEXT("One raider") }, { TEXT("Ctrl 1-5"), TEXT("A group") }, { TEXT("Alt + drag"), TEXT("Swap two buttons") } };
+	float Along = X + 10;
+	for (const auto& One : Fixed)
+	{
+		Along += KeyBox(Along, Low + 6, One.Key, Brass) + 10;
+		Say(One.Does, Along, Low + 8, 12, Grey);
+		Along += Wide(One.Does, 12) + 28;
+	}
+	const FBox2D Back(Snap(X + W - 150, Low), Snap(X + W, Low + 36));
+	const bool bBack = Back.IsInside(Mouse);
+	Frame(X + W - 150, Low, 150, 36, 1, bBack ? Glint : Hair);
+	Say(TEXT("Reset keys"), X + W - 75, Low + 8, 12, bBack ? FLinearColor::White : White, 0.5f);
+	Settings.Add({ Back, [] { FFightKeys::Get().Reset(); return false; } });
 }
 
 void APaintedHud::DrawOptions(const FVector2D& Mouse)
@@ -618,7 +650,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Only the basics hides commands, rage and the list of specials."), &Few, { { TEXT("The basics"), 1 }, { TEXT("All of them"), 0 } } },
 	};
-	constexpr float W = 940, H = 600;
+	constexpr float W = 1000, H = 650;
 	const float X = (Across - W) / 2, Y = (1080 - H) / 2, Was = Shown;
 	Shown = 1;
 	Settings.Reset();
@@ -628,13 +660,25 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	Frame(X, Y, W, H, 1, Hair);
 	Fill(X, Y, W, 3, Brass);
 	Head(TEXT("Settings"), X + 40, Y + 36, 34, FLinearColor::White);
-	Say(FString::Printf(TEXT("%.0f fps"), 1000 / FMath::Max(1.f, Smooth)), X + 60 + HeadWide(TEXT("Settings"), 34), Y + 36, 12, Grey, 0, false);
+	float Along = X + 80 + HeadWide(TEXT("Settings"), 34);
+	const TCHAR* Pages[] = { TEXT("Game"), TEXT("Keys") };
+	for (int32 i = 0; i < 2; i++)
+	{
+		const float Long = HeadWide(Pages[i], 20) + 32;
+		const FBox2D Where(Snap(Along, Y + 26), Snap(Along + Long, Y + 70));
+		Head(Pages[i], Along + 16, Y + 42, 20, i == OptionsTab ? Glint : Where.IsInside(Mouse) ? FLinearColor::White : Grey);
+		if (i == OptionsTab) Fill(Along + 12, Y + 67, Long - 24, 2, Brass);
+		Settings.Add({ Where, [this, i] { OptionsTab = i; return false; } });
+		Along += Long;
+	}
+	Say(FString::Printf(TEXT("%.0f fps"), 1000 / FMath::Max(1.f, Smooth)), Along + 20, Y + 38, 12, Grey, 0, false);
 	const float Room = 24 + 12 + HeadWide(TEXT("Close"), 22);
 	const FBox2D Shut(Snap(X + W - 54 - Room, Y + 26), Snap(X + W - 26, Y + 70));
 	KeyBox(X + W - 40 - Room, Y + 36, TEXT("O"), Brass);
 	Head(TEXT("Close"), X + W - 40 - Room + 36, Y + 41, 22, Shut.IsInside(Mouse) ? FLinearColor::White : White);
-	Settings.Add({ Shut, nullptr, 0 });
-	float Down = Y + 92;
+	Settings.Add({ Shut, [] { return true; } });
+	if (OptionsTab == 1) { DrawKeys(X + 40, Y + 92, W - 80, Mouse); DrawTip(); Shown = Was; return; }
+	float Down = Y + 112;
 	for (const FRow& Row : Rows)
 	{
 		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
@@ -650,7 +694,15 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 			Fill(At, Down + 24, Each, 48, Faded(bOn ? Brass : FLinearColor::White, bOn ? 0.18f : bOver ? 0.08f : 0.03f));
 			Frame(At, Down + 24, Each, 48, bOn ? 2 : 1, bOn ? Glint : bOver ? Brass : Hair);
 			Say(Pick.Key, At + Each / 2, Down + 36, 13, bOn ? FLinearColor::White : Grey, 0.5f);
-			Settings.Add({ Where, Row.What, Pick.Value });
+			Settings.Add({ Where, [this, What = Row.What, To = Pick.Value]
+			{
+				*What = To;
+				FOptions& Now = FOptions::Get();
+				Now.bFew = Few != 0;
+				Now.Apply();
+				Now.Save();
+				return false;
+			} });
 			At += Each + Gap;
 		}
 		Down += 98;
