@@ -36,7 +36,8 @@ public enum OrderKind
     Hold, Home,                        // stand still whatever happens, or back to the places they came with
     Burn, PlaySafe, HealUp, Calm, Hype, // how to play for the next while
     Special, Save,                     // use the big ability soon, on TargetId if it can choose; or keep it (Point.X 1) or not (0)
-    Raise                              // bring the fallen TargetId back
+    Raise,                             // bring the fallen TargetId back
+    Dispel                             // a healer takes a harmful thing off TargetId, or off whoever needs it most. A group sends its best healer
 }
 
 /// <summary>RaiderId may also name a group: see <see cref="Groups"/>.</summary>
@@ -132,8 +133,14 @@ public abstract class Unit
     }
 }
 
+/// <summary>One hit on a raider, and the health it left them.</summary>
+public readonly record struct HitTaken(float Time, string SourceId, string Source, string What, School School, float Amount, float HpAfter);
+
 public sealed class Raider : Unit
 {
+    public const int HitsKept = 8;
+    /// <summary>What hurt them last, oldest first. When they fall, it ends with what killed them and stays like that until they are raised.</summary>
+    public List<HitTaken> LastHits { get; } = new(HitsKept);
     public required RaiderDef Def { get; init; }
     public required int Index { get; init; }
     public Role Role => Def.Role;
@@ -149,6 +156,9 @@ public sealed class Raider : Unit
     public float DefensiveReadyAt { get; set; }
     public float InterruptReadyAt { get; set; }
     public float TauntReadyAt { get; set; }
+    public float DispelReadyAt { get; internal set; }
+    public int Dispels { get; internal set; }
+    public float DamageTaken { get; internal set; }
     public float NextActionAt { get; set; }
     public string? FocusId { get; set; }
     public float DamageDone { get; set; }
@@ -213,6 +223,8 @@ public sealed class Raider : Unit
     internal float SlotAngle { get; set; }     // melee: around the target, from its back
     internal float SlotDepth { get; set; }
     internal float NextStrafeAt { get; set; }
+    internal Vector2 SearchSpot { get; set; }  // healers: where they look for somebody out of reach
+    internal float SearchUntil { get; set; }
 
     internal bool ChasingAdds { get; set; }    // told to deal with adds: carries on to the next one
     internal float MindsAddsAt { get; set; } = float.MaxValue; // when they turn to adds unasked
@@ -273,6 +285,8 @@ public enum EventKind
     Blocked,
     /// <summary>The next Damage or Heal from SourceId to TargetId counts double.</summary>
     Critical,
+    /// <summary>SourceId took the aura Text off TargetId.</summary>
+    Dispelled,
 }
 
 public static class Social

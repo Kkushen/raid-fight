@@ -164,15 +164,21 @@ public class FiveBossTests(ITestOutputHelper output)
     // ---- Gorrum -------------------------------------------------------------------------------------
 
     [Fact]
-    public void OnlyTheLastRockStaysAndItHidesPeople()
+    public void RocksStayUntilTheQuakeAndHidePeople()
     {
-        int hidden = 0, hit = 0;
+        int hidden = 0, hit = 0, most = 0, quakes = 0;
         for (int seed = 0; seed < 20; seed++)
         {
             string[] covered = [];
+            float broken = 1000f;
             Sim.Run(Pupil.Start("gorrum", seed), f =>
             {
-                Assert.True(f.Hazards.Count(h => h.Rock && h.Impacted) <= 2); // the old one goes a step after the new one lands
+                int rocks = f.Hazards.Count(h => h.Rock && h.Impacted);
+                Assert.True(rocks <= 5);
+                most = Math.Max(most, rocks);
+                if (f.Events.Any(e => e.Kind == EventKind.Soaked)) quakes++;
+                if (f.Events.Any(e => e.Kind == EventKind.CastDone && e.Text == "earthshaker")) broken = f.Time;
+                if (f.Time > broken + 0.2f && f.Time < broken + 1f) Assert.Equal(0, rocks);
                 foreach (Hazard rock in f.Hazards.Where(h => h.Rock && h.Impacted && h.ExpiresAt > 1000f))
                     Assert.All(f.Raiders.Where(r => r.Alive && f.Time >= r.KnockedUntil), r => Assert.True(Vector2.Distance(r.Pos, rock.Center) > 1.5f));
                 foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.Text == "Earthshaker"))
@@ -180,12 +186,11 @@ public class FiveBossTests(ITestOutputHelper output)
                     Assert.DoesNotContain(e.TargetId, covered);
                     hit++;
                 }
-                Hazard? shade = f.Hazards.Find(h => h.Cover && !h.Impacted);
-                covered = shade is null ? [] : [.. f.Raiders.Where(r => r.Alive && !r.Moving && shade.Contains(r.Pos, -0.3f)).Select(r => r.Id)];
+                covered = [.. f.Raiders.Where(r => r.Alive && !r.Moving && f.Hazards.Exists(h => h.Cover && !h.Impacted && h.Contains(r.Pos, -0.3f))).Select(r => r.Id)];
                 hidden += covered.Length;
             });
         }
-        Assert.True(hidden > 0 && hit > 0);
+        Assert.True(hidden > 0 && hit > 0 && most > 1 && quakes > 0);
     }
 
     // ---- Nettle -------------------------------------------------------------------------------------

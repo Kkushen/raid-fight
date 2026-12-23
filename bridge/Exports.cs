@@ -9,13 +9,13 @@ namespace RaidFight.Bridge;
 // Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; public int NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed; }
+public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; public int NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed, Teaches; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfUnit
 {
     public int Id, Name, Kind, Role, Alive, Moving, Casting, CastTarget, CanStop, Harm;
-    public float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DamageDone;
+    public float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DispelAt, DamageDone;
     public int Special, Saves;
     public float SpecialAt, SpecialCool;
     public int Resource, Charges, MostCharges, Poison;
@@ -43,6 +43,21 @@ public unsafe struct RfChoice { public int Title, Text; public fixed int Names[4
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfPerson { public int Id, Temper; public float Awareness, Greed, Composure, Discipline; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfAura { public int Unit, Id, Name, School, Stacks, Harmful, Cleansable, Source; public float ExpiresAt, Duration; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfMeter { public int Unit, Kicks, Dispels, Falls; public float Damage, Healing, Taken, Avoidable; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfHit { public int Source, What, School; public float Time, Amount, HpAfter; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfBoss { public int Name, Title, Intro, Story, Moves; }
+
+[StructLayout(LayoutKind.Sequential)]
+public struct RfMove { public int Spell, Name, School, Call, Text; public float From; }
 
 /// <summary>
 /// The fight behind a handful of C functions. Every function answers -1 when something went wrong and never lets an
@@ -128,7 +143,7 @@ public static unsafe partial class Exports
         try
         {
             Fight f = Get(fight).Fight;
-            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, RaiseAt = f.RaiseBackAt, Raises = f.Raises, PullRadius = f.PullRadius, BurstArmed = f.BurstArmed ? 1 : 0, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, RaiseAt = f.RaiseBackAt, Raises = f.Raises, PullRadius = f.PullRadius, BurstArmed = f.BurstArmed ? 1 : 0, Teaches = f.Teaches ? 1 : 0, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count };
             return 0;
         }
         catch (Exception e) { return Fail(e); }
@@ -144,11 +159,58 @@ public static unsafe partial class Exports
             int n = 0;
             foreach (Raider r in f.Raiders) if (n < room) into[n++] = Of(r, r.Def.Class, (int)r.Role) with
             {
-                Stress = r.Stress, InterruptAt = r.InterruptReadyAt, DefensiveAt = r.DefensiveReadyAt, TauntAt = r.TauntReadyAt, DamageDone = r.DamageDone, Harm = Worst(r),
+                Stress = r.Stress, InterruptAt = r.InterruptReadyAt, DefensiveAt = r.DefensiveReadyAt, TauntAt = r.TauntReadyAt, DispelAt = r.DispelReadyAt, DamageDone = r.DamageDone, Harm = Worst(r),
                 Special = r.Special < 0 ? 0 : Number(r.Kit[r.Special].Name), SpecialAt = r.Special < 0 ? 0 : r.ReadyAt(r.Special), SpecialCool = r.Special < 0 ? 0 : r.Kit[r.Special].Cooldown, Saves = r.Saves ? 1 : 0,
                 Resource = (int)r.Class.Resource, Charges = r.Charges, MostCharges = r.MostCharges, Fuel = r.Fuel,
             };
             foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101) with { Poison = e.FindAura("venom")?.Stacks ?? 0 };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>What everybody carries, raiders first. Answers how many were written.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_auras", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Auras(int fight, RfAura* into, int room)
+    {
+        try
+        {
+            Fight f = Get(fight).Fight;
+            int n = 0;
+            foreach (Unit u in f.Raiders.Concat<Unit>(f.Enemies))
+            foreach (Aura a in u.Auras)
+            {
+                if (n >= room) return n;
+                into[n++] = new RfAura { Unit = Number(u.Id), Id = Number(a.Id), Name = Number(a.Name), School = (int)a.Def.School, Stacks = a.Stacks, Harmful = a.Def.Harmful ? 1 : 0, Cleansable = a.Def.Cleansable ? 1 : 0, Source = Number(a.SourceId), ExpiresAt = a.ExpiresAt, Duration = a.Def.Duration };
+            }
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>What everybody has done so far, in raid order.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_meters", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Meters(int fight, RfMeter* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (Raider r in Get(fight).Fight.Raiders)
+                if (n < room) into[n++] = new RfMeter { Unit = Number(r.Id), Kicks = r.Kicks, Dispels = r.Dispels, Falls = r.Falls, Damage = r.DamageDone, Healing = r.HealingDone, Taken = r.DamageTaken, Avoidable = r.AvoidableTaken };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>The latest hits on a raider, oldest first. For somebody who fell it ends with what killed them.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_recap", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Recap(int fight, byte* who, RfHit* into, int room)
+    {
+        try
+        {
+            if (Get(fight).Fight.Find(Read(who)) is not Raider r) throw new ArgumentException("There is no such raider.");
+            int n = 0;
+            foreach (HitTaken h in r.LastHits) if (n < room) into[n++] = new RfHit { Source = Number(h.Source), What = Number(h.What), School = (int)h.School, Time = h.Time, Amount = h.Amount, HpAfter = h.HpAfter };
             return n;
         }
         catch (Exception e) { return Fail(e); }
@@ -346,6 +408,33 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    /// <summary>Who a boss is, without a fight.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_boss", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Boss(byte* boss, RfBoss* into)
+    {
+        try
+        {
+            EncounterDef e = Encounters.Get(Read(boss));
+            *into = new RfBoss { Name = Number(e.Name), Title = Number(e.Title), Intro = Number(e.Intro), Story = Number(e.Story), Moves = e.Briefing.Length };
+            return 0;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    /// <summary>What a boss does, for reading before the fight.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_boss_moves", CallConvs = [typeof(CallConvCdecl)])]
+    public static int BossMoves(byte* boss, RfMove* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (PreviewLine p in Preview.Of(Encounters.Get(Read(boss))))
+                if (n < room) into[n++] = new RfMove { Spell = Number(p.SpellId), Name = Number(p.Name), School = (int)p.School, Call = (int?)p.Call ?? -1, Text = Number(p.Text), From = p.From };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
     /// <summary>The cards for what is new about this boss.</summary>
     [UnmanagedCallersOnly(EntryPoint = "rf_lessons", CallConvs = [typeof(CallConvCdecl)])]
     public static int Lessons(int fight, RfLesson* into, int room)
@@ -353,7 +442,8 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            foreach (Teaching t in Get(fight).Fight.Encounter.Teaches) if (n < room) into[n++] = new RfLesson { Spell = Number(t.SpellId), Title = Number(t.Title), Text = Number(t.Text), Call = (int)t.Answer };
+            Fight f = Get(fight).Fight;
+            if (f.Teaches) foreach (Teaching t in f.Encounter.Teaches) if (n < room) into[n++] = new RfLesson { Spell = Number(t.SpellId), Title = Number(t.Title), Text = Number(t.Text), Call = (int)t.Answer };
             return n;
         }
         catch (Exception e) { return Fail(e); }

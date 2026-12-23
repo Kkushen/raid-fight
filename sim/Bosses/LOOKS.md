@@ -25,7 +25,8 @@ Hero: Rampage, `ParagonRampage`, mesh `Rampage`. Skins to try: Elemental, Tough.
 | Idle, swing | `Idle_Biped`, `Attack_Melee_A` to `C`; from phase 2 on `Attack_Biped_Melee_A` to `C` | |
 | `rock_throw` cast 1.8 s, then 3 s in the air | `Ability_RipNToss_Rip` for the cast, `Ability_RipNToss_Toss` when it ends | `SM_Rock_To_Hold` in his hands, then thrown at the ring |
 | The rock that stays | | `SM_Rock_To_Hold`, 1.7 m radius, at the centre of the `rock_throw` zone for as long as the zone exists (its state after impact) |
-| `earthshaker` cast 6 s | `Ability_GroundSmash_Loop`, then `Ability_GroundSmash_End` when it ends | dust over the whole floor. The zone is the safe strip behind the rock: show it as safe, not as danger. Radius 0 means there is no rock |
+| The quake breaks the rocks | | up to four rocks lie there at once, and all their zones end when `earthshaker` does: let them crumble |
+| `earthshaker` cast 6 s | `Ability_GroundSmash_Loop`, then `Ability_GroundSmash_End` when it ends | dust over the whole floor. There is one zone for each rock, the safe strip behind it: show them as safe, not as danger. Radius 0 means there is no rock |
 | `pummel` cast 2.6 s | `Ability_RMB_Smash` | |
 | Phase 1, phase 2 | `Ability_Enrage_End` | |
 | Death | `Death_A` | |

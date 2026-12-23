@@ -29,6 +29,7 @@ public static class Halvard
         })
     {
         Intro = "He says your name before he fires. He was raised well.",
+        Story = "King Halvard walked onto the frozen lake to face an army alone, and the ice took both of them. A hundred winters later he climbed out, with frost in his beard, a gun from one of the drowned and perfect manners. He asks every visitor for their name. He keeps the coffins ready, because a guest should never have to wait.",
         Briefing =
         [
             "Cold Coffin: ice closes around one raider. Call Adds, then send everybody at the ice.",

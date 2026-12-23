@@ -274,7 +274,7 @@ public sealed partial class Fight
             foreach (Raider r in Raiders)
             {
                 if (!r.Alive || (hit >> r.Index & 1) != 0) continue;
-                if (Vector2.DistanceSquared(r.Pos, by.Pos) > spell.Range * spell.Range) continue;
+                if (!CanHeal(by, r, spell.Range)) continue;
                 if (best is null || r.HpFraction < best.HpFraction) best = r;
             }
             if (best is null || (n > 0 && best.HpFraction >= 1f && spell.Aura is null)) return;
@@ -388,6 +388,12 @@ public sealed partial class Fight
             if (dealer.Has(Quirk.Vampiric) && dealer.Alive) Heal(dealer, real * 0.12f, dealer, "Vampirism", School.Shadow);
         }
         target.Hp = MathF.Max(0f, target.Hp - amount);
+        if (raider is not null && amount > 0f)
+        {
+            raider.DamageTaken += real;
+            if (raider.LastHits.Count == Raider.HitsKept) raider.LastHits.RemoveAt(0);
+            raider.LastHits.Add(new HitTaken(Time, source?.Id ?? raider.Id, source?.Name ?? raider.Name, what, school, amount, target.Hp));
+        }
         if (amount > 0f) Emit(EventKind.Damage, source?.Id ?? target.Id, target.Id, what, amount, school: school);
         if (!target.Alive) Die(target);
         else if (raider is not null && source is Enemy) Ward(raider);

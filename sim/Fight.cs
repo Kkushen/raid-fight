@@ -34,6 +34,8 @@ public sealed partial class Fight
     public Enemy Boss => Enemies[0];
     public List<Hazard> Hazards { get; } = new();
     public List<FightEvent> Events { get; } = new(); // events of the most recent step
+    /// <summary>False for a raid that has beaten this boss before: the same fight, but it does not stop to explain anything.</summary>
+    public bool Teaches { get; init; } = true;
     public bool Over { get; private set; }
     public bool Won { get; private set; }
 

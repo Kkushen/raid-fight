@@ -8,7 +8,7 @@ public sealed record Choice(string Id, string Title, string Text, ChoiceOption[]
 
 public sealed partial class Fight
 {
-    private const float ChoiceLasts = 4f, ChoicePause = 28f;
+    private const float ChoiceLasts = 4f, ChoicePause = 40f;
 
     private readonly HashSet<string> _offered = new();
     private int _deadWhenAsked;
@@ -51,29 +51,50 @@ public sealed partial class Fight
         Issue(new Order(who, kind, TargetId: target));
     }
 
+    private int _releaseAt = -1; // the phase in which specials that were held go off
+
+    private void ReleaseSpecials()
+    {
+        if (_phase != _releaseAt) return;
+        _releaseAt = -1;
+        Issue(new Order(Groups.Everyone, OrderKind.Save));
+        Shout(OrderKind.Special);
+    }
+
+    private int FreshAdds()
+    {
+        int n = 0;
+        foreach (Enemy e in Enemies) if (e is { IsBoss: false, Alive: true, HpFraction: > 0.8f } && !e.Def.Twin && !e.Def.Still) n++;
+        return n;
+    }
+
+    /// <summary>These groups go for the helpers, the most dangerous one first.</summary>
+    private void SendAt(params string[] groups)
+    {
+        Enemy? first = Enemies.Where(e => !e.IsBoss && e.Alive && !e.Def.Twin).MaxBy(e => e.Def.Abilities.Length);
+        if (first is not null) foreach (string group in groups) Issue(new Order(group, OrderKind.Focus, TargetId: first.Id));
+    }
+
     private Choice? FindChoice()
     {
         int alive = 0;
-        float health = 0f, stress = 0f;
+        float health = 0f;
         foreach (Raider r in Raiders)
         {
             if (!r.Alive) continue;
             alive++;
             health += r.HpFraction;
-            stress += r.Stress;
         }
         if (alive == 0) return null;
         health /= alive;
-        stress /= alive;
         int dead = Raiders.Count - alive;
         float boss = Boss.HpFraction, phase = NextPhase().Health;
 
         if (New("finish") && boss < 0.22f) return new("finish", "He is almost down",
-            dead > 0 ? $"{Boss.Name} is at {boss * 100f:0}%, and {dead} of yours are on the floor." : $"{Boss.Name} is at {boss * 100f:0}%. How do you want to end this?",
+            dead > 0 ? $"{boss * 100f:0}% left, and {dead} of yours are on the floor." : $"{boss * 100f:0}% left.",
         [
-            new("DPS or death", "Ignore every mechanic, take the hits, kill the boss.", f => { f.Shout(OrderKind.Burn); f.Shout(OrderKind.Special); }),
-            new("Get out, play it safe", "Slower, but everybody watches the floor.", f => f.Shout(OrderKind.PlaySafe)),
-            new("One clean push", "Specials and a cheer. Mechanics still matter.", f => { f.Shout(OrderKind.Special); f.Shout(OrderKind.Hype); }),
+            new("All in", "Specials now, a quarter more damage, and nobody dodges.", f => { f.Shout(OrderKind.Burn); f.Shout(OrderKind.Special); }),
+            new("Keep it clean", "Everybody watches the floor. It takes longer.", f => f.Shout(OrderKind.PlaySafe)),
         ]);
 
         if (New("tank") && Boss.Target is { Role: Role.Tank, Alive: true, HpFraction: < 0.3f } tank)
@@ -89,7 +110,7 @@ public sealed partial class Fight
                 }),
             };
             if (other is not null) options.Add(new($"{other.Name} takes him", "A fresh tank taunts. The boss will turn.", f => { f.Shout(OrderKind.Taunt, other.Id); f.Shout(OrderKind.Defensive, tank.Id); }));
-            options.Add(new("You can take it", $"Nobody changes anything, and {tank.Name} grows from it. Or not.", f => { tank.Morale = MathF.Min(1f, tank.Morale + 0.3f); f.Say(tank, Moment.Holding); }));
+            else options.Add(new($"{tank.Name} holds on", "The tank's own defensive only. The healers keep their specials for later.", f => f.Shout(OrderKind.Defensive, tank.Id)));
             return new("tank", $"{tank.Name} is about to fall", "Your tank will not last long like this.", [.. options]);
         }
 
@@ -103,25 +124,23 @@ public sealed partial class Fight
             return new("raise", dead == 1 ? "Somebody is down" : $"{dead} are down", $"You can bring back {Raises}.", [.. options]);
         }
 
-        if (New("low") && health < 0.5f) return new("low", "The raid is bleeding", $"On average they have {health * 100f:0}% health left.",
+        if (Raiders.Count >= 10 && New("adds") && FreshAdds() >= 3) return new("adds", "Who takes them?", $"{FreshAdds()} of them, and {Boss.Name} is still at {boss * 100f:0}%.",
         [
-            new("Healers, everything!", "All healing specials now. Nothing left for later.", f => { f.Shout(OrderKind.HealUp); f.Shout(OrderKind.Special, Groups.Healers); }),
-            new("Everybody, shields up!", "Every defensive at once.", f => f.Shout(OrderKind.Defensive)),
-            new("Out! Get out!", "Away from the boss until it is quiet. Costs damage.", f => { f.Shout(OrderKind.PlaySafe); f.Shout(OrderKind.GetOut); }),
+            new("Everybody", "They die fast. Nobody hits the boss meanwhile.", f => f.SendAt(Groups.Ranged, Groups.Melee)),
+            new("Only the ranged", "Melee stay on the boss. The adds live longer.", f => f.SendAt(Groups.Ranged)),
+            new("Nobody. Kill the boss", "All in on the boss, and the tanks hold what they can.", f => f.Shout(OrderKind.Burn)),
         ]);
 
-        if (New("phase") && phase > 0f && boss - phase is > 0f and < 0.05f) return new("phase", "He is about to change", $"At {phase * 100f:0}% the fight gets harder.",
+        if (New("low") && health < 0.5f) return new("low", "The raid is bleeding", $"{health * 100f:0}% health on average. What do you spend?",
         [
-            new("Break through", "All in now, so the next part starts with an advantage.", f => f.Shout(OrderKind.Burn)),
-            new("Breathe first", "Heal up and calm down before it starts.", f => { f.Shout(OrderKind.HealUp); f.Shout(OrderKind.Calm); f.Shout(OrderKind.PlaySafe); }),
-            new("Save your specials", "Nobody presses anything big until you say so.", f => f.Issue(new Order(Groups.Everyone, OrderKind.Save, new(1, 0)))),
+            new("The healers' specials", "Heals everybody up. Gone for the next big hit.", f => { f.Shout(OrderKind.HealUp); f.Shout(OrderKind.Special, Groups.Healers); }),
+            new("Everybody's defensive", "Much less damage for a few seconds. Then nobody has one left.", f => f.Shout(OrderKind.Defensive)),
         ]);
 
-        if (New("nerves") && stress > 0.55f) return new("nerves", "They are losing their nerve", "Voices are getting loud, and mistakes are coming.",
+        if (New("phase") && phase > 0f && boss - phase is > 0f and < 0.05f) return new("phase", $"At {phase * 100f:0}% he changes", "Your big abilities: now, or into the harder part?",
         [
-            new("Calm them down", "A deep breath for everybody.", f => f.Shout(OrderKind.Calm)),
-            new("Shout louder", "Rage to the top. They will do exactly what you say, for now.", f => { f.Rage = 1f; f.Shout(OrderKind.Hype); }),
-            new("Trust them", "Rage down. They know how to play.", f => { f.Rage = 0.15f; foreach (Raider r in f.Raiders) r.Morale = MathF.Min(1f, r.Morale + 0.1f); }),
+            new("Use them now", "A push that shortens this part.", f => { f.Shout(OrderKind.Special); f.Shout(OrderKind.Hype); }),
+            new("Hold them", "Everybody waits, and they all go off the moment he changes.", f => { f.Issue(new Order(Groups.Everyone, OrderKind.Save, new(1, 0))); f._releaseAt = f._phase + 1; }),
         ]);
         return null;
 

@@ -105,7 +105,7 @@ public unsafe class BridgeTests
     }
 
     [Theory]
-    [InlineData(typeof(RfState)), InlineData(typeof(RfUnit)), InlineData(typeof(RfZone)), InlineData(typeof(RfEvent)), InlineData(typeof(RfTimer)), InlineData(typeof(RfPerson))]
+    [InlineData(typeof(RfState)), InlineData(typeof(RfUnit)), InlineData(typeof(RfZone)), InlineData(typeof(RfEvent)), InlineData(typeof(RfTimer)), InlineData(typeof(RfPerson)), InlineData(typeof(RfAura)), InlineData(typeof(RfMeter)), InlineData(typeof(RfHit)), InlineData(typeof(RfBoss)), InlineData(typeof(RfMove))]
     public void TheHeaderDescribesTheSameStructs(Type type)
     {
         string header = Source("bridge", "RaidRules.h");

@@ -47,8 +47,8 @@ public static class Pupil
                     g.Issue(new Order(Groups.Everyone, OrderKind.Shift, Geometry.Rotate(raid, MathF.Sign(zone.TurnRate) * MathF.PI / 2f)));
                 }));
                 else if (zone.Spread) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Spread))));
-                else if (zone.Cover) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, zone.Center + zone.Direction * 3.6f))));
-                else if (zone is { Soak: true, FollowId: string on }) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, TargetId: on))));
+                else if (zone.Cover && f.Hazards.Where(o => o.Cover && !o.Impacted).MinBy(o => o.Center.LengthSquared()) == zone) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, zone.Center + zone.Direction * 3.6f))));
+                else if (zone is { Soak: true, Cover: false, FollowId: string on }) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, TargetId: on))));
             }
             foreach (var plan in due.Where(d => d.At <= f.Time).ToArray()) { due.Remove(plan); plan.Do(f); }
         };

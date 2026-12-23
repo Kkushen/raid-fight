@@ -34,6 +34,7 @@ public sealed class Leader(int seed)
             else if (e.Kind == EventKind.AddSpawn && f.Events.First(x => x.Kind == EventKind.AddSpawn) == e) Plan(f, 1.2f, g => CallAdds(g));
         }
         WatchTanks(f);
+        WatchHarm(f);
         _calls.Watch(f, f.Call);
         if (f.Offer is { Id: "last_toll" } && !_answering)
         {
@@ -87,7 +88,11 @@ public sealed class Leader(int seed)
     private void WatchZone(Fight f, Hazard? h)
     {
         if (h is null) return;
-        if (h.Cover) Plan(f, 0.8f, g => { if (h.Radius > 0f) g.Issue(new Order(Groups.Everyone, OrderKind.Stack, h.Center + h.Direction * 3.6f)); });
+        if (h.Cover)
+        {
+            if (f.Hazards.Where(o => o.Cover && !o.Impacted).MinBy(o => o.Center.LengthSquared()) != h) return; // one rock for all, the most central
+            Plan(f, 0.8f, g => { if (h.Radius > 0f) g.Issue(new Order(Groups.Everyone, OrderKind.Stack, h.Center + h.Direction * 3.6f)); });
+        }
         else if (h.Dazzles) Plan(f, 0.6f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Shift, AheadOf(g, h))));
         else if (h.Aims is not null) Plan(f, 0.6f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Behind)));
         else if (h.SoulOf is not null) Plan(f, 0.8f, g => CatchSoul(g, h));
@@ -125,6 +130,15 @@ public sealed class Leader(int seed)
         if (add is null) return;
         f.Issue(new Order(Groups.Ranged, OrderKind.Focus, TargetId: add.Id));
         f.Issue(new Order(Groups.Melee, OrderKind.Focus, TargetId: add.Id));
+    }
+
+    private float _dispelsAt;
+
+    private void WatchHarm(Fight f)
+    {
+        if (f.Time < _dispelsAt || !f.Raiders.Exists(r => r.Alive && r.Auras.Exists(a => a.Def.Cleansable))) return;
+        _dispelsAt = f.Time + 6f;
+        Plan(f, 1f, g => g.Issue(new Order(Groups.Healers, OrderKind.Dispel)));
     }
 
     private void WatchTanks(Fight f)

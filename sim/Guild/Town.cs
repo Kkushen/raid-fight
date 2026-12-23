@@ -78,7 +78,7 @@ public sealed partial class Guild
     public Fight Begin(EncounterDef boss, int seed, bool waits = false)
     {
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
-        var fight = new Fight(seed, boss, Party.Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { CoLeader = CoLeaderComes ? CoLeader?.Skill : null };
+        var fight = new Fight(seed, boss, Party.Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeaderComes ? CoLeader?.Skill : null };
         if (Supplies.Contains("salts")) fight.BringSalts();
         return fight;
     }

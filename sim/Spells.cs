@@ -49,6 +49,7 @@ public enum Danger { None, TankHit, RaidHit }
 public sealed record AuraDef(string Id, string Name, School School, float Duration)
 {
     public bool Harmful { get; init; }
+    public bool Cleansable { get; init; }        // a healer can take it off
     public int MaxStacks { get; init; } = 1;
     public float TickEvery { get; init; }
     public float TickAmount { get; init; }   // damage when harmful, healing otherwise

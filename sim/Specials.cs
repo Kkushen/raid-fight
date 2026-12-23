@@ -140,6 +140,7 @@ public sealed partial class Fight
         fallen.Escape = fallen.OrderedSpot = null;
         fallen.Duty = null;
         fallen.Raising = null;
+        fallen.LastHits.Clear();
         fallen.FocusId = null;
         fallen.KnockedUntil = fallen.FormationUntil = fallen.HoldUntil = fallen.RecklessUntil = fallen.IncomingHeal = 0f;
         fallen.Stress = MathF.Min(fallen.Stress, 0.5f);
