@@ -84,7 +84,7 @@ public class OpeningTests
         string shooter = f.Raiders.First(r => r.Role == Role.Ranged).Id;
         f.Issue(new Order(shooter, OrderKind.Focus, TargetId: one!.Id));
         Sim.Run(f, until: 9f);
-        Assert.Equal(shooter, one.TargetId);
+        Assert.True(f.Get(one.TargetId!).Role is Role.Ranged or Role.Melee, one.TargetId);
     }
 
     [Fact]

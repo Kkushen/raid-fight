@@ -33,9 +33,6 @@ public sealed partial class Fight
 
     public Voice Voice { get; init; } = new();
 
-    /// <summary>Somebody who makes calls besides the player. Their calls have cooldowns of their own.</summary>
-    public LeadSkill? CoLeader { get; init; }
-
     public float CallReadyAt(CallKind kind) => _callReadyAt[(int)kind];
 
     /// <summary>False if that call was made only a moment ago.</summary>

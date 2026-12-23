@@ -17,6 +17,6 @@ public sealed record LeadSkill(float Attention, float Late, float Off, CallKind 
 
 public sealed partial class Fight
 {
-    /// <summary>Somebody who leads next to the player, or null.</summary>
-    public LeadSkill? CoLeader { get; internal set; }
+    /// <summary>Somebody who leads next to the player, or null. Their calls have cooldowns of their own, so they never take the player's turn.</summary>
+    public LeadSkill? CoLeader { get; init; }
 }

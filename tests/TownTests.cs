@@ -92,7 +92,7 @@ public unsafe class TownTests(ITestOutputHelper output)
             }
     }
 
-    [Fact(Skip = "Until Fight.Hear uses Habits.FollowsAfter")]
+    [Fact]
     public void TheSheetTellsTheTruthAboutOrders()
     {
         // the time between an order and the first one who follows it, against what the sheet says
