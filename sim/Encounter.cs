@@ -133,7 +133,9 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public BySize SoakNeeded { get; init; } = 1;
     public float MissDamage { get; init; }
     public AuraDef? Mark { get; init; }          // shown on whoever it is placed on
+    public AuraDef? Leaves { get; init; }        // on everybody it hits, except whoever carries it
     public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
+    public bool Rock { get; init; }              // what falls stays there, and one can hide behind it. Only the last one does
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
 }
@@ -325,7 +327,7 @@ public sealed partial class Fight
             SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
             Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
-            NoticedAt = noticed,
+            NoticedAt = noticed, Rock = z.Rock, Leaves = z.Leaves,
         };
         Hazards.Add(h);
         if (z.Lands) TakeOff(by, h);
@@ -361,6 +363,7 @@ public sealed partial class Fight
                 Emit(EventKind.HazardImpact, Boss.Id, text: h.Name, hazard: h.Id, school: h.School);
                 if (h.Soak) ResolveSoak(h);
                 else if (!h.Expanding) Impact(h);
+                if (h.Rock) SetDown(h);
             }
             else if (h.Expanding) Sweep(h);
             else if (h.BurnPerSecond > 0f && _tick % 10 == 0) Burn(h);
@@ -384,6 +387,7 @@ public sealed partial class Fight
             if (h.Spread && h.Follow != r) BlameTheCarrier(r, (Raider)h.Follow!);
             if (h.Follow != r && !IsTheirJob(r, h)) r.AvoidableTaken += h.ImpactDamage;
             Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            if (h.Leaves is not null && h.Follow != r && r.Alive) ApplyAura(r, h.Leaves, Boss);
         }
     }
 
@@ -414,6 +418,7 @@ public sealed partial class Fight
     {
         int inside = h.SoakersInside;
         Emit(EventKind.Soaked, Boss.Id, text: h.SpellId, amount: inside, hazard: h.Id, school: h.School);
+        if (h.Cover) { HitTheUncovered(h); return; }
         float share = h.ImpactDamage / Math.Max(1, inside);
         // One missing is already bad; nobody at all is much worse.
         float punishment = inside >= h.SoakNeeded ? 0f : h.SoakMissDamage * (0.4f + 0.6f * (1f - inside / (float)h.SoakNeeded));

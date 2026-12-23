@@ -55,6 +55,16 @@ public class FiveBossTests(ITestOutputHelper output)
         for (int seed = 0; seed < 50; seed++) Assert.Equal(2, Loot.Drop(boss, five, new Random(seed)).Count);
     }
 
+    /// <summary>Somebody who does everything right except for the new thing.</summary>
+    [Theory]
+    [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement")]
+    public void TheNewThingDecides(string id, string lesson)
+    {
+        Score all = Play(id, 200, () => Pupil.Leads()), without = Play(id, 200, () => Pupil.Leads(forgets: lesson));
+        output.WriteLine($"{id}: with it {all}, without {without}");
+        Assert.True(without.Wins <= all.Wins - 10 && without.Down > all.Down + 0.3f);
+    }
+
     // ---- Ashka --------------------------------------------------------------------------------------
 
     [Fact]
@@ -67,14 +77,6 @@ public class FiveBossTests(ITestOutputHelper output)
                 Assert.True(prey.Length <= 1);
                 if (prey.Length == 1 && f.Raiders.Any(r => r.Alive && r.Role != Role.Tank)) Assert.NotEqual(Role.Tank, f.Raiders.First(r => r.Id == prey[0]).Role);
             });
-    }
-
-    [Fact]
-    public void SwitchingIsWhatAshkaTeaches()
-    {
-        Score all = Play("ashka", 200, () => Pupil.Leads()), deaf = Play("ashka", 200, () => Pupil.Leads(forgets: "the_pack"));
-        output.WriteLine($"with the switch {all}, without {deaf}");
-        Assert.True(deaf.Wins <= all.Wins - 10 && deaf.Down > all.Down);
     }
 
     [Fact]
@@ -93,5 +95,81 @@ public class FiveBossTests(ITestOutputHelper output)
             }
         });
         Assert.True(landed > 2);
+    }
+
+    // ---- Gorrum -------------------------------------------------------------------------------------
+
+    [Fact]
+    public void OnlyTheLastRockStaysAndItHidesPeople()
+    {
+        int hidden = 0, hit = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            string[] covered = [];
+            Sim.Run(Pupil.Start("gorrum", seed), f =>
+            {
+                Assert.True(f.Hazards.Count(h => h.Rock && h.Impacted) <= 2); // the old one goes a step after the new one lands
+                foreach (Hazard rock in f.Hazards.Where(h => h.Rock && h.Impacted && h.ExpiresAt > 1000f))
+                    Assert.All(f.Raiders.Where(r => r.Alive && f.Time >= r.KnockedUntil), r => Assert.True(Vector2.Distance(r.Pos, rock.Center) > 1.5f));
+                foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.Text == "Earthshaker"))
+                {
+                    Assert.DoesNotContain(e.TargetId, covered);
+                    hit++;
+                }
+                Hazard? shade = f.Hazards.Find(h => h.Cover && !h.Impacted);
+                covered = shade is null ? [] : [.. f.Raiders.Where(r => r.Alive && !r.Moving && shade.Contains(r.Pos, -0.3f)).Select(r => r.Id)];
+                hidden += covered.Length;
+            });
+        }
+        Assert.True(hidden > 0 && hit > 0);
+    }
+
+    // ---- Nettle -------------------------------------------------------------------------------------
+
+    [Fact]
+    public void VinesMakeAHeapButLeaveTheTank()
+    {
+        int heaps = 0;
+        for (int seed = 0; seed < 10; seed++)
+        {
+            float landed = -1f;
+            Sim.Run(Pupil.Start("nettle", seed), f =>
+            {
+                if (f.Events.Any(e => e.Kind == EventKind.Knockback))
+                {
+                    Assert.DoesNotContain(f.Events, e => e.Kind == EventKind.Knockback && e.TargetId == f.Boss.TargetId);
+                    landed = f.Time + 0.6f;
+                }
+                if (landed < 0f || f.Time < landed) return;
+                landed = -1f;
+                Raider[] heap = [.. f.Raiders.Where(r => r.Alive && r.Id != f.Boss.TargetId)];
+                Assert.All(heap, a => Assert.All(heap, b => Assert.True(Vector2.Distance(a.Pos, b.Pos) < 4.5f)));
+                heaps++;
+            });
+        }
+        Assert.True(heaps > 10);
+    }
+
+    // ---- Ordane -------------------------------------------------------------------------------------
+
+    [Fact]
+    public void TheTankComesToShareTheLanding()
+    {
+        int full = 0, all = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            Action<Fight> lead = Pupil.Leads();
+            Sim.Run(Pupil.Start("ordane", seed), f =>
+            {
+                lead(f);
+                foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Soaked))
+                {
+                    all++;
+                    if ((int)e.Amount == f.Raiders.Count(r => r.Alive)) full++;
+                }
+            });
+        }
+        output.WriteLine($"{full} of {all} landings shared by everybody");
+        Assert.True(all > 20 && full > all * 0.6f);
     }
 }

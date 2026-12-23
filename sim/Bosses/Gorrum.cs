@@ -1,0 +1,66 @@
+namespace RaidFight.Sim;
+
+using static School;
+
+/// <summary>
+/// The third boss teaches that the floor can help. The rock he throws stays where it fell, and when he shakes the earth
+/// only the space behind it is safe. Everybody has to go, the tank too.
+/// </summary>
+public static class Gorrum
+{
+    public static readonly EncounterDef Boss = new("gorrum", "Gorrum, the Quarry King", "Eats Most Things", "stone",
+        new("gorrum", "Gorrum, the Quarry King", "quarry_king", 2625f)
+        {
+            Speed = 2.6f, Reach = 4f, MeleeDamage = 10.5f, SwingEvery = 2.4f, Scale = 1.2f,
+            Abilities =
+            [
+                RockThrow(8f, 17f) with { UntilPhase = 0 },
+                RockThrow(6f, 36f) with { FromPhase = 1, UntilPhase = 1 },
+                Earthshaker(20f, 36f) with { FromPhase = 1, UntilPhase = 1 },
+                Pummel(7f, 48f) with { FromPhase = 2 },
+                RockThrow(19f, 48f) with { FromPhase = 2 },
+                Earthshaker(32f, 48f) with { FromPhase = 2 },
+            ],
+        })
+    {
+        Intro = "He throws away what he cannot eat. He can eat most things.",
+        Briefing =
+        [
+            "Rock Throw: a rock lands on somebody and stays there. Call Dodge.",
+            "From 75%, Earthshaker: only the space behind his last rock is safe. Call Gather, then send everybody there.",
+            "From 30% he stands up and pummels the tank. Call Brace.",
+        ],
+        Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!")],
+        EnrageAt = 420f,
+        Hardnesses = [1f, 1.15f, 1.22f],
+        Asks = false,
+        Teaches =
+        [
+            new("earthshaker", "Something new: Earthshaker", "He is about to shake the whole floor. The rock he threw is still lying there, and behind it nothing can hit you. Get everybody behind it, the tank too.", CallKind.Gather),
+        ],
+        Tuning = ForFive.Tuned(2.2f, 3.05f, 1f, 3.1f),
+    };
+
+    /// <summary>One quake hurts. Two in a row are what kills.</summary>
+    private static AuraDef Rattled => new("rattled", "Rattled", Physical, 50f) { Harmful = true, MaxStacks = 3, DamageTaken = 1.35f };
+
+    private static BossAbility RockThrow(float first, float every) => new(new("rock_throw", "Rock Throw", Physical, 1.8f), first, every)
+    {
+        Holds = 8f,
+        OnFinish = [new Zone("rock_throw", "Rock Throw", Physical, HazardShape.Circle, 4.2f) { Delay = 3f, Damage = 30f, Rock = true }],
+    };
+
+    private static BossAbility Earthshaker(float first, float every) => new(new("earthshaker", "Earthshaker", Physical, 6f), first, every)
+    {
+        Holds = 5f, OnStart = [new Shade("earthshaker", "Earthshaker", Physical, 26f) { Leaves = Rattled }],
+    };
+
+    private static BossAbility Pummel(float first, float every) => new(new("pummel", "Pummel", Physical, 2.6f) { Danger = Danger.TankHit }, first, every)
+    {
+        Target = TargetRule.CurrentTank, Holds = 8f, OnFinish = [new HitTarget("Pummel", Physical, 45f)],
+    };
+
+    internal static readonly Loot.Set Drops = new("gorrum", ["Unfinished Statue's Arm", "Chipped Obsidian", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
+        ["Rubble Greaves", "Sure-Foot Leathers", "Leggings of the Deep Vein"], ["Ring He Could Not Chew", "Band of Fool's Gold"],
+        [("Pebble That Said No", Quirk.CheatDeath), ("Gorrum's Second Breakfast", Quirk.HealingDefense)]);
+}

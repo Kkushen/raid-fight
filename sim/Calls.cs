@@ -89,6 +89,8 @@ public sealed partial class Fight
             {
                 case Zone z: return z.Soak ? CallKind.Gather : a.OnFinish.Any(x => x is Repel) ? CallKind.Brace : CallKind.Dodge;
                 case Summon: return CallKind.Adds;
+                case Vines: continue; // what comes with them says what to do
+                case Shade: return CallKind.Gather;
                 case Repel: return CallKind.Brace;
                 case HitTarget { Damage: > 40f }: return CallKind.Brace;
                 case HitRaid { Steady: false }: return CallKind.Brace;

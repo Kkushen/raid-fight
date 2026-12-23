@@ -32,6 +32,7 @@ public static class Pupil
                 if (e.Kind == EventKind.AddSpawn && forgets != "the_pack") due.Add((f.Time + 1.2f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Focus, TargetId: e.SourceId))));
                 if (e.Kind != EventKind.HazardSpawn || f.Hazards.Find(h => h.Id == e.HazardId) is not Hazard zone || zone.SpellId == forgets) continue;
                 if (zone.Spread) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Spread))));
+                else if (zone.Cover) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, zone.Center + zone.Direction * 3.6f))));
                 else if (zone is { Soak: true, FollowId: string on }) due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Stack, TargetId: on))));
             }
             foreach (var plan in due.Where(d => d.At <= f.Time).ToArray()) { due.Remove(plan); plan.Do(f); }

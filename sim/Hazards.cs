@@ -36,7 +36,7 @@ public sealed class Hazard
 
     public required float SpawnedAt { get; init; }
     public required float ImpactAt { get; init; }
-    public required float ExpiresAt { get; init; }
+    public required float ExpiresAt { get; set; }
     public required float ImpactDamage { get; init; } // for a soak this is shared between everybody inside
     public float BurnPerSecond { get; init; }
     public bool Impacted { get; set; }
@@ -46,11 +46,17 @@ public sealed class Hazard
     public int SoakersInside { get; internal set; }
     public float SoakMissDamage { get; init; } // hits everybody when too few came
 
+    /// <summary>The dead angle behind a rock: a soak that shares nothing. Those outside take the full blow.</summary>
+    public bool Cover { get; init; }
+    /// <summary>Something heavy that stays where it fell, and is harmless from then on.</summary>
+    public bool Rock { get; init; }
+
     public bool Expanding => GrowSpeed > 0f;
     public bool Rotating => TurnRate != 0f;
     /// <summary>A personal mark: only the carrier can take it away from the others.</summary>
     public bool Spread => FollowId is not null && !Soak && !Rotating;
 
+    internal AuraDef? Leaves { get; init; }          // on everybody it hits, except whoever carries it
     internal Unit? Follow { get; init; }
     internal float[] NoticedAt { get; init; } = [];  // per raider: when they react to it
     internal ulong Struck { get; set; }              // raiders an expanding ring has already hit

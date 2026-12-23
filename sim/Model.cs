@@ -183,6 +183,7 @@ public sealed class Raider : Unit
     internal Vector2 FormationSpot { get; set; }
     internal float FormationUntil { get; set; }
     internal float HoldUntil { get; set; }     // rooted by order
+    internal float TangledUntil { get; set; }  // in vines: works on from where they are, and has to be told
     internal float RecklessUntil { get; set; } // damage first, everything else later
     internal float CarefulUntil { get; set; }
     internal Vector2 FirstSlot { get; set; }   // the place they were given before anybody moved them
