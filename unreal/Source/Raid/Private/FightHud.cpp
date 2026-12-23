@@ -255,7 +255,7 @@ void AFightHud::DrawRaid()
 		else Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
 		if (bSmall && (bChosen || bAimed || bOver)) Frame(X - 2, Y - 2, W + 4, H + 4, 2, bAimed ? Hex(TEXT("ff4a2a")) : bChosen ? Glint : Brass);
 		const float In = X + (bSmall ? 10 : R + 10);
-		Say(FRules::Text(Who.Name), In, Middle - (bSmall ? 9 : 12), Fit(FRules::Text(Who.Name), bSmall ? 10 : 13, X + W - In - 62), Who.Alive ? FLinearColor::White : Grey);
+		Say(FRules::Text(Who.Name), In, Middle - (bSmall ? Who.MostCharges ? 12 : 9 : 12), Fit(FRules::Text(Who.Name), bSmall ? 10 : 13, X + W - In - (bSmall ? 50 : 62)), Who.Alive ? FLinearColor::White : Grey);
 		const float End = X + W - 24;
 		if (!Who.Alive) Symbol(Rules->State.Raises > 0 ? TEXT("role/1") : TEXT("key/dead"), End, Middle, 20, Rules->State.Raises > 0 ? Better : Grey);
 		else
@@ -265,7 +265,7 @@ void AFightHud::DrawRaid()
 			const FLinearColor Lamps[] = { Glint, Hex(TEXT("5aa9ff")), White };
 			const float Small = bSmall ? 4 : 6;
 			for (int32 n = 0; n < 3; n++) if (bCan[n]) Diamond(End - n * Small * 2.4f, Middle, Small, Lamps[n]);
-			for (int32 n = 0; n < Who.MostCharges; n++) Diamond(In + 4 + n * 12, Y - 3, 5, n < Who.Charges ? Glint : Faded(Night, 0.8f));
+			for (int32 n = 0; n < Who.MostCharges; n++) Diamond(In + 4 + n * (bSmall ? 9 : 12), bSmall ? Y + H - 4 : Y - 3, bSmall ? 3.5f : 5, n < Who.Charges ? Glint : Faded(Night, 0.8f));
 			if (Who.Harm > 1) Say(FString::FromInt(Who.Harm), X + W + 12, Middle - 11, 12, Hex(TEXT("ff5ae0")));
 		}
 		Places.Add({ FBox2D(FVector2D(X - R, Middle - Step / 2) * Unit, FVector2D(X + W, Middle + Step / 2) * Unit), (EButton)((int32)EButton::Frame + i) });
@@ -299,7 +299,8 @@ void AFightHud::DrawComing()
 	const float X = Across - W - 34, Now = Rules->State.Time;
 	float Y = 206;
 	if (Rules->Coming.IsEmpty() || Rules->State.Over) return;
-	Head(TEXT("Coming up"), X + 4, Y - 62, 20, Brass);
+	Slant(X + 2, Y - 71, HeadWide(TEXT("Coming up"), 20) + 34, 32, Faded(Night, 0.8f));
+	Head(TEXT("Coming up"), X + 14, Y - 62, 20, Brass);
 	int32 Listed = 0;
 	for (const FComing& Next : Rules->Coming)
 	{
@@ -312,7 +313,7 @@ void AFightHud::DrawComing()
 		Slant(X, Y, W, H, Faded(Night, 0.86f));
 		if (bSoon) Slant(X, Y, W, H, Faded(Blood, 0.35f * Beat));
 		Thin(X + R - 6, Y + H - 5, W - R - 10, 1 - In / 20, FMath::Lerp(School, FLinearColor::White, 0.05f));
-		Fill(X + R - 6 + (W - R - 10) * (1 - 8 / 20.f), Y + H - 9, (W - R - 10) * 6 / 20, 2, Faded(Glint, bWindow ? 1 : 0.4f)); // where a call works best
+		Fill(X + R - 6 + (W - R - 10) * (1 - 8 / 20.f), Y + H - 8, (W - R - 10) * 6 / 20, 3, Faded(Glint, bWindow ? 1 : 0.4f)); // where a call works best
 		if (bWindow) Diamond(X, Middle, R, Faded(Glint, Beat), 0, 14);
 		Diamond(X, Middle, R, FLinearColor(School.R * 0.35f + 0.01f, School.G * 0.35f + 0.01f, School.B * 0.35f + 0.01f));
 		Diamond(X, Middle, R, bWindow ? Glint : FMath::Lerp(School, FLinearColor::White, 0.05f), 2);
@@ -460,13 +461,15 @@ void AFightHud::DrawSpecials()
 {
 	const int32 Raid = FMath::Min(Director->RaidSize(), 20);
 	const bool bTwo = Raid > 10;
-	constexpr float Full = 350, H = 36, Gap = 4;
+	constexpr float Full = 350, H = 34, Gap = 3;
 	const float W = bTwo ? (Full - Gap) / 2 : Full, Left = Across - Full - 26, Top = 480, Now = Rules->State.Time;
 	int32 Saving = 0, Alive = 0;
 	for (int32 i = 0; i < Raid; i++) if (Rules->Units[i].Alive) { Alive++; Saving += Rules->Units[i].Saves; }
 	Tab(EButton::AllSpecials, Left, Top - 34, 100, TEXT("J  All now"), false);
 	Tab(EButton::Save, Left + 106, Top - 34, 118, TEXT("K  Save them"), Alive && Saving * 2 >= Alive);
 	Tab(EButton::Raise, Left + 230, Top - 34, 120, Rules->State.Raises > 0 ? FString::Printf(TEXT("U  Raise (%d)"), Rules->State.Raises) : FString::Printf(TEXT("Raise in %.0f"), Rules->State.RaiseAt - Now), false);
+	int32 Size = 11; // the same for all of them
+	for (int32 i = 0; i < Raid; i++) if (Rules->Units[i].Special) Size = Fit(FRules::Text(Rules->Units[i].Special), Size, W - 84);
 	for (int32 i = 0; i < Raid; i++)
 	{
 		const RfUnit& Who = Rules->Units[i];
@@ -483,10 +486,10 @@ void AFightHud::DrawSpecials()
 		if (const float Flash = Flashes.FindRef((int32)What); Flash > 0) Slant(X, Y, W, H, Faded(FLinearColor::White, 0.5f * Flash));
 		Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
 		const FString Special = FRules::Text(Who.Special);
-		Symbol(Special, X + 24, Y + H / 2, 24, Faded(FLinearColor::White, bReady ? 1 : 0.35f));
-		Say(Special, X + 46, Y + 1, Fit(Special, 11, W - (bWaits ? 92 : 66)), bReady ? FLinearColor::White : Grey);
-		Say(FRules::Text(Who.Name), X + 46, Y + 18, 9, Who.Alive ? FMath::Lerp(Class, White, 0.35f) : Grey, 0, false);
-		if (bWaits) Head(FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Wait)), X + W - 16, Y + 10, 22, White, 1, false);
+		Symbol(Special, X + 22, Y + H / 2, 24, Faded(FLinearColor::White, bReady ? 1 : 0.35f));
+		Say(Special, X + 42, Y + 1, Size, bReady ? FLinearColor::White : Grey);
+		Say(FRules::Text(Who.Name), X + 42, Y + 17, 9, Who.Alive ? FMath::Lerp(Class, White, 0.35f) : Grey, 0, false);
+		if (bWaits) Head(FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Wait)), X + W - 14, Y + 9, 22, White, 1, false);
 		else if (Who.Alive && Who.Saves) Diamond(X + W - 24, Y + H / 2, 7, Glint); // kept for later
 		Places.Add({ Where, What });
 	}
@@ -537,18 +540,15 @@ void AFightHud::DrawCard()
 	const int32 Call = (int32)Lesson.Answer - (int32)EButton::Dodge;
 	const TCHAR* Key = bPull ? TEXT("Enter") : bStop ? TEXT("Q") : Calls[Call].Key;
 	const TCHAR* Does = bPull ? TEXT("Pull") : bStop ? TEXT("Interrupt") : Calls[Call].Name;
-	constexpr float W = 760, H = 226, R = 64;
-	const float X = (Across - W) / 2 + 60, Y = 560, Beat = 0.6f + 0.4f * FMath::Sin(Clock * 7), In = X + R + 30;
-	Fill(0, 0, Across, 1080, FLinearColor(0, 0, 0, 0.15f));
+	constexpr float W = 620, H = 124, R = 56;
+	const float X = (Across - W) / 2 + 48, Y = 684, Beat = 0.6f + 0.4f * FMath::Sin(Clock * 7), In = X + R + 30;
 	Fill(X, Y, W, H, Faded(Night, 0.94f));
 	Frame(X, Y, W, H, 1, Hair);
 	Fill(X, Y, W, 3, Brass);
 	Gem(X, Y + H / 2, R, bPull ? FString(TEXT("role/2")) : bStop ? FString(TEXT("order/6")) : FString::Printf(TEXT("call/%d"), Call), Brass);
-	Head(Lesson.Title, In, Y + 30, 30, FLinearColor::White);
-	Tell(Lesson.Text, In, Y + 70, W - R - 60, 13, White);
-	Diamond(In + 12, Y + H - 38, 5, Faded(Glint, Beat));
-	const float Room = KeyBox(In + 32, Y + H - 50, Key, Faded(Glint, Beat));
-	Head(Does, In + 32 + Room + 14, Y + H - 47, 24, Glint);
+	Head(Lesson.Title, In, Y + 28, 28, FLinearColor::White);
+	const float Room = KeyBox(In, Y + H - 52, Key, Faded(Glint, Beat));
+	Head(Does, In + Room + 14, Y + H - 49, 24, Glint);
 }
 
 void AFightHud::DrawPull()
@@ -596,6 +596,7 @@ void AFightHud::DrawOverHeads()
 		if (!Who || !Above(Who, 34, At)) continue;
 		const float W = Wide(Bubble.Text, 11) + 20, Part = FMath::Min(1.f, FMath::Min(Bubble.Age * 8, (2.6f - Bubble.Age) * 3));
 		FBox2D Where(FVector2D(At.X - W / 2, At.Y - 26), FVector2D(At.X + W / 2, At.Y));
+		Where = Where.ShiftBy(FVector2D(FMath::Min(0.0, Across - 384 - Where.Max.X), 0)); // not over the lists on the right
 		for (const FBox2D& Other : Taken) if (Where.Intersect(Other)) Where = Where.ShiftBy(FVector2D(0, Other.Min.Y - Where.Max.Y - 4));
 		Taken.Add(Where);
 		Fill(Where.Min.X, Where.Min.Y, W, 26, Faded(Night, 0.88f * Part));

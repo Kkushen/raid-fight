@@ -466,8 +466,8 @@ void ALoungeHud::DrawRoster(int32 Index)
 		Say(Named(i), X + 56, Y + Size - 41, Fit(Named(i), 15, Size - 66), Faded(White, Shown));
 		Frame(X, Y, Size, Size, i == Index ? 3 : 1.5f, Faded(i == Index ? FLinearColor::White : bOver ? Brass : Hair, Shown));
 		Fill(X, Y + Size + 8, Size * FMath::Clamp(Who.Mood, 0.f, 1.f), 3, Faded(MoodColour(Who.Mood), Shown));
-		Symbol(StatSymbols[0], X + Size - 62, Y + Size + 28, 18, Faded(Brass, Shown));
-		Say(FString::Printf(TEXT("+%d%%"), Who.Power), X + Size, Y + Size + 17, 12, Faded(Brass, Shown), 1);
+		if (Who.Power) Symbol(StatSymbols[0], X + Size - 62, Y + Size + 28, 18, Faded(Brass, Shown));
+		if (Who.Power) Say(FString::Printf(TEXT("+%d%%"), Who.Power), X + Size, Y + Size + 17, 12, Faded(Brass, Shown), 1);
 		Say(Who.Mood < 0.4f ? TEXT("Unhappy") : Who.Mood > 0.7f ? TEXT("Happy") : TEXT("Fine"), X, Y + Size + 17, 12, Faded(MoodColour(Who.Mood), Shown), 0, false);
 	}
 

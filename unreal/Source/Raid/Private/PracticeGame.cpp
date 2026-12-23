@@ -293,7 +293,7 @@ void APracticeHud::DrawHeroes()
 		const RfClass& One = Game->Classes[i];
 		const float Y = 150 + i * Tall, Middle = Y + Tall / 2;
 		const bool bOn = i == Game->Hero, bOver = Spot(X, Y, W, Tall, [this, i] { Game->Bring(i); });
-		Slant(X + R, Middle - Tall * 0.27f, W - R, Tall * 0.54f, Faded(Night, bOn || bOver ? 0.9f : 0.6f));
+		Slant(X + R, Middle - Tall * 0.27f, W - R, Tall * 0.54f, Faded(Night, bOn || bOver ? 0.92f : 0.78f));
 		if (bOn) Slant(X + R, Middle - Tall * 0.27f, W - R, Tall * 0.54f, Faded(ClassColour(FRules::Text(One.Id)), 0.35f));
 		Gem(X + R, Middle, R, ClassSymbol(One), ClassColour(FRules::Text(One.Id)), bOn);
 		Say(FRules::Text(One.Name), X + 2 * R + 10, Middle - 13, 14, bOn || bOver ? FLinearColor::White : White);

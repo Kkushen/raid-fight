@@ -52,12 +52,7 @@ namespace
 
 	constexpr float Points = 0.75f; // of a unit: letters are measured in 72 to an inch, pixels in 96
 
-	FSlateFontInfo HeadOf(float Size, bool bWide)
-	{
-		FSlateFontInfo Font = FontOf(TEXT("Head"), Size * Points);
-		if (bWide) Font.LetterSpacing = 70;
-		return Font;
-	}
+	FSlateFontInfo HeadOf(float Size) { return FontOf(TEXT("Head"), Size * Points); }
 
 	double WideOf(const FString& Text, const FSlateFontInfo& Font) { return FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font).X; }
 
@@ -70,6 +65,21 @@ namespace
 		Item.Font = Any.Get();
 		Item.EnableShadow(FLinearColor(0, 0, 0, 0.75f * Colour.A), FVector2D(Shadow));
 		Canvas->DrawItem(Item);
+	}
+
+	/** Where every letter of a heading begins, and at last where it ends. The canvas knows no space between letters, so they are set one by one. */
+	const TArray<float>& Apart(const FString& Text, float Size)
+	{
+		static TMap<FString, TArray<float>> Known;
+		const FString Name = FString::Printf(TEXT("%d %ls"), FMath::RoundToInt(Size * 10), *Text);
+		if (const TArray<float>* Is = Known.Find(Name)) return *Is;
+		if (Known.Num() > 500) Known.Reset();
+		TArray<float>& At = Known.Add(Name);
+		const FSlateFontInfo Font = HeadOf(Size);
+		const float Space = Size * 0.07f;
+		for (int32 i = 0; i < Text.Len(); i++) At.Add(WideOf(Text.Left(i + 1), Font) - WideOf(Text.Mid(i, 1), Font) + i * Space); // so that A and V still stand close
+		At.Add(WideOf(Text, Font) + FMath::Max(0, Text.Len() - 1) * Space);
+		return At;
 	}
 
 	/** The drawings by their names, each as corners on a field of 512. */
@@ -158,7 +168,9 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 	static const TMap<FString, FLinearColor> Known = [] {
 		TMap<FString, FLinearColor> Map;
 		const TCHAR* All[][2] = {
-			{ TEXT("dawnguard"), TEXT("f0c04a") }, { TEXT("wildkeeper"), TEXT("6fdc5a") }, { TEXT("shadowblade"), TEXT("b98aff") }, { TEXT("pyromancer"), TEXT("ff7a45") }, { TEXT("ranger"), TEXT("45d6c8") } };
+			{ TEXT("dawnguard"), TEXT("f0c04a") }, { TEXT("wildkeeper"), TEXT("6fdc5a") }, { TEXT("shadowblade"), TEXT("b98aff") }, { TEXT("pyromancer"), TEXT("ff7a45") }, { TEXT("ranger"), TEXT("45d6c8") },
+			{ TEXT("nightfang"), TEXT("e8486a") }, { TEXT("reaver"), TEXT("cf8f5c") }, { TEXT("frostweaver"), TEXT("8fd2ff") }, { TEXT("sunwing"), TEXT("ffe884") }, { TEXT("hexweaver"), TEXT("b9d048") }, { TEXT("revenant"), TEXT("d873f0") },
+			{ TEXT("tinker"), TEXT("c9b48c") }, { TEXT("warden"), TEXT("a9bacb") }, { TEXT("painbearer"), TEXT("d79fae") }, { TEXT("tidecaller"), TEXT("4a9cff") }, { TEXT("lightbringer"), TEXT("fff4d0") }, { TEXT("stormkeeper"), TEXT("7d8cff") } };
 		for (const auto& One : All) Map.Add(One[0], FLinearColor(FColor::FromHex(One[1])));
 		return Map;
 	}();
@@ -235,6 +247,11 @@ float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32
 
 UTexture2D* APaintedHud::Made(const FString& Name, int32 W, int32 H, TFunctionRef<float(float X, float Y)> How)
 {
+	return Painted(Name, W, H, [&How](float X, float Y) { return FColor(255, 255, 255, FMath::RoundToInt(255 * FMath::Clamp(How(X, Y), 0.f, 1.f))); });
+}
+
+UTexture2D* APaintedHud::Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How)
+{
 	if (const TObjectPtr<UTexture2D>* Known = Pictures.Find(Name)) return *Known;
 	if (Pictures.Num() > 600) Pictures.Reset(); // another window size, over and over
 	UTexture2D* Picture = UTexture2D::CreateTransient(W, H, PF_B8G8R8A8);
@@ -245,7 +262,7 @@ UTexture2D* APaintedHud::Made(const FString& Name, int32 W, int32 H, TFunctionRe
 	FTexture2DMipMap& Mip = Picture->GetPlatformData()->Mips[0];
 	FColor* Into = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
 	for (int32 Y = 0; Y < H; Y++)
-		for (int32 X = 0; X < W; X++) *Into++ = FColor(255, 255, 255, FMath::RoundToInt(255 * FMath::Clamp(How(X + 0.5f, Y + 0.5f), 0.f, 1.f)));
+		for (int32 X = 0; X < W; X++) *Into++ = How(X + 0.5f, Y + 0.5f);
 	Mip.BulkData.Unlock();
 	Picture->UpdateResource();
 	Pictures.Add(Name, Picture);
@@ -377,11 +394,18 @@ void APaintedHud::Symbol(const FString& Name, float X, float Y, float Size, cons
 	Stamp(Made(Known, Pixels, Pixels, [&](float PX, float PY) { return Part[(int32)PY * Pixels + (int32)PX]; }), FVector2D(FMath::RoundToDouble(X * Unit - Pixels / 2.f), FMath::RoundToDouble(Y * Unit - Pixels / 2.f)), FVector2D(Pixels), Colour);
 }
 
-float APaintedHud::HeadWide(const FString& Text, float Size, bool bWide) const { return WideOf(bWide ? Text.ToUpper() : Text, HeadOf(Size * Unit, bWide)) / Unit; }
+float APaintedHud::HeadWide(const FString& Text, float Size, bool bWide) const { return (bWide ? Apart(Text.ToUpper(), Size * Unit).Last() : WideOf(Text, HeadOf(Size * Unit))) / Unit; }
 
 void APaintedHud::Head(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, float Align, bool bWide)
 {
-	Write(Canvas, bWide ? Text.ToUpper() : Text, FVector2D(X, Y - Size * 0.37f) * Unit, HeadOf(Size * Unit, bWide), Colour, Align, FMath::Max(1, FMath::RoundToInt(Unit)));
+	const FVector2D From = FVector2D(X, Y - Size * 0.37f) * Unit;
+	const FSlateFontInfo Font = HeadOf(Size * Unit);
+	const float Shadow = FMath::Max(1, FMath::RoundToInt(Unit));
+	if (!bWide) { Write(Canvas, Text, From, Font, Colour, Align, Shadow); return; }
+	const FString Big = Text.ToUpper();
+	const TArray<float>& At = Apart(Big, Size * Unit);
+	for (int32 i = 0; i < Big.Len(); i++)
+		if (Big[i] != TEXT(' ')) Write(Canvas, Big.Mid(i, 1), From + FVector2D(At[i] - At.Last() * Align, 0), Font, Colour, 0, Shadow);
 }
 
 void APaintedHud::Thin(float X, float Y, float W, float Part, const FLinearColor& Colour, float More, float H)
