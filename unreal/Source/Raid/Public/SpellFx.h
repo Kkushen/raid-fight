@@ -80,6 +80,18 @@ struct FSpellGather
 	float Age = 0, Takes = 1, Size = 1;
 };
 
+/** A vine from one to another, for as long as it pulls. */
+USTRUCT()
+struct FSpellRope
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) TArray<FSpellGlow> Links;
+	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> By;
+	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> To;
+	float Age = 0, Takes = 1;
+};
+
 /** Small lights that circle somebody: one for every charge they have saved up. */
 USTRUCT()
 struct FSpellCharges
@@ -115,6 +127,8 @@ public:
 	void Begin(FName Spell, const AFighter* On, float Seconds);
 	void End(FName Spell, const AFighter* On);
 	void Charges(const AFighter* On, int32 Count, const FLinearColor& Colour);
+	/** Vines that grab somebody. */
+	void Rope(const AFighter* By, const AFighter* To, float Seconds, const FLinearColor& Colour);
 	/** Somebody leaves: everything around them goes too. */
 	void Forget(const AFighter* Who);
 	void Hit(int32 School, const FVector& Where, float Size = 1);
@@ -132,6 +146,7 @@ private:
 	UPROPERTY(Transient) TArray<FSpellFlight> Flights;
 	UPROPERTY(Transient) TArray<FSpellStay> Stays;
 	UPROPERTY(Transient) TArray<FSpellGather> Gathers;
+	UPROPERTY(Transient) TArray<FSpellRope> Ropes;
 	UPROPERTY(Transient) TMap<TObjectPtr<const AFighter>, FSpellCharges> Saved;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UParticleSystem>> Known;
 	UPROPERTY(Transient) TArray<FSpellGlow> Spare;
@@ -142,6 +157,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> TailPaint;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Ball;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Cone;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Tube;
 	int32 Bursts = 0;   // this frame
 	double Clock = 0;
 };

@@ -76,6 +76,13 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("earthshaker"), { { C("Ability_GroundSmash_End"), 0.20f, 0, 0.9f } }, C("Ability_GroundSmash_Start"), 0, 0.82f },
 			{ C("pummel"), { { C("Ability_RMB_Smash"), 0.28f, 0, 0.9f } }, C("Ability_RMB_Smash"), 0, 0.17f },
 			{ C("phase"), { { C("Ability_Enrage_Start"), 0.14f, 0, 0.8f } } } } },
+		{ C("Zinx"), {
+			{ C("bitter_brew"), { { C("Primary_Fire_Med"), 0.05f } }, C("Cast") },
+			{ C("spore_seeds"), { { C("Ability_Stun"), 0.22f } }, C("Ability_Stun"), 0, 0.14f },
+			{ C("bog_leap"), {}, C("Ability_RMB"), 0, 0.22f },
+			{ C("leap:bog_leap"), { { C("Ability_RMB"), 0.24f, 1.0f } } },
+			{ C("kicked"), { { C("Stun_Loop"), 0.14f, 1.3f, 1 } } },
+			{ C("phase"), { { C("Ability_Ultimate"), 0.20f, 0, 0.9f } } } } },
 		{ C("Grux"), {
 			{ C("great_roar"), {}, C("Ultimate_Roar") },
 			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },

@@ -92,6 +92,11 @@ void AFighter::Show(float Between, float Seconds)
 		HopTook += Seconds;
 		Up = FMath::Sin(FMath::Min(1.f, HopTook / HopLasts) * PI) * HopHigh;
 	}
+	if (bDown && Look.bSinks)
+	{
+		Sunk += Seconds;
+		Up -= FMath::SmoothStep(0.6f, 3.4f, Sunk) * Tall * 0.6f;
+	}
 	if (TrailLeft > 0 && (TrailLeft -= Seconds) <= 0) EndTrail();
 	SetActorLocationAndRotation(FVector(At, Up) + Aside, Turn);
 	if (UFighterAnim* A = Anim())
@@ -168,7 +173,8 @@ void AFighter::Pounce(FName Spell, float Seconds)
 {
 	Hop(Seconds, FMath::Max(130.f, Tall * 0.9f));
 	UFighterAnim* A = Anim();
-	const FFighterMove* Move = Look.Moves.Find(Spell);
+	const FFighterMove* Move = Look.Moves.Find(FName(TEXT("leap:") + Spell.ToString())); // the jump may be another clip than the cast before it
+	if (!Move) Move = Look.Moves.Find(Spell);
 	if (!A || bDown || !Move || Move->Blows.IsEmpty()) return;
 	A->SetLow(false);
 	A->PlayAction(Move->Blows[0], (Move->Untils[0] - Move->Hits[0]) / FMath::Max(0.1f, Seconds), false, false, Move->Hits[0], Move->Untils[0]);
@@ -219,6 +225,8 @@ void AFighter::Fall()
 	UFighterAnim* A = Anim();
 	if (!A) return;
 	A->SetLow(false);
+	Sunk = 0;
+	if (USpellFx* Fx = Look.bSinks ? GetWorld()->GetSubsystem<USpellFx>() : nullptr) { Fx->Cast(TEXT("mire_takes"), this); Fx->Begin(TEXT("mire_takes"), this, 6); }
 	if (Look.Death) { A->PlayAction(Look.Death, 1, false, true); return; }
 	A->Fade(1, 0, 1.4f);
 	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Cast(Look.Vanish, this);

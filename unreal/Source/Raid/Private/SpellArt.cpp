@@ -12,6 +12,7 @@
 #define KING(Name) TEXT("/Game/ParagonRevenant/FX/Particles/Revenant/Skins/FrostKing/Abilities/" Name)
 #define AURORA(Name) TEXT("/Game/ParagonAurora/FX/Particles/Abilities/" Name)
 #define RAMPAGE(Name) TEXT("/Game/ParagonRampage/FX/Particles/Abilities/" Name)
+#define ZINX(Name) TEXT("/Game/ParagonZinx/FX/Particles/Zinx/Abilities/" Name)
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
 #define LEAVES FEY("Nettles/FX/P_Fey_Nettles_HitWorld_Plants")
 
@@ -75,6 +76,11 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("earthshaker"), .Colour = Amber, .Self = RAMPAGE("Lunge/FX/P_Rampage_Lunge_Impact"), .SelfSize = 2.5f, .Rune = 24 },
 		{ .Spell = TEXT("pummel"), .Colour = Amber, .Hit = RAMPAGE("Primary/FX/P_Rampage_Melee_Impact"), .HitSize = 1.8f },
 		{ .Spell = TEXT("phase:gorrum"), .Colour = Amber, .Self = RAMPAGE("Ultimate/FX/P_Enrage_Cast"), .SelfSize = 1.6f },
+		{ .Spell = TEXT("spore_seeds"), .Colour = Venom, .Hit = ZINX("DotShot/FX/P_Zinx_Dotshot_HitCharacter"), .Ground = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .GroundSize = 2.2f },
+		{ .Spell = TEXT("spore_rot"), .Colour = Venom, .Rune = 1.1f, .Strength = 0.6f, .bLasts = true },
+		{ .Spell = TEXT("bog_leap"), .Colour = Venom, .Ground = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .GroundSize = 2.6f },
+		{ .Spell = TEXT("mire_takes"), .Colour = Venom, .Self = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .SelfSize = 2.4f, .Rune = 3.2f, .bStays = true },
+		{ .Spell = TEXT("phase:nettle"), .Colour = Venom, .Self = ZINX("Ultimate/FX/P_Zinx_Ultimate_Shield_LateActivate"), .SelfSize = 2 },
 		// what everybody has once: their own defence
 		{ .Spell = TEXT("defence:dawnguard"), .Colour = Gold, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:wildkeeper"), .Colour = FLinearColor(0.45f, 0.8f, 0.15f), .Ground = LEAVES, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },

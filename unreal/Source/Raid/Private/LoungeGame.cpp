@@ -37,10 +37,11 @@ namespace
 		{ { { -400, 200 }, { -170, 330 } }, { { -1, -0.8f }, { 1, -0.3f } } } };
 }
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[9] = {
+const ALoungeGame::FGoal ALoungeGame::Bosses[10] = {
 	{ TEXT("brannoch"), TEXT("Brannoch, the Gatebreaker"), TEXT("Your five. Slow and forgiving, start here"), 5 },
 	{ TEXT("ashka"), TEXT("Ashka, Mother of the Pack"), TEXT("Your five. Her pups hunt together"), 5 },
 	{ TEXT("gorrum"), TEXT("Gorrum, the Quarry King"), TEXT("Your five. What he throws at you is what saves you"), 5 },
+	{ TEXT("nettle"), TEXT("Nettle, Queen of the Mire"), TEXT("Your five. She wants you close together"), 5 },
 	{ TEXT("halvard"), TEXT("Halvard, King Under the Ice"), TEXT("Your five. He says a name before he shoots"), 5 },
 	{ TEXT("morvane"), TEXT("Morvane, the Ashbound"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen"), TEXT("20 raiders, borrowed for now"), 20 },
 	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders, borrowed for now"), 20 },

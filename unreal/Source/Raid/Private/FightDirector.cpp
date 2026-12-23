@@ -232,7 +232,7 @@ void AFightDirector::Step(bool bQuiet)
 		if (Fight->State.Won) // whatever he did ends with him
 		{
 			for (const RfUnit& U : Fight->Units) if (AFighter* Helper = U.Role > RoleBoss && U.Alive ? Find(U.Id) : nullptr; Helper && !Helper->IsDown()) Helper->Fall();
-			for (const int32 Who : Frozen) if (AFighter* Free = Find(Who)) Free->Freeze(false);
+			for (const int32 Who : Frozen) if (AFighter* Free = Find(Who)) { Free->Freeze(false); if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->End(TEXT("frozen"), Free); }
 			Frozen.Empty();
 		}
 	}
@@ -271,7 +271,7 @@ void AFightDirector::Step(bool bQuiet)
 			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (Fx) Fx->Gather(Spell, Source, Event.Duration); } break;
 			case EHappening::CastDone: if (Source) { Source->EndCast(Spell, true); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
 			case EHappening::CastCancelled: if (Source) { Source->EndCast(Spell, false); if (Fx) Fx->Scatter(Source); } break;
-			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) Target->EndCast(Spell, false); break;
+			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) { Target->EndCast(Spell, false); Target->Act(TEXT("kicked")); } break;
 			case EHappening::Taunt: if (Source) Source->Act(TEXT("taunt")); break;
 			case EHappening::Defensive:
 				if (!Source) break;
@@ -281,7 +281,10 @@ void AFightDirector::Step(bool bQuiet)
 			case EHappening::Leap:
 				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Who->Role >= RoleBoss && Source) { Source->Pounce(Spell, Event.Duration); break; }
 				if (Source && Event.Duration > 0.1f) Source->Hop(Event.Duration, 130); if (Source && Fx) Fx->Cast(Spell, Source); break;
-			case EHappening::Knockback: if (Target) Target->Hop(Event.Duration, 90); break;
+			case EHappening::Knockback:
+				if (Target) Target->Hop(Event.Duration, 90);
+				if (Source && Target && Fx && BossName_ == TEXT("nettle")) Fx->Rope(Source, Target, Event.Duration + 0.25f, FLinearColor(0.16f, 0.55f, 0.05f));
+				break;
 			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 12) Target->Hurt(); break;
 			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;
 			case EHappening::AuraApplied:

@@ -88,7 +88,7 @@ public:
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
 	struct FGoal { const TCHAR* Id; const TCHAR* Name; const TCHAR* Note; int32 Size; };
-	static const FGoal Bosses[9]; // the last one is no boss but the training yard
+	static const FGoal Bosses[10]; // the last one is no boss but the training yard
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }

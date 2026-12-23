@@ -98,6 +98,10 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Rampage") }, { TEXT("Stone"), TEXT("Skins/Tier2/Elemental/Meshes/Rampage_Elemental") } },
 				TEXT("Idle"), TEXT("Jog_Biped_Fwd"), TEXT("Ability_GroundSmash_Loop"), nullptr, TEXT("Ability_GroundSmash_End"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("Attack_Melee_A"), TEXT("Attack_Biped_Melee_B"), TEXT("Attack_Melee_C"), TEXT("Attack_Biped_Melee_A"), TEXT("Attack_Melee_B"), TEXT("Attack_Biped_Melee_C") }, 600 },
+			{ TEXT("Zinx"), {
+					{ TEXT("Plain"), TEXT("Meshes/Zinx") }, { TEXT("BattleQueen"), TEXT("Skins/BattleQueen/Meshes/Zinx_BattleQueen") } },
+				TEXT("Idle_Combat"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("Ability_Stun"), TEXT("HitReact_Fwd"), TEXT("Death_Front"),
+				{ TEXT("Primary_Fire_Fast"), TEXT("Primary_Fire_Med") }, 600, TEXT("Idle") },
 			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
 			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
 				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
@@ -120,6 +124,7 @@ namespace
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
+			{ TEXT("nettle"), { TEXT("Zinx/BattleQueen") } },
 			{ TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
@@ -141,6 +146,16 @@ FName CastFor(const FString& Kind, int32 Role, int32 Pick)
 	if (Role == 0 || Role == 2) return TEXT("Greystone/Plain");
 	static const TCHAR* Casters[] = { TEXT("Gideon/Plain"), TEXT("Gideon/Mephisto"), TEXT("Gideon/Undertow"), TEXT("Gideon/Tough"), TEXT("Gideon/Inquisitor") };
 	return Casters[Pick % UE_ARRAY_COUNT(Casters)];
+}
+
+/** This cape came with a material that does not work. The one from the plain outfit fits it. */
+static void MendCape(USkeletalMesh* Mesh)
+{
+	UMaterialInterface* Good = Load<UMaterialInterface>(TEXT("/Game/ParagonZinx/Characters/Heroes/Zinx/Materials/MI_Zinx_Cape"));
+	if (!Good) return;
+	TArray<FSkeletalMaterial> All = Mesh->GetMaterials();
+	for (FSkeletalMaterial& One : All) if (One.MaterialSlotName == TEXT("M03_CapeCloth")) One.MaterialInterface = Good;
+	Mesh->SetMaterials(All);
 }
 
 /**
@@ -220,6 +235,8 @@ FFighterLook LoadLook(FName Part)
 	const FString Home = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), Hero->Name, Hero->Name);
 	auto Move = [&](const TCHAR* Clip) { return !Clip ? nullptr : Load<UAnimSequenceBase>(FCString::Strchr(Clip, TEXT('/')) ? Home / Clip : Home / TEXT("Animations") / Clip); };
 	Look.Mesh = Load<USkeletalMesh>(Home / Skin->Mesh);
+	if (Look.Mesh && SkinName == TEXT("BattleQueen")) MendCape(Look.Mesh);
+	Look.bSinks = SkinName == TEXT("BattleQueen"); // her clip for dying ends before she lies on the ground
 	CalmCloth(Look.Mesh, Name == TEXT("Kallari") ? TEXT("/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kallari_Physics") : Name == TEXT("Sparrow") ? TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Skins/Tough/Meshes/ToughPhysicsAsset") : nullptr, Name == TEXT("Kallari") ? 8 : 1.5f); // she fights bent over, so hers has to fall harder
 	Look.Idle = Move(Hero->Idle); Look.Run = Move(Hero->Run); Look.Cast = Move(Hero->Cast); Look.Release = Move(Hero->Release);
 	Look.Slam = Move(Hero->Slam); Look.Flinch = Move(Hero->Flinch); Look.Death = Move(Hero->Death);

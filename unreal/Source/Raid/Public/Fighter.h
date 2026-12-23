@@ -48,6 +48,7 @@ struct FFighterLook
 	UPROPERTY(Transient) TMap<FName, FFighterMove> Moves; // by spell
 	UPROPERTY(Transient) TObjectPtr<UParticleSystem> Trail; // follows the blades
 	TArray<FName> Blades;  // sockets, two for each weapon: hilt and tip
+	bool bSinks = false;   // the ground takes them when they die
 	FName Vanish;          // the effect of somebody who has no clip for dying and fades away instead
 	FName Launcher;        // where missiles leave, if not from the hand
 	FName Spine = TEXT("spine_01"), HandBone = TEXT("hand_r");
@@ -121,6 +122,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Trails;
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;
+	float Sunk = 0;
 	float TrailLeft = 0, HopTook = 0, HopLasts = 0, HopHigh = 0;
 	TMap<FName, int32> NextBlow; // which blow comes next
 

@@ -47,6 +47,7 @@ void USpellFx::OnWorldBeginPlay(UWorld& World)
 	auto Paint = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Raid/%ls.%ls"), Name, Name)); };
 	ShellPaint = Paint(TEXT("M_Shell")); RunePaint = Paint(TEXT("M_Rune")); OrbPaint = Paint(TEXT("M_Orb")); TailPaint = Paint(TEXT("M_Tail"));
 	Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	Tube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
 	for (const FSpellArt& Art : AllArt()) for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self }) if (What) if (!(Known.FindOrAdd(What) = Load(What))) UE_LOG(LogTemp, Warning, TEXT("LogRaid no effect %s"), What); // now, not in the middle of a fight
 	Stage = World.SpawnActor<AActor>();
@@ -250,6 +251,17 @@ void USpellFx::Forget(const AFighter* Who)
 	for (int32 i = Stays.Num() - 1; i >= 0; i--) if (Stays[i].On == Who) { Drop(Stays[i]); Stays.RemoveAt(i); }
 }
 
+void USpellFx::Rope(const AFighter* By, const AFighter* To, float Seconds, const FLinearColor& Colour)
+{
+	FSpellRope& One = Ropes.AddDefaulted_GetRef();
+	One.By = By; One.To = To; One.Takes = Seconds;
+	for (int32 i = 0; i < 24; i++) // two strands of twelve
+	{
+		One.Links.Add(Take(Tube, OrbPaint, Colour));
+		if (One.Links.Last().Paint) One.Links.Last().Paint->SetScalarParameterValue(TEXT("Power"), 0.8f);
+	}
+}
+
 void USpellFx::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
@@ -306,6 +318,31 @@ void USpellFx::Tick(float Seconds)
 			if (!Stay.bStays) Stay.Rune->SetWorldLocation(Stay.Where * FVector(1, 1, 0));
 			Stay.RunePaint->SetScalarParameterValue(TEXT("Grow"), Grown);
 			Stay.RunePaint->SetScalarParameterValue(TEXT("Fade"), Fade * (Art ? Art->Strength : 1));
+		}
+	}
+	for (int32 i = Ropes.Num() - 1; i >= 0; i--)
+	{
+		FSpellRope& One = Ropes[i];
+		One.Age += Seconds;
+		const AFighter* By = One.By.Get();
+		const AFighter* To = One.To.Get();
+		if (!By || !To || One.Age > One.Takes) { for (FSpellGlow& Link : One.Links) Give(Link); Ropes.RemoveAtSwap(i); continue; }
+		const FVector From = By->Hand(), Way = To->Chest() - FVector(0, 0, 25) - From;
+		const FVector Side = FVector::CrossProduct(Way.GetSafeNormal(), FVector::UpVector);
+		const float Reach = FMath::Min(1.f, One.Age / 0.12f), Thin = FMath::Clamp((One.Takes - One.Age) / 0.25f, 0.f, 1.f);
+		const int32 Half = One.Links.Num() / 2;
+		auto At = [&](int32 Strand, int32 n)
+		{
+			const float Part = (float)n / Half * Reach, Loose = FMath::Sin(Part * PI), Turn = Part * 11 + Strand * PI - Clock * 9;
+			return From + Way * Part + (Side * FMath::Cos(Turn) + FVector::UpVector * FMath::Sin(Turn)) * 16 * Loose - FVector(0, 0, 30 * Loose);
+		};
+		for (int32 n = 0; n < One.Links.Num(); n++)
+		{
+			if (!One.Links[n].Mesh) continue;
+			const FVector A = At(n / Half, n % Half), B = At(n / Half, n % Half + 1);
+			const float Thick = (0.11f - 0.05f * (n % Half) / Half) * Thin;
+			One.Links[n].Mesh->SetWorldLocationAndRotation((A + B) / 2, FRotationMatrix::MakeFromZ(B - A).ToQuat());
+			One.Links[n].Mesh->SetWorldScale3D(FVector(Thick, Thick, FVector::Dist(A, B) / 100 * 1.08));
 		}
 	}
 	for (int32 i = Gathers.Num() - 1; i >= 0; i--)
