@@ -57,7 +57,7 @@ public class FiveBossTests(ITestOutputHelper output)
 
     /// <summary>Somebody who does everything right except for the new thing.</summary>
     [Theory]
-    [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement"), InlineData("lisbeth", "sweeping_light"), InlineData("brothers", "stampede"), InlineData("osric", "soul_harvest")]
+    [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement"), InlineData("lisbeth", "sweeping_light"), InlineData("brothers", "stampede"), InlineData("osric", "soul_harvest"), InlineData("halvard", "four_shots")]
     public void TheNewThingDecides(string id, string lesson)
     {
         Score all = Play(id, 200, () => Pupil.Leads()), without = Play(id, 200, () => Pupil.Leads(forgets: lesson));
@@ -380,5 +380,68 @@ public class FiveBossTests(ITestOutputHelper output)
                 if (answer == 2) Assert.True(hit == 0 && f.Boss.FindAura("fed") is { Stacks: >= 2 });
             }));
         Assert.True(falls > 10 && everybody == (answer == -1 ? falls : 0) , $"{falls} falls, {everybody} on everybody");
+    }
+
+    // ---- Halvard ------------------------------------------------------------------------------------
+
+    /// <summary>How many of those named last live through the last shot. Before: when they are told, in seconds before it.</summary>
+    private static (int Shots, int Survived) LastShots(float? before)
+    {
+        int shots = 0, survived = 0;
+        for (int seed = 0; seed < 40; seed++)
+        {
+            string? marked = null;
+            float at = 0f;
+            bool told = false;
+            Action<Fight> lead = Pupil.Leads("four_shots");
+            Sim.Run(Pupil.Start("halvard", seed), f =>
+            {
+                lead(f);
+                foreach (FightEvent e in f.Events.Where(e => e is { Kind: EventKind.AuraApplied, Text: "last_shot" })) (marked, at, told) = (e.TargetId, f.Time + e.Duration, false);
+                if (marked is null) return;
+                if (before is float ahead && !told && f.Time >= at - ahead)
+                {
+                    told = true;
+                    f.Issue(new Order(marked, OrderKind.Defensive));
+                }
+                if (!f.Events.Any(e => e is { Kind: EventKind.Launch, Text: "four_shots" }) || f.Time < at - 0.2f) return;
+                shots++;
+                if (f.Get(marked).Alive) survived++;
+                marked = null;
+            });
+        }
+        return (shots, survived);
+    }
+
+    [Fact]
+    public void TheRightRaiderNeedsTheOrderAtTheRightTime()
+    {
+        var (all, told) = LastShots(1.8f);
+        var (more, early) = LastShots(9f);
+        var (most, alone) = LastShots(null);
+        output.WriteLine($"told in time {told} of {all} live, far too early {early} of {more}, untold {alone} of {most}");
+        Assert.True(told > all * 0.85f && early < more * 0.5f && alone < most * 0.6f);
+    }
+
+    [Fact]
+    public void IceHoldsUntilItIsBroken()
+    {
+        int frozen = 0, freed = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            var spots = new Dictionary<string, Vector2>();
+            Sim.Run(Pupil.Start("halvard", seed), Then(Pupil.Leads(), f =>
+            {
+                bool ice = f.Enemies.Any(e => !e.IsBoss && e.Alive);
+                foreach (Raider r in f.Raiders)
+                {
+                    if (r.FindAura("frozen") is null || !r.Alive || !ice) { if (spots.Remove(r.Id) && r.Alive) freed++; continue; }
+                    if (spots.TryAdd(r.Id, r.Pos)) frozen++;
+                    Assert.True(Vector2.Distance(spots[r.Id], r.Pos) < 0.5f && r.Casting is null);
+                }
+                Assert.True(f.Enemies.Count(e => !e.IsBoss && e.Alive) <= 1);
+            }));
+        }
+        Assert.True(frozen > 40 && freed > frozen * 0.9f);
     }
 }

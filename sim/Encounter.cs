@@ -202,6 +202,8 @@ public sealed partial class Fight
         if (!Boss.Alive) return;
         StepBlows();
         StepSpurs();
+        StepNamed();
+        MeltEmptyCages();
         while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
             PhaseDef phase = Encounter.Phases[_phase++];

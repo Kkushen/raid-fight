@@ -25,6 +25,7 @@ public sealed partial class Fight
             return;
         }
 
+        if (IsLockedUp(r)) { r.Moving = false; return; }
         StepCast(r);
         if (_practice && !_rotates) { StepPerformer(r); return; }
         StepSpecial(r);
