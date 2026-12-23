@@ -15,5 +15,7 @@ public class Raid : ModuleRules
 		string Rules = Path.Combine(ModuleDirectory, "..", "..", "ThirdParty", "RaidRules");
 		PrivateIncludePaths.Add(Rules);
 		RuntimeDependencies.Add(Path.Combine(Rules, "RaidRules.dll"));
+		// letters and symbols of the interface, read as files
+		RuntimeDependencies.Add("$(ProjectDir)/Interface/...");
 	}
 }

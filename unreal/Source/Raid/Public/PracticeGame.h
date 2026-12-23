@@ -101,7 +101,9 @@ private:
 	void DrawTalents();
 	void DrawDone();
 	void DrawTable();
-	void Key(float X, float Y, const TCHAR* Letter, const FString& Name, bool bOn, TFunction<void()> Do, float W);
+	void DrawNav();
+	/** A key with what it does. Answers where the next one begins. */
+	float Key(float X, float Y, const TCHAR* Letter, const FString& Name, bool bOn, TFunction<void()> Do);
 
 	UPROPERTY(Transient) TObjectPtr<APracticeGame> Game;
 	UPROPERTY(Transient) TObjectPtr<APracticePlayer> Player;

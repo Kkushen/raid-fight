@@ -17,8 +17,10 @@ using namespace Paints;
 
 namespace
 {
-	const TCHAR* Roles[] = { TEXT("Tank"), TEXT("Healer"), TEXT("Melee"), TEXT("Ranged") };
 	const FLinearColor Green(0.45f, 0.95f, 0.35f);
+
+	FString ClassSymbol(const RfClass& Class) { return TEXT("class/") + FRules::Text(Class.Id); }
+	FString RoleSymbol(const RfClass& Class) { return FString::Printf(TEXT("role/%d"), FMath::Clamp(Class.Role, 0, 3)); }
 }
 
 // ---- the yard ----
@@ -255,199 +257,280 @@ void APracticeHud::DrawHUD()
 	}
 	if (Player->bCompares) DrawTable();
 	else { DrawHeroes(); DrawTalents(); DrawDone(); DrawSpells(); }
+	DrawNav();
+	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);
 }
 
-void APracticeHud::Key(float X, float Y, const TCHAR* Letter, const FString& Name, bool bOn, TFunction<void()> Do, float W)
+void APracticeHud::DrawNav()
 {
-	Box(X, Y, W, 34, Ink);
-	Row(X, Y, W, 34, bOn, MoveTemp(Do));
-	if (!bOn) Outline(X, Y, W, 34, 1, Edge);
-	Say(Letter, X + 12, Y + 7, 12, Gold);
-	Say(Name, X + 24 + Wide(Letter, 12), Y + 7, 12, Paper);
+	Strip();
+	float X = 40;
+	X = NavTab(X, Player->bCompares ? TEXT("Tab") : TEXT(""), TEXT("Training"), !Player->bCompares, [this] { Player->bCompares = false; });
+	NavTab(X, Player->bCompares ? TEXT("") : TEXT("Tab"), TEXT("Compare"), Player->bCompares, [this] { Player->bCompares = true; });
+	X = NavTab(Across - 40, TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
+	NavTab(X, TEXT("Back"), TEXT("Lounge"), false, [this] { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); }, true);
+}
+
+float APracticeHud::Key(float X, float Y, const TCHAR* Letter, const FString& Name, bool bOn, TFunction<void()> Do)
+{
+	const float Room = FMath::Max(24.f, Wide(Letter, 10) + 14) + 10 + Wide(Name, 12);
+	const bool bOver = Spot(X - 10, Y - 6, Room + 20, 36, MoveTemp(Do));
+	if (bOn) Fill(X - 10, Y - 6, Room + 20, 36, Faded(Brass, 0.22f));
+	const float W = KeyBox(X, Y, Letter, bOn ? Glint : Brass);
+	Say(Name, X + W + 10, Y + 1, 12, bOn || bOver ? FLinearColor::White : White);
+	return X + Room + 34;
 }
 
 void APracticeHud::DrawHeroes()
 {
-	constexpr float X = 28, W = 230;
-	Say(TEXT("Training yard"), X, 24, 22, Gold);
-	Say(TEXT("Q and E  change the hero"), X, 62, 11, Dim, 0, false);
-	const float Tall = FMath::Min(46.f, 800.f / Game->Classes.Num());
-	for (int32 i = 0; i < Game->Classes.Num(); i++)
+	constexpr float X = 40, W = 250;
+	const int32 Count = Game->Classes.Num();
+	const float Tall = FMath::Min(76.f, 700.f / Count), R = Tall * 0.42f;
+	KeyBox(X, 112, TEXT("Q"), Brass); KeyBox(X + 32, 112, TEXT("E"), Brass);
+	for (int32 i = 0; i < Count; i++)
 	{
 		const RfClass& One = Game->Classes[i];
-		const float Y = 90 + i * Tall;
-		Box(X, Y, W, Tall - 5, Ink);
-		Row(X, Y, W, Tall - 5, i == Game->Hero, [this, i] { Game->Bring(i); });
-		Box(X, Y, 4, Tall - 5, ClassColour(FRules::Text(One.Id)));
-		Say(FRules::Text(One.Name), X + 16, Y + Tall / 2 - 14, 14, i == Game->Hero ? Paper : ClassColour(FRules::Text(One.Id)));
-		Say(Roles[FMath::Clamp(One.Role, 0, 3)], X + W - 10, Y + Tall / 2 - 12, 11, Dim, 1, false);
+		const float Y = 150 + i * Tall, Middle = Y + Tall / 2;
+		const bool bOn = i == Game->Hero, bOver = Spot(X, Y, W, Tall, [this, i] { Game->Bring(i); });
+		Slant(X + R, Middle - Tall * 0.27f, W - R, Tall * 0.54f, Faded(Night, bOn || bOver ? 0.9f : 0.6f));
+		if (bOn) Slant(X + R, Middle - Tall * 0.27f, W - R, Tall * 0.54f, Faded(ClassColour(FRules::Text(One.Id)), 0.35f));
+		Gem(X + R, Middle, R, ClassSymbol(One), ClassColour(FRules::Text(One.Id)), bOn);
+		Say(FRules::Text(One.Name), X + 2 * R + 10, Middle - 13, 14, bOn || bOver ? FLinearColor::White : White);
+		Symbol(RoleSymbol(One), X + W - 32, Middle, 20, Grey);
 	}
-	const float Y = 90 + Game->Classes.Num() * Tall + 14;
-	Say(TEXT("Dummies"), X, Y + 7, 12, Dim);
+	// how many dummies
+	const float Y = 150 + Count * Tall + 34;
 	const int32 Counts[] = { 1, 3, 5 };
+	Symbol(TEXT("key/one_target"), X + R, Y + 4, 32, Grey);
 	for (int32 i = 0; i < 3; i++)
 	{
-		const float At = X + 92 + i * 46;
-		Box(At, Y, 40, 34, Ink);
-		Row(At, Y, 40, 34, Game->Targets == Counts[i], [this, Count = Counts[i]] { Game->SetTargets(Count); });
-		Say(FString::FromInt(Counts[i]), At + 20, Y + 7, 13, Paper, 0.5f);
+		const float At = X + 2 * R + 34 + i * 58;
+		const bool bOn = Game->Targets == Counts[i], bOver = Spot(At - 26, Y - 24, 52, 56, [this, Each = Counts[i]] { Game->SetTargets(Each); });
+		Diamond(At, Y + 4, 25, Faded(Night, 0.85f));
+		Diamond(At, Y + 4, 25, bOn ? Glint : bOver ? Brass : Bronze, bOn ? 2.5f : 1.5f);
+		Head(FString::FromInt(Counts[i]), At, Y - 3, 20, bOn ? FLinearColor::White : Grey, 0.5f, false);
 	}
 }
 
 void APracticeHud::DrawTalents()
 {
-	const float W = 330, X = Across - W - 28;
-	const RfClass& One = Game->Classes[Game->Hero];
-	Say(FRules::Text(One.Name), X, 24, 22, ClassColour(FRules::Text(One.Id)));
-	float Y = Tell(FRules::Text(One.Text), X, 62, W, 12, Paper) + 10;
-	Say(TEXT("Talents, one of each pair"), X, Y, 11, Dim, 0, false);
-	Y += 24;
+	constexpr float W = 340;
+	const float X = Across - W - 40;
+	Sheet(X, 104, W, 436);
+	Section(TEXT("Talents"), X + 20, 124, W - 40);
+	int32 Side = 0;
 	for (int32 i = 0; i < Game->Talents.Num(); i++)
 	{
 		const RfTalent& Talent = Game->Talents[i];
-		if (i && Talent.Row != Game->Talents[i - 1].Row) Y += 8;
-		Box(X, Y, W, 64, Ink);
-		Row(X, Y, W, 64, Game->IsChosen(Talent), [this, Talent] { Game->Choose(Talent); });
-		Say(FRules::Text(Talent.Name), X + 12, Y + 5, 12, Game->IsChosen(Talent) ? Gold : Paper);
-		Tell(FRules::Text(Talent.Text), X + 12, Y + 26, W - 20, 9, Dim);
-		Y += 68;
+		Side = i && Talent.Row == Game->Talents[i - 1].Row ? Side + 1 : 0;
+		const float At = X + W * (0.25f + 0.5f * Side), Y = 210 + Talent.Row * 116;
+		const FString Name = FRules::Text(Talent.Name);
+		const bool bOn = Game->IsChosen(Talent), bOver = Spot(At - W / 4, Y - 40, W / 2, 104, [this, Talent] { Game->Choose(Talent); });
+		Gem(At, Y, 38, Name, bOver ? Brass : Bronze, bOn, bOn || bOver ? 1 : 0.8f);
+		if (!Side) Diamond(X + W / 2, Y, 5, Bronze);
+		Say(Name, At, Y + 42, Fit(Name, 11, W / 2 - 8), bOn ? Glint : White, 0.5f);
+		if (bOver) Tip(Name, FRules::Text(Talent.Text), X - 356, Y - 40);
 	}
 }
 
 void APracticeHud::DrawDone()
 {
-	const float W = 330, X = Across - W - 28, Y = 590;
+	constexpr float W = 340, H = 300;
+	const float X = Across - W - 40, Y = 556;
 	float Damage = 0, Healing = 0;
 	for (const APracticeGame::FDone& D : Game->Done) (D.bHeal ? Healing : Damage) += D.Amount;
 	const float Gone = Game->Began < 0 ? 0 : FMath::Max(1.f, Game->Now() - Game->Began);
-	Box(X, Y, W, 250, Ink); Outline(X, Y, W, 250, 1, Edge);
-	Say(Game->bRotates ? TEXT("Normal rotation") : TEXT("One spell at a time"), X + 14, Y + 10, 13, Gold);
-	Say(FString::Printf(TEXT("%.0f s"), Gone), X + W - 14, Y + 11, 11, Dim, 1);
-	if (Game->bRotates) Say(FString::Printf(TEXT("%.1f damage%ls a second"), Damage / FMath::Max(1.f, Gone), Healing > 0 ? *FString::Printf(TEXT(", %.1f healing"), Healing / FMath::Max(1.f, Gone)) : TEXT("")), X + 14, Y + 34, 12, Paper);
-	for (int32 i = 0; i < FMath::Min(7, Game->Done.Num()); i++)
+	Sheet(X, Y, W, H);
+	float At = X + 20;
+	auto Total = [&](float Amount, const TCHAR* What, const FLinearColor& Colour)
+	{
+		const FString Text = FString::Printf(TEXT("%.1f"), Amount / FMath::Max(1.f, Gone));
+		Symbol(What, At + 11, Y + 34, 22, Colour);
+		Head(Text, At + 30, Y + 22, 34, White, 0, false);
+		At += HeadWide(Text, 34, false) + 54;
+	};
+	if (Damage > 0 || Healing <= 0) Total(Damage, TEXT("role/2"), Hurt);
+	if (Healing > 0) Total(Healing, TEXT("role/1"), Better);
+	Say(FString::Printf(TEXT("%.0f s"), Gone), X + W - 18, Y + 24, 12, Grey, 1, false);
+	for (int32 i = 0; i < FMath::Min(6, Game->Done.Num()); i++)
 	{
 		const APracticeGame::FDone& D = Game->Done[i];
-		const float At = Y + 64 + i * 26;
-		Box(X + 14, At, (W - 28) * D.Amount / Game->Done[0].Amount, 21, D.bHeal ? FLinearColor(0.16f, 0.42f, 0.14f, 0.9f) : FLinearColor(0.50f, 0.17f, 0.05f, 0.9f));
-		Say(FRules::Text(D.Name), X + 20, At + 1, 11, Paper);
-		Say(FString::Printf(TEXT("%.0f in %d"), D.Amount, D.Hits), X + W - 18, At + 1, 11, Paper, 1);
+		const float Down = Y + 70 + i * 37;
+		const FString Name = FRules::Text(D.Name);
+		Symbol(Name, X + 32, Down + 13, 24, White, D.bHeal ? TEXT("role/1") : TEXT("role/2"));
+		Say(Name, X + 54, Down, Fit(Name, 11, W - 140), White, 0, false);
+		Say(FString::Printf(TEXT("%.0f"), D.Amount), X + W - 18, Down, 11, White, 1);
+		Thin(X + 54, Down + 23, W - 72, D.Amount / Game->Done[0].Amount, D.bHeal ? Better : Hurt, 0, 3);
 	}
-	if (Game->Done.IsEmpty()) Say(TEXT("Nothing has landed yet."), X + 14, Y + 66, 12, Dim, 0, false);
 }
 
 void APracticeHud::DrawSpells()
 {
 	const RfUnit& Hero = Game->Director->Rules()->Units[0];
 	const int32 Count = Game->Actions.Num();
-	const float W = FMath::Min(180.f, (Across - 56 - (Count - 1) * 8) / Count), Y = 940, Left = (Across - Count * (W + 8) + 8) / 2;
+	const float Step = FMath::Min(124.f, (Across - 160) / FMath::Max(1, Count)), R = FMath::Min(44.f, Step * 0.42f), Y = 922, Left = Across / 2 - (Count - 1) * Step / 2;
+	Fade(0, 800, Across, 280, FLinearColor(0, 0, 0, 0.7f));
 	for (int32 i = 0; i < Count; i++)
 	{
 		const RfAction& Spell = Game->Actions[i];
-		const float X = Left + i * (W + 8);
-		const bool bNow = Spell.Id && Hero.Casting == Spell.Id;
-		const FLinearColor Colour = Spell.Id ? AFightDirector::ColourOf(Spell.School) : Dim;
-		Box(X, Y, W, 76, Ink);
-		Row(X, Y, W, 76, Game->Last == i, [this, i] { Game->Do(i); });
-		if (bNow && Hero.CastEnd > Hero.CastStart) Box(X, Y, W * FMath::Clamp((Game->Now() - Hero.CastStart) / (Hero.CastEnd - Hero.CastStart), 0.f, 1.f), 76, Faded(Colour, 0.35f));
-		Box(X, Y, W, 4, Colour);
-		if (Game->Last != i) Outline(X, Y, W, 76, 1, Edge);
-		if (i < 10) Say(FString::FromInt((i + 1) % 10), X + 10, Y + 12, 12, Gold);
+		const float X = Left + i * Step;
 		const FString Name = FRules::Text(Spell.Name);
-		Say(Name, X + 28, Y + 11, Fit(Name, 13, W - 36), Paper);
+		const bool bNow = Spell.Id && Hero.Casting == Spell.Id, bOver = Spot(X - Step / 2, Y - R, Step, 2 * R + 26, [this, i] { Game->Do(i); });
+		Gem(X, Y, R, Name, bOver ? Brass : Spell.Id ? AFightDirector::ColourOf(Spell.School) : Bronze, bNow || Game->Last == i);
+		if (bNow && Hero.CastEnd > Hero.CastStart) Thin(X - R, Y + R + 24, 2 * R, (Game->Now() - Hero.CastStart) / (Hero.CastEnd - Hero.CastStart), Glint);
+		if (i < 10) KeyBox(X - 12, Y - R - 14, FString::FromInt((i + 1) % 10), Brass);
+		Say(Name, X, Y + R + 2, Fit(Name, 11, Step - 6), Game->Last == i || bOver ? FLinearColor::White : White, 0.5f);
+		if (!bOver) continue;
 		TArray<FString> Facts;
-		if (Spell.Amount > 0) Facts.Add(FString::Printf(TEXT("%ls for %.0f"), Spell.Heals ? TEXT("heals") : TEXT("hits"), Spell.Amount));
+		if (Spell.Amount > 0) Facts.Add(FString::Printf(TEXT("%ls %.0f"), Spell.Heals ? TEXT("Heals") : TEXT("Hits"), Spell.Amount));
 		if (Spell.CastTime > 0) Facts.Add(FString::Printf(TEXT("%.1f s cast"), Spell.CastTime));
-		Say(FString::Join(Facts, TEXT(", ")), X + 10, Y + 36, 10, Game->Last == i ? Paper : Dim, 0, false);
-		Say(Spell.Cooldown > 0 ? FString::Printf(TEXT("every %.0f s"), Spell.Cooldown) : Spell.Id ? FString(TEXT("any time")) : FString(), X + 10, Y + 53, 10, Game->Last == i ? Paper : Dim, 0, false);
+		if (Spell.Cooldown > 0) Facts.Add(FString::Printf(TEXT("%.0f s cooldown"), Spell.Cooldown));
+		Tip(Name, FString::Join(Facts, TEXT(", ")), X - 170, Y - R - 118);
 	}
-	float X = (Across - 1140) / 2;
-	auto One = [&](const TCHAR* Letter, const FString& Name, bool bOn, float Room, TFunction<void()> Do) { Key(X, 1030, Letter, Name, bOn, MoveTemp(Do), Room); X += Room + 10; };
-	One(TEXT("R"), TEXT("Normal rotation"), Game->bRotates, 190, [this] { Game->Rotate(!Game->bRotates); });
-	One(TEXT("G"), TEXT("Repeat the spell"), Game->bAgain, 190, [this] { Game->Repeat(!Game->bAgain); });
-	One(TEXT("T"), FString::Printf(TEXT("Speed %d%%"), Game->Pace), Game->Pace < 100, 150, [this] { Game->Slower(); });
-	One(TEXT("C"), Game->View == 0 ? TEXT("From the front") : Game->View == 1 ? TEXT("Over the shoulder") : TEXT("From afar"), false, 200, [this] { Game->Look(Game->View + 1); });
-	One(TEXT("Tab"), TEXT("Compare classes"), false, 200, [this] { Player->bCompares = true; });
-	One(TEXT("Back"), TEXT("Lounge"), false, 150, [this] { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); });
+	const FString Views[] = { TEXT("Front"), TEXT("Shoulder"), TEXT("Afar") }, Pace = FString::Printf(TEXT("%d%% speed"), Game->Pace);
+	const float Wider = 4 * 34 + 4 * 34 + Wide(TEXT("Rotation"), 12) + Wide(TEXT("Repeat"), 12) + Wide(Pace, 12) + Wide(Views[FMath::Clamp(Game->View, 0, 2)], 12);
+	float X = (Across - Wider + 34) / 2;
+	X = Key(X, 1034, TEXT("R"), TEXT("Rotation"), Game->bRotates, [this] { Game->Rotate(!Game->bRotates); });
+	X = Key(X, 1034, TEXT("G"), TEXT("Repeat"), Game->bAgain, [this] { Game->Repeat(!Game->bAgain); });
+	X = Key(X, 1034, TEXT("T"), Pace, Game->Pace < 100, [this] { Game->Slower(); });
+	Key(X, 1034, TEXT("C"), Views[FMath::Clamp(Game->View, 0, 2)], false, [this] { Game->Look(Game->View + 1); });
 }
 
 void APracticeHud::DrawTable()
 {
-	const float W = 1640, H = 960, PX = (Across - W) / 2, PY = 60, Split = PX + 900;
-	Box(PX, PY, W, H, FLinearColor(0.016f, 0.012f, 0.011f, 0.95f)); Outline(PX, PY, W, H, 2, Edge);
-	Say(TEXT("How much every class does"), PX + 32, PY + 22, 24, Gold);
-	Say(TEXT("A second, over six fights of three minutes in the normal rotation, without talents and gear. Healers always have hurt friends, as many as targets."), PX + 33, PY + 62, 11, Dim, 0, false);
-	Say(TEXT("Tab  Close"), PX + W - 30, PY + 30, 11, Dim, 1);
-	Say(TEXT("One target"), PX + 250, PY + 100, 12, Dim); Say(TEXT("Five targets"), PX + 555, PY + 100, 12, Dim);
+	Curtain();
+	const float Page = FMath::Min(Across - 80, 1840.f), PX = (Across - Page) / 2, Left = Page * 0.5f - 40, First = PX + Left * 0.40f, BarW = Left * 0.24f, Second = First + Left * 0.32f, Top = 116;
+	auto Best = [](const RfMeasured& M) { return FMath::Max(M.Damage, M.Healing); };
+	auto Dots = [&](float X, float Y) { for (int32 i = 0; i < 3; i++) Diamond(X + i * 16, Y, 5, Faded(Brass, 0.35f + 0.65f * FMath::Square(FMath::Sin(GetWorld()->GetTimeSeconds() * 3 - i * 0.7f)))); }; // still being worked out
+
+	// ---- every class ----
+	Section(TEXT("Classes"), PX, Top, Left);
+	for (int32 i = 0; i < 2; i++)
+	{
+		const float At = i ? Second : First;
+		Symbol(i ? TEXT("key/five_targets") : TEXT("key/one_target"), At + 11, Top + 10, 22, Brass);
+		Head(i ? FString::Printf(TEXT("%d targets"), APracticeGame::Many) : FString(TEXT("1 target")), At + 30, Top + 4, 19, Brass);
+	}
 	TArray<int32> Order;
 	for (int32 i = 0; i < Game->Worth.Num(); i++) Order.Add(i);
-	auto Best = [](const RfMeasured& M) { return FMath::Max(M.Damage, M.Healing); };
 	Order.StableSort([&](int32 A, int32 B)
 	{
 		const int32 RA = Game->Classes[A].Role, RB = Game->Classes[B].Role, KA = RA == 0 ? 2 : RA == 1 ? 1 : 0, KB = RB == 0 ? 2 : RB == 1 ? 1 : 0; // damage dealers first, then healers, then tanks
 		return KA != KB ? KA < KB : Best(Game->Worth[A].One) > Best(Game->Worth[B].One);
 	});
-	float Most = 1;
-	for (const APracticeGame::FWorth& One : Game->Worth) if (One.bKnown) Most = FMath::Max(Most, FMath::Max(Best(One.One), Best(One.Many)));
-	const float Tall = FMath::Min(58.f, 800.f / FMath::Max(1, Order.Num()));
+	float MostOne = 1, MostMany = 1;
+	for (const APracticeGame::FWorth& One : Game->Worth) if (One.bKnown) { MostOne = FMath::Max(MostOne, Best(One.One)); MostMany = FMath::Max(MostMany, Best(One.Many)); }
+	const float Tall = FMath::Min(112.f, 850.f / FMath::Max(1, Order.Num())), R = FMath::Min(40.f, Tall * 0.40f);
 	for (int32 n = 0; n < Order.Num(); n++)
 	{
 		const int32 i = Order[n];
 		const RfClass& Class = Game->Classes[i];
-		const float Y = PY + 128 + n * Tall;
-		Row(PX + 24, Y, Split - PX - 44, Tall - 6, i == Game->Hero, [this, i] { Game->Bring(i); });
-		Say(FRules::Text(Class.Name), PX + 40, Y + Tall / 2 - 23, 14, ClassColour(FRules::Text(Class.Id)));
-		Say(Roles[FMath::Clamp(Class.Role, 0, 3)], PX + 40, Y + Tall / 2 - 2, 10, Dim, 0, false);
-		if (!Game->Worth[i].bKnown) { Say(TEXT("fighting..."), PX + 250, Y + Tall / 2 - 13, 12, Dim, 0, false); continue; }
-		auto Show = [&](const RfMeasured& M, float X)
+		const float Y = Top + 48 + n * Tall, Middle = Y + Tall / 2;
+		const bool bOn = i == Game->Hero, bOver = Spot(PX, Y, Left, Tall - 4, [this, i] { Game->Bring(i); });
+		if (bOn) { Fill(PX, Y, Left, Tall - 4, Faded(Brass, 0.13f)); Fill(PX, Y, 3, Tall - 4, Brass); }
+		else if (bOver) Fill(PX, Y, Left, Tall - 4, Faded(FLinearColor::White, 0.05f));
+		Gem(PX + 20 + R, Middle - 2, R, ClassSymbol(Class), ClassColour(FRules::Text(Class.Id)), bOn);
+		Head(FRules::Text(Class.Name), PX + 34 + 2 * R, Middle - 10, 22, bOn || bOver ? FLinearColor::White : White);
+		if (!Game->Worth[i].bKnown) { Dots(First + 6, Middle); continue; }
+		const bool bHeals = Class.Role == RoleHealer;
+		auto Show = [&](const RfMeasured& M, float X, float Most)
 		{
-			const bool bHeals = Class.Role == RoleHealer;
-			const float Big = bHeals ? M.Healing : M.Damage, Small = bHeals ? M.Damage : M.Healing;
-			Bar(X, Y + Tall / 2 - 13, 180, 18, Big / Most, bHeals ? FLinearColor(0.20f, 0.55f, 0.16f) : FLinearColor(0.62f, 0.20f, 0.05f));
-			Say(FString::Printf(TEXT("%.1f"), Big), X + 194, Y + Tall / 2 - 16, 15, Paper);
-			if (Small > 0.05f) Say(FString::Printf(TEXT("%.1f %ls"), Small, bHeals ? TEXT("damage") : TEXT("healing")), X + 238, Y + Tall / 2 - 11, 10, Dim, 0, false);
+			const float Big = bHeals ? M.Healing : M.Damage;
+			Head(FString::Printf(TEXT("%.1f"), Big), X, Middle - 22, 26, White, 0, false);
+			if (bHeals) Symbol(TEXT("role/1"), X + BarW - 9, Middle - 13, 16, Better);
+			Thin(X, Middle + 8, BarW, Big / Most, bHeals ? Better : ClassColour(FRules::Text(Class.Id)), 0, 5);
 		};
-		Show(Game->Worth[i].One, PX + 250); Show(Game->Worth[i].Many, PX + 555);
+		Show(Game->Worth[i].One, First, MostOne); Show(Game->Worth[i].Many, Second, MostMany);
 	}
-	Box(Split, PY + 100, 1, H - 130, Faded(Edge, 0.6f));
-	// the hero in detail
+
+	// ---- one of them ----
 	const RfClass& Hero = Game->Classes[Game->Hero];
-	const float X = Split + 28, Room = PX + W - X - 30;
-	Say(FRules::Text(Hero.Name) + TEXT(", as they stand in the yard"), X, PY + 98, 15, ClassColour(FRules::Text(Hero.Id)));
-	if (!Game->Mine.bKnown) { Say(TEXT("fighting..."), X, PY + 134, 12, Dim, 0, false); return; }
-	auto Detail = [&](const RfMeasured& M, const FString& Title, float Y)
+	const FLinearColor Colour = ClassColour(FRules::Text(Hero.Id));
+	const float X = PX + Page * 0.5f, W = Page * 0.5f, In = X + 32, Room = W - 64, ColumnA = In + Room * 0.50f, ColumnB = In + Room * 0.77f, Each = Room * 0.23f;
+	Sheet(X, Top, W, 920);
+	Shine(In + 50, Top + 74, 130, Faded(Colour, 0.35f));
+	Gem(In + 50, Top + 74, 50, ClassSymbol(Hero), Colour);
+	Head(FRules::Text(Hero.Name), In + 122, Top + 48, 34, FLinearColor::White);
+	Symbol(RoleSymbol(Hero), In + 132, Top + 98, 20, Grey);
+	if (!Game->Mine.bKnown) { Dots(ColumnA, Top + 74); return; }
+	const RfMeasured& One = Game->Mine.One; const RfMeasured& Five = Game->Mine.Many;
+	const bool bHeals = Hero.Role == RoleHealer;
+	auto Sum = [&](const RfMeasured& M, float At, const TCHAR* What, const FString& Number)
 	{
-		Say(Title, X, Y, 12, Gold);
-		Say(FString::Printf(TEXT("%.1f damage, %.1f healing"), M.Damage, M.Healing), X + Room, Y, 12, Paper, 1);
-		const float All = FMath::Max(0.1f, M.Damage + M.Healing);
-		for (int32 i = 0; i < FMath::Min(8, M.Count); i++)
+		Symbol(What, At + 10, Top + 46, 20, Brass);
+		Head(Number, At + 28, Top + 39, 17, Brass);
+		Head(FString::Printf(TEXT("%.1f"), bHeals ? M.Healing : M.Damage), At, Top + 66, 44, bHeals ? Better : FLinearColor::White, 0, false);
+		const float Other = bHeals ? M.Damage : M.Healing;
+		if (Other > 0.05f) { Symbol(bHeals ? TEXT("role/2") : TEXT("role/1"), At + 9, Top + 121, 16, bHeals ? Hurt : Better); Say(FString::Printf(TEXT("%.1f"), Other), At + 24, Top + 110, 12, Grey); }
+	};
+	Sum(One, ColumnA, TEXT("key/one_target"), TEXT("1 target")); Sum(Five, ColumnB, TEXT("key/five_targets"), FString::Printf(TEXT("%d targets"), APracticeGame::Many));
+
+	// each spell once, with both numbers
+	struct FPart { int32 Name; float One, Many, Uses, ManyUses; };
+	TArray<FPart> Parts;
+	auto Take = [&](const RfMeasured& M, bool bMany)
+	{
+		for (int32 i = 0; i < M.Count; i++)
 		{
-			const float At = Y + 26 + i * 24;
-			Box(X, At, Room * M.Amounts[i] / All, 20, FLinearColor(0.42f, 0.20f, 0.05f, 0.75f));
-			Say(FRules::Text(M.Names[i]), X + 6, At + 1, 11, Paper);
-			Say(FString::Printf(TEXT("%.1f    %.0f%%"), M.Amounts[i], M.Amounts[i] / All * 100), X + Room - 130, At + 1, 11, Paper, 1);
-			if (M.Uses[i] > 0) Say(FString::Printf(TEXT("%.1f a minute"), M.Uses[i]), X + Room - 6, At + 1, 11, Dim, 1, false);
+			FPart* Part = Parts.FindByPredicate([&](const FPart& P) { return P.Name == M.Names[i]; });
+			if (!Part) { Parts.Add({ M.Names[i], 0, 0, 0, 0 }); Part = &Parts.Last(); }
+			(bMany ? Part->Many : Part->One) = M.Amounts[i];
+			(bMany ? Part->ManyUses : Part->Uses) = M.Uses[i];
 		}
 	};
-	Detail(Game->Mine.One, TEXT("One target"), PY + 134);
-	Detail(Game->Mine.Many, TEXT("Five targets"), PY + 372);
-	float Y = PY + 612;
-	Say(TEXT("What each talent changes by itself"), X, Y, 12, Gold);
-	Say(TEXT("one target"), X + Room - 130, Y + 1, 11, Dim, 1, false); Say(TEXT("five targets"), X + Room - 6, Y + 1, 11, Dim, 1, false);
-	const bool bHeals = Hero.Role == RoleHealer;
+	Take(One, false); Take(Five, true);
+	Parts.RemoveAll([](const FPart& P) { return P.One + P.Many < 0.05f; });
+	Parts.StableSort([](const FPart& A, const FPart& B) { return A.One + A.Many > B.One + B.Many; });
+	float HighOne = 0.1f, HighMany = 0.1f;
+	for (const FPart& Part : Parts) { HighOne = FMath::Max(HighOne, Part.One); HighMany = FMath::Max(HighMany, Part.Many); }
+	const float SpellTop = Top + 160;
+	for (int32 i = 0; i < FMath::Min(8, Parts.Num()); i++)
+	{
+		const FPart& Part = Parts[i];
+		const float Y = SpellTop + i * 50;
+		const FString Name = FRules::Text(Part.Name);
+		const RfAction* Spell = Game->Actions.FindByPredicate([&](const RfAction& A) { return A.Name == Part.Name; });
+		const bool bOver = Over(In, Y, Room, 50);
+		if (bOver) Fill(In - 12, Y + 1, Room + 24, 48, Faded(FLinearColor::White, 0.05f));
+		Gem(In + 21, Y + 25, 21, Name, Spell && Spell->Id ? AFightDirector::ColourOf(Spell->School) : Bronze);
+		Say(Name, In + 56, Y + 14, Fit(Name, 13, ColumnA - In - 70), White);
+		const FLinearColor Of = Spell && Spell->Heals ? Better : bHeals && !Spell ? Better : Hurt;
+		auto Column = [&](float Amount, float Uses, float High, float At)
+		{
+			Say(Amount > 0.05f ? FString::Printf(TEXT("%.1f"), Amount) : FString(TEXT("0")), At, Y + 8, 13, Amount > 0.05f ? White : Grey);
+			if (bOver && Uses > 0) Say(FString::Printf(TEXT("%.1f / min"), Uses), At + Each, Y + 10, 10, Brass, 1, false);
+			Thin(At, Y + 34, Each, Amount / High, Of);
+		};
+		Column(Part.One, Part.Uses, HighOne, ColumnA); Column(Part.Many, Part.ManyUses, HighMany, ColumnB);
+	}
+
+	// what each talent changes by itself
+	const float TalentTop = Top + 586;
+	Section(TEXT("Talents"), In, TalentTop, Room);
 	auto Worth = [&](const RfMeasured& M) { return bHeals ? M.Healing : M.Damage; };
+	int32 Side = 0;
 	for (int32 i = 0; i < Game->Talents.Num() && i < Game->With.Num(); i++)
 	{
-		Y += 30;
-		Say(FRules::Text(Game->Talents[i].Name), X + 6, Y, 12, Game->IsChosen(Game->Talents[i]) ? Gold : Paper);
-		if (!Game->With[i].bKnown || !Game->Worth[Game->Hero].bKnown) continue;
-		auto Change = [&](const RfMeasured& Now, const RfMeasured& Before, float At)
+		const RfTalent& Talent = Game->Talents[i];
+		Side = i && Talent.Row == Game->Talents[i - 1].Row ? Side + 1 : 0;
+		const float Half = Room / 2 - 10, TX = In + Side * (Half + 20), Y = TalentTop + 50 + Talent.Row * 90;
+		const FString Name = FRules::Text(Talent.Name);
+		const bool bOn = Game->IsChosen(Talent), bOver = Spot(TX, Y, Half, 80, [this, Talent] { Game->Choose(Talent); });
+		Fill(TX, Y, Half, 80, Faded(FLinearColor::White, bOver ? 0.07f : 0.03f));
+		Frame(TX, Y, Half, 80, 1, bOn ? Glint : bOver ? Bronze : Faded(Hair, 0.5f));
+		Gem(TX + 42, Y + 40, 30, Name, bOver ? Brass : Bronze, bOn);
+		Say(Name, TX + 88, Y + 12, Fit(Name, 13, Half - 100), bOn ? Glint : White);
+		if (bOver) Tip(Name, FRules::Text(Talent.Text), TX - 352, Y);
+		if (!Game->With[i].bKnown || !Game->Worth[Game->Hero].bKnown) { Dots(TX + 94, Y + 56); continue; }
+		auto Change = [&](const RfMeasured& Now, const RfMeasured& Before, float At, const TCHAR* What)
 		{
 			const float By = (Worth(Now) / FMath::Max(0.1f, Worth(Before)) - 1) * 100;
-			Say(FMath::Abs(By) < 1 ? FString(TEXT("no change")) : FString::Printf(TEXT("%+.0f%%"), By), At, Y, 12, FMath::Abs(By) < 1 ? Dim : By > 0 ? Green : FLinearColor(1, 0.35f, 0.2f), 1);
+			const bool bSame = FMath::Abs(By) < 1;
+			Symbol(What, At + 8, Y + 55, 16, Grey);
+			Say(bSame ? FString(TEXT("0%")) : FString::Printf(TEXT("%+.0f%%"), By), At + 22, Y + 44, 13, bSame ? Grey : By > 0 ? Better : Worse);
 		};
-		Change(Game->With[i].One, Game->Worth[Game->Hero].One, X + Room - 130);
-		Change(Game->With[i].Many, Game->Worth[Game->Hero].Many, X + Room - 6);
+		Change(Game->With[i].One, Game->Worth[Game->Hero].One, TX + 88, TEXT("key/one_target"));
+		Change(Game->With[i].Many, Game->Worth[Game->Hero].Many, TX + 88 + (Half - 100) / 2, TEXT("key/five_targets"));
 	}
-	Say(TEXT("Defences and talents that protect do not show here, because nobody hits back."), X, PY + H - 44, 11, Dim, 0, false);
 }

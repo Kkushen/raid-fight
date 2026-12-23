@@ -1,0 +1,5 @@
+# Credits
+
+- **Symbols** in the interface (`unreal/Interface/symbols.txt`): [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), turned into corner points. This license asks for the credit to stay with the game.
+- **Jost** (`unreal/Interface/Fonts/Jost-*.ttf`): Copyright 2020 The Jost Project Authors, [SIL Open Font License 1.1](unreal/Interface/Fonts/OFL-Jost.txt). Latin letters only.
+- **Open Sans** (`unreal/Interface/Fonts/OpenSans-*.ttf`): Copyright 2020 The Open Sans Project Authors, [SIL Open Font License 1.1](unreal/Interface/Fonts/OFL-OpenSans.txt). Latin letters only.
