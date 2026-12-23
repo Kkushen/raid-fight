@@ -45,11 +45,13 @@ namespace
 
 // ---- taking them ----
 
-void APaintedHud::Meet(int32 Id, AFighter* Who)
+void APaintedHud::Meet(int32 Id, AFighter* Who, bool bBoss)
 {
 	constexpr float Side = 24; // degrees from straight ahead
 	if (!Who || !Who->Body || FaceShots.Contains(Id) || GFrameCounter < NextFace || GetWorld()->GetTimeSeconds() < 1.5) return;
-	const float Far = 190 * FMath::Clamp(Who->Height() / 180, 0.6f, 6.f); // centimetres from the face, further for a giant
+	const FVector Reach = Who->Body->Bounds.BoxExtent;
+	const float Large = FMath::Max<float>(Reach.Z * 2, (Reach.X + Reach.Y) * 0.8f); // how high or long the body is
+	const float Far = bBoss ? FMath::Clamp(Large * 3.4f, 200.f, 4000.f) : 190; // centimetres away. A face fills the picture, and so do the head and shoulders of a boss
 	TPair<int32, uint64>& Try = FaceTries.FindOrAdd(Id); // how often, and when again
 	if (GFrameCounter < Try.Value) return;
 	const bool bLast = Try.Key >= 12; // then it has to do
@@ -64,6 +66,7 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 		Eye->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 		Eye->FOVAngle = 16;
 		Eye->ShowFlags.SetEyeAdaptation(true);
+		Eye->ShowFlags.SetBloom(false); // whoever glows would be nothing but light
 		Eye->bAlwaysPersistRenderingState = true;
 		FPostProcessSettings& Film = Eye->PostProcessSettings;
 		Film.bOverride_AutoExposureMethod = Film.bOverride_AutoExposureApplyPhysicalCameraExposure = Film.bOverride_AutoExposureBias = true;
@@ -83,7 +86,8 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 	}
 
 	static const FName Skull(TEXT("head"));
-	const FVector At = Who->Body->DoesSocketExist(Skull) ? Who->Body->GetSocketLocation(Skull) : Who->GetActorLocation() + FVector(0, 0, Who->Height() * 0.9f);
+	FVector At = Who->Body->DoesSocketExist(Skull) ? Who->Body->GetSocketLocation(Skull) : Who->GetActorLocation() + FVector(0, 0, Who->Height() * 0.9f);
+	if (bBoss) At = FMath::Lerp(At, Who->Body->Bounds.Origin, 0.35);
 	const FVector From = At + FRotator(0, Who->Heading() + Side, 0).Vector() * Far + FVector(0, 0, Far * 0.03f);
 	Eye->SetWorldLocationAndRotation(From, (At - From).Rotation());
 	Eye->ClearShowOnlyComponents();
@@ -97,11 +101,11 @@ void APaintedHud::Meet(int32 Id, AFighter* Who)
 	FTextureRenderTargetResource* Read = EyeDepths->GameThread_GetRenderTargetResource();
 	if (!Read || !Read->ReadFloat16Pixels(Ways) || Ways.Num() != Sharp * Sharp) Ways.Reset();
 	auto Way = [&Ways](int32 Pixel) { return Ways.IsEmpty() ? 0.f : Ways[Pixel].R.GetFloat(); };
-	auto Solid = [&Way, Far](int32 Pixel) { const float Is = Way(Pixel); return Is > 1 && Is < Far * 3; };
+	auto Solid = [&Way, Far, Large, bBoss](int32 Pixel) { const float Is = Way(Pixel); return Is > 1 && Is < Far + 400 + (bBoss ? Large : 0); };
 	int32 Hidden = 0, Looked = 0;
 	for (int32 Y = Sharp * 25 / 100; Y < Sharp * 55 / 100; Y += 4)
-		for (int32 X = Sharp * 38 / 100; X < Sharp * 62 / 100; X += 4, Looked++) Hidden += Solid(Y * Sharp + X) && Way(Y * Sharp + X) < Far * 0.82f;
-	if (!bLast && Hidden * 100 > Looked) return;
+		for (int32 X = Sharp * 38 / 100; X < Sharp * 62 / 100; X += 4, Looked++) Hidden += Solid(Y * Sharp + X) && Way(Y * Sharp + X) < Far - 35;
+	if (!bLast && !bBoss && Hidden * 100 > Looked) return;
 
 	// One sits by the fire and the next in a dark corner: a first try tells how much light this face needs
 	Eye->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;

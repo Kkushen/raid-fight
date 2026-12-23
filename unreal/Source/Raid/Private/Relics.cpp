@@ -219,7 +219,9 @@ void APaintedHud::Treasure(const RfItem& Item, float X, float Y, float W, float 
 {
 	Mist(X, Y, W, H, QualityColour(Item.Quality), Shown);
 	// what nobody has drawn yet at least looks like something its class would carry
-	const FString Else = Item.Slot < 3 ? FString::Printf(TEXT("slot/%d/%d"), Item.Slot, Item.Main) : FString::Printf(TEXT("slot/%d"), Item.Slot);
+	FString Boss, Kind;
+	const bool bWeapon = Item.Slot == 0 && Item.Kind && FRules::Text(Item.Look).Split(TEXT("_"), &Boss, &Kind); // "brannoch_shield"
+	const FString Else = bWeapon ? TEXT("look/") + Kind : Item.Slot < 3 ? FString::Printf(TEXT("slot/%d/%d"), Item.Slot, Item.Main) : FString::Printf(TEXT("slot/%d"), Item.Slot);
 	Relic(FRules::Text(Item.Name), X + W / 2, Y + H / 2, Size, Shown, Else);
 }
 

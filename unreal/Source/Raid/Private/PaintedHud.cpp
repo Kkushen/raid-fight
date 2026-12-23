@@ -179,7 +179,7 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 			{ TEXT("nightfang"), TEXT("e8486a") }, { TEXT("reaver"), TEXT("cf8f5c") }, { TEXT("frostweaver"), TEXT("8fd2ff") }, { TEXT("sunwing"), TEXT("ffe884") }, { TEXT("hexweaver"), TEXT("b9d048") }, { TEXT("revenant"), TEXT("d873f0") },
 			{ TEXT("tinker"), TEXT("c9b48c") }, { TEXT("warden"), TEXT("a9bacb") }, { TEXT("painbearer"), TEXT("d79fae") }, { TEXT("tidecaller"), TEXT("4a9cff") }, { TEXT("lightbringer"), TEXT("fff4d0") }, { TEXT("stormkeeper"), TEXT("7d8cff") },
 			{ TEXT("brannoch"), TEXT("c4703c") }, { TEXT("morvane"), TEXT("ff5a2a") }, { TEXT("ysolde"), TEXT("8fd2ff") }, { TEXT("gravemaw"), TEXT("cdbd9a") }, { TEXT("voltharax"), TEXT("7d8cff") }, { TEXT("dummy"), TEXT("c9a46a") }, { TEXT("ashka"), TEXT("5f7dff") }, { TEXT("pup"), TEXT("5f7dff") },
-			{ TEXT("gorrum"), TEXT("a8a098") }, { TEXT("lisbeth"), TEXT("4fc7c0") }, { TEXT("nettle"), TEXT("9fce4a") }, { TEXT("ordane"), TEXT("ffd97a") }, { TEXT("osric"), TEXT("62e0b8") }, { TEXT("brothers"), TEXT("d0503c") }, { TEXT("dorn"), TEXT("d0503c") }, { TEXT("krag"), TEXT("d0503c") },
+			{ TEXT("gorrum"), TEXT("a8a098") }, { TEXT("lisbeth"), TEXT("4fc7c0") }, { TEXT("nettle"), TEXT("9fce4a") }, { TEXT("ordane"), TEXT("ffd97a") }, { TEXT("osric"), TEXT("62e0b8") }, { TEXT("halvard"), TEXT("86bdf0") }, { TEXT("coffin"), TEXT("86bdf0") }, { TEXT("brothers"), TEXT("d0503c") }, { TEXT("dorn"), TEXT("d0503c") }, { TEXT("krag"), TEXT("d0503c") },
 			{ TEXT("cinderling"), TEXT("ff5a2a") }, { TEXT("boneling"), TEXT("cdbd9a") }, { TEXT("gravecaller"), TEXT("62e0b8") } };
 		for (const auto& One : All) Map.Add(One[0], FLinearColor(FColor::FromHex(One[1])));
 		return Map;
@@ -453,6 +453,26 @@ void APaintedHud::Press(float X, float Y, float W, float H, const FString& Text,
 	Head(Text, X + W / 2, Y + (H - Fits * 0.7f) / 2, Fits, Faded(bOver ? FLinearColor::White : Glint, Lit), 0.5f);
 }
 
+float APaintedHud::Coins(int32 Count, float X, float Y, int32 Size, const FLinearColor& Colour, float Align)
+{
+	const FString Text = FString::FormatAsNumber(Count);
+	const float Coin = Size * 1.9f, W = Coin + 6 + Wide(Text, Size), Left = X - W * Align;
+	Relic(TEXT("key/coins"), Left + Coin / 2, Y + Size * 0.86f, Coin, Colour.A);
+	Say(Text, Left + Coin + 6, Y, Size, Colour);
+	return W;
+}
+
+void APaintedHud::Priced(float X, float Y, float W, float H, const FString& Text, int32 Price, bool bOver, bool bCan)
+{
+	if (!Price) { Press(X, Y, W, H, Text, bOver, bCan); return; }
+	Press(X, Y, W, H, FString(), bOver && bCan, bCan);
+	const int32 Size = FMath::Min(16, FMath::RoundToInt(H * 0.28f));
+	const float Big = FMath::Min(H * 0.4f, 26.f), Long = Text.IsEmpty() ? 0 : HeadWide(Text, Big) + 18, All = Long + Size * 1.9f + 6 + Wide(FString::FormatAsNumber(Price), Size), Left = X + (W - All) / 2;
+	const FLinearColor Colour = Faded(bOver && bCan ? FLinearColor::White : Glint, Shown * (bCan ? 1 : 0.4f));
+	if (!Text.IsEmpty()) Head(Text, Left, Y + (H - Big * 0.7f) / 2, Big, Colour);
+	Coins(Price, Left + Long, Y + H / 2 - Size * 0.86f, Size, Colour);
+}
+
 void APaintedHud::Curtain()
 {
 	Fill(0, 0, Across, 1080, Faded(Hex(TEXT("060709")), 0.88f * Shown));
@@ -473,13 +493,14 @@ void APaintedHud::Halves(const FString& Name, FString& First, FString& Second)
 void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)
 {
 	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/toughness"), TEXT("stat/spirit") };
+	const FString Main = Item.Main ? FString::Printf(TEXT("stat/main/%d"), Item.Main) : FString(Kinds[0]);
 	const int32 Bonus = Item.Amount ? FMath::Clamp(Item.Bonus, 0, 3) : 0;
-	const FString Texts[] = { FString::Printf(TEXT("+%d%%"), Item.Power), FString::Printf(TEXT("+%d%ls"), Item.Amount, Bonus == 3 ? TEXT("") : TEXT("%")) };
+	const FString Texts[] = { FString::Printf(TEXT("+%d"), Item.Power), FString::Printf(TEXT("+%d%ls"), Item.Amount, Bonus == 3 ? TEXT("") : TEXT("%")) };
 	const int32 Count = Bonus ? 2 : 1;
 	for (int32 i = 0; i < Count; i++)
 	{
 		const float At = X + (i - (Count - 1) / 2.f) * 78;
-		Symbol(Kinds[i ? Bonus : 0], At - 17, Y + 9, 20, Faded(White, Shown));
+		Symbol(i ? FString(Kinds[Bonus]) : Main, At - 17, Y + 9, 20, Faded(White, Shown));
 		Say(Texts[i], At - 3, Y - 1, 12, Faded(White, Shown));
 	}
 }
@@ -529,7 +550,7 @@ void APaintedHud::DrawTip()
 		else Lines.Add(Word);
 	}
 	const float W = Room + 40, H = 52 + Lines.Num() * 22 + (Lines.Num() ? 10 : 0), X = FMath::Clamp(TipAt.X, 12.0, Across - W - 12.0), Y = FMath::Clamp(TipAt.Y, 12.0, 1068.0 - H);
-	Fill(X, Y, W, H, Faded(Night, 0.96f));
+	Fill(X, Y, W, H, Faded(Night, 1)); // text under it must not show through
 	Frame(X, Y, W, H, 1, Bronze);
 	Fill(X, Y, W, 2, Brass);
 	Say(TipTitle, X + 20, Y + 14, 13, FLinearColor::White);

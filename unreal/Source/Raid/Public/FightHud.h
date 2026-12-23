@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GuildRules.h"
 #include "PaintedHud.h"
 #include "FightHud.generated.h"
 
@@ -88,6 +89,11 @@ private:
 	TSet<int32> Heard;              // who has answered the latest shout
 
 	int32 EnemyId = 0;              // whose frame is shown
+	float EndedAt = -1;             // by Clock
+	bool bBooked = false;           // the guild fought, and the rest says what it got
+	RfReport Report{};
+	TArray<RfQuest> Finished;
+	TArray<RfMember> After;         // everybody, afterwards
 	int32 LostOf = 0;
 	float Lost = 1;                 // the health of the boss a moment ago
 	TMap<int32, float> Spoke, Said; // who spoke when, and which words

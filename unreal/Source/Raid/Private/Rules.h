@@ -119,6 +119,29 @@ struct FGuild
 	/** What an item from the chest would mean for each of Members. */
 	static TArray<RfGain> Gains(const FString& Item);
 	static bool Give(const FString& Item, const FString& Member);
+
+	// ---- the town. What answers false was not possible: too little gold, no points, no room ----
+	static RfTown Town();
+	/** The last fight since the game started. False if there was none. */
+	static bool Report(RfReport& Into, TArray<RfQuest>& Quests);
+	static TArray<RfStat> Stats(const FString& Member);
+	static TArray<RfSkill> Skills(const FString& Member);
+	static TArray<RfPick> Talents(const FString& Member);
+	static TArray<RfOffer> Offers();
+	static TArray<RfItem> Shelf();
+	static TArray<RfQuest> Quests();
+	static TArray<RfMember> Recruits();
+	static bool Learn(const FString& Member, const FString& Talent);
+	static bool Train(const FString& Member, const FString& Spell);
+	static bool Unlearn(const FString& Member);
+	static bool Drill(const FString& Member, const FString& Habit);
+	static bool Buy(const FString& What);
+	/** Answers the gold. */
+	static int32 Sell(const FString& Item);
+	static bool Swap(const FString& Quest);
+	static bool Pick(const FString& Member, bool bComes);
+	static bool Hire(const FString& Recruit);
+	static bool Dismiss(const FString& Member);
 	/** "+1 Strength, +2% crit" */
 	static FString Says(const RfItem& Item);
 	static const TCHAR* Slot(int32 Slot);

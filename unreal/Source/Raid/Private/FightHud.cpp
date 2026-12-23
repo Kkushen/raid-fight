@@ -154,18 +154,21 @@ void AFightHud::DrawHUD()
 	if (Director->RaidSize() <= 10)
 		for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++) if (Rules->Units[i].Alive) Meet(Rules->Units[i].Id, Director->Find(Rules->Units[i].Id));
 	if (const RfUnit* One = Alone()) if (One->Alive) Meet(One->Id, Director->Find(One->Id));
-	if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) Meet(Rules->Units[Director->RaidSize()].Id, Director->Find(Rules->Units[Director->RaidSize()].Id));
-	Fade(0, 800, Across, 280, FLinearColor(0, 0, 0, 0.6f)); // or bright ground swallows the names of the buttons
-	DrawOverHeads();
-	if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) DrawBoss(Rules->Units[Director->RaidSize()]);
-	DrawRaid();
-	DrawComing();
-	if (Director->Arrived()) { DrawTargets(); DrawButtons(); }
-	if (Director->Arrived() && Leader->Knows(EButton::AllIn)) { DrawCommands(); DrawSpecials(); }
-	DrawNews();
-	DrawPull();
-	DrawChoice();
-	DrawCard();
+	if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) Meet(Rules->Units[Director->RaidSize()].Id, Director->Find(Rules->Units[Director->RaidSize()].Id), true);
+	if (!Rules->State.Over) // the end has the screen for itself
+	{
+		Fade(0, 800, Across, 280, FLinearColor(0, 0, 0, 0.6f)); // or bright ground swallows the names of the buttons
+		DrawOverHeads();
+		if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) DrawBoss(Rules->Units[Director->RaidSize()]);
+		DrawRaid();
+		DrawComing();
+		if (Director->Arrived()) { DrawTargets(); DrawButtons(); }
+		if (Director->Arrived() && Leader->Knows(EButton::AllIn)) { DrawCommands(); DrawSpecials(); }
+		DrawNews();
+		DrawPull();
+		DrawChoice();
+		DrawCard();
+	}
 
 	if (Leader->bBoxing)
 	{
@@ -180,24 +183,104 @@ void AFightHud::DrawHUD()
 
 void AFightHud::DrawEnd()
 {
+	if (EndedAt < 0) // the director has booked it by now
+	{
+		EndedAt = Clock;
+		bBooked = Director->IsGuild() && FGuild::Report(Report, Finished);
+		if (bBooked) After = FGuild::Members();
+	}
+	const float Age = Clock - EndedAt, Middle = Across / 2;
+	auto In = [Age](float From) { return FMath::Clamp((Age - From) * 4, 0.f, 1.f); }; // one row after the other
 	const TArray<RfItem>& Drops = Director->Drops();
 	const bool bWon = Rules->State.Won != 0;
-	Fill(0, 0, Across, 1080, Faded(Night, 0.72f));
-	Shine(Across / 2, 280, 520, Faded(bWon ? Brass : Blood, 0.28f));
-	Head(bWon ? TEXT("Victory") : TEXT("The raid has fallen"), Across / 2, 240, 84, bWon ? Glint : Hex(TEXT("e2492f")), 0.5f);
-	Fill(Across / 2 - 260, 336, 520, 2, Faded(bWon ? Brass : Hurt, 0.8f));
-	Diamond(Across / 2, 337, 8, bWon ? Brass : Hurt);
-	constexpr float W = 240, H = 290, Gap = 24;
-	for (int32 i = 0; i < Drops.Num(); i++) ItemCard(Drops[i], Across / 2 - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), 400, W, H, false);
-	const float Y = Drops.IsEmpty() ? 420 : 750;
+	Fill(0, 0, Across, 1080, Faded(Night, 0.8f * In(0)));
+	Shine(Middle, 170, 520, Faded(bWon ? Brass : Blood, 0.28f));
+	Head(bWon ? TEXT("Victory") : TEXT("The raid has fallen"), Middle, 96, 84, bWon ? Glint : Hex(TEXT("e2492f")), 0.5f);
+	Fill(Middle - 260, 192, 520, 2, Faded(bWon ? Brass : Hurt, 0.8f));
+	Diamond(Middle, 193, 8, bWon ? Brass : Hurt);
+	const int32 Took = Rules->Clock();
+	FString Line = FString::Printf(TEXT("%d:%02d"), Took / 60, Took % 60);
+	if (Rules->Units.IsValidIndex(Director->RaidSize()))
+	{
+		const RfUnit& Boss = Rules->Units[Director->RaidSize()];
+		FString First, Second;
+		Halves(FRules::Text(Boss.Name), First, Second);
+		Line = First + (bWon ? FString() : FString::Printf(TEXT(" %.0f%%"), FMath::CeilToFloat(100 * Boss.Hp / Boss.MaxHp))) + TEXT("   ") + Line;
+	}
+	if (bBooked && Report.First) Line = TEXT("First kill   ") + Line;
+	Say(Line, Middle, 212, 15, White, 0.5f);
+
+	float Y = 270;
+	if (bBooked)
+	{
+		// ---- what it paid, counted up ----
+		const float Counted = FMath::SmoothStep(0.3f, 1.2f, Age);
+		const int32 Paid = Report.Gold + Report.QuestGold + Report.Sold;
+		const FString Xp = FString::Printf(TEXT("+%d XP"), FMath::RoundToInt(Report.Xp * Counted));
+		constexpr int32 Size = 26;
+		const float XpWide = 52 + Wide(Xp, Size);
+		if (Paid)
+		{
+			const float GoldWide = Size * 1.9f + 6 + Wide(FString::FormatAsNumber(Paid), Size), Left = Middle - (GoldWide + 70 + XpWide) / 2;
+			Coins(FMath::RoundToInt(Paid * Counted), Left, Y, Size, Glint);
+			Symbol(TEXT("key/xp"), Left + GoldWide + 70 + 20, Y + 22, 42, Brass);
+			Say(Xp, Left + GoldWide + 70 + 52, Y, Size, FLinearColor::White);
+		}
+		else
+		{
+			Symbol(TEXT("key/xp"), Middle - XpWide / 2 + 20, Y + 22, 42, Brass);
+			Say(Xp, Middle - XpWide / 2 + 52, Y, Size, FLinearColor::White);
+		}
+		Y += 76;
+	}
+	if (Drops.Num() && Age > 0.4f)
+	{
+		constexpr float W = 236, H = 278, Gap = 24;
+		Shown = In(0.4f);
+		for (int32 i = 0; i < Drops.Num(); i++) ItemCard(Drops[i], Middle - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), Y + 20 * (1 - Shown), W, H, false);
+		Shown = 1;
+		Y += H + 34;
+	}
+	if (Finished.Num())
+	{
+		const float Lit = In(0.8f), W = FMath::Min(470.f, (Across - 120) / Finished.Num() - 20);
+		for (int32 i = 0; i < Finished.Num(); i++)
+		{
+			const FString Name = FRules::Text(Finished[i].Name);
+			const float X = Middle - (Finished.Num() * (W + 20) - 20) / 2 + i * (W + 20);
+			Fill(X, Y, W, 56, Faded(Plate, Lit));
+			Frame(X, Y, W, 56, 1.5f, Faded(Brass, Lit));
+			Symbol(TEXT("key/packed"), X + 30, Y + 28, 28, Faded(Better, Lit));
+			const float Costs = 30 + Wide(FString::FromInt(Finished[i].Gold), 14) + 26;
+			Say(Name, X + 56, Y + 15, Fit(Name, 14, W - 70 - Costs), Faded(FLinearColor::White, Lit));
+			Coins(Finished[i].Gold, X + W - 20, Y + 15, 14, Faded(Glint, Lit), 1);
+		}
+		Y += 56 + 34;
+	}
+	TArray<FString> Risen;
+	if (bBooked && Report.LevelUps) FRules::Text(Report.LevelUps).ParseIntoArray(Risen, TEXT(","));
+	if (Risen.Num())
+	{
+		const float Lit = In(1.2f), R = FMath::Clamp((960 - Y - 60) / 2, 34.f, 58.f), Step = FMath::Min(190.f, (Across - 80) / Risen.Num());
+		for (int32 i = 0; i < Risen.Num(); i++)
+			if (const RfMember* Who = After.FindByPredicate([&](const RfMember& One) { return FRules::Text(One.Id) == Risen[i]; }))
+			{
+				const float X = Middle + (i - (Risen.Num() - 1) / 2.f) * Step;
+				const FString Class = FRules::Text(Who->Class), Name = FRules::Text(Who->Name);
+				Shine(X, Y + R, R * 1.8f, Faded(Glint, 0.35f * Lit * (1 - FMath::Clamp((Age - 1.4f) * 0.6f, 0.f, 0.7f))));
+				Face(Who->Id, Class, X, Y + R, R, ClassColour(Class), false, Lit);
+				Say(Name, X, Y + 2 * R + 4, Fit(Name, 12, Step - 8), Faded(White, Lit), 0.5f);
+				Say(FString::Printf(TEXT("Level %d"), Who->Level), X, Y + 2 * R + 25, 13, Faded(Glint, Lit), 0.5f);
+			}
+	}
 	auto Offer = [&](const TCHAR* Key, const TCHAR* Text, float X)
 	{
 		const float First = Wide(Key, 10) + 14;
-		KeyBox(X, Y, Key, Brass);
-		Head(Text, X + First + 12, Y + 5, 22, FLinearColor::White);
+		KeyBox(X, 1010, Key, Brass);
+		Head(Text, X + First + 12, 1015, 22, FLinearColor::White);
 	};
-	Offer(TEXT("Enter"), TEXT("Again"), Across / 2 - 220);
-	Offer(TEXT("Backspace"), TEXT("Lounge"), Across / 2 + 40);
+	Offer(TEXT("Enter"), TEXT("Again"), Middle - 220);
+	Offer(TEXT("Backspace"), TEXT("Lounge"), Middle + 40);
 }
 
 void AFightHud::DrawBoss(const RfUnit& Boss)
@@ -689,6 +772,18 @@ void AFightHud::DrawOverHeads()
 {
 	// whoever is picked first, then everybody whose name still finds room
 	TArray<FBox2D> Named;
+	FBox2D Large(ForceInit); // where the boss is
+	if (const RfUnit* Boss = Rules->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; }))
+		if (const AFighter* Body = Director->Find(Boss->Id))
+		{
+			FVector2D Top;
+			const FVector Feet = Canvas->Project(Body->GetActorLocation(), false);
+			if (Above(Body, 0, Top) && Feet.Z > 0)
+			{
+				const float Half = FMath::Abs(Feet.Y / Unit - Top.Y) * 0.42f;
+				Large = FBox2D(FVector2D(Top.X - Half, Top.Y), FVector2D(Top.X + Half, Feet.Y / Unit));
+			}
+		}
 	for (int32 Pass = 0; Pass < 2; Pass++)
 		for (const RfUnit& U : Rules->Units)
 		{
@@ -698,7 +793,14 @@ void AFightHud::DrawOverHeads()
 			if (!Who || !Above(Who, 14, At)) continue;
 			const FString Name = FRules::Text(U.Name);
 			const float Half = Wide(Name, 10) / 2 + 3, Part = FMath::Clamp(U.Hp / U.MaxHp, 0.f, 1.f);
-			const FBox2D Where(FVector2D(At.X - Half, At.Y - 20), FVector2D(At.X + Half, At.Y + 4));
+			FBox2D Where(FVector2D(At.X - Half, At.Y - 20), FVector2D(At.X + Half, At.Y + 4));
+			if (Large.bIsValid && !bAdd && Where.Intersect(Large)) // not across the boss: under their feet, or not at all
+			{
+				const FVector Feet = Canvas->Project(Who->GetActorLocation(), false);
+				const FVector2D Down(0, Feet.Y / Unit + 30 - At.Y);
+				if (!Where.ShiftBy(Down).Intersect(Large)) { At += Down; Where = Where.ShiftBy(Down); }
+				else if (Pass) continue;
+			}
 			if (Pass && Named.ContainsByPredicate([&](const FBox2D& Other) { return Where.Intersect(Other); })) continue;
 			Named.Add(Where);
 			Say(Name, At.X, At.Y - 20, 10, Faded(bAdd ? Hex(TEXT("ff8a72")) : FMath::Lerp(ClassColour(FRules::Text(U.Kind)), FLinearColor::White, 0.25f), Pass ? 0.85f : 1), 0.5f);
