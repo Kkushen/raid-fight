@@ -68,15 +68,69 @@ public class FiveBossTests(ITestOutputHelper output)
     // ---- Ashka --------------------------------------------------------------------------------------
 
     [Fact]
-    public void ThePackHuntsOneRaiderAndNotTheTank()
+    public void TheTankTakesThePackOffWhoeverItHunts()
     {
+        (float Hunting, int Packs) Watch(bool warned)
+        {
+            float hunting = 0f;
+            int packs = 0;
+            for (int seed = 0; seed < 40; seed++)
+                Sim.Run(Pupil.Start("ashka", seed), f =>
+                {
+                    var coming = new List<BossTimer>();
+                    f.Upcoming(coming);
+                    if (warned && coming.Any(t => t.Call == CallKind.Adds && t.At - f.Time is > 2f and < 4f)) f.Call(CallKind.Adds);
+                    if (f.Events.Any(e => e.Kind == EventKind.AddSpawn)) packs++;
+                    string?[] prey = [.. f.Enemies.Where(e => !e.IsBoss && e.Alive).Select(e => e.TargetId).Where(id => f.Find(id) is { Alive: true }).Distinct()];
+                    Assert.True(prey.Length <= 1);
+                    if (prey.Length == 1 && f.Find(prey[0]) is Raider { Role: not Role.Tank }) hunting += Fight.Dt;
+                });
+            return (hunting / packs, packs);
+        }
+        var (alone, _) = Watch(false);
+        var (called, _) = Watch(true);
+        output.WriteLine($"a pack hunts somebody for {alone:0.0} s, and {called:0.0} s when the tank was warned");
+        Assert.True(alone < 5f && called < alone);
+    }
+
+    /// <summary>She is held where she comes down, and does not spin on the spot.</summary>
+    [Fact]
+    public void SheMovesLikeAnAnimal()
+    {
+        float turned = 0f, time = 0f, far = 0f;
+        int leaps = 0, landings = 0;
         for (int seed = 0; seed < 20; seed++)
-            Sim.Run(Pupil.Start("ashka", seed), f =>
+        {
+            Fight fight = Pupil.Start("ashka", seed);
+            Vector2 faced = fight.Boss.Facing;
+            Sim.Run(fight, f =>
             {
-                string?[] prey = [.. f.Enemies.Where(e => !e.IsBoss && e.Alive && f.Find(e.TargetId) is { Alive: true }).Select(e => e.TargetId).Distinct()];
-                Assert.True(prey.Length <= 1);
-                if (prey.Length == 1 && f.Raiders.Any(r => r.Alive && r.Role != Role.Tank)) Assert.NotEqual(Role.Tank, f.Raiders.First(r => r.Id == prey[0]).Role);
+                float step = MathF.Acos(Math.Clamp(Vector2.Dot(faced, f.Boss.Facing), -1f, 1f));
+                Assert.True(step < 0.2f);
+                (turned, time, faced) = (turned + step, time + Fight.Dt, f.Boss.Facing);
+                foreach (FightEvent e in f.Events.Where(e => e.SourceId == f.Boss.Id))
+                {
+                    if (e.Kind == EventKind.Leap) { leaps++; far = MathF.Max(far, e.Amount); }
+                    if (e.Kind == EventKind.HazardImpact) landings++;
+                }
             });
+        }
+        output.WriteLine($"{leaps} leaps, at most {far:0.0} m; {turned / time * 60f / MathF.Tau:0.0} full turns a minute");
+        Assert.True(leaps <= landings + 20 && leaps / (time / 60f) < 2.5f && far < 16f);
+    }
+
+    [Theory, MemberData(nameof(Bosses))]
+    public void TheyTalkButNotAllTheTime(string id)
+    {
+        int lines = 0;
+        float time = 0f;
+        for (int seed = 0; seed < 10; seed++)
+        {
+            Action<Fight> each = Pupil.Leads();
+            time += Sim.Run(Pupil.Start(id, seed), f => { each(f); lines += f.Events.Count(e => e.Kind == EventKind.Callout); }).Time;
+        }
+        output.WriteLine($"{id}: {lines / time * 60f:0.0} lines a minute");
+        Assert.InRange(lines / time * 60f, 1f, 9f);
     }
 
     [Fact]

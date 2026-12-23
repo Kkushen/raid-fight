@@ -29,12 +29,12 @@ public class OrderTests
         var point = new Vector2(6, 8);
         f.Issue(new Order(Groups.Everyone, OrderKind.Stack, point));
         Sim.Run(f, until: 11f);
-        foreach (Raider r in f.Raiders.Where(r => r.Id != f.Boss.TargetId)) Assert.True(Vector2.Distance(r.Pos, point) < 4.6f, $"{r.Name} is at {r.Pos}");
+        foreach (Raider r in f.Raiders) Assert.True(Vector2.Distance(r.Pos, point) < 4.6f, $"{r.Name} is at {r.Pos}");
         Assert.True(f.Raiders.Average(r => NearestNeighbour(f, r)) > 0.6f);
-        Assert.Equal(0f, Vector2.Distance(f.Get(f.Boss.TargetId!).Pos, before[f.Get(f.Boss.TargetId!).Index]), 1.5f); // the tank holds the boss
+        Assert.True(Vector2.Distance(f.Boss.Pos, point) < f.Boss.Reach + 2f); // the tank brought the boss
 
         Sim.Run(f, until: 24f);
-        Assert.True(f.Raiders.Average(r => Vector2.Distance(r.Pos, before[r.Index])) < 2.5f);
+        Assert.True(f.Raiders.Where(r => r.Role is Role.Healer or Role.Ranged).Average(r => Vector2.Distance(r.Pos, before[r.Index])) < 2.5f);
     }
 
     [Fact]
@@ -125,5 +125,30 @@ public class OrderTests
             f.Issue(new Order(f.Raiders[1].Id, kind, new Vector2(1e6f, -1e6f), "nobody"));
         }
         Sim.Run(f, x => Assert.All(x.Raiders, r => Assert.True(r.Pos.Length() <= x.ArenaRadius + 0.01f)), 20f);
+    }
+
+    /// <summary>The tank stays where the player put him, dodges when he has to, and comes back to that place.</summary>
+    [Fact]
+    public void TheTankStaysWhereHeIsPut()
+    {
+        for (int seed = 0; seed < 10; seed++)
+        {
+            var post = new Vector2(-7, 5);
+            var zone = new Zone("fire", "Fire", School.Fire, HazardShape.Circle, 4f) { Target = TargetRule.CurrentTank, Delay = 3f, Damage = 5f };
+            var ability = new BossAbility(new SpellDef("fire", "Fire", School.Fire, 1f), 16f, 1000f) { Target = TargetRule.CurrentTank, OnFinish = [zone] };
+            var f = new Fight(seed, Sim.Boss(ability), Sim.Raid(5, Sim.Average, seed));
+            Sim.Run(f, until: 4f);
+            Raider tank = f.Get(f.Boss.TargetId!);
+            f.Issue(new Order(tank.Id, OrderKind.Move, post));
+            Sim.Run(f, until: 12f);
+            float dodged = 0f;
+            Sim.Run(f, g =>
+            {
+                if (g.Time < 16f) Assert.True(Vector2.Distance(tank.Pos, post) < 2f, $"at {tank.Pos}");
+                dodged = MathF.Max(dodged, Vector2.Distance(tank.Pos, post));
+            }, 28f);
+            Assert.True(dodged > 2f);
+            Assert.True(Vector2.Distance(tank.Pos, post) < 2f && Vector2.Distance(f.Boss.Pos, post) < f.Boss.Reach + 1f, $"{tank.Pos}, boss at {f.Boss.Pos}");
+        }
     }
 }

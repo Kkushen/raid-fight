@@ -12,6 +12,7 @@ Hero: Shinbi's spirit wolf, `Shinbi/Shinbi_Wolf/Meshes/Shinbi_Wolf`, about three
 | --- | --- | --- |
 | Idle, bite, run | `Wolf_ScreenMenu_C_Breath`, `Temp_Wolf_Attack`, `Temp_Wolf_Run` | `M_Wolf_Ribbon_Trail` behind her when she runs |
 | `pounce` cast 1.2 s, then 2.8 s until she lands | crouch with the start of `Temp_Wolf_LeapAttack`, held; the rest on the `Leap` event, which gives the 0.7 s in the air | dust where she lands |
+| Aura `mothers_fury`, up to 6 stacks | | she glows redder while a pup lives |
 | `the_pack` cast 2 s | `Wolf_ScreenSelect_A` | pups arrive with `Temp_Wolf_Spawn` |
 | Death, hers and theirs | there is no clip | `P_Mudang_WolfRemoval`, and the body fades out |
 
