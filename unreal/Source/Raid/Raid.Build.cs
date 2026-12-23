@@ -6,6 +6,8 @@ public class Raid : ModuleRules
 	public Raid(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// each file on its own, so what builds before a commit also builds after it
+		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
 		PrivateDependencyModuleNames.AddRange(new[] { "CascadeRuntime", "Projects", "RenderCore", "RHI", "Slate", "SlateCore" });
 

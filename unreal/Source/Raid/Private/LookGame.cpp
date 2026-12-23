@@ -67,7 +67,9 @@ void ALookGame::LayOut(const FString& Sheet)
 	TArray<FString> Parts;
 	Sheet.ParseIntoArray(Parts, TEXT(","));
 	const FFighterLook Look = LoadLook(*Parts[0]);
-	const FString Hero = Parts[0].Left(Parts[0].Find(TEXT("/")));
+	int32 End = 0;
+	while (End < Parts[0].Len() && FChar::IsAlnum(Parts[0][End])) End++;
+	const FString Hero = Parts[0].Left(End);
 	Model->SetActorHiddenInGame(true);
 	bSheet = true;
 	for (int32 Row = 1; Row < Parts.Num(); Row++)

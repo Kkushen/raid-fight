@@ -115,6 +115,15 @@ FFighterLook LoadLook(FName Part)
 {
 	FFighterLook Look;
 	FString Name, SkinName;
+	// Hero:Mesh:Idle shows a hero nobody plays yet
+	TArray<FString> Bits;
+	if (Part.ToString().ParseIntoArray(Bits, TEXT(":")) == 3)
+	{
+		const FString Place = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), *Bits[0], *Bits[0]);
+		Look.Mesh = Load<USkeletalMesh>(Place / Bits[1]);
+		Look.Idle = Load<UAnimSequenceBase>(Place / TEXT("Animations") / Bits[2]);
+		return Look;
+	}
 	Part.ToString().Split(TEXT("/"), &Name, &SkinName);
 	const FHero* Hero = Heroes().FindByPredicate([&](const FHero& H) { return Name == H.Name; });
 	const FSkin* Skin = Hero ? Hero->Skins.FindByPredicate([&](const FSkin& S) { return SkinName == S.Name; }) : nullptr;
