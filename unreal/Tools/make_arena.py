@@ -1,70 +1,54 @@
-# Builds /Game/Raid/Arena: a warlord's hall of black iron, raised around a golden ring that is far older and far more advanced.
+# Builds /Game/Raid/Arena from the level that comes with Epic's Paragon packs: overgrown ruins in a shallow lake.
+# The level stays as it is, moved so that the open part of the lake is in the middle, where a round platform now rises out of the water.
 # Run it in the Unreal editor, or without one:  UnrealEditor-Cmd RaidFight.uproject -run=pythonscript -script=<full path> -AllowCommandletRendering
-# Needs Epic's free packs "Paragon: Gideon" and "Paragon: Agora and Monolith Environment" in Content.
-import random, sys
+# Needs Epic's free packs "Paragon: Agora and Monolith Environment" and "Paragon: Gideon" in Content, with the sample map that comes with the first.
+# The result holds Epic's level, so it is not part of the repository. Everybody builds their own.
+import sys
 import unreal
 sys.path.insert(0, unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + 'Tools')
 from kit import *
 
-random.seed(4)
-
-DUSK = '/Game/ParagonProps/Monolith/Dusk/Meshes/'
+SAMPLE, ARENA = '/Game/SampleMap/ParagonSample', '/Game/Raid/Arena'
+RUINS = '/Game/ParagonProps/Monolith/Ruins/'
 DAWN = '/Game/ParagonProps/Monolith/Dawn/Meshes/'
+MIDDLE = (33.2, -17.0)   # what becomes 0, 0: open water north of the golden tower
+WATER = -0.55            # the platform is this far above the lake
+PORTAL = -41.0          # how far behind the middle the portal stands
+EDGE = 28.0              # radius of the platform. The fight uses up to 25
 
-COURT = 34.0        # metres from the middle to the edge of the floor. The fight uses up to 25
-WALLS = 49.0        # the hall, beyond the channels of light on both sides
-HALO = -50.0        # the ring stands behind the boss, who looks towards +Y where the raid stands
-DEEP = -4.0
 
-
-SLABS = """
+FLOOR = """
 float2 p = P.xy / 100; float r = length(p), a = atan2(p.y, p.x) / 6.2831853 + 0.5;
-float row = floor(p.y / 3.2), across = frac(p.y / 3.2) * 3.2;
-float turn = p.x / 5.6 + frac(row * 0.5) + 0.13 * sin(row * 12.9), slab = floor(turn), along = frac(turn) * 5.6;
-float edge = min(min(across, 3.2 - across), min(along, 5.6 - along));
-float id = frac(sin(row * 41.7 + slab * 17.3) * 9135.7), id2 = frac(id * 57.31);
-#define RING(at, wide) smoothstep(wide + 0.05, wide - 0.03, abs(r - (at)))
-float iron = max(RING(25.9, 0.75), max(RING(10.4, 0.42), smoothstep(0.5, 0.42, min(abs(p.x), abs(p.y)) ) * step(10.4, r) * step(r, 25.9)));
-"""
-GLYPHS = """
-float sector = a * 96, tick = floor(sector), h = frac(sin(tick * 78.2) * 4375.8);
-float glyph = step(0.2, frac(sector)) * step(frac(sector), 0.8) * smoothstep(0.30, 0.26, abs(r - 25.9)) * step(0.35, h) * step(0.18, abs(frac((r - 25.6) * (1.5 + 2 * h)) - 0.5));
-float lines = max(RING(25.05, 0.045), max(RING(26.75, 0.045), max(RING(10.9, 0.04), RING(9.9, 0.04))));
-float arm = min(abs(p.x), abs(p.y)); lines = max(lines, smoothstep(0.075, 0.03, arm) * step(10.9, r) * step(r, 25.05));
+#define PI2 6.2831853
+float ring = r < 3.2 ? 0 : r < 7.0 ? 1 : r < 11.2 ? 2 : r < 15.8 ? 3 : r < 20.6 ? 4 : 5;
+float from = ring == 0 ? 0 : ring == 1 ? 3.2 : ring == 2 ? 7.0 : ring == 3 ? 11.2 : ring == 4 ? 15.8 : 20.6;
+float to = ring == 0 ? 3.2 : ring == 1 ? 7.0 : ring == 2 ? 11.2 : ring == 3 ? 15.8 : ring == 4 ? 20.6 : 28.2;
+float many = ring == 0 ? 1 : ring == 1 ? 8 : ring == 2 ? 12 : ring == 3 ? 18 : ring == 4 ? 24 : 30;
+float turn = a * many + frac(ring * 0.37), slab = fmod(floor(turn), many), along = frac(turn) * PI2 * r / many, whole = PI2 * r / many;
+float id = frac(sin(ring * 41.7 + slab * 17.3 + 3.1) * 9135.7), id2 = frac(id * 57.31);
+float edge = min(min(r - from, to - r), ring == 0 ? 9 : min(along, whole - along));
 """
 
 
-def make_court():
-    k = Paint('M_Court')
+def make_floor():
+    """Old limestone in rings of slabs, worn, with moss in the joints and puddles where it has sunk."""
+    k = Paint('M_Platform')
     P = k.node(unreal.MaterialExpressionWorldPosition)
-    T = k.node(unreal.MaterialExpressionTime)
-    uv = k.code(SLABS + 'float s = sin(floor(id * 4) * 1.5708), c = cos(floor(id * 4) * 1.5708); return mul(float2x2(c, -s, s, c), p) / 6 + float2(id, id2);', 2, P=P)
-    stone, bumps = k.picture(STONE, uv), k.picture(STONE_N, uv, True)
-    cloud = k.picture(NOISE, k.code('return P.xy / 2600 + 0.2;', 2, P=P))
-    k.out(k.code(SLABS + """
+    uv = k.code(FLOOR + 'float s = sin(id * 6.28), c = cos(id * 6.28); return mul(float2x2(c, -s, s, c), p) / 5 + float2(id, id2);', 2, P=P)
+    stone, bumps = k.picture(STONE, uv), k.picture(RUINS + 'Textures/T_ConcreteTile_N', uv, True)
+    close = k.picture(STONE, k.code('return P.xy / 170;', 2, P=P))
+    grime = k.picture(NOISE, k.code('return P.xy / 1900 + 0.13;', 2, P=P))
+    fine = k.picture(NOISE, k.code('return P.xy / 310 + 0.6;', 2, P=P))
+    MOSS = FLOOR + 'float grow = saturate((Grime.r - 0.40) * 5) * smoothstep(3, 20, r); float moss = saturate(smoothstep(0.30 + grow * 1.1, 0.02, edge + (Fine.r - 0.5) * 0.7) * (0.25 + grow) + grow * smoothstep(0.62, 0.8, Fine.r)); float wet = smoothstep(0.50, 0.40, Grime.r) * smoothstep(0.62, 0.42, Fine.r);'
+    k.out(k.code(MOSS + """
 float grey = dot(Stone, float3(0.3, 0.6, 0.1));
-float3 c = lerp(grey.xxx, Stone, 0.25) * float3(0.17, 0.185, 0.215) * lerp(0.7, 1.15, id);
-c *= lerp(0.2, 1, smoothstep(0.02, 0.09, edge)) * lerp(0.78, 1, smoothstep(0.05, 0.45, edge)) * lerp(0.7, 1.1, Cloud.r);
-return lerp(c, float3(0.20, 0.17, 0.13) * (0.5 + grey), saturate(iron));""", 3, P=P, Stone=stone, Cloud=cloud), unreal.MaterialProperty.MP_BASE_COLOR)
-    k.out(k.code(SLABS + 'float wet = smoothstep(0.5, 0.75, Cloud.r); return saturate(lerp(lerp(0.62, 0.45, id2), 0.24, wet * 0.8) + (Stone.g - 0.3) * 0.4) * lerp(1, 0.75, saturate(iron));', 1, P=P, Stone=stone, Cloud=cloud), unreal.MaterialProperty.MP_ROUGHNESS)
-    k.out(k.code(SLABS + 'return saturate(iron) * 0.9;', 1, P=P), unreal.MaterialProperty.MP_METALLIC)
-    k.out(k.code(SLABS + GLYPHS + """
-float wave = 0.55 + 0.45 * sin(T * 1.1 - r * 0.35);
-float worn = smoothstep(0.30, 0.48, Cloud.r);
-return float3(0.05, 0.62, 0.85) * (lines * 2.6 + glyph * 1.7) * wave * lerp(0.25, 1, worn);""", 3, P=P, T=T, Cloud=cloud), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    k.out(k.code('return normalize(float3(N.xy * 0.9, N.z));', 3, N=bumps), unreal.MaterialProperty.MP_NORMAL)
-    return k.done()
-
-
-def make_stream():
-    """The light that runs through the channels beside the floor."""
-    k = Paint('M_Stream')
-    tune(k.m, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
-    P = k.node(unreal.MaterialExpressionWorldPosition)
-    T = k.node(unreal.MaterialExpressionTime)
-    a = k.picture(NOISE, k.code('return P.xy / float2(900, 2600) + T * float2(0.01, -0.05);', 2, P=P, T=T))
-    b = k.picture(NOISE, k.code('return P.xy / float2(500, 1500) + T * float2(-0.013, -0.09) + 0.4;', 2, P=P, T=T))
-    k.out(k.code('float n = A.r * 0.6 + B.r * 0.4; float v = pow(saturate(1 - abs(n - 0.5) * 6), 3); return lerp(float3(0.002, 0.03, 0.05), float3(0.05, 0.75, 1), v) * (0.35 + v * 2.2);', 3, A=a, B=b), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+float3 c = lerp(float3(0.40, 0.345, 0.27), float3(0.33, 0.30, 0.255), id) * (0.30 + grey * 1.55) * (0.62 + dot(Close, float3(0.3, 0.6, 0.1)) * 1.0) * lerp(0.72, 1.12, id2) * lerp(0.62, 1.1, Grime.r);
+c *= lerp(0.35, 1, smoothstep(0.02, 0.10, edge)) * lerp(0.8, 1, smoothstep(0.05, 0.5, edge));
+c = lerp(c, float3(0.075, 0.095, 0.028) * (0.5 + Fine.r), moss);
+return c * lerp(1, 0.5, wet);""", 3, P=P, Stone=stone, Close=close, Grime=grime, Fine=fine), unreal.MaterialProperty.MP_BASE_COLOR)
+    k.out(k.code(MOSS + 'return lerp(lerp(0.82, 0.95, moss), 0.12, wet * (1 - moss));', 1, P=P, Grime=grime, Fine=fine), unreal.MaterialProperty.MP_ROUGHNESS)
+    k.out(k.code('float wet = smoothstep(0.50, 0.40, Grime.r) * smoothstep(0.62, 0.42, Fine.r); return normalize(float3(N.xy * lerp(1.3, 0.15, wet), N.z));', 3, N=bumps, Grime=grime, Fine=fine), unreal.MaterialProperty.MP_NORMAL)
+    k.out(k.code('return 0.3;', 1), unreal.MaterialProperty.MP_SPECULAR)
     return k.done()
 
 
@@ -89,75 +73,75 @@ return (cold * pow(1 - C, 2) + hot * C) * (0.45 + 0.75 * r) * (1 + C * 0.5) + (f
     return k.done()
 
 
-def make_sky():
-    k = Paint('M_Storm')
-    tune(k.m, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, is_sky=True)
-    P = k.node(unreal.MaterialExpressionWorldPosition)
-    T = k.node(unreal.MaterialExpressionTime)
-    k.out(k.code(SMOOTH + """
-float3 d = normalize(P); float up = saturate(d.z); float2 q = d.xy / (abs(d.z) + 0.28) * 2.1;
-CLOUD(w, q * 0.6 + T * 0.006, 3)
-CLOUD(n, q + (w - 0.5) * 1.1 + T * float2(0.012, 0.005), 6)
-float3 c = lerp(float3(0.030, 0.062, 0.088), float3(0.007, 0.011, 0.023), sqrt(up));
-c = lerp(c + float3(0.012, 0.020, 0.030), c * 0.35, smoothstep(0.25, 0.75, n));
-float behind = pow(saturate(-d.y), 6) * exp(-up * 3.5);
-return c + float3(0.02, 0.15, 0.20) * behind * (0.35 + n);""", 3, P=P, T=T), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    return k.done()
-
-
 # ---- the level ----
 
-court, stream, portal, storm, flame = make_court(), make_stream(), make_portal(), make_sky(), make_flame()
+floor, portal = make_floor(), make_portal()
+# an old arena cannot be deleted from inside, so its file goes first
+import os
+old = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + 'Raid/Arena.umap'
+if os.path.exists(old): raise SystemExit('Delete ' + old + ' first.')
+if not assets.duplicate_asset(SAMPLE, ARENA): raise SystemExit('No ' + SAMPLE)
+levels.load_level(ARENA)
+world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+for level in unreal.EditorLevelUtils.get_levels(world):
+    if 'Daylight' in level.get_path_name(): unreal.EditorLevelUtils.remove_level_from_world(level)
 
-fresh('/Game/Raid/Arena')
+TREES = ('ScotsPine', 'HillTree')
+gone = 0
+for a in actors.get_all_level_actors():
+    if isinstance(a, (unreal.PlayerStart, unreal.PlanarReflection, unreal.SphereReflectionCapture, unreal.LightmassImportanceVolume)) or 'Pedestal' in a.get_actor_label():
+        actors.destroy_actor(a)
+        continue
+    a.set_actor_location(a.get_actor_location() + unreal.Vector(-MIDDLE[0] * 100, -MIDDLE[1] * 100, (WATER + 0.71) * 100), False, False)
+    if not isinstance(a, unreal.StaticMeshActor): continue
+    c = a.static_mesh_component
+    c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    name = c.static_mesh.get_name() if c.static_mesh else ''
+    if name == 'SM_Plane_5x5m':
+        a.set_actor_scale3d(unreal.Vector(90, 90, 1))
+        c.set_editor_property('cast_shadow', False)
+        continue
+    o, e = a.get_actor_bounds(False)
+    where = a.get_actor_location() if name.startswith(TREES) else o
+    size = (0, 0) if name.startswith(TREES) else (e.x, e.y)
+    x, y = where.x / 100, where.y / 100
+    gap = math.hypot(max(0, abs(x) - size[0] / 100), max(0, abs(y) - size[1] / 100))
+    door = abs(x) < 11 and PORTAL - 2 < y < 0 and (o.z + e.z) / 100 > 0.6   # stands in or before the portal
+    blocks = name.startswith(TREES) and y > 8 and abs(x) < 34   # stands between the camera and the fight
+    if gap < EDGE + 0.5 and (o.z + e.z) / 100 > WATER - 0.6 or blocks or door:
+        actors.destroy_actor(a)
+        gone += 1
 
-sky = model('/Engine/BasicShapes/Sphere', (0, 0, 0), size=2400, name='Storm', paint=storm, middle=False, shadow=False)
+# grass and flowers are kept by the thousand in one thing
+swept = 0
+for a in actors.get_all_level_actors():
+    for c in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
+        out = []
+        for i in range(c.get_instance_count()):
+            t = c.get_instance_transform(i, True).translation
+            if math.hypot(t.x, t.y) < (EDGE + 1) * 100: out.append(i)
+        for i in reversed(out): c.remove_instance(i)
+        swept += len(out)
 
-# the floor, with a channel of light on either side
-model(CUBE, (0, 14, -6), size=(COURT * 2, 100, 6), name='Court', paint=court)
-for side in (-1, 1): model(PLANE, (side * (COURT + 8), 5, DEEP), size=(18, 130, 1), name='Stream', paint=stream, shadow=False)
+# the platform
+model('/Engine/BasicShapes/Cylinder', (0, 0, -3), size=(EDGE * 2, EDGE * 2, 3), name='Platform', paint=floor)
+model(DAWN + 'Dawn_Inhibitor_Ring_B', (0, 0, -0.30), size=(EDGE / 16 * 1.02, EDGE / 16 * 1.02, 1.5), name='Rim')
 
-# the ring and everything that was built around it
-model(DUSK + 'DuskCore_Steps4', (0, HALO - 1.5, -2.6), 0, 1.15, 'Dais')
-model(DAWN + 'Dawn_Inhibitor_Ring_B', (0, HALO, 14.5), 0, (1, 1, 3.5), 'Halo', tilt=(90, 0), middle=False)
-model(PLANE, (0, HALO - 0.2, 14.5), 0, (30, 30, 1), 'Portal', portal, tilt=(90, 0), middle=False, shadow=False)
-model(DUSK + 'Evil_Inhibitor_Gate_A', (0, HALO - 3, -1.5), 0, (1.55, 1.2, 1.15), 'Horns')
-model(DUSK + 'Dusk_Spire_Gate', (0, HALO - 75, -12), 0, 1.0, 'Keep')
-for side in (-1, 1):
-    model(DUSK + 'Grim_Barbican_A', (side * 37, HALO - 4, DEEP), 0, 1.15)
-    model(DAWN + 'DawnSide_Pillar', (side * 25, HALO + 2, DEEP), 0, 0.72, 'OldPillar')
+# the portal: a golden ring that sank into the lake with everything else, and still works
+model(DAWN + 'Dawn_Inhibitor_Ring_B', (0, PORTAL, 5.5), 0, (0.62, 0.62, 4.5), 'Halo', tilt=(90, 0), middle=False)
+model(PLANE, (0, PORTAL - 0.1, 5.5), 0, (18.4, 18.4, 1), 'Portal', portal, tilt=(90, 0), middle=False, shadow=False)
+lamp((0, PORTAL + 5, 5), (90, 220, 255), 900, 32, 'PortalLight')
 
-# the hall: iron towers and walls on both sides, a gate behind the raid
-for side in (-1, 1):
-    for i in range(7):
-        y = HALO + 14 + i * 16.5
-        if i % 2 == 0: model(DUSK + 'Evil_Barbican_Full_A_Tall', (side * (WALLS + 3), y, DEEP - 0.5), 90, 1.0)
-        else: model(DUSK + 'Dusk_WallA_Strait02', (side * (WALLS + 3), y, DEEP - 0.5), 90 * side, (2.0, 1.4, 1.25))
-model(DUSK + 'Evil_Gate_A', (0, 68, -1), 180, 1.3, 'Entrance')
-for side in (-1, 1): model(DUSK + 'Dusk_Spawner_Platform_Wall', (side * 53, 68, DEEP), 180, (1, 1, 0.8))
-
-# fires along the floor: the warm light against the cold one
-for side in (-1, 1):
-    for i in range(5):
-        x, y = side * (COURT - 1.6), HALO + 20 + i * 15
-        model(DUSK + 'SM_Dusk_WallA_Endcap_Firepit', (x, y, 0), 90 + side * 90, 1.0, 'Firepit')
-        for turn in (0, 60, 120): model(PLANE, (x, y, 3.75), turn, (1.5, 2.3, 1), 'Flame', flame, tilt=(90, 0), middle=False, shadow=False)
-        lamp((x - side * 0.4, y, 3.7), (255, 138, 56), 210, 15, 'FireLight')
-for side in (-1, 1):
-    for i in range(6): lamp((side * (COURT + 7), HALO + 12 + i * 17, -1.5), (50, 200, 255), 150, 19, 'StreamLight')
-lamp((0, HALO + 5, 12), (70, 205, 255), 1500, 45, 'PortalLight')
-
-moon = put(unreal.DirectionalLight, (0, 0, 30), (0, -46, -130), 'Moon').get_component_by_class(unreal.DirectionalLightComponent)
-tune(moon, mobility=unreal.ComponentMobility.MOVABLE, intensity=7.0, light_color=unreal.Color(r=222, g=226, b=255), light_source_angle=1.0, volumetric_scattering_intensity=0.4, dynamic_shadow_distance_movable_light=10000)
-rim = put(unreal.DirectionalLight, (0, 0, 30), (0, -20, 90), 'PortalGlow').get_component_by_class(unreal.DirectionalLightComponent)
-tune(rim, mobility=unreal.ComponentMobility.MOVABLE, intensity=2.0, light_color=unreal.Color(r=90, g=210, b=255), cast_shadows=False, specular_scale=0.12)
+# morning light, as in Epic's version of it
+model('/Engine/EngineSky/SM_SkySphere', (0, 0, 0), 139, 50, 'Sky', unreal.load_asset('/Game/Lighting/M_Sky_Inst'), middle=False, shadow=False)
+sun = put(unreal.DirectionalLight, (0, 0, 30), (0, -40, -38), 'Sun').get_component_by_class(unreal.DirectionalLightComponent)
+tune(sun, mobility=unreal.ComponentMobility.MOVABLE, intensity=7.5, light_color=unreal.Color(r=255, g=222, b=178), light_source_angle=0.8, dynamic_shadow_distance_movable_light=14000, enable_light_shaft_bloom=True)
 sky = put(unreal.SkyLight, (0, 0, 10), name='SkyLight').get_component_by_class(unreal.SkyLightComponent)
-tune(sky, mobility=unreal.ComponentMobility.MOVABLE, source_type=unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP, cubemap=unreal.load_asset('/Engine/EngineResources/GrayLightTextureCube'),
-     intensity=1.0, light_color=unreal.Color(r=140, g=165, b=205), lower_hemisphere_is_black=False)
-fog = put(unreal.ExponentialHeightFog, (0, 0, DEEP), name='Fog').get_component_by_class(unreal.ExponentialHeightFogComponent)
-tune(fog, fog_density=0.03, fog_height_falloff=0.10, start_distance=3500, fog_inscattering_luminance=unreal.LinearColor(0.018, 0.045, 0.062, 1), fog_cutoff_distance=100000)
-look_through(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.6, bloom_intensity=0.6, vignette_intensity=0.5,
-             film_slope=0.92, film_toe=0.6, ambient_occlusion_intensity=0.7, ambient_occlusion_radius=120.0, motion_blur_amount=0.0)
+tune(sky, mobility=unreal.ComponentMobility.MOVABLE, source_type=unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP, cubemap=unreal.load_asset('/Game/Lighting/HDR_ParagonSample'), intensity=3.2, lower_hemisphere_is_black=False, lower_hemisphere_color=unreal.LinearColor(0.10, 0.10, 0.08, 1))
+fog = put(unreal.ExponentialHeightFog, (0, 0, WATER), name='Fog').get_component_by_class(unreal.ExponentialHeightFogComponent)
+tune(fog, fog_density=0.02, fog_height_falloff=0.12, start_distance=3500, fog_inscattering_luminance=unreal.LinearColor(0.30, 0.42, 0.55, 1), directional_inscattering_luminance=unreal.LinearColor(0.55, 0.45, 0.28, 1), directional_inscattering_exponent=6, fog_max_opacity=0.85)
+look_through(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.55, bloom_intensity=0.5, vignette_intensity=0.4,
+             color_contrast=unreal.Vector4(1.08, 1.08, 1.08, 1), ambient_occlusion_intensity=0.6, ambient_occlusion_radius=200.0, motion_blur_amount=0.0)
 put(unreal.PlayerStart, (0, 12, 2))
 levels.save_current_level()
-unreal.log('OUT made %d things' % len(actors.get_all_level_actors()))
+unreal.log('OUT took %d away and %d plants, %d things are left' % (gone, swept, len(actors.get_all_level_actors())))
