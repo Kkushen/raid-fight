@@ -6,6 +6,8 @@
 #include "FightDirector.generated.h"
 
 class ADecalActor;
+class AStaticMeshActor;
+class UStaticMesh;
 class FRules;
 class ULightComponent;
 enum class ECall : int32;
@@ -24,6 +26,8 @@ struct FZoneMark
 
 	UPROPERTY(Transient) TObjectPtr<ADecalActor> Decal;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Paint;
+	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> Rock; // on its way through the air
+	FVector From = FVector::ZeroVector;
 	bool bSeen = false;
 };
 
@@ -68,6 +72,11 @@ public:
 	FOnHappening OnHappening;
 	/** A script gives the orders instead of the player. */
 	bool bLead = false;
+	/** Time stands still while the player reads. */
+	bool bHold = false;
+	/** The boss that teaches, and how far he has come. */
+	bool IsLesson() const { return bLesson; }
+	int32 Part() const { return Phase; }
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -87,7 +96,9 @@ private:
 	UPROPERTY(Transient) TMap<int32, FZoneMark> Zones;
 	UPROPERTY(Transient) TMap<FName, FFighterLook> Looks;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZonePaint;
-	int32 Raiders = 0, BossId = 0;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Boulder;
+	int32 Raiders = 0, BossId = 0, Phase = 0;
+	bool bLesson = false;
 	float Waiting = 0;
 
 	// the great ring behind the boss turns red when something bad is about to happen

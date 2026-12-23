@@ -17,6 +17,13 @@ public:
 
 	FVector2D Mouse = FVector2D::ZeroVector; // in pixels
 
+	virtual void ShowOptions(bool bShow) { bOptions = bShow; }
+	bool bOptions = false;                   // the settings are open
+
+protected:
+	/** The settings had this frame's keys and clicks. */
+	bool bTaken = false;
+
 private:
 	void RunTry(float Seconds);
 

@@ -31,6 +31,7 @@ public sealed partial class Fight
 
     private void StepChoices()
     {
+        if (Encounter.IsLesson) return;
         if (Offer is not null)
         {
             if (Time >= _offerEndsAt) Choose(-1);

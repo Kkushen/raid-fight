@@ -53,7 +53,8 @@ public:
 
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
-	static const TPair<const TCHAR*, const TCHAR*> Bosses[4]; // id and name
+	struct FGoal { const TCHAR* Id; const TCHAR* Name; const TCHAR* Note; int32 Size; };
+	static const FGoal Bosses[5];
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }
@@ -110,7 +111,7 @@ public:
 	/** Whether the mouse is on a screen instead of in the room. */
 	bool Covers(const FVector2D& Pixel) const { return Panel.bIsValid && Panel.IsInside(Pixel); }
 	/** Does what was clicked on a screen, if anything. */
-	void Click(const FVector2D& Pixel);
+	bool Click(const FVector2D& Pixel);
 
 private:
 	void Page(const FString& Title, const FString& Under, bool bLeft, float W, float H);

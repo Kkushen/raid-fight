@@ -5,6 +5,8 @@
 #include "Engine/Font.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Misc/App.h"
+#include "Options.h"
 #include "Styling/CoreStyle.h"
 
 using namespace Paints;
@@ -44,7 +46,12 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 
 void APaintedHud::Box(float X, float Y, float W, float H, const FLinearColor& Colour)
 {
-	FCanvasTileItem Item(FVector2D(X, Y) * Unit, FVector2D(W, H) * Unit, FLinearColor(Colour.R * Colour.R * 0.9f + Colour.R * 0.35f, Colour.G * Colour.G * 0.9f + Colour.G * 0.35f, Colour.B * Colour.B * 0.9f + Colour.B * 0.35f, Colour.A)); // deeper than the plain colour
+	const FVector2D From = Snap(X, Y);
+	FVector2D Size = Snap(X + W, Y + H) - From;
+	if (W > 0.3f) Size.X = FMath::Max(1.0, Size.X); // thin lines stay
+	if (H > 0.3f) Size.Y = FMath::Max(1.0, Size.Y);
+	if (Size.X < 1 || Size.Y < 1) return;
+	FCanvasTileItem Item(From, Size, FLinearColor(Colour.R * Colour.R * 0.9f + Colour.R * 0.35f, Colour.G * Colour.G * 0.9f + Colour.G * 0.35f, Colour.B * Colour.B * 0.9f + Colour.B * 0.35f, Colour.A)); // deeper than the plain colour
 	Item.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(Item);
 }
@@ -73,11 +80,103 @@ float APaintedHud::Wide(const FString& Text, int32 Size) const
 void APaintedHud::Say(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Colour, float Align, bool bBold)
 {
 	const FSlateFontInfo Font = FontOf(Size * Unit, bBold);
-	FCanvasTextItem Item(FVector2D(X, Y) * Unit, FText::FromString(Text), Font, Colour);
+	FCanvasTextItem Item(Snap(X, Y), FText::FromString(Text), Font, Colour);
 	static TWeakObjectPtr<const UFont> Any; // the canvas skips text without one, even though it draws with the info above
 	if (!Any.IsValid()) Any = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
 	Item.Font = Any.Get();
 	if (Align > 0) Item.Position.X -= FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font).X * Align;
-	Item.EnableShadow(FLinearColor(0, 0, 0, 0.9f * Colour.A), FVector2D(1.2f, 1.2f) * Unit);
+	Item.Position.X = FMath::RoundToDouble(Item.Position.X);
+	Item.EnableShadow(FLinearColor(0, 0, 0, 0.9f * Colour.A), FVector2D(FMath::Max(1, FMath::RoundToInt(Unit))));
 	Canvas->DrawItem(Item);
+}
+
+int32 APaintedHud::Fit(const FString& Text, int32 Size, float Room) const
+{
+	while (Size > 8 && Wide(Text, Size) > Room) Size--;
+	return Size;
+}
+
+float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour)
+{
+	TArray<FString> Words;
+	Text.ParseIntoArray(Words, TEXT(" "));
+	FString Line;
+	for (const FString& Word : Words)
+	{
+		const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		if (Wide(Longer, Size) <= Room) { Line = Longer; continue; }
+		Say(Line, X, Y, Size, Colour, 0, false);
+		Y += Size * 1.95f;
+		Line = Word;
+	}
+	Say(Line, X, Y, Size, Colour, 0, false);
+	return Y + Size * 1.95f;
+}
+
+// ---- settings ----
+
+bool APaintedHud::ClickOptions(const FVector2D& Pixel)
+{
+	for (const FSetting& Setting : Settings)
+	{
+		if (!Setting.Where.IsInside(Pixel)) continue;
+		if (!Setting.What) return true;
+		*Setting.What = Setting.To;
+		FOptions& Options = FOptions::Get();
+		Options.bFew = Few != 0;
+		Options.Apply();
+		Options.Save();
+		return false;
+	}
+	return !OptionsPage.IsInside(Pixel);
+}
+
+void APaintedHud::DrawOptions(const FVector2D& Mouse)
+{
+	FOptions& Options = FOptions::Get();
+	Few = Options.bFew;
+	Smooth = FMath::Lerp(Smooth, (float)FApp::GetDeltaTime() * 1000, 0.05f);
+	struct FRow { const TCHAR* Name; const TCHAR* Note; int32* What; TArray<TPair<const TCHAR*, int32>> Picks; };
+	const FRow Rows[] = {
+		{ TEXT("Graphics"), TEXT("The biggest difference for your graphics card."), &Options.Quality, { { TEXT("Low"), 0 }, { TEXT("Medium"), 1 }, { TEXT("High"), 2 }, { TEXT("Best"), 3 } } },
+		{ TEXT("Picture"), TEXT("Draws the world with fewer pixels. Text and buttons stay sharp."), &Options.Picture, { { TEXT("60%"), 60 }, { TEXT("75%"), 75 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
+		{ TEXT("Frame limit"), TEXT("Fewer frames a second, a cooler and quieter computer."), &Options.Frames, { { TEXT("30"), 30 }, { TEXT("60"), 60 }, { TEXT("90"), 90 }, { TEXT("120"), 120 }, { TEXT("None"), 0 } } },
+		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
+		{ TEXT("Buttons"), TEXT("Only the basics hides commands, rage and the list of specials."), &Few, { { TEXT("The basics"), 1 }, { TEXT("All of them"), 0 } } },
+	};
+	constexpr float W = 860, H = 690;
+	const float X = (Across - W) / 2, Y = (1080 - H) / 2;
+	Settings.Reset();
+	OptionsPage = FBox2D(Snap(X, Y), Snap(X + W, Y + H));
+	Box(0, 0, Across, 1080, FLinearColor(0, 0, 0, 0.35f));
+	Box(X, Y, W, H, FLinearColor(0.016f, 0.012f, 0.011f, 0.96f));
+	Outline(X, Y, W, H, 2, Edge);
+	Say(TEXT("Settings"), X + 36, Y + 24, 24, Gold);
+	Say(FString::Printf(TEXT("%.0f frames a second"), 1000 / FMath::Max(1.f, Smooth)), X + 36, Y + 68, 12, Dim);
+	const FBox2D Shut(Snap(X + W - 150, Y + 28), Snap(X + W - 36, Y + 62));
+	Box(X + W - 150, Y + 28, 114, 34, Shut.IsInside(Mouse) ? FLinearColor(0.3f, 0.17f, 0.05f) : FLinearColor(0.09f, 0.06f, 0.04f));
+	Outline(X + W - 150, Y + 28, 114, 34, 1, Edge);
+	Say(TEXT("O  Close"), X + W - 93, Y + 35, 12, Paper, 0.5f);
+	Settings.Add({ Shut, nullptr, 0 });
+	float Down = Y + 112;
+	for (const FRow& Row : Rows)
+	{
+		Box(X + 36, Down, W - 72, 1, Faded(Edge, 0.5f));
+		Say(Row.Name, X + 36, Down + 18, 16, Paper);
+		Say(Row.Note, X + 36, Down + 74, 11, Dim, 0, false);
+		constexpr float Each = 100, Gap = 8;
+		const float Wider = Row.Picks.Num() == 2 ? 154 : Each;
+		float At = X + W - 36 - Row.Picks.Num() * (Wider + Gap) + Gap;
+		for (const auto& Pick : Row.Picks)
+		{
+			const FBox2D Where(Snap(At, Down + 18), Snap(At + Wider, Down + 54));
+			const bool bOn = *Row.What == Pick.Value, bOver = Where.IsInside(Mouse);
+			Box(At, Down + 18, Wider, 36, bOn ? FLinearColor(0.48f, 0.22f, 0.05f) : bOver ? FLinearColor(0.2f, 0.13f, 0.07f) : FLinearColor(0.07f, 0.05f, 0.04f));
+			Outline(At, Down + 18, Wider, 36, bOn ? 2 : 1, bOn || bOver ? Gold : Edge);
+			Say(Pick.Key, At + Wider / 2, Down + 26, 13, bOn ? Paper : Dim, 0.5f);
+			Settings.Add({ Where, Row.What, Pick.Value });
+			At += Wider + Gap;
+		}
+		Down += 112;
+	}
 }

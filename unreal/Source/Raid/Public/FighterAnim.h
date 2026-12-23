@@ -29,7 +29,7 @@ public:
 	void SetPace(float InPace, float InRunRate) { Pace = InPace; RunRate = InRunRate; }
 
 	/** Plays from the start. With bLoop it goes on until StopAction, with bHold it stays in its last pose. */
-	void PlayAction(UAnimSequenceBase* Clip, float Rate = 1, bool bLoop = false, bool bHold = false);
+	void PlayAction(UAnimSequenceBase* Clip, float Rate = 1, bool bLoop = false, bool bHold = false, double From = 0);
 	void StopAction();
 	bool IsActing() const { return Actions.Num() > 0 && !Actions.Last().bLeaving; }
 	const UAnimSequenceBase* Action() const { return IsActing() ? Actions.Last().Clip : nullptr; }

@@ -4,12 +4,15 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Options.h"
+#include "PaintedHud.h"
 
 AHandPlayer::AHandPlayer() { bShowMouseCursor = true; }
 
 void AHandPlayer::BeginPlay()
 {
 	Super::BeginPlay();
+	FOptions::Get();
 	FInputModeGameAndUI Mode;
 	Mode.SetHideCursorDuringCapture(false);
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -50,4 +53,9 @@ void AHandPlayer::PlayerTick(float Seconds)
 	RunTry(Seconds);
 	Super::PlayerTick(Seconds);
 	if (!bTestMouse) { double X, Y; if (GetMousePosition(X, Y)) Mouse = FVector2D(X, Y); }
+	bTaken = bOptions;
+	APaintedHud* Hud = Cast<APaintedHud>(GetHUD());
+	if (WasInputKeyJustPressed(EKeys::O) || (bOptions && WasInputKeyJustPressed(EKeys::Escape))) ShowOptions(!bOptions);
+	else if (bOptions && Hud && WasInputKeyJustPressed(EKeys::LeftMouseButton) && Hud->ClickOptions(Mouse)) ShowOptions(false);
+	bTaken |= bOptions;
 }

@@ -93,7 +93,7 @@ public static unsafe class Exports
         try
         {
             string id = Read(boss);
-            EncounterDef encounter = Encounters.All.FirstOrDefault(e => e.Id == id) ?? throw new ArgumentException($"There is no boss called \"{id}\".");
+            EncounterDef encounter = Encounters.Get(id);
             if (!Enum.IsDefined((Difficulty)difficulty)) throw new ArgumentException($"There is no difficulty {difficulty}.");
             if (size is not (5 or 10 or 20 or 40)) throw new ArgumentException("A raid is 5, 10, 20 or 40 people.");
             var fight = new Fight(seed, encounter.At((Difficulty)difficulty), size == 5 ? Roster.Starting : Roster.Generate(seed, size), waits != 0);

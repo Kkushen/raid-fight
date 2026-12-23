@@ -125,13 +125,13 @@ void UFighterAnim::SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun
 	RunTime = Offset * 0.37;
 }
 
-void UFighterAnim::PlayAction(UAnimSequenceBase* Clip, float Rate, bool bLoop, bool bHold)
+void UFighterAnim::PlayAction(UAnimSequenceBase* Clip, float Rate, bool bLoop, bool bHold, double From)
 {
 	if (!Clip) return;
 	for (FFighterClip& Old : Actions) Old.bLeaving = true;
 	if (Actions.Num() >= MostActions) Actions.RemoveAt(0);
 	FFighterClip New;
-	New.Clip = Clip; New.Rate = Rate; New.bLoop = bLoop; New.bHold = bHold; New.bLegsFree = !bHold;
+	New.Clip = Clip; New.Time = From; New.Rate = Rate; New.bLoop = bLoop; New.bHold = bHold; New.bLegsFree = !bHold;
 	Actions.Add(New);
 	Held.AddUnique(Clip);
 }

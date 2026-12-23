@@ -24,6 +24,8 @@ namespace
 		TArray<const TCHAR*> Swings;
 		float RunSpeed;
 		const TCHAR* Rest = nullptr;
+		bool bWeaves = false;
+		const TCHAR* Prayer = nullptr;
 	};
 
 	const TArray<FHero>& Heroes()
@@ -39,8 +41,8 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Gideon") }, { TEXT("Inquisitor"), TEXT("Skins/Inquisitor/Meshes/Gideon_Inquisitor") },
 					{ TEXT("Mephisto"), TEXT("Skins/Mephisto/Meshes/Gideon_Mephisto") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Gideon_Tough") },
 					{ TEXT("Undertow"), TEXT("Skins/Undertow/Meshes/Gideon_Undertow") } },
-				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Burden_Loop"), TEXT("Primary_Attack_A_Medium"), TEXT("Burden"), TEXT("HitReact_Front"), TEXT("Death_Fwd"),
-				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium") }, 600, TEXT("Idle_Relaxed") },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("BlackHole_Loop"), TEXT("Primary_Attack_A_Medium"), TEXT("Burden"), TEXT("HitReact_Front"), TEXT("Death_Fwd"),
+				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium") }, 600, TEXT("Idle_Relaxed"), true, TEXT("Recall") },
 			{ TEXT("Grux"), {
 					{ TEXT("Plain"), TEXT("Meshes/Grux") }, { TEXT("Warchief"), TEXT("Skins/Tier_1/War_Chief/Meshes/GruxWarchief") },
 					{ TEXT("Molten"), TEXT("Skins/Tier_2/Grux_Beetle_Molten/Meshes/GruxMolten") }, { TEXT("Red"), TEXT("Skins/Tier_2/Grux_Beetle_Red/Meshes/GruxBeetleRed") },
@@ -59,7 +61,7 @@ namespace
 			{ TEXT("reaver"), { TEXT("Greystone/Tough") } }, { TEXT("shadowblade"), { TEXT("Greystone/Novaborn") } },
 			{ TEXT("lightbringer"), { TEXT("Gideon/Inquisitor"), TEXT("Gideon/Plain") } },
 			{ TEXT("pyromancer"), { TEXT("Gideon/Tough"), TEXT("Gideon/Mephisto") } },
-			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
+			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 		};
 		return All;
@@ -99,6 +101,8 @@ FFighterLook LoadLook(FName Part)
 	for (const TCHAR* Swing : Hero->Swings) if (UAnimSequenceBase* Clip = Move(Swing)) Look.Swings.Add(Clip);
 	if (Hero->Rest) Look.Rest = Move(Hero->Rest);
 	Look.RunSpeed = Hero->RunSpeed;
+	Look.bWeaves = Hero->bWeaves;
+	if (Hero->Prayer) Look.Prayer = Move(Hero->Prayer);
 	return Look;
 }
 

@@ -62,6 +62,8 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public string[] Briefing { get; init; } = [];
     public PhaseDef[] Phases { get; init; } = [];
     public float EnrageAt { get; init; } = 240f;
+    /// <summary>For learning: nothing asks for a decision that the fight has not explained.</summary>
+    public bool IsLesson { get; init; }
     public Difficulty Difficulty { get; init; } = Difficulty.Normal;
     /// <summary>How much more health and punch everything has than on normal.</summary>
     public float Hardness { get; init; } = 1f;

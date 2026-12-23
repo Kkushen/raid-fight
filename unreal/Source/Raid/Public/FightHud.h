@@ -53,6 +53,7 @@ private:
 	void DrawPull();
 	void DrawSpecials();
 	void DrawChoice();
+	void DrawCard();
 	void DrawOverHeads();
 	void DrawNews();
 	void Happened(const RfEvent& Event);

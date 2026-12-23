@@ -5,6 +5,8 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DecalActor.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Looks.h"
@@ -43,6 +45,8 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	Fight = MakeShareable(FRules::Start(BossName, 0, Size, Seed, bWaits).Release());
 	if (!Fight) return false;
 	Raiders = Size;
+	bLesson = BossName == TEXT("brannoch");
+	if (bLesson) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
@@ -70,6 +74,8 @@ AFighter* AFightDirector::Bring(int32 Index)
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
 	const float Scale = Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
 	Fighter->Dress(LookFor(CastFor(FRules::Text(Unit.Kind), Unit.Role, Index)), Scale);
+	Fighter->bHeals = Unit.Role == RoleHealer;
+	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 5; // with few people, every frame of theirs counts
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
 	Fighter->Snap();
 	Fighters.Add(Unit.Id, Fighter);
@@ -100,7 +106,7 @@ void AFightDirector::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
 	if (!Fight) return;
-	Waiting += FMath::Min(Seconds, 0.1f);
+	if (!bHold) Waiting += FMath::Min(Seconds, 0.1f);
 	while (Waiting >= FRules::StepSeconds) { Waiting -= FRules::StepSeconds; Step(false); }
 	const float Between = Waiting / FRules::StepSeconds;
 	ShowEntrance(Seconds);
@@ -206,6 +212,7 @@ void AFightDirector::Step(bool bQuiet)
 		AFighter* Source = Find(Event.Source);
 		AFighter* Target = Find(Event.Target);
 		const EHappening Kind = static_cast<EHappening>(Event.Kind);
+		if (Kind == EHappening::Phase) Phase++;
 		if (Kind == EHappening::Death && Source) Source->Fall();
 		if (Kind == EHappening::Raised && Target) Target->Rise();
 		if (bQuiet) continue;
@@ -213,16 +220,16 @@ void AFightDirector::Step(bool bQuiet)
 		switch (Kind)
 		{
 			case EHappening::Swing: if (Source) Source->Swing(); break;
-			case EHappening::CastStart: if (Source) Source->StartCast(Event.Duration, FRules::Text(Event.Text) == TEXT("slam"), Event.School); break;
+			case EHappening::CastStart: if (Source) Source->StartCast(Event.Duration, FRules::Text(Event.Text) == TEXT("slam") || FRules::Text(Event.Text) == TEXT("boulder"), Event.School); break;
 			case EHappening::CastDone: if (Source) Source->EndCast(true); break;
 			case EHappening::CastCancelled: if (Source) Source->EndCast(false); break;
 			case EHappening::Interrupted: if (Target) Target->EndCast(false); break;
 			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 60) Target->Hurt(); break;
 			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;
-			case EHappening::Launch: if (Source && Target && Fx) Fx->Shoot(Event.School, Source->Hand(), Target, Event.Duration); break;
+			case EHappening::Launch: if (Source) Source->Throw(); if (Source && Target && Fx) Fx->Shoot(Event.School, Source->Hand(), Target, Event.Duration); break;
 			case EHappening::SpellHit:
 				if (!Source || !Target || Source == Target) break;
-				if (Event.School == 0) Source->Swing();
+				if (Event.School == 0) Source->Swing(); else Source->Throw();
 				if (Fx && FVector::Dist2D(Source->GetActorLocation(), Target->GetActorLocation()) < 700) Fx->Hit(Event.School, FMath::Lerp(Source->Chest(), Target->Chest(), 0.6), 0.6f);
 				break;
 			case EHappening::HazardImpact:
@@ -261,6 +268,15 @@ void AFightDirector::MarkZones()
 			Mark->Decal->GetDecal()->SetDecalMaterial(Mark->Paint);
 			Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Soak ? FLinearColor(0.2f, 0.7f, 1.0f) : ColourOf(Zone.School));
 			Mark->Paint->SetScalarParameterValue(TEXT("Shape"), Zone.Shape);
+			const AFighter* Him = Find(BossId);
+			if (Boulder && Him && FRules::Text(Zone.Spell) == TEXT("boulder"))
+			{
+				Mark->From = Him->Chest() + FVector(0, 0, 160);
+				Mark->Rock = GetWorld()->SpawnActor<AStaticMeshActor>(Mark->From, FRotator::ZeroRotator);
+				Mark->Rock->SetMobility(EComponentMobility::Movable);
+				Mark->Rock->GetStaticMeshComponent()->SetStaticMesh(Boulder);
+				Mark->Rock->SetActorScale3D(FVector(100 / FMath::Max(1.0, Boulder->GetBounds().SphereRadius)));
+			}
 		}
 		Mark->bSeen = true;
 		const float Reach = FMath::Max(Zone.Radius, 0.5f);
@@ -274,8 +290,16 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("Metres"), Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
+		if (Mark->Rock)
+		{
+			const float Part = (Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt);
+			FVector At = FMath::Lerp(Mark->From, FVector(Zone.X * Metre, Zone.Y * Metre, 40), (double)FMath::Min(1.f, Part));
+			At.Z += FMath::Sin(FMath::Min(1.f, Part) * PI) * 380;
+			Mark->Rock->SetActorLocationAndRotation(At, FRotator(Now * 130, Now * 70, 0));
+			if (Part >= 1) { Mark->Rock->Destroy(); Mark->Rock = nullptr; }
+		}
 		Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
 	}
 	for (auto It = Zones.CreateIterator(); It; ++It)
-		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); It.RemoveCurrent(); }
+		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) It->Value.Rock->Destroy(); It.RemoveCurrent(); }
 }

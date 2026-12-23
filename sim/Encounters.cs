@@ -9,6 +9,55 @@ public static class Encounters
     private static BossAbility Pulse(string id, string name, School school, float damage, float first, float every) =>
         new(new(id, name, school), first, every) { OnFinish = [new HitRaid(name, school, damage) { Steady = true }] };
 
+    // ---- Brannoch: three lessons, one at a time -----------------------------------------------
+
+    /// <summary>
+    /// The first boss anybody meets, for five. Every mechanic winds up slowly, has the floor to itself and one call that
+    /// answers it, and each part of the fight adds one. A mistake hurts, it does not end the evening.
+    /// </summary>
+    public static readonly EncounterDef Brannoch = new("brannoch", "Brannoch, the Gatebreaker", "Every Raid Starts Somewhere", "stone",
+        new("brannoch", "Brannoch, the Gatebreaker", "brute", 21000f)
+        {
+            Speed = 2.4f, Reach = 3.8f, MeleeDamage = 85f, SwingEvery = 2.6f,
+            Abilities =
+            [
+                Boulder(9f, 17f) with { UntilPhase = 0 },
+                Boulder(20f, 34f) with { FromPhase = 1, UntilPhase = 1 },
+                new(new("war_chant", "War Chant", Physical, 5f) { Interruptible = true, Danger = Danger.RaidHit }, 7f, 34f)
+                {
+                    FromPhase = 1, UntilPhase = 1, Holds = 9f, OnFinish = [new HitRaid("War Chant", Physical, 240f)],
+                },
+                new(new("great_roar", "Great Roar", Physical, 4f), 7f, 48f)
+                {
+                    FromPhase = 2, Holds = 9f, OnFinish = [new HitRaid("Great Roar", Physical, 275f)],
+                },
+                Boulder(23f, 48f) with { FromPhase = 2 },
+                new(new("war_chant", "War Chant", Physical, 5f) { Interruptible = true, Danger = Danger.RaidHit }, 39f, 48f)
+                {
+                    FromPhase = 2, Holds = 9f, OnFinish = [new HitRaid("War Chant", Physical, 240f)],
+                },
+            ],
+        })
+    {
+        Intro = "He has been knocking on doors since before there were doors.",
+        Briefing =
+        [
+            "Boulder Toss: a rock lands on somebody. Call Dodge while it is coming.",
+            "From 72%, War Chant: he sings himself strong. Call Kick, then interrupt him.",
+            "From 40%, Great Roar: it hits everybody. Call Brace.",
+        ],
+        Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
+        EnrageAt = 420f,
+        IsLesson = true,
+        Tuning = [new(2.6f, 2.6f, 1f, 2.8f), new(1.9f, 1f, 1f, 1f), new(4.2f, 1f, 1f, 1f), new(8.5f, 1f, 1f, 1f)],
+    };
+
+    private static BossAbility Boulder(float first, float every) => new(new("boulder", "Boulder Toss", Physical, 1.6f), first, every)
+    {
+        Holds = 9f,
+        OnFinish = [new Zone("boulder", "Boulder Toss", Physical, HazardShape.Circle, 4.4f) { Delay = 3.2f, Damage = 250f }],
+    };
+
     // ---- Morvane: dodge the fire, kick the scorch, kill the cinderlings -----------------------
 
     private static readonly EnemyDef Cinderling = new("cinderling", "Cinderling", "cinderling", 850f)
@@ -274,11 +323,13 @@ public static class Encounters
         Place = Place.OnCaster, Count = count, HalfWidth = 0.9f, TurnRate = 0.32f, Delay = 1.6f, Lasts = 8f, Damage = 120f, Burn = 240f,
     };
 
+    /// <summary>The bosses of a season, in the order they are met.</summary>
     public static readonly EncounterDef[] All = [Morvane, Ysolde, Gravemaw, Voltharax];
 
     public static EncounterDef Get(string id)
     {
+        if (id == Brannoch.Id) return Brannoch;
         foreach (EncounterDef e in All) if (e.Id == id) return e;
-        throw new ArgumentException($"There is no encounter '{id}'.");
+        throw new ArgumentException($"There is no boss called \"{id}\".");
     }
 }

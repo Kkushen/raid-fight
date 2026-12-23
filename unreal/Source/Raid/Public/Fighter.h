@@ -20,13 +20,15 @@ struct FFighterLook
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Idle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Rest;    // stands around with nothing to fear. May be missing
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Run;
-	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Cast;    // loops while a spell is being cast
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Cast;    // while a spell is being cast
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Prayer;  // the same for healers. May be missing
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Release; // a spell leaves the hand
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Slam;    // the big one
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Flinch;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Death;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Swings;
 	FName Spine = TEXT("spine_01"), HandBone = TEXT("hand_r");
+	bool bWeaves = false;  // Cast is one gesture that takes as long as the spell, otherwise it loops
 	float RunSpeed = 600;  // cm/s at which the feet match the ground
 	float Scale = 1;
 	float Yaw = -90;       // turns the mesh to look along +X
@@ -51,11 +53,14 @@ public:
 	void Swing();
 	void StartCast(float Seconds, bool bBig, int32 School);
 	void EndCast(bool bReleased);
+	/** A spell without a cast still leaves the hand. */
+	void Throw();
 	void Hurt();
 	void Fall();
 	/** Back from the dead. */
 	void Rise();
 	bool IsDown() const { return bDown; }
+	bool bHeals = false;
 	/** Added to where the rules say, for entrances. */
 	FVector Aside = FVector::ZeroVector;
 
@@ -70,6 +75,7 @@ public:
 private:
 	UPROPERTY(Transient) FFighterLook Look;
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Glow;
+	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> OtherGlow; // of the left hand
 	UFighterAnim* Anim() const;
 	void StopGlow();
 

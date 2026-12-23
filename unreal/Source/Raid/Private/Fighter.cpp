@@ -36,7 +36,7 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 
 UFighterAnim* AFighter::Anim() const { return Cast<UFighterAnim>(Body->GetAnimInstance()); }
 FVector AFighter::Hand() const { return Body->DoesSocketExist(Look.HandBone) ? Body->GetSocketLocation(Look.HandBone) : Chest(); }
-void AFighter::StopGlow() { if (Glow) Glow->DeactivateSystem(); Glow = nullptr; }
+void AFighter::StopGlow() { if (Glow) Glow->DeactivateSystem(); if (OtherGlow) OtherGlow->DeactivateSystem(); Glow = OtherGlow = nullptr; }
 FVector AFighter::Chest() const { return GetActorLocation() + FVector(0, 0, Tall * 0.62f); }
 
 void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bInMoving)
@@ -90,10 +90,20 @@ void AFighter::StartCast(float Seconds, bool bBig, int32 School)
 	if (!A || bDown) return;
 	bCasting = true;
 	StopGlow();
-	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Glow = Fx->Glow(School, Body, Look.HandBone);
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) 
+	{
+		Glow = Fx->Glow(School, Body, Look.HandBone);
+		if (Look.bWeaves) OtherGlow = Fx->Glow(School, Body, TEXT("hand_l"));
+	}
 	UAnimSequenceBase* Clip = bBig && Look.Slam ? Look.Slam : Look.Cast;
 	if (!Clip) return;
-	if (Clip == Look.Slam && Seconds > 0) A->PlayAction(Clip, FMath::Clamp(Clip->GetPlayLength() * 0.55f / Seconds, 0.3f, 2.f)); // lands with the spell
+	if (bHeals && Look.Prayer && Seconds > 0)
+	{
+		constexpr float From = 0.8f, To = 4; // the arms go up, the ring lies down. After that they only stand
+		A->PlayAction(Look.Prayer, (To - From) / FMath::Max(Seconds, 0.6f), false, true, From);
+	}
+	else if (Clip == Look.Slam && Seconds > 0) A->PlayAction(Clip, FMath::Clamp(Clip->GetPlayLength() * 0.55f / Seconds, 0.3f, 2.f)); // lands with the spell
+	else if (Look.bWeaves && Seconds > 0) A->PlayAction(Clip, FMath::Clamp(Clip->GetPlayLength() / Seconds, 0.4f, 3.f), false, true);
 	else A->PlayAction(Clip, 1, true);
 }
 
@@ -106,6 +116,13 @@ void AFighter::EndCast(bool bReleased)
 	if (!A || bDown) return;
 	if (!bReleased) A->StopAction();
 	else if (!bSlamming) { if (Look.Release) A->PlayAction(Look.Release, 1.2f); else A->StopAction(); }
+}
+
+void AFighter::Throw()
+{
+	UFighterAnim* A = Anim();
+	if (!A || bDown || bCasting || !Look.bWeaves || Look.Swings.IsEmpty() || A->IsActing()) return; // the end of a cast has its own
+	A->PlayAction(Look.Swings[NextSwing++ % Look.Swings.Num()], 1.25f);
 }
 
 void AFighter::Hurt()

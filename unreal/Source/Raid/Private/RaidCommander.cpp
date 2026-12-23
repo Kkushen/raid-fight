@@ -9,6 +9,7 @@
 #include "FightHud.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Options.h"
 #include "RaidGame.h"
 #include "Rules.h"
 
@@ -30,9 +31,63 @@ void ARaidCommander::PlayerTick(float Seconds)
 	Super::PlayerTick(Seconds);
 	if (!Director || !Director->Rules()) return;
 	Selected.RemoveAll([this](int32 Id) { const AFighter* Who = Director->Find(Id); return !Who || Who->IsDown(); });
+	Teach();
 	SlowDown();
+	if (bTaken) { bBoxing = bTurning = bRaging = false; return; }
 	ReadMouse();
 	Buttons(Seconds);
+}
+
+void ARaidCommander::ShowOptions(bool bShow)
+{
+	if (bShow && !bOptions) bWasPaused = IsPaused();
+	Super::ShowOptions(bShow);
+	SetPause(bShow || bWasPaused);
+}
+
+bool ARaidCommander::Knows(EButton What) const
+{
+	if (!Director || What >= EButton::Frame || What == EButton::None) return true;
+	if (What >= EButton::Pull && What != EButton::Rage && What != EButton::AllSpecials && What != EButton::Save) return true;
+	if (Director->IsLesson()) switch (What)
+	{
+		case EButton::Dodge: return true;
+		case EButton::Kick: case EButton::Interrupt: return Director->Part() >= 1;
+		case EButton::Brace: return Director->Part() >= 2;
+		default: return What >= EButton::All && What <= EButton::Ranged;
+	}
+	return What <= EButton::Ranged || !FOptions::Get().bFew;
+}
+
+void ARaidCommander::Teach()
+{
+	static TSet<FName> Learned; // once an evening is enough
+	const FRules& Rules = *Director->Rules();
+	const bool bTeaches = Director->IsLesson() && !Director->bLead && !Rules.State.Over;
+	if (!bTeaches) Card.Reset();
+	else if (!Card)
+	{
+		auto Show = [&](FName Id, const TCHAR* Title, const TCHAR* Text, EButton Answer)
+		{
+			if (Card || Learned.Contains(Id)) return;
+			Learned.Add(Id);
+			Card = FLessonCard{ Id, Title, Text, Answer };
+		};
+		if (!Rules.Engaged() && Rules.State.PullAt < 0 && Director->Arrived())
+			Show(TEXT("welcome"), TEXT("You are the raid leader"), TEXT("Your five know how to fight, so let them. Your job is to see what the boss does next and to warn them in time. The list on the right tells you what is coming. The fight stops whenever there is something new to learn."), EButton::Pull);
+		const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
+		if (Boss && Boss->Casting && Boss->CanStop && Rules.State.Time - Boss->CastStart > 0.7f)
+			Show(TEXT("interrupt"), TEXT("He is chanting. Stop him!"), TEXT("If he finishes, it hurts everybody. A blue bar under his name always means that somebody can interrupt it."), EButton::Interrupt);
+		for (const FComing& Next : Rules.Coming)
+		{
+			const float In = Next.At - Rules.State.Time;
+			if (In < 2.5f || In > 5 || !Rules.Engaged()) continue;
+			if (Next.Call == ECall::Dodge) Show(TEXT("dodge"), TEXT("Boulder Toss is coming"), TEXT("In a moment he throws a rock at somebody. Everybody has to leave the ring on the ground before it lands. Warn them now and they react much faster. Between eight and two seconds ahead is best."), EButton::Dodge);
+			if (Next.Call == ECall::Kick) Show(TEXT("kick"), TEXT("Something new: War Chant"), TEXT("He is about to sing himself strong. Call it out first, so that your people are ready to interrupt him."), EButton::Kick);
+			if (Next.Call == ECall::Brace) Show(TEXT("brace"), TEXT("The last one: Great Roar"), TEXT("Nobody can dodge this one and nobody can stop it. But people who brace themselves take much less from it."), EButton::Brace);
+		}
+	}
+	Director->bHold = Card.IsSet();
 }
 
 void ARaidCommander::SlowDown()
@@ -48,8 +103,9 @@ void ARaidCommander::SlowDown()
 		Director->Choose(-1);
 		if (AFightHud* Hud = Screen()) Hud->Hint(TEXT("You said nothing. They carry on."));
 	}
-	Speed = FMath::FInterpTo(Speed, bAsked ? 0.025f : 1.f, Real, bAsked ? 9 : 5);
-	if (FMath::IsNearlyEqual(Speed, 1, 0.01f)) Speed = 1;
+	const float Normal = FOptions::Get().Pace / 100.f, Want = bAsked || Card ? 0.025f : Normal;
+	Speed = FMath::FInterpTo(Speed, Want, Real, Want < Normal ? 9 : 5);
+	if (FMath::IsNearlyEqual(Speed, Normal, 0.01f)) Speed = Normal;
 	if (AWorldSettings* World = GetWorldSettings(); World && World->TimeDilation != Speed) World->SetTimeDilation(Speed);
 }
 
@@ -124,6 +180,14 @@ void ARaidCommander::Buttons(float Seconds)
 
 void ARaidCommander::Press(EButton What)
 {
+	if (What == EButton::Options) { ShowOptions(true); return; }
+	if (!Knows(What)) { if (AFightHud* Hud = Screen()) Hud->Hint(Director->IsLesson() ? TEXT("You will not need that here") : TEXT("Hidden. Press O to bring all buttons back")); return; }
+	if (Card)
+	{
+		if (What != Card->Answer) return;
+		Card.Reset();
+		Director->bHold = false;
+	}
 	if (AFightHud* Hud = Screen()) Hud->Flash(What);
 	if (What >= EButton::Option && What <= EButton::LastOption)
 	{

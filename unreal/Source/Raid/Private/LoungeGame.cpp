@@ -46,9 +46,10 @@ namespace
 	}
 }
 
-const TPair<const TCHAR*, const TCHAR*> ALoungeGame::Bosses[4] = {
-	{ TEXT("morvane"), TEXT("Morvane, the Ashbound") }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen") },
-	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus") }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm") } };
+const ALoungeGame::FGoal ALoungeGame::Bosses[5] = {
+	{ TEXT("brannoch"), TEXT("Brannoch, the Gatebreaker"), TEXT("5 raiders. Slow and forgiving, start here"), 5 },
+	{ TEXT("morvane"), TEXT("Morvane, the Ashbound"), TEXT("20 raiders"), 20 }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen"), TEXT("20 raiders"), 20 },
+	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders"), 20 } };
 
 // ---- the room ----
 
@@ -76,7 +77,7 @@ void ALoungeGame::BeginPlay()
 	}
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty()) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
 
-	Rules = MakeShareable(FRules::Start(Bosses[0].Key, 0, RaidSize, RaidSeed, true).Release());
+	Rules = MakeShareable(FRules::Start(Bosses[1].Id, 0, RaidSize, RaidSeed, true).Release());
 	if (!Rules) return;
 	Persons = Rules->People();
 	// centimetres, then where they look. Between its two places somebody walks in a straight line, so nothing may stand there.
@@ -185,7 +186,7 @@ void ALoungeGame::SetOut()
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
-		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d"), Bosses[Boss].Key, RaidSize));
+		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d"), Bosses[Boss].Id, Bosses[Boss].Size));
 	}), 0.75f, false);
 }
 
@@ -204,6 +205,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	ALoungeHud* Hud = Cast<ALoungeHud>(GetHUD());
 	if (!Game || !Hud) return;
 	Since += Seconds;
+	if (bTaken) return;
 
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;
@@ -213,7 +215,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
-		if (Hud->Covers(Mouse)) Hud->Click(Mouse);
+		if (Hud->Click(Mouse) || Hud->Covers(Mouse)) {}
 		else if (Hovered != EPlace::Nothing) Open(Hovered);
 		else Opened = EPlace::Nothing;
 	}
@@ -221,8 +223,8 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
 	if (Opened == EPlace::War)
 	{
-		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
-		for (int32 i = 0; i < 4; i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
+		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
+		for (int32 i = 0; i < 5; i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
 		if (WasInputKeyJustPressed(EKeys::Enter)) Game->SetOut();
 	}
 }
@@ -252,9 +254,10 @@ void ALoungeCamera::Tick(float Seconds)
 
 // ---- the screens ----
 
-void ALoungeHud::Click(const FVector2D& Pixel)
+bool ALoungeHud::Click(const FVector2D& Pixel)
 {
-	for (const FSpot& Spot : Spots) if (Spot.Where.IsInside(Pixel)) { const TFunction<void()> Do = Spot.Do; Do(); return; }
+	for (const FSpot& Spot : Spots) if (Spot.Where.IsInside(Pixel)) { const TFunction<void()> Do = Spot.Do; Do(); return true; }
+	return false;
 }
 
 void ALoungeHud::Page(const FString& Title, const FString& Under, bool bLeft, float W, float H)
@@ -306,13 +309,14 @@ void ALoungeHud::DrawRoster()
 
 void ALoungeHud::DrawWar()
 {
-	Page(TEXT("War table"), TEXT("Choose where the raid goes tonight."), true, 620, 560);
-	for (int32 i = 0; i < 4; i++)
+	Page(TEXT("War table"), TEXT("Choose where the raid goes tonight."), true, 620, 640);
+	for (int32 i = 0; i < 5; i++)
 	{
 		const float Y = PY + 122 + i * 76;
 		Row(PX + 32, Y, PW - 64, 66, Game->Boss == i, [this, i] { Game->Boss = i; });
 		Say(FString::FromInt(i + 1), PX + 52, Y + 21, 13, Faded(Gold, Shown));
-		Say(Game->Bosses[i].Value, PX + 88, Y + 18, 16, Faded(Paper, Shown));
+		Say(Game->Bosses[i].Name, PX + 88, Y + 9, 16, Faded(Paper, Shown));
+		Say(Game->Bosses[i].Note, PX + 88, Y + 38, 11, Faded(Game->Bosses[i].Size == 5 ? Gold : Dim, Shown), 0, false);
 	}
 	const float X = PX + 32, Y = PY + PH - 100, W = PW - 64;
 	const bool bOver = Row(X, Y, W, 64, false, [this] { Game->SetOut(); });
@@ -364,6 +368,12 @@ void ALoungeHud::DrawNames()
 	float W = 0;
 	for (const FThing& Thing : Game->Things) W += Wide(Thing.Name, 13) + 74;
 	float X = (Across - W) / 2;
+	const FBox2D Gear(Snap(Across - 170, 1014), Snap(Across - 30, 1052));
+	const bool bGear = Gear.IsInside(Player->Mouse);
+	Box(Across - 160, 1018, 30, 30, Ink); Outline(Across - 160, 1018, 30, 30, 1.5f, bGear ? Gold : Edge);
+	Say(TEXT("O"), Across - 145, 1022, 13, bGear ? Gold : Paper, 0.5f);
+	Say(TEXT("Settings"), Across - 120, 1022, 13, bGear ? Gold : Paper);
+	Spots.Add({ Gear, [this] { Player->ShowOptions(true); } });
 	for (int32 i = 0; i < Game->Things.Num(); i++)
 	{
 		const FThing& Thing = Game->Things[i];
@@ -399,4 +409,5 @@ void ALoungeHud::DrawHUD()
 	else if (Player->Opened == EPlace::Roster) DrawRoster();
 	else if (Player->Opened == EPlace::War) DrawWar();
 	else if (Player->Opened != EPlace::Nothing) DrawEmpty(Player->Opened);
+	if (Player->bOptions) DrawOptions(Player->Mouse);
 }
