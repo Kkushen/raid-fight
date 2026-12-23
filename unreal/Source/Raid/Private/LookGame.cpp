@@ -21,6 +21,13 @@
 
 namespace
 {
+	/** -LookSet=WingAlpha=1 : a number in the materials, such as the wings of Serath, which are light and off at first. */
+	void SetNumber(USkeletalMeshComponent* Body)
+	{
+		FString Set, Name, Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-LookSet="), Set) && Set.Split(TEXT("="), &Name, &Value)) Body->SetScalarParameterValueOnMaterials(*Name, FCString::Atof(*Value));
+	}
+
 	constexpr float RowHeight = 25, ListTop = 74, LeftWidth = 250, RightWidth = 330;
 }
 
@@ -83,6 +90,7 @@ void ALookGame::LayOut(const FString& Sheet)
 			Body->SetMobility(EComponentMobility::Movable);
 			Body->bDisableMorphTarget = true;
 			Body->SetSkeletalMesh(Look.Mesh);
+			SetNumber(Body);
 			Body->PlayAnimation(Moves, false);
 			Body->SetPosition(Moves->GetPlayLength() * i / Poses, false);
 			Body->SetPlayRate(0);
@@ -106,6 +114,7 @@ void ALookGame::LineUp(const FString& Line)
 		Body->SetMobility(EComponentMobility::Movable);
 		Body->bDisableMorphTarget = true;
 		Body->SetSkeletalMesh(Look.Mesh);
+		SetNumber(Body);
 		if (Look.Mesh && Look.Idle) Body->PlayAnimation(Look.Rest ? Look.Rest : Look.Idle, true);
 	}
 }

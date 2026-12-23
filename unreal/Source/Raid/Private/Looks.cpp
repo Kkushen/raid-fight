@@ -121,7 +121,7 @@ FFighterLook LoadLook(FName Part)
 	{
 		const FString Place = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), *Bits[0], *Bits[0]);
 		Look.Mesh = Load<USkeletalMesh>(Place / Bits[1]);
-		Look.Idle = Load<UAnimSequenceBase>(Place / TEXT("Animations") / Bits[2]);
+		Look.Idle = Load<UAnimSequenceBase>(Bits[2].Contains(TEXT("/")) ? Place / Bits[2] : Place / TEXT("Animations") / Bits[2]);
 		return Look;
 	}
 	Part.ToString().Split(TEXT("/"), &Name, &SkinName);
