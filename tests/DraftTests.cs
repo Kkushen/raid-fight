@@ -327,4 +327,168 @@ public class DraftTests
 
     private static Dictionary<string, float> Parts(string cls, int targets) =>
         Practice.Measure(cls, [], targets).Parts.ToDictionary(p => p.Name, p => p.Amount);
+
+    // ---- Warden ---------------------------------------------------------------------------
+
+    /// <summary>A boss that hits its tank for 30 before armour every second and does nothing else.</summary>
+    private static EncounterDef Bruiser(params BossAbility[] more) => Sim.Boss(more) with { Boss = Sim.Boss(more).Boss with { MeleeDamage = 30f } };
+
+    [Fact]
+    public void EveryHitGivesTheWardenRageAndHerGuardLeavesAShield()
+    {
+        float most = 0f, rage = 0f, before = 0f;
+        bool blow = false;
+        Sim.Run(With("warden", "", Bruiser()), f =>
+        {
+            Raider me = f.Get("me");
+            me.Hp = me.MaxHp;
+            if (f.Events.Any(e => e.Kind == EventKind.Damage && e.TargetId == "me") && !f.Events.Any(e => e.Kind == EventKind.CastDone && e.SourceId == "me")) rage = Math.Max(rage, me.Fuel - before);
+            before = me.Fuel;
+            most = Math.Max(most, me.FindAura("stored_shield")?.AbsorbLeft ?? 0f);
+            blow |= f.Events.Any(e => e.SourceId == "me" && e.Text == "Guard Blow");
+        }, 60f);
+        Assert.Equal(5f, rage, 0.01f);
+        Assert.InRange(most, 5f, 40f);
+        Assert.True(blow);
+    }
+
+    [Fact]
+    public void NothingThrowsAnUnstoppableWarden()
+    {
+        BossAbility push = new(new SpellDef("push", "Push", School.Physical, 0.1f), 2f, 2f) { OnFinish = [new Repel(6f)] };
+        int stood = 0, flew = 0;
+        Sim.Run(With("warden", "", Sim.Boss(push)), f =>
+        {
+            Raider me = f.Get("me");
+            if (f.Time < 20f) me.Hp = me.MaxHp * 0.35f; // so that she wants it
+            bool thrown = f.Events.Any(e => e.Kind == EventKind.Knockback && e.TargetId == "me");
+            if (!f.Events.Any(e => e.Kind == EventKind.Knockback)) return;
+            if (me.FindAura("unstoppable") is null) { if (thrown) flew++; return; }
+            stood++;
+            Assert.False(thrown);
+        }, 60f);
+        Assert.True(stood > 0 && flew > 0);
+    }
+
+    [Fact]
+    public void StunnedAddsDoNotSwing()
+    {
+        int stunned = 0;
+        Sim.Run(With("warden", "", Sim.Boss(Adds(4))), f =>
+        {
+            Assert.Null(f.Boss.FindAura("stunned"));
+            foreach (Enemy e in f.Enemies.Where(e => e.FindAura("stunned") is { } a && a.AppliedAt < f.Time - 0.1f))
+            {
+                stunned++;
+                Assert.DoesNotContain(f.Events, x => x.Kind == EventKind.Swing && x.SourceId == e.Id);
+            }
+        }, 60f);
+        Assert.True(stunned > 0);
+    }
+
+    // ---- Painbearer -----------------------------------------------------------------------
+
+    [Fact]
+    public void ABondCarriesAFifthOfTheDamageToHim()
+    {
+        BossAbility hit = new(new SpellDef("rain", "Rain", School.Fire, 0.1f), 2f, 2f) { OnFinish = [new HitRaid("Rain", School.Fire, 20f)] };
+        int shared = 0;
+        Sim.Run(With("painbearer", "", Sim.Boss(hit)), f =>
+        {
+            foreach (Raider r in f.Raiders) r.Hp = r.MaxHp;
+            Assert.InRange(f.Raiders.Count(r => r.FindAura("bond") is not null), 0, 2);
+            foreach (Raider r in f.Raiders.Where(r => r.Id != "me" && r.Auras is [{ Def.Id: "bond" }]))
+            {
+                FightEvent hurt = f.Events.FirstOrDefault(e => e.Kind == EventKind.Damage && e.TargetId == r.Id && e.Text == "Rain");
+                if (hurt.Amount <= 0f || f.Time < r.DefensiveUntil || f.Time < f.Get("me").DefensiveUntil || f.Get("me").Auras.Count > 0) continue;
+                shared++;
+                Assert.Contains(f.Events, e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Bond" && MathF.Abs(e.Amount - hurt.Amount / 4f) < 0.1f);
+            }
+        }, 60f);
+        Assert.True(shared > 5);
+    }
+
+    [Fact]
+    public void TwoPainbearersDoNotCarryForeverForEachOther()
+    {
+        RaiderDef[] raid = Sim.Raid(10, Sim.Average, 1);
+        for (int i = 0, done = 0; i < raid.Length && done < 2; i++)
+            if (raid[i].Role == Role.Tank) { raid[i] = raid[i] with { Class = "painbearer" }; done++; }
+        Fight f = new(1, Bruiser(), raid);
+        Sim.Run(f, until: 30f);
+        Assert.True(f.Time > 25f || f.Over);
+    }
+
+    // ---- healers --------------------------------------------------------------------------
+
+    [Fact]
+    public void ATideWardHealsItsCarrierForSixHits()
+    {
+        Fight f = With("tidecaller", "", Bruiser());
+        int heals = 0, stacks = 0;
+        Sim.Run(f, x =>
+        {
+            Aura? ward = x.Raiders.Select(r => r.FindAura("tide_ward")).FirstOrDefault(a => a is not null);
+            stacks = Math.Max(stacks, ward?.Stacks ?? 0);
+            heals += x.Events.Count(e => e.Kind == EventKind.Heal && e.Text == "Tide Ward");
+        }, 60f);
+        Assert.Equal(6, stacks);
+        Assert.True(heals >= 6);
+    }
+
+    [Fact]
+    public void TheStormkeeperStandsWithTheMeleeAndHealsByHitting()
+    {
+        Fight f = With("stormkeeper", "", Sim.Boss());
+        Raider me = f.Get("me"), hurt = f.Raiders.First(r => r.Role == Role.Ranged);
+        int cuts = 0;
+        Sim.Run(f, x =>
+        {
+            hurt.Hp = hurt.MaxHp * 0.5f;
+            if (x.Events.Any(e => e.Kind == EventKind.Damage && e.SourceId == "me" && e.Text == "Storm Cut"))
+            {
+                cuts++;
+                Assert.Contains(x.Events, e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == hurt.Id && MathF.Abs(e.Amount - 9f) < 0.01f);
+            }
+        }, 60f);
+        Assert.True(cuts > 15, $"{cuts} cuts");
+        Assert.InRange(Vector2.Distance(me.Pos, f.Boss.Pos), 0f, f.Boss.Reach + 2f);
+    }
+
+    [Fact]
+    public void ThePlantedBladeHealsEverybodyAroundItWhenItReturns()
+    {
+        Fight f = Practice.Begin("stormkeeper", [], 3, 1);
+        int blade = Array.FindIndex(Classes.Get("stormkeeper").Kit, s => s.Id == "planted_blade");
+        f.Perform(blade);
+        var healed = new HashSet<string>();
+        Sim.Run(f, x => healed.UnionWith(x.Events.Where(e => e.Kind == EventKind.Heal && e.Text == "Blade Return").Select(e => e.TargetId!)), 20f);
+        Assert.True(healed.Count >= 2);
+    }
+
+    [Fact]
+    public void NewTanksHoldAndNewHealersHealAboutAsWellAsTheFirst()
+    {
+        float Wins(string cls)
+        {
+            Role role = Classes.Get(cls).Role;
+            int won = 0;
+            Parallel.For(0, 240, i =>
+            {
+                RaiderDef[] raid = Roster.Generate(i, 10);
+                int at = Array.FindIndex(raid, r => r.Role == role);
+                raid[at] = raid[at] with { Class = cls, MaxHp = Classes.Get(cls).MaxHp, Talents = [] };
+                var f = new Fight(i, Encounters.All[i % Encounters.All.Length], raid);
+                Sim.Run(f);
+                if (f.Won) Interlocked.Increment(ref won);
+            });
+            return won / 240f;
+        }
+        float tank = Wins("dawnguard"), healer = Wins("wildkeeper");
+        Assert.All(Drafts.All.Where(c => c.Role is Role.Tank or Role.Healer), c =>
+        {
+            float usual = c.Role == Role.Tank ? tank : healer, wins = Wins(c.Id);
+            Assert.True(MathF.Abs(wins - usual) < 0.17f, $"{c.Name} wins {wins:0%} instead of {usual:0%}");
+        });
+    }
 }

@@ -135,7 +135,7 @@ public sealed partial class Fight
         for (int i = 0; i < called.Count; i++)
         {
             Raider r = called[i];
-            if ((r.Role is Role.Melee or Role.Tank) != (pass == 0)) continue;
+            if (r.UpClose != (pass == 0)) continue;
             int best = 0;
             for (int s = 1; s < free.Count; s++)
             {
@@ -242,7 +242,7 @@ public sealed partial class Fight
         if (r.OrderedSpot is not Vector2 spot) return false;
         if (!Walk(r, spot, 0.15f, insist: true)) return true;
         r.OrderedSpot = null;
-        if (r.Role is Role.Healer or Role.Ranged) r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
+        if (!r.UpClose) r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
         return false;
     }
 

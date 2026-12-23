@@ -65,7 +65,7 @@ public static class Drafts
     private static readonly ClassDef Reaver = new("reaver", "Reaver", Role.Melee, 110f, "Two axes that swing faster the longer the fight goes on.",
     [
         new("blood_roar", "Blood Roar", Physical, 0f, 90f)
-            { Aim = Aim.Self, Quick = true, Aura = new("blood_roar", "Blood Roar", Physical, 8f) { DamageDone = 1.3f }, CasterAura = Frenzy, CasterStacks = 10 },
+            { Aim = Aim.Self, Quick = true, Aura = new("blood_roar", "Blood Roar", Physical, 8f) { DamageDone = 1.3f }, CasterAura = Frenzy, Stacks = 10 },
         new("pounce", "Pounce", Physical, 0f, 15f) { Aim = Aim.Self, Use = Use.Far, Quick = true, Leap = Leap.Front, CasterAura = Frenzy },
         new("axe_throw", "Axe Throw", Physical, 0f, 8f, 20f, 8f) { Use = Use.OnTheRun, ProjectileSpeed = 24f, CasterAura = Frenzy },
         new("wild_cleave", "Wild Cleave", Physical, 0f, 6f, Close, 8f) { Aim = Aim.Blast, Radius = 6f, Use = Use.Crowd, CasterAura = Frenzy },
@@ -97,7 +97,7 @@ public static class Drafts
 
     // ---- Frostweaver ----------------------------------------------------------------------
 
-    private static AuraDef Frozen(float seconds) => new("frozen", "Frozen", Frost, seconds) { Harmful = true, AddsOnly = true, Speed = 0.01f };
+    private static AuraDef Frozen(float seconds) => new("frozen", "Frozen", Frost, seconds) { Harmful = true, AddsOnly = true, Speed = 0.01f, Stuns = true };
 
     private static readonly ClassDef Frostweaver = new("frostweaver", "Frostweaver", Role.Melee, 100f, "Slow, heavy blows of ice. Collects frost, then shatters it.",
     [
@@ -276,5 +276,192 @@ public static class Drafts
         Charges = "Gadgets", MostCharges = 3, ChargeEvery = 7f, Defence = "Hatch Shut",
     };
 
-    public static readonly ClassDef[] All = [Nightfang, Reaver, Frostweaver, Sunwing, Hexweaver, Revenant, Tinker];
+    // ---- Warden ---------------------------------------------------------------------------
+
+    private static readonly SpellDef GuardBlow = new("guard_blow", "Guard Blow", Physical, Range: Close, Amount: 5f);
+
+    private static readonly ClassDef Warden = new("warden", "Warden", Role.Tank, 160f, "Every hit makes her angrier. She catches the big ones and hits back.",
+    [
+        new("unstoppable", "Unstoppable", Physical, 0f, 90f) { Aim = Aim.Self, Use = Use.Endangered, Quick = true, Aura = new("unstoppable", "Unstoppable", Physical, 8f) { Absorb = 60f, Firm = true } },
+        new("counter_guard", "Counter Guard", Physical, 0f, 10f)
+            { Cost = 20f, Aim = Aim.Self, Use = Use.UnderAttack, Aura = new("counter_guard", "Counter Guard", Physical, 2f) { DamageTaken = 0.3f, Stores = 40f, EndsWith = GuardBlow } },
+        new("shield_quake", "Shield Quake", Physical, 0f, 12f, Close, 8f) { Aim = Aim.Blast, Radius = 6f, Aura = new("stunned", "Stunned", Physical, 1.5f) { Harmful = true, AddsOnly = true, Stuns = true } },
+        new("reckless_spin", "Reckless Spin", Physical, 0f, 0f, Close, 10f) { Cost = 30f, Aim = Aim.Blast, Radius = 6f },
+        new("carve", "Carve", Physical, 0f, 0f, Close, 7f) { Gives = 5f },
+    ],
+    [
+        [
+            new("warden_wide", "Wide Carve", "Carve also hits a second enemy for 3.",
+                new Tweak("carve", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 8f, Rest = 0.5f })),
+            new("warden_blow", "Heavy Answer", "Counter Guard ends with a blow for 12.",
+                new Tweak("counter_guard", s => s with { Aura = s.Aura! with { EndsWith = GuardBlow with { Amount = 12f } } })),
+        ],
+        [
+            new("warden_leap", "War Leap", "Learn War Leap: jumps to an enemy far away.",
+                new Learn(new("war_leap", "War Leap", Physical, 0f, 20f) { Aim = Aim.Self, Use = Use.Far, Quick = true, Leap = Leap.Front }, "counter_guard")),
+            new("warden_long", "Steady Shield", "Counter Guard lasts 3 seconds.",
+                new Tweak("counter_guard", s => s with { Aura = s.Aura! with { Duration = 3f } })),
+        ],
+        [
+            new("warden_plate", "Thick Plate", "Unstoppable takes 90 damage.",
+                new Tweak("unstoppable", s => s with { Aura = s.Aura! with { Absorb = 90f } })),
+            new("warden_cry", "Battle Cry", "Unstoppable also gives everybody else a shield of 12.",
+                new Tweak("unstoppable", s => s with { Then = new("battle_cry", "Battle Cry", Physical, Range: 40f) { IsHeal = true, Aim = Aim.Group, Targets = 40, Aura = new("battle_cry", "Battle Cry", Physical, 8f) { Absorb = 12f } } })),
+        ],
+    ])
+    {
+        Resource = Resource.Rage, StartsWith = 0f, HitGives = 5f, Defence = "Behind the Shield",
+    };
+
+    // ---- Painbearer -----------------------------------------------------------------------
+
+    private static readonly AuraDef Bond = new("bond", "Bond", Holy, 20f) { DamageTaken = 0.8f, Toll = 1f };
+    private static readonly AuraDef Circle = new("safe_circle", "Safe Circle", Holy, 8f) { DamageTaken = 0.75f, Toll = 1f };
+
+    private static readonly ClassDef Painbearer = new("painbearer", "Painbearer", Role.Tank, 160f, "A giant who takes the pain of others and shakes it off.",
+    [
+        new("safe_circle", "Safe Circle", Holy, 0f, 90f, 8f) { IsHeal = true, Aim = Aim.Group, Targets = 40, Use = Use.RaidHit, Aura = Circle },
+        new("stone_wall", "Stone Wall", Physical, 0f, 40f) { Aim = Aim.Self, Use = Use.Endangered, Aura = new("stone_wall", "Stone Wall", Physical, 4f) { DamageTaken = 0.4f } },
+        new("shake_off", "Shake Off", Holy, 0f, 0f, 28f, 15f) { IsHeal = true, Aim = Aim.Self, Use = Use.Sore, Below = 0.75f, Spends = 5, Quick = true },
+        new("bond", "Bond", Holy, 0f, 0f, 30f) { IsHeal = true, Use = Use.Bond, Targets = 2, Quick = true, Aura = Bond },
+        new("ground_slam", "Ground Slam", Physical, 0f, 10f, Close, 8f) { Aim = Aim.Blast, Radius = 8f },
+        new("fist_blow", "Fist Blow", Physical, 0f, 0f, Close, 7f) { Lights = 1 },
+    ],
+    [
+        [
+            new("painbearer_three", "Wide Shoulders", "Bond can be on three allies.",
+                new Tweak("bond", s => s with { Targets = 3 })),
+            new("painbearer_strong", "Strong Bond", "Bond takes 30% of the damage instead of 20%.",
+                new Tweak("bond", s => s with { Aura = Bond with { DamageTaken = 0.7f } })),
+        ],
+        [
+            new("painbearer_deep", "Deep Breath", "Shake Off heals for 25.",
+                new Tweak("shake_off", s => s with { Amount = 25f })),
+            new("painbearer_stride", "Giant Stride", "Learn Giant Stride: jumps to an enemy far away.",
+                new Learn(new("giant_stride", "Giant Stride", Physical, 0f, 20f) { Aim = Aim.Self, Use = Use.Far, Quick = true, Leap = Leap.Front }, "bond")),
+        ],
+        [
+            new("painbearer_circle", "Great Circle", "Safe Circle reaches 14 metres.",
+                new Tweak("safe_circle", s => s with { Range = 14f })),
+            new("painbearer_free", "No Regrets", "Safe Circle costs him no health.",
+                new Tweak("safe_circle", s => s with { Aura = Circle with { Toll = 0f } })),
+        ],
+    ])
+    {
+        Charges = "Burden", MostCharges = 5, Defence = "Brace",
+    };
+
+    // ---- Tidecaller -----------------------------------------------------------------------
+
+    private static readonly ClassDef Tidecaller = new("tidecaller", "Tidecaller", Role.Healer, 110f, "Drums up waves that jump from one hurt friend to the next.",
+    [
+        new("high_tide", "High Tide", Frost, 0f, 90f, 30f) { IsHeal = true, Cost = 4f, Use = Use.Wounds, Crowd = 3, Below = 0.65f, Aura = new("high_tide", "High Tide", Frost, 8f) { TickEvery = 1f, TickAmount = 4f, Pool = 10f } },
+        new("tide_ward", "Tide Ward", Frost, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.TankUpkeep, Stacks = 6, Aura = new("tide_ward", "Tide Ward", Frost, 20f) { MaxStacks = 6, HitHeals = 5f } },
+        new("riptide", "Riptide", Frost, 0f, 6f, 30f, 8f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.85f, Aura = new("riptide", "Riptide", Frost, 8f) { TickEvery = 1f, TickAmount = 2f } },
+        new("healing_wave", "Healing Wave", Frost, 2f, 0f, 30f, 28f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.55f },
+        new("chain_heal", "Chain Heal", Frost, 2f, 0f, 30f, 16f) { IsHeal = true, Cost = 2f, Aim = Aim.Chain, Targets = 4, Radius = 8f, Rest = 10f / 16f, Use = Use.Wounds, Crowd = 1, Below = 0.85f },
+        new("splash", "Splash", Frost, 2f, 0f, 28f, 8f) { ProjectileSpeed = 20f },
+    ],
+    [
+        [
+            new("tidecaller_undertow", "Undertow", "Chain Heal jumps once more.",
+                new Tweak("chain_heal", s => s with { Targets = 5 })),
+            new("tidecaller_drums", "Quick Drums", "Chain Heal takes 1.7 seconds.",
+                new Tweak("chain_heal", s => s with { CastTime = 1.7f })),
+        ],
+        [
+            new("tidecaller_current", "Long Current", "Chain Heal jumps up to 14 metres.",
+                new Tweak("chain_heal", s => s with { Radius = 14f })),
+            new("tidecaller_shell", "Coral Shell", "Healing Wave also leaves a shield of 6.",
+                new Tweak("healing_wave", s => s with { Aura = new("coral_shell", "Coral Shell", Frost, 8f) { Absorb = 6f } })),
+        ],
+        [
+            new("tidecaller_spring", "Spring Tide", "High Tide is ready every 60 seconds.",
+                new Tweak("high_tide", s => s with { Cooldown = 60f })),
+            new("tidecaller_deep", "Deep Water", "High Tide lasts 12 seconds.",
+                new Tweak("high_tide", s => s with { Aura = s.Aura! with { Duration = 12f } })),
+        ],
+    ])
+    {
+        Resource = Resource.Mana, ComesBack = 0.5f, Defence = "Big Belly",
+    };
+
+    // ---- Lightbringer ---------------------------------------------------------------------
+
+    private static readonly ClassDef Lightbringer = new("lightbringer", "Lightbringer", Role.Healer, 100f, "Big, slow heals along a whip of light, and one that saves a life.",
+    [
+        new("zenith", "Zenith", Holy, 0f, 60f) { IsHeal = true, Aim = Aim.Self, Use = Use.Wounds, Crowd = 3, Below = 0.6f, Quick = true, Aura = new("zenith", "Zenith", Holy, 8f) { Haste = 2f } },
+        new("guardian_light", "Guardian Light", Holy, 0f, 30f, 30f) { IsHeal = true, Cost = 3f, Use = Use.Rescue, Quick = true, Aura = new("guardian_light", "Guardian Light", Holy, 8f) { DamageTaken = 0.6f } },
+        new("dawn_prayer", "Dawn Prayer", Holy, 2.5f, 18f, 30f) { IsHeal = true, Amount = 12f, Cost = 5f, Aim = Aim.Group, Targets = 5, Use = Use.Wounds, Crowd = 3, Below = 0.8f },
+        new("quick_mend", "Quick Mend", Holy, 1.2f, 0f, 30f, 20f) { IsHeal = true, Cost = 3f, Use = Use.Hurt, Below = 0.5f },
+        new("radiant_mend", "Radiant Mend", Holy, 1.8f, 0f, 30f, 32f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.88f },
+        new("light_lash", "Light Lash", Holy, 2f, 0f, 28f, 8f),
+    ],
+    [
+        [
+            new("lightbringer_beacon", "Beacon", "Radiant Mend also heals the tank for 6.",
+                new Tweak("radiant_mend", s => s with { Then = new("beacon", "Beacon", Holy, Range: 40f, Amount: 6f) { IsHeal = true, Aim = Aim.Tank } })),
+            new("lightbringer_overflow", "Overflowing Light", "Healing past full becomes a shield.",
+                new Habit(Quirk.Overflow)),
+        ],
+        [
+            new("lightbringer_flash", "Flash of Dawn", "Learn Flash of Dawn: an instant heal for 14, also on the run.",
+                new Learn(new("flash_of_dawn", "Flash of Dawn", Holy, 0f, 10f, 30f, 14f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.8f }, "dawn_prayer")),
+            new("lightbringer_chorus", "Chorus", "Dawn Prayer reaches eight people.",
+                new Tweak("dawn_prayer", s => s with { Targets = 8 })),
+        ],
+        [
+            new("lightbringer_twin", "Twin Guardians", "Guardian Light is ready every 15 seconds.",
+                new Tweak("guardian_light", s => s with { Cooldown = 15f })),
+            new("lightbringer_long", "Long Zenith", "Zenith lasts 12 seconds.",
+                new Tweak("zenith", s => s with { Aura = s.Aura! with { Duration = 12f } })),
+        ],
+    ])
+    {
+        Resource = Resource.Mana, ComesBack = 0.5f, Defence = "Halo",
+    };
+
+    // ---- Stormkeeper ----------------------------------------------------------------------
+
+    private static readonly SpellDef Spark = new("spark", "Storm Cut", Storm, Range: 30f, Amount: 9f) { IsHeal = true, Aim = Aim.Group };
+    private static readonly SpellDef BladeReturn = new("blade_return", "Blade Return", Storm, Range: 10f, Amount: 10f) { IsHeal = true, Aim = Aim.Group, Targets = 40 };
+
+    private static readonly ClassDef Stormkeeper = new("stormkeeper", "Stormkeeper", Role.Healer, 120f, "Heals with his sword: every cut mends the one who needs it most.",
+    [
+        new("eye_of_the_storm", "Eye of the Storm", Storm, 4f, 90f, Close, 6f)
+            { Aim = Aim.Blast, Radius = 8f, TickEvery = 1f, Use = Use.Wounds, Crowd = 3, Below = 0.65f, Then = new("eye_rain", "Eye of the Storm", Storm, Range: 14f, Amount: 4f) { IsHeal = true, Aim = Aim.Group, Targets = 40 } },
+        new("storm_shield", "Storm Shield", Storm, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.Rescue, Quick = true, Aura = new("storm_shield", "Storm Shield", Storm, 6f) { DamageTaken = 0.7f } },
+        new("planted_blade", "Planted Blade", Storm, 0f, 20f)
+            { IsHeal = true, Cost = 4f, Aim = Aim.Self, Use = Use.Wounds, Crowd = 2, Below = 0.85f, Aura = new("planted_blade", "Planted Blade", Storm, 8f) { TickEvery = 1f, TickAmount = 2f, Pool = 10f, EndsWith = BladeReturn } },
+        new("storm_cut", "Storm Cut", Storm, 0f, 0f, Close, 8f) { Cost = 1f, Then = Spark },
+    ],
+    [
+        [
+            new("stormkeeper_twin", "Forked Spark", "Storm Cut heals the two most hurt for 7 each.",
+                new Tweak("storm_cut", s => s with { Then = Spark with { Targets = 2, Amount = 7f } })),
+            new("stormkeeper_deep", "Deep Roots", "Planted Blade stands for 12 seconds.",
+                new Tweak("planted_blade", s => s with { Aura = s.Aura! with { Duration = 12f } })),
+        ],
+        [
+            new("stormkeeper_long", "Long Arc", "Storm Cut reaches 12 metres.",
+                new Tweak("storm_cut", s => s with { Range = 12f })),
+            new("stormkeeper_ride", "Ride the Lightning", "Learn Ride the Lightning: jumps to an enemy far away.",
+                new Learn(new("ride_the_lightning", "Ride the Lightning", Storm, 0f, 15f) { Aim = Aim.Self, Use = Use.Far, Quick = true, Leap = Leap.Front }, "planted_blade")),
+        ],
+        [
+            new("stormkeeper_wide", "Wide Storm", "Eye of the Storm heals everybody within 25 metres.",
+                new Tweak("eye_of_the_storm", s => s with { Then = s.Then! with { Range = 25f } })),
+            new("stormkeeper_endless", "Long Storm", "Eye of the Storm lasts 6 seconds.",
+                new Tweak("eye_of_the_storm", s => s with { CastTime = 6f })),
+        ],
+    ])
+    {
+        Resource = Resource.Mana, ComesBack = 0.5f, UpClose = true, Defence = "Storm Cloak",
+    };
+
+    public static readonly ClassDef[] All =
+    [
+        Nightfang, Reaver, Frostweaver, Sunwing, Hexweaver, Revenant, Tinker,
+        Warden, Painbearer, Tidecaller, Lightbringer, Stormkeeper,
+    ];
 }

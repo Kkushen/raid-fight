@@ -10,6 +10,7 @@ public enum Aim
     Blast,  // every enemy within Radius of the target
     Chain,  // the target, then the nearest others within Radius, up to Targets
     Group,  // the Targets most hurt raiders within Range
+    Tank,   // whoever the boss is hitting
     Front,  // every enemy within Range in front of the caster
 }
 
@@ -31,6 +32,8 @@ public enum Use
     RaidHit,     // everybody is about to be hit hard, or half the group already was
     Hurt,        // heal: somebody is below Below
     Scratched,   // heal: somebody lacks its aura and is not full
+    Sore,        // the caster is below Below
+    Bond,        // a protective aura: somebody else lacks it and fewer than Targets carry it
     TankUpkeep,  // heal: the tank does not carry its aura
     Wounds,      // heal: at least Crowd raiders are below Below
     Rescue,      // a protective cooldown for somebody else in mortal danger
@@ -70,10 +73,17 @@ public sealed record AuraDef(string Id, string Name, School School, float Durati
     public bool AddsOnly { get; init; }          // bosses shrug it off
     public float Cloud { get; init; }            // its ticks also hurt every enemy within this many metres of the carrier
     public bool Shoots { get; init; }            // with Field: every tick hurts only one enemy, the caster's target if it is near enough
+    public float Pool { get; init; }             // stays where the target stood, and its ticks heal every raider within this many metres
+    public float HitHeals { get; init; }         // every hit on the carrier heals them this much and uses up a stack
+    public float Toll { get; init; }             // the caster suffers this share of what DamageTaken stops. Pauses while they are below 30% health
+    public float Stores { get; init; }           // what DamageTaken stops becomes a shield when this ends, up to this much
+    public SpellDef? EndsWith { get; init; }     // goes off when it runs out
+    public bool Firm { get; init; }              // nothing throws the carrier back
+    public bool Stuns { get; init; }             // the carrier can neither move nor swing
     public float Grudge { get; init; } = 1f;     // whoever left it hurts the carrier this much more
 
     /// <summary>Ticking auras belong to their caster, so two casters can each keep one up.</summary>
-    internal bool PerSource => TickAmount > 0f || Grudge != 1f;
+    internal bool PerSource => TickAmount > 0f || Grudge != 1f || Toll > 0f || HitHeals > 0f;
 }
 
 public sealed record SpellDef(
@@ -115,7 +125,7 @@ public sealed record SpellDef(
     public string? After { get; init; }          // waits until the target carries this aura, unless it is urgent
     public float Below { get; init; } = 1f;      // see Use
     public bool Patient { get; init; }           // when it is wanted but cannot be paid yet, they wait for it
-    public int CasterStacks { get; init; } = 1;  // how many of its CasterAura at once
+    public int Stacks { get; init; } = 1;        // of Aura or CasterAura at once
     public bool Aloft { get; init; }             // nothing can hurt the caster during the cast
     public bool Hides { get; init; }             // adds lose sight of the caster and look for somebody else
     public bool Quick { get; init; }             // hardly takes any time: something else can follow at once

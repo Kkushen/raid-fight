@@ -76,6 +76,7 @@ public sealed class Aura
 
     internal Unit? Source { get; init; }
     internal float NextTickAt { get; set; }
+    internal float Stored { get; set; }          // see AuraDef.Stores
 }
 
 public abstract class Unit
@@ -110,7 +111,10 @@ public abstract class Unit
     internal float HasteMod { get; set; } = 1f;
     internal float SpeedMod { get; set; } = 1f;
     internal float GrowthMod { get; set; } = 1f;
-    internal bool Marked;
+    internal bool Marked { get; set; }           // carries a Grudge
+    internal bool Bonded { get; set; }           // carries a Toll
+    internal bool Stunned { get; set; }
+    internal bool Firm { get; set; }
     internal float FesterMod { get; set; } = 1f;
     internal float Drink { get; set; }
     internal float RefuelMod { get; set; } = 1f;
@@ -130,6 +134,7 @@ public sealed class Raider : Unit
     public required RaiderDef Def { get; init; }
     public required int Index { get; init; }
     public Role Role => Def.Role;
+    internal bool UpClose => Role is Role.Tank or Role.Melee || Class.UpClose;
     public required IReadOnlyList<SpellDef> Kit { get; init; } // the class kit after talents, best first
     public Quirk Quirks { get; init; }
 
@@ -152,7 +157,7 @@ public sealed class Raider : Unit
     public float Fuel { get; internal set; }
     public int Charges { get; internal set; }
     public int MostCharges { get; init; }
-    internal float NextChargeAt;
+    internal float NextChargeAt { get; set; }
     internal float ComesBack { get; init; }      // fuel a second
     internal float StillSince { get; set; }
 

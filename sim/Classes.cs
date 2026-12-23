@@ -2,8 +2,8 @@ namespace RaidFight.Sim;
 
 using static School;
 
-/// <summary>What a class pays with. Mana lasts a fight, energy comes back by itself, focus has to be earned.</summary>
-public enum Resource { None, Mana, Energy, Focus }
+/// <summary>What a class pays with. Mana lasts a fight, energy comes back by itself, focus has to be earned, rage comes from hits.</summary>
+public enum Resource { None, Mana, Energy, Focus, Rage }
 
 /// <summary>A class: its kit in order of preference, and three rows of two talents: style, weak spot, big change.</summary>
 public sealed record ClassDef(string Id, string Name, Role Role, float MaxHp, string Text, SpellDef[] Kit, TalentDef[][] Tree)
@@ -15,6 +15,8 @@ public sealed record ClassDef(string Id, string Name, Role Role, float MaxHp, st
     public Resource Resource { get; init; }
     public float StartsWith { get; init; } = FullFuel;
     public float ComesBack { get; init; }        // a second
+    public float HitGives { get; init; }         // for every hit they take
+    public bool UpClose { get; init; }           // a healer who stands with the melee
     /// <summary>The second, small resource, if they have one, such as embers. Counted one by one, from 0.</summary>
     public string Charges { get; init; } = "";
     public int MostCharges { get; init; }
