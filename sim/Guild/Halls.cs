@@ -13,7 +13,7 @@ public sealed partial class Guild
 {
     public static readonly Hall[] Halls = [new("Back Room", 10, 0, 0), new("Longhouse", 16, 10, 120), new("Great Hall", 28, 20, 300)];
 
-    private const int BossesForTheFirst = 5, RaidBossesForTheSecond = 2;
+    private const int BossesForTheFirst = 4, RaidBossesForTheSecond = 2;
 
     /// <summary>Which of the <see cref="Halls"/> they live in.</summary>
     public int Home { get; set; }
