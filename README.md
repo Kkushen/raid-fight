@@ -60,6 +60,7 @@ Models, armour, spells, arenas, sounds and music are made by code.
 | Loot, or how much it gives | The numbers and names at the top of `sim/Guild/Items.cs` |
 | Prices, rewards, experience | `sim/Guild/Prices.cs`. `dotnet test tests --filter AnEveningOfFights --logger "console;verbosity=detailed"` plays 40 fights and prints level, gear and gold |
 | A quest, a trait, a co-leader | `sim/Guild/Quests.cs`, `Traits.cs`, `Leaders.cs` |
+| The raider the player makes: how they start, how fast they learn | `sim/Guild/Own.cs` |
 | The pool of raiders, the rival guild | `sim/Guild/World.cs`, and what the rival decides in `Manager.cs` |
 | The three halls: how many raiders fit in, and how big a raid is | `sim/Guild/Halls.cs` |
 | How habits turn into seconds, in the fight and on the raider sheet | `sim/Habits.cs` |

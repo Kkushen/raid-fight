@@ -67,7 +67,8 @@ public sealed partial class Guild
             else Cheer(m, left < before - 0.03f ? 0.005f : -0.035f); // progress keeps people going
             if (first && Weekly) m.Wage = (int)MathF.Ceiling(m.Wage * 1.08f); // fame has its price
             if (r == mvp && won) Cheer(m, 0.04f + 0.05f * m.Def.Personality.Greed);
-            Practise(m, won, r.AvoidableTaken / Math.Max(1f, r.MaxHp), rng);
+            if (m.IsOwn) GrowUp(m, won ? 0f : left, rng);
+            else Practise(m, won, r.AvoidableTaken / Math.Max(1f, r.MaxHp), rng);
         }
         CarryBonds(fight);
 

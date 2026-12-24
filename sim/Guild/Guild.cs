@@ -30,6 +30,10 @@ public sealed class Member
 
     public string Trait { get; set; } = "";       // see Traits.cs
 
+    /// <summary>What the player gave the raider they made themselves, by habit. Null for everybody else. See Own.cs.</summary>
+    public Dictionary<string, int>? Gifts { get; set; }
+    [JsonIgnore] public bool IsOwn => Gifts is not null;
+
     [JsonIgnore] public string Id => Def.Id;
     [JsonIgnore] public string Name => Def.Name;
     [JsonIgnore] public Role Role => Def.Role;
@@ -184,7 +188,13 @@ public sealed partial class Guild
     private bool BringUpToDate(Member m)
     {
         RaiderDef now = Array.Find(Roster.Starting, r => r.Id == m.Id) ?? m.Def;
-        if (Classes.All.Concat(Drafts.All).FirstOrDefault(c => c.Id == now.Class) is not ClassDef cls) return false;
+        ClassDef? cls = Classes.All.Concat(Drafts.All).FirstOrDefault(c => c.Id == now.Class);
+        if (cls is null && m.IsOwn) // they never leave, so they learn something else
+        {
+            cls = Classes.All.First(c => c.Role == now.Role);
+            now = now with { Class = cls.Id, MaxHp = cls.MaxHp };
+        }
+        if (cls is null) return false;
         string[] known = [.. cls.Tree.Take(OpenRows(m, cls)).SelectMany(row => row).Select(t => t.Id)];
         m.Def = now with { Role = cls.Role, Personality = m.Def.Personality.Complete ? m.Def.Personality : Roster.Completed(m.Def), Bonds = m.Def.Bonds, Talents = [.. m.Def.Talents.Where(known.Contains)] };
         LearnTheGiven(m);

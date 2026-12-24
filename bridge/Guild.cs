@@ -7,7 +7,7 @@ namespace RaidFight.Bridge;
 // The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays; }
+public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; }
@@ -209,7 +209,7 @@ public static unsafe partial class Exports
                 Crit = s.Crit, Stamina = s.Stamina, Spirit = s.Spirit, Haste = s.Haste, Kills = m.Kills, Deaths = m.Deaths, Mood = m.Mood,
                 Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded, Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
                 InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Group = m.InParty ? 1 : m.Group, Fee = Prices.ForHiring(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
-                Tier = Guild.TierOf(m.Def), TierName = Number(Guild.Tiers[Guild.TierOf(m.Def)]), Rotation = (int)MathF.Round(100f * m.Def.Personality.Rotation), Footwork = (int)MathF.Round(100f * m.Def.Personality.Footwork), Stays = m.Stays,
+                Tier = Guild.TierOf(m.Def), TierName = Number(Guild.Tiers[Guild.TierOf(m.Def)]), Rotation = (int)MathF.Round(100f * m.Def.Personality.Rotation), Footwork = (int)MathF.Round(100f * m.Def.Personality.Footwork), Stays = m.Stays, Own = m.IsOwn ? 1 : 0,
             };
         }
         return n;
