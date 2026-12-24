@@ -37,7 +37,7 @@ public static class Osric
         ],
         Phases = [new(0.75f, "Osric opens his lantern!"), new(0.25f, "Osric lifts his hammer!")],
         EnrageAt = 143f,
-        Hardnesses = [1f, 1.7f, 2.3f],
+        Hardnesses = [1f, 1.7f, 2.1f],
         Harder = b => b.Change("soul_harvest", "Heroic, Soul Harvest: he pulls two souls at once. Somebody has to catch each of them.", a => a.Its<Soul>(s => s with { Count = 2 })),
         Asks = false,
         Teaches =
