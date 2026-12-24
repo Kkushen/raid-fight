@@ -305,4 +305,34 @@ public class MechanicTests(ITestOutputHelper output)
             Assert.True(sloppy > sharp * 1.5f, $"{ability.Spell.Id} does not tell sharp from sloppy");
         }
     }
+
+    /// <summary>What the briefings of Torrick and Skerry promise: whoever is caught keeps burning, and an order to dispel ends it sooner.</summary>
+    [Theory, InlineData("morvane", "smoulder", "Smouldering"), InlineData("voltharax", "storm_burn", "Storm Burn")]
+    public void TheirFireKeepsBurningUntilDispelled(string boss, string burn, string name)
+    {
+        (float Hurt, int Lit, int Dispelled) Play(bool orders)
+        {
+            (float hurt, int lit, int dispelled) = (0f, 0, 0);
+            for (int seed = 0; seed < 12; seed++)
+            {
+                Sim.Run(new Fight(seed, Encounters.Get(boss), Party.For(Encounters.Get(boss), seed)), f =>
+                {
+                    foreach (FightEvent e in f.Events)
+                    {
+                        if (e.Kind == EventKind.AuraApplied && e.Text == burn) lit++;
+                        if (e.Kind == EventKind.Damage && e.Text == name) hurt += e.Amount;
+                        if (e.Kind == EventKind.Dispelled && e.Text == burn) dispelled++;
+                    }
+                    if (orders && f.Raiders.Any(r => r.Alive && r.FindAura(burn) is not null)) f.Issue(new Order(Groups.Everyone, OrderKind.Dispel));
+                });
+            }
+            return (hurt, lit, dispelled);
+        }
+        var alone = Play(false);
+        var told = Play(true);
+        string line = $"alone {alone}, with orders {told}";
+        output.WriteLine(line);
+        Assert.True(alone.Lit > 12 && alone.Hurt > 0f, line);
+        Assert.True(told.Dispelled > alone.Dispelled && told.Hurt / told.Lit < alone.Hurt / alone.Lit * 0.8f, line);
+    }
 }

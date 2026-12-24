@@ -97,7 +97,3 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 - `-FightBench=20` measures frame times for twenty seconds, `-RaidClock` every wait.
 - `-FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton"` presses keys at those seconds.
 - `-Guild=file` uses another save, so that the player's own stays as it is.
-
-## Known gaps
-
-- Torrick's embers and Skerry's pools should leave a burn that has to be dispelled. Their briefings say so, but it has never been in the fight, see `Smoulder` in `Morvane.cs` and `StormBurn` in `Voltharax.cs`.
