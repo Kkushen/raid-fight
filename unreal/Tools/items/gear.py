@@ -15,18 +15,18 @@ def cracked(name,base,hi,glow,power,scale=3.2,width=.05,metal=0.,rough=.6):
 MADE={}
 def M(k):
     if k in MADE: return MADE[k]
-    S={'steel':lambda:mat(k,rgb('8d98a6'),1,.34,rgb('e9f1f8'),rgb('363c46'),.3,5),'iron':lambda:mat(k,rgb('4a4c54'),1,.42,rgb('b4bcc8'),rgb('17181c'),.5,6),'gold':lambda:mat(k,rgb('c08a3e'),1,.32,rgb('ffe0a0'),rgb('5a3411'),.3,7),
-    'bronze':lambda:mat(k,rgb('8a5a34'),1,.40,rgb('e8b47c'),rgb('2e1a0e'),.45,7),'blued':lambda:mat(k,rgb('35506e'),1,.36,rgb('b8dcff'),rgb('131f30'),.45,4),'red':lambda:mat(k,rgb('8a1c20'),.7,.36,rgb('f0a080'),rgb('2c0608'),.45,5),
+    S={'steel':lambda:mat(k,rgb('8d98a6'),1,.44,rgb('e9f1f8'),rgb('363c46'),.3,5),'iron':lambda:mat(k,rgb('62656e'),1,.48,rgb('b4bcc8'),rgb('17181c'),.5,6),'gold':lambda:mat(k,rgb('b08444'),1,.46,rgb('ffe0a0'),rgb('5a3411'),.3,7),
+    'bronze':lambda:mat(k,rgb('8a5a34'),1,.40,rgb('e8b47c'),rgb('2e1a0e'),.45,7),'blued':lambda:mat(k,rgb('4a6a8c'),1,.46,rgb('b8dcff'),rgb('131f30'),.45,4),'red':lambda:mat(k,rgb('8a1c20'),.7,.36,rgb('f0a080'),rgb('2c0608'),.45,5),
     'leather':lambda:mat(k,rgb('6b4226'),0,.6,rgb('b98a5c'),rgb('2a170c'),.5,14),'darkleather':lambda:mat(k,rgb('33261f'),0,.55,rgb('8a6c54'),rgb('100b08'),.5,14),'hide':lambda:mat(k,rgb('6c6058'),0,.85,rgb('b8aa98'),rgb('241e1a'),1.2,20,streak=(3,3,.7)),'whitehide':lambda:mat(k,rgb('b8bcc4'),0,.85,rgb('ffffff'),rgb('565c6a'),1.2,20,streak=(3,3,.7)),
     'wood':lambda:mat(k,rgb('6a4a30'),0,.66,rgb('b08a60'),rgb('20140c'),.8,4,streak=(5,5,.8)),'darkwood':lambda:mat(k,rgb('3e2c22'),0,.66,rgb('8a6a4c'),rgb('120b07'),.8,4,streak=(5,5,.8)),'moss':lambda:mat(k,rgb('4a5c28'),0,.85,rgb('9ab050'),rgb('161f0c'),1.1,16),'leaf':lambda:mat(k,rgb('4f8a26'),0,.5,rgb('c8f070'),rgb('173008'),.4,8),
     'bone':lambda:mat(k,rgb('d8caa8'),0,.5,rgb('fff6dc'),rgb('77603c'),.5,6,streak=(3,3,1)),'stone':lambda:mat(k,rgb('7c7a78'),0,.85,rgb('c4c0b8'),rgb('2e2d2e'),1.1,7),'slate':lambda:mat(k,rgb('4c5058'),.1,.7,rgb('a0a8b4'),rgb('1c1e24'),1.0,6),
-    'ember':lambda:cracked(k,'33241f','8a6a58','ff5a10',4),'stormy':lambda:cracked(k,'28345e','90a8e0','6f8cff',4,2.6,.04,.6,.4),'soulful':lambda:cracked(k,'2c3a3a','88b0a8','38ffc0',3,2.6,.04,.6,.4),
+    'ember':lambda:cracked(k,'33241f','8a6a58','ff5a10',1.5),'stormy':lambda:cracked(k,'28345e','90a8e0','6f8cff',1.3,2.6,.04,.6,.4),'soulful':lambda:cracked(k,'2c3a3a','88b0a8','38ffc0',1.1,2.6,.04,.6,.4),
     'pearl':lambda:mat(k,rgb('d8cfe0'),.15,.16,rgb('ffffff'),rgb('8c86b0'),.12,3,coat=.6),'coral':lambda:mat(k,rgb('b04a48'),0,.6,rgb('ffb8a0'),rgb('4c1818'),.7,12),'barnacle':lambda:mat(k,rgb('a8b0a0'),0,.8,rgb('f0f4e4'),rgb('3c4a48'),.9,10),'verdigris':lambda:mat(k,rgb('3f7a74'),.7,.5,rgb('d0a070'),rgb('16302e'),.6,6),
-    'cork':lambda:mat(k,rgb('a87a4c'),0,.8,None,rgb('5a3a1e'),.7,18),'glass':lambda:mat(k,(.95,.98,1,1),0,.03,None,(.9,.95,1,1),0,4,None,0,1,1.45),'paper':lambda:mat(k,rgb('cdb88c'),0,.8,rgb('f4e6c0'),rgb('6e5430'),.35,5)}
+    'sole':lambda:mat(k,rgb('1e1815'),0,.75,rgb('4a3a30'),rgb('0c0908'),.4,10),'cork':lambda:mat(k,rgb('a87a4c'),0,.8,None,rgb('5a3a1e'),.7,18),'glass':lambda:mat(k,(.95,.98,1,1),0,.03,None,(.9,.95,1,1),0,4,None,0,1,1.10),'paper':lambda:mat(k,rgb('cdb88c'),0,.8,rgb('f4e6c0'),rgb('6e5430'),.35,5)}
     C1={'cred':('7c1c22','d86a5c'),'cblue':('2c4a78','9cc0f0'),'cwhite':('b8b6c0','ffffff'),'cpurple':('3c2c68','a898e8'),'cgreen':('3c5028','a0b868'),'cblack':('24242c','7c8090'),'cteal':('1f5c62','8ce0dc'),'cgold':('a88440','ffe8b0'),'csoot':('4a3028','b88468'),'cbrown':('5e4630','b89870'),'cice':('88a8c8','f0f8ff'),'cghost':('4a7068','c0f0dc')}
     if k in C1: a,b=C1[k]; MADE[k]=mat(k,rgb(a),0,.72,rgb(b),rgb(hexmix(a,'000000',.65)),.35,9,streak=(4,4,1)); return MADE[k]
-    if k.startswith('gem:'): h=k[4:]; MADE[k]=mat(k,rgb(hexmix(h,'ffffff',.25)),0,.07,None,rgb(hexmix(h,'000000',.55)),.06,3,rgb(h),.75,.35); return MADE[k]
-    if k.startswith('ice:'): h=k[4:]; MADE[k]=mat(k,rgb(hexmix(h,'ffffff',.45)),0,.12,None,rgb(h),.25,4,rgb(h),.35,.5,1.31); return MADE[k]
+    if k.startswith('gem:'): h=k[4:]; MADE[k]=mat(k,rgb(hexmix(h,'ffffff',.25)),0,.07,None,rgb(hexmix(h,'000000',.55)),.06,3,rgb(h),.10,.35); return MADE[k]
+    if k.startswith('ice:'): h=k[4:]; MADE[k]=mat(k,rgb(hexmix(h,'ffffff',.45)),0,.12,None,rgb(h),.25,4,rgb(h),.08,.5,1.31); return MADE[k]
     MADE[k]=S[k](); return MADE[k]
 # plate, second metal, trim, leather, cloth, handle, energy, what grows on it, white fur
 T=dict(old=('iron','iron','iron','leather','cwhite','wood','8f8a80','rivet'),brannoch=('iron','bronze','bronze','leather','cbrown','wood','ff9a3c','rivet'),morvane=('ember','iron','gold','darkleather','csoot','darkwood','ff5a14','shard'),ysolde=('blued','steel','steel','whitehide','cblue','darkwood','3f9cff','ice'),gravemaw=('bone','iron','iron','hide','cwhite','bone','9fe060','spike'),
@@ -37,6 +37,8 @@ def th(b): return dict(zip(('A','B','trim','lea','clo','han','e','grow'),T[b]))
 def G(t): return M('gem:'+t['e'])
 def grow(t,at,way,z,rnd,i=0):
     """what grows on things from this boss, z about its length"""
+    if i>1 or t['grow'] in('bolt','ray','rock','rivet','wisp'): return # two at most: the thing itself is what counts
+    z*=.75
     at=V(at); way=V(way).normalized(); k=t['grow']
     if k=='ice': crystal(at,way+V((rnd.uniform(-.3,.3),rnd.uniform(-.4,.1),rnd.uniform(-.2,.4))),z*rnd.uniform(.8,1.5),z*rnd.uniform(.13,.22),M('ice:'+t['e']),seed=i)
     elif k=='shard': crystal(at,way,z*rnd.uniform(.7,1.2),z*.22,M('ember') if i%2 else G(t),5,i,.6)
@@ -73,7 +75,7 @@ def smooth(o,n=140): return [(p.x,p.z) for p in spline([(x,0,z) for x,z in o],n,
 def scale(o,k,dz=0): return [(x*k,z*k+dz) for x,z in o]
 def edge(o,r,m,y=-.02,flat=1.2,**a): return tube([(x,y,z) for x,z in o],r,M(m),14,flat,close=True,**a)
 def lit(t,turn,wide=4.8,at=(0,-1.2,0),power=14,cz=0,cx=0):
-    c=rgb(t['e']); glow(at,c,power); studio(tuple(.35+.65*x for x in c[:3]),wide,turn); C.scene.camera.location.z=cz; C.scene.camera.location.x=cx
+    c=rgb(t['e']); glow(at,c,power*.12); studio(tuple(.75+.25*x for x in c[:3]),wide,turn); C.scene.camera.location.z=cz; C.scene.camera.location.x=cx
 
 # ------------------------------------------------------------------ shields
 SH={'heater':[(0,1.42),(.34,1.30),(.74,1.24),(1.14,1.36),(1.2,.9),(1.17,.3),(1.0,-.38),(.66,-1.02),(.3,-1.42),(0,-1.68)],'round':[(math.sin(a)*1.45,math.cos(a)*1.45) for a in [pi*i/9 for i in range(10)]],'tower':[(0,1.66),(.5,1.6),(.98,1.42),(1.05,.8),(1.05,-.6),(.98,-1.35),(.5,-1.6),(0,-1.7)],
@@ -340,35 +342,93 @@ def upper(b,kind,rnd):
         tube(ring3(R,.99,.03),.06,tr,10,close=True); tube(ring3(R,.55,.05),.09,tr,8,.5,close=True); boss((0,-.58,.02),.16,t,sides=6); lathe([(.42,-.05),(.6,.14),(.62,.42),(.54,.42),(.4,.05)],m,32,at=(0,.05,1.3),wave=.04,waves=2); [tube(spline([(s*.12,-.6,0),(s*.28,-.75,-.5),(s*.2,-.9,-1.1)],16),.035,tr,8) for s in(-1,1)]; [crystal((s*.2,-.9,-1.08),(0,0,-1),.24,.06,G(t),5,1,.6) for s in(-1,1)]
         if b=='nettle': vine([(-.9,-.6,-1.6),(-.4,-.85,-.7),(.2,-.7,.1),(.8,-.4,1.1)],t,.045,rnd,10)
     lit(t,(4,0,-20),(5.2 if kind!='cloth' else 6.0)+(.35 if b=='brothers' else 0),(0,-1.6,.5),12,(-.05 if kind!='cloth' else -.42)+(.12 if b=='brothers' else 0))
+# ------------------------------------------------------------------ boots
+# height, front, back, half the width: the foot is one piece with the shaft
+FOOT=[(-1.62,-1.30,.40,.37),(-1.50,-1.36,.43,.40),(-1.38,-1.31,.43,.405),(-1.26,-1.14,.42,.39),(-1.12,-.90,.41,.37),(-.96,-.68,.39,.35),(-.78,-.52,.38,.335),(-.55,-.42,.38,.33),(-.2,-.41,.43,.37),(.25,-.45,.50,.43),(.65,-.48,.53,.46),(1.05,-.49,.50,.47),(1.3,-.50,.49,.48)]
+def along(z,k):
+    """front, back or width at this height, without corners"""
+    F=FOOT; z=max(F[0][0],min(F[-1][0],z)); i=max(j for j in range(len(F)-1) if F[j][0]<=z); g=lambda j:F[max(0,min(len(F)-1,j))]; q=(z-g(i)[0])/(g(i+1)[0]-g(i)[0])
+    m0=(g(i+1)[k]-g(i-1)[k])/(g(i+1)[0]-g(i-1)[0]) if i else 0; m1=(g(i+2)[k]-g(i)[k])/(g(i+2)[0]-g(i)[0]); h=g(i+1)[0]-g(i)[0]
+    return g(i)[k]*(2*q**3-3*q*q+1)+g(i+1)[k]*(3*q*q-2*q**3)+h*(m0*(q**3-2*q*q+q)+m1*(q**3-q*q))
+def skin(z,a,out=0.,side=1):
+    """on the leather at this height. a: 0 is the toe, pi the heel"""
+    f,k,w=along(z,1)-out,along(z,2)+out,along(z,3)+out; long=max(0,min(1,(-f-.55)/.6)); c,s=math.cos(a),math.sin(a); mid=k-w*1.02*(1-long*.12)
+    y=mid+(k-mid)*-c if c<0 else mid+(f-mid)*c; ww=w*(1-.20*long*max(0,-c)-.06*long*max(0,c)**2)
+    x=ww*math.copysign(abs(s)**(1-.22*long),s)+side*-.10*long*max(0,c)**2
+    return V((x,y,z+.09*min(0,y+.1)))
+def sheath(z0,z1,m,out=.0,a0=0,a1=2*pi,nz=60,na=72,thick=0.,bevel=0.,side=1,wave=None,top=None):
+    """a piece laid on the boot: all around, or from one angle to another. top(q): how much higher or lower its edge is"""
+    whole=abs(a1-a0-2*pi)<1e-6; v=[];f=[]; n=na if whole else na+1
+    for i in range(nz+1):
+        for k in range(n):
+            q=k/na; hi=z1+(top(q) if top else 0); z=z0+(hi-z0)*i/nz; a=a0+(a1-a0)*q; v.append(skin(z,a,out+(wave(z,a) if wave else 0),side))
+    for i in range(nz):
+        for k in range(na): f.append((i*n+k,i*n+(k+1)%n,(i+1)*n+(k+1)%n,(i+1)*n+k))
+    o=obj('sheath',v,f,m)
+    if thick: q=o.modifiers.new('s','SOLIDIFY'); q.thickness=thick; q.offset=1
+    if bevel: q=o.modifiers.new('b','BEVEL'); q.width=bevel; q.segments=3; q.limit_method='ANGLE'
+    return o
+def buckle(at,way,r,m):
+    n=V(way).normalized(); u=V((0,0,1)); u=(u-n*u.dot(n)).normalized(); s=u.cross(n); c=V(at); w=[c+s*x*r*1.0+u*z*r for x,z in((-1,-.85),(1,-.85),(1,.85),(-1,.85))]; P=[]
+    for i in range(4): p,q=w[i],w[(i+1)%4]; P+=[p.lerp(q,k/8) for k in range(8)]
+    tube(P,r*.17,M(m),8,close=True); tube([c-s*r*.9,c+s*r*.9],r*.12,M(m),8)
+def boots(t,b,kind,small=0):
+    metal={'ember':'iron','stormy':'steel','soulful':'iron','moss':'leaf'}; A=metal.get(t['A'],t['A']); B=metal.get(t['B'],t['B']); tr={'leaf':'bronze','pearl':'steel'}.get(t['trim'],t['trim']); L=t['lea']; D='darkleather' if L!='darkleather' else 'leather'
+    if A in('wood','stone','bone','verdigris','gold','red','bronze','iron','steel','blued','leaf','slate'): pass
+    else: A='iron'
+    for s in(1,-1):
+        old=kit.ROOT; r=bpy.data.objects.new('boot',None); C.scene.collection.objects.link(r); r.parent=old; kit.ROOT=r
+        folds=lambda z,a: .016*math.sin(z*17+1.2*math.cos(a+.6))*math.exp(-((z+.72)/.26)**2)*(1.1-.5*math.cos(a))+.010*math.sin(z*9+2*math.sin(a))*math.exp(-((z-.1)/.5)**2)
+        sheath(-1.62,1.3,M(L),wave=folds,side=s,nz=150)
+        sheath(1.0,1.29,M('darkwood'),-.05,side=s,nz=6) # dark inside
+        sheath(-1.64,-1.58,M(D),.05,side=s,nz=3,thick=.02) # welt
+        S=[]; F=[]; N=72 # sole and heel
+        for z,o in((-1.80,.01),(-1.78,.035),(-1.64,.045),(-1.60,.03)): S+=[skin(-1.60,2*pi*k/N,o,s)+V((0,0,z+1.60)) for k in range(N)]
+        for i in range(3): F+=[(i*N+k,i*N+(k+1)%N,(i+1)*N+(k+1)%N,(i+1)*N+k) for k in range(N)]
+        obj('sole',S,F+[tuple(range(N))[::-1],tuple(range(3*N,4*N))],M('sole'),smooth=True)
+        H=[]; K=[skin(-1.60,pi-1.32+2.64*k/30,.02,s) for k in range(31)]
+        for z in(-1.94,-1.78): H+=[V((p.x*(.94 if z<-1.9 else 1),p.y*(.97 if z<-1.9 else 1),z)) for p in K]
+        obj('heel',H,[(k,k+1,32+k,31+k) for k in range(30)]+[(30,0,31,61),tuple(range(31))[::-1],tuple(range(31,62))],M('sole'),bevel=.012)
+        if kind=='plate':
+            for i in range(5): # lames over the foot, each under the one before
+                y0,y1=-1.30+.17*i,-1.30+.17*(i+1)+.07; v=[]; f=[]
+                def high(y): # where the top of the foot is at this place
+                    z=-1.40
+                    while z<-.6 and along(z,1)<y: z+=.01
+                    return z
+                for q in(0,.5,1):
+                    y=y0+(y1-y0)*q; wide=.44*(1-max(0,(-y-.72)/.64)**2.6)**.5 if y>-1.36 else .1; up=high(y)+.05-.03*q+.012*i; v+=[V(((wide+.014*i)*math.copysign(abs(math.cos(a))**.75,math.cos(a))-s*.10*max(0,min(1,(-y-.4)/.8)),y-.035,-1.60+(up+1.60)*abs(math.sin(a))**.8+.09*min(0,y+.1))) for a in [pi*k/32 for k in range(33)]]
+                for q in range(2): f+=[(q*33+k,q*33+k+1,q*33+34+k,q*33+33+k) for k in range(32)]
+                o=obj('lame',v,f,M(A)); q=o.modifiers.new('s','SOLIDIFY'); q.thickness=.035; q.offset=1; q=o.modifiers.new('b','BEVEL'); q.width=.012; q.segments=2; q.limit_method='ANGLE'
+            sheath(-1.58,-1.30,M(A),.045,-1.18,1.18,12,60,.035,.012,s,top=lambda q:-.10*abs(2*q-1)**2)
+            ridge=lambda z,a: .075*max(0,1-abs(a)/.5) # a keel down the shin
+            sheath(-.72,.78,M(A),.05,-1.35,1.35,50,54,.045,.015,s,ridge,lambda q:.16*(1-abs(2*q-1))**1.0)
+            [sheath(z,z+.075,M(tr),.092,-1.30,1.30,4,54,.02,.01,s,ridge) for z in(-.70,.62)]
+            [sheath(z,z+.12,M(D),.02,1.2,2*pi-1.2,5,60,.03,.01,s) for z in(-.35,.35)]; [buckle(skin(z+.06,s*1.95,.07,s),skin(z+.06,s*1.95,.4,s)-skin(z+.06,s*1.95,0,s),.09,tr) for z in(-.35,.35)]
+            sheath(.80,1.30,M(B),.07,-1.15,1.15,20,54,.045,.02,s,lambda z,a:.13*math.exp(-((z-1.06)/.17)**2-(a/.62)**2),lambda q:.16*(1-abs(2*q-1))**1.4) # knee
+            [ball(skin(.70,a,.13,s),.035,M(tr),n=16) for a in(-1.12,1.12)]
+        else:
+            sheath(-1.58,-1.16,M(D),.012,-1.0,1.0,16,60,.02,.008,s,top=lambda q:-.16*abs(2*q-1)**2) # toe cap
+            sheath(-1.58,-.82,M(D),.012,pi-.85,pi+.85,16,50,.02,.008,s,top=lambda q:-.30*abs(2*q-1)**2) # heel cap
+            for i in range(6): # laces over the instep
+                z=-.93+.135*i; w=.34; p,q=skin(z,-w,.03,s),skin(z+.10,w,.03,s); m=skin(z+.05,0,.065,s); tube([p.lerp(m,k/6) for k in range(7)]+[m.lerp(q,k/6) for k in range(1,7)],.022,M('whitehide' if L=='darkleather' else 'darkwood'),8)
+                p,q=skin(z,w,.03,s),skin(z+.10,-w,.03,s); tube([p.lerp(m,k/6) for k in range(7)]+[m.lerp(q,k/6) for k in range(1,7)],.022,M('whitehide' if L=='darkleather' else 'darkwood'),8); [ball(skin(z,a,.02,s),.035,M(tr),n=12) for a in(-w,w)]
+            for z in(.12,.52): sheath(z,z+.15,M(D),.018,nz=6,thick=.03,bevel=.01,side=s); a=s*.95; buckle(skin(z+.075,a,.07,s),skin(z+.075,a,.5,s)-skin(z+.075,a,0,s),.115,tr)
+            cuff=M(t['clo'] if t['clo'] in('cwhite','cice') and t['grow'] in('ice','fur') else L); hem=lambda z,a:.05+.07*math.sin(max(0,min(1,(1.34-z)/.42))*pi*.62)+.012*math.sin(a*5+z*3)
+            sheath(.86,1.30,cuff,.03,nz=24,thick=.035,bevel=.012,side=s,wave=hem,top=lambda q:.03*math.sin(q*4*pi)); tube([skin(.90,2*pi*k/72,.135,s) for k in range(72)],.018,M(D),8,close=True)
+        kit.ROOT=old; r.location=(.52,-.10,0) if s==1 else (-.42,.55,.0); r.rotation_euler=(0,0,math.radians(-52 if s==1 else -64))
+        if small: r.scale=(small,)*3; r.location=(s*.5,-.05,-.98); r.rotation_euler=(0,0,math.radians(14*s))
 def lower(b,kind,rnd):
     t=th(b); tr=t['trim'] if t['trim'] not in('leaf',) else 'moss'
     if kind=='cloth':
         m=M(t['clo']); m2=M({'cwhite':'cblack','cice':'cblue'}.get(t['clo'],'cwhite' if b in('ordane','lisbeth') else 'cblack'))
-        for s in(-1,1): p=spline([(s*.36,0,.7),(s*.46,0,-.2),(s*.5,.04,-1.1),(s*.54,.0,-1.7)],40); tube(p,lambda q:.42-.12*q+.07*math.sin(q*9)**2*q,m2,24,ridge=.05,ridges=6,twist=.3); band((s*.54,0,-1.66),(0,0,1),.36,tr,.07,1); ball((s*.55,-.22,-1.88),.26,M(t['lea']),(1,1.7,.6)); [band((s*.52,.02,-1.2-.12*i),(0,0,1),.355,tr,.02,1) for i in range(3)]
+        boots(t,b,'leather',.62)
         o,R=body([(1.0,.62,.42),(.8,.70,.48),(.3,.92,.62),(-.4,1.12,.76),(-1.05,1.3,.88)],m,.13,12,cut=0)
         tube(ring3(R,.99,.02),.05,M(tr),10,close=True); tube(ring3(R,.04,.05),.13,M(t['lea']),8,.45,close=True); tube(ring3(R,.0,.05),.04,M(tr),8,close=True); tube(ring3(R,.10,.06),.04,M(tr),8,close=True)
         plate([(-.26,.85),(.26,.85),(.30,-.9),(0,-1.3),(-.30,-.9)],M(t['lea']),.04,at=(0,-.76,0),bevel=.02).rotation_euler=(-.22,0,0); edge([(-.24,.8),(.24,.8),(.28,-.88),(0,-1.24),(-.28,-.88)],.035,tr,-.80,1).rotation_euler=(-.22,0,0); boss((0,-.66,.88),.17,t,sides=6)
         [tube(spline([(s*.35,-.62,.85),(s*.52,-.8,.3),(s*.46,-.95,-.4)],16),.035,M(tr),8) for s in(-1,1)]; [crystal((s*.46,-.95,-.38),(0,0,-1),.28,.07,G(t),5,1,.6) for s in(-1,1)]; [grow(t,(s*.72,-.2,.9),(s,-.4,.5),.36,rnd,k) for k,s in enumerate((-1,1,-1,1))]
         lit(t,(4,0,-18),5.1,(0,-1.6,.2),12,-.42); return
-    for s in(-1,1):
-        old=kit.ROOT; r=bpy.data.objects.new('leg',None); C.scene.collection.objects.link(r); r.parent=old; kit.ROOT=r
-        A=t['A'] if kind=='plate' else t['lea']; m=M(A)
-        lathe([(.44,1.55),(.50,1.45),(.46,1.0),(.38,.45),(.42,.1),(.44,-.35),(.36,-.9),(.33,-1.2)],M(t['lea']) if kind=='plate' else m,36,wave=.02 if kind=='leather' else 0,waves=9)
-        fm=M('iron' if A=='ember' else A) if kind=='plate' else m
-        v=spline([(0,.32,-1.42),(0,0,-1.38),(0,-.42,-1.45),(0,-.85,-1.58),(0,-1.08,-1.62)],30); tube(v,lambda q:.33-.10*q if q<.9 else .24-(q-.9)*1.8,m,20,.8,up=V((0,0,1))); plate([(-.34,.42),(.34,.42),(.36,-.6),(.2,-1.15),(-.2,-1.15),(-.36,-.6)],M('darkleather'),.09,bevel=.02).matrix_local=Matrix.Translation((0,0,-1.74))@Matrix.Rotation(-pi/2,4,'X')
-        if kind=='plate':
-            for i in range(3): plate([(-.40+.04*i,1.45-.5*i),(.40-.04*i,1.45-.5*i),(.36-.03*i,1.0-.5*i),(0,.86-.5*i),(-.36+.03*i,1.0-.5*i)],M(A if i%2==0 else t['B']),.06,.16,4,at=(0,-.40+.05*i,0),bevel=.03)
-            plate([(-.34,0),(-.26,.28),(0,.42),(.26,.28),(.34,0),(.2,-.26),(0,-.36),(-.2,-.26)],M(t['B']),.08,.24,5,at=(0,-.46,.32),bevel=.03); gem((0,-.72,.34),.12,G(t),.5,6)
-            plate([(-.30,-.1),(.30,-.1),(.34,-.75),(.24,-1.2),(0,-1.34),(-.24,-1.2),(-.34,-.75)],M(A),.06,.22,5,at=(0,-.42,0),bevel=.03); tube([(0,-.66,-.15),(0,-.66,-.7),(0,-.50,-1.2)],.045,M(tr),8)
-            for i in range(4): q=lathe([(.36-.02*i,-.1),(.40-.02*i,-.02),(.36-.03*i,.1)],M(A if i%2 else t['B']),28,'Y',at=(0,-.35-.2*i,-1.48-.03*i))
-            [band((0,0,z),(0,0,1),.5 if z>1 else .44,tr,.05,1) for z in(1.5,-.0)]; [grow(t,(s*.36,-.3,z),(s,-.4,.5),.36,rnd,i) for i,z in enumerate((1.3,.5,.1,-.4))]
-        else:
-            [band((0,0,z),(0,0,1),q,'darkleather' if t['lea']!='darkleather' else 'leather',.06,1) for z,q in((1.2,.50),(.5,.41),(-.1,.45),(-.75,.41),(-1.15,.37))]; [ball((s*.1,-q,z),.075,M(t['B'])) for z,q in((1.2,.52),(.5,.43),(-.1,.47),(-.75,.43),(-1.15,.39))]
-            plate([(-.26,.22),(0,.34),(.26,.22),(.24,-.2),(0,-.34),(-.24,-.2)],M(t['B']),.06,.18,4,at=(0,-.44,.22),bevel=.03); lathe([(.47,1.5),(.58,1.62),(.56,1.32),(.47,1.28)],M(t['clo']),36,wave=.03,waves=9)
-            [tube([(-.12,-.44+.04*i,-.3-.12*i),(.12,-.44+.04*i,-.36-.12*i)],.022,M(tr),6) for i in range(4)]; [grow(t,(s*.40,-.25,z),(s,-.4,.4),.28,rnd,i) for i,z in enumerate((1.3,.3,-.3))]
-        kit.ROOT=old; r.location=(s*.62,.25*(s>0),0); r.rotation_euler=(0,0,s*.30); 
-    if b=='nettle': vine([(-1.1,-.6,-1.2),(-.6,-.8,-.4),(-.3,-.6,.4),(-.9,-.6,1.2)],t,.045,rnd,7)
-    lit(t,(9,0,-26),4.9,(0,-1.8,.2),12,-.12)
+    boots(t,b,kind); lit(t,(7,0,0),4.75,(0,-1.8,.2),12,-.32,-.22)
 # ------------------------------------------------------------------ rings
 def ringy(b,i,kind,rnd,name=''):
     t=th(b); m={'brannoch':'iron','morvane':'gold','ysolde':'steel','gravemaw':'bone','voltharax':'steel','ashka':'iron','gorrum':'gold' ,'halvard':'blued','ordane':'gold','osric':'iron','brothers':'bronze','nettle':'darkwood','lisbeth':'pearl','old':'iron'}[b]; g='gold' if m!='gold' else 'steel'
@@ -380,8 +440,7 @@ def ringy(b,i,kind,rnd,name=''):
         for y in(-.23,.23): tube([(p.x*1.10,y,p.z*1.10) for p in P],.05,M(g if m!='bone' else 'iron'),10,close=True)
     if kind=='band':
         tube([(p.x*1.17,0,p.z*1.17) for p in P],.06,M(g),12,ridge=.35,ridges=2,twist=14,close=True); [tube([(p.x*1.12,y,p.z*1.12) for p in P],.045,M(g),10,close=True) for y in(-.27,.27)]
-        for k in range(14): a=2*pi*k/14+.22; c=V((math.cos(a),0,math.sin(a))); gem((c.x*1.02,-.36,c.z*1.02),.085,G(t),.6,6) if k%2 else ball((c.x*1.05,-.31,c.z*1.05),.06,M(g))
-        [grow(t,(math.cos(a)*1.2,0,math.sin(a)*1.2),(math.cos(a),0,math.sin(a)),.34,rnd,k) for k,a in enumerate([2*pi*k/9+.4 for k in range(9)])]
+        for k in(0,): a=pi/2+.25; c=V((math.cos(a),0,math.sin(a))); lathe([(.21,0),(.22,.07),(.18,.11)],M(g),32,'Y',at=(c.x*1.04,-.29,c.z*1.04)); gem((c.x*1.04,-.36,c.z*1.04),.165,G(t),.8,8)
         gem((0,0,1.36),.0001,G(t)); lit(t,(20,-14,-30),3.9,(0,-1.2,1),10,.05); return
     if kind in('crystal','claw','orb','signet','knocker','skull','halo','mushroom','double','stack'):
         if kind not in('knocker','halo'): lathe([(.3,-.35),(.52,-.05),(.62,.06),(.58,.14),(.46,.12)],M(g if m!='bone' else 'iron'),64 if kind!='signet' else 6,at=(0,0,1.36),wave=.05 if kind!='signet' else 0,waves=8)
@@ -447,6 +506,7 @@ def trinket(b,name,rnd):
         ball((0,0,0),.72,mat('eye',rgb('3a54d8'),0,.05,None,rgb('0a1040'),.05,3,rgb('4060ff'),.45,.2)); ball((0,-.58,0),.30,mat('pup',rgb('080818'),0,.05),(1,.4,1)); tube([(math.cos(a)*.33,-.65,math.sin(a)*.33) for a in [2*pi*k/50 for k in range(50)]],.04,mat('iris',rgb('e0e8ff'),0,.2,None,None,0,4,rgb('90a8ff'),3),8,close=True)
         for k in range(3): r=1.0+.22*k; o=tube([(math.cos(a)*r,0,math.sin(a)*r) for a in [2*pi*j/90 for j in range(90)]],.06,M('gold' if k%2 else 'steel'),10,1.6,close=True); o.rotation_euler=(.5+.6*k,.4*k,.3-.7*k)
         [grow(t,(math.cos(a)*1.0,0,math.sin(a)*1.0),(math.cos(a),0,math.sin(a)),.5,rnd,k) for k,a in enumerate([2*pi*k/6 for k in range(6)])]; w=4.3
+    elif name=='Tooth, Lent by Dorn': frame(t,1.0,'gold',mat('amber2',rgb('d0481a'),0,.12,None,rgb('6a1404'),.04,2.5)); tube(spline([(-.34,-.42,.28),(-.22,-.50,-.1),(.08,-.50,-.5),(.42,-.36,-.86)],40),lambda q:.24*(1-q)**.75+.012,M('bone'),24,.8); band((-.32,-.42,.24),(-.25,.05,1),.26,'gold',.07,.8); boss((0,-.12,1.02),.12,t,sides=8); chainup('gold',1.15); w=4.9; cz=.2
     elif name=='Paw Print in Amber': frame(t,1.0,'gold',mat('amber',rgb('ff8a14'),0,.05,None,rgb('7a2400'),.04,2.5,rgb('ff5a00'),.16,.8,1.5)); m=mat('paw',rgb('3a1804'),0,.5,rgb('8a4a18'),None,.4,8); ball((0,-.42,-.48),.34,m,(1.1,.3,.85)); [ball((x,-.42+.05*abs(x),z),r,m,(.8,.35,1.15)) for x,z,r in((-.46,-.08,.15),(-.17,.16,.17),(.17,.16,.17),(.46,-.08,.15))]; [crystal((x,-.45,z+.15),(x*.3,-.1,1),.2,.05,m,4,1,.9) for x,z in((-.46,.0),(-.17,.26),(.17,.26),(.46,.0))]; chainup('iron',1.1); w=4.9; cz=.2
     elif name=='First Howl':
         lathe([(0,-1.5),(.24,-1.42),(.4,-1.0),(.62,-.4),(.55,.2),(.3,.55),(.34,.9),(.24,1.1)],M('bone'),40,wave=.02,waves=6); [ball((0,-.62+.12*abs(z+.4),z),.09,M('iron'),(1,.5,1)) for z in(.1,-.3,-.7)]; [band((0,0,z),(0,0,1),r,'iron',.05,1) for z,r in((.55,.36),(-1.1,.42))]; 
@@ -492,7 +552,7 @@ def trinket(b,name,rnd):
         lathe([(1.03,-.5),(1.15,-.47),(1.15,-.35),(1.03,-.32)],M('gold')); gem((0,-1.14,-.41),.24,M('gem:ffb040'),.5,8); tube(spline([(.32,-.05,.75),(.5,-.35,.55),(.62,-.5,.1)],12),.03,M('leather'),8); plate([(-.2,.25),(.2,.25),(.2,-.25),(0,-.38),(-.2,-.25)],M('paper'),.03,at=(.66,-.66,-.1),bevel=.01); turn=(12,10,0); w=4.4; cz=.05
     elif name=='Smelling Salts':
         bottle(t,[(0,-1.15),(.95,-1.15),(1.02,-1.05),(1.02,.25),(.85,.48),(.72,.55),(.72,.72)],mat('salt',rgb('d8b8f0'),0,.35,rgb('ffffff'),rgb('9a68c8'),1.4,14,rgb('b070ff'),.25),-.05,'bronze')
-        [crystal((rnd.uniform(-.6,.6),rnd.uniform(-.75,-.3),rnd.uniform(-.25,-.05)),(rnd.uniform(-.8,.8),-.4,1),rnd.uniform(.25,.5),.12,M('gem:d0a0ff'),6,k,.4) for k in range(9)]; [crystal((x,y,-1.15),(dx,-.2,1),z,.13,M('gem:d0a0ff'),6,k+20,.4) for k,(x,y,dx,z) in enumerate(((1.25,-.5,.4,.5),(1.05,-.9,.2,.34),(-1.15,-.7,-.3,.42),(1.45,-.8,.7,.28)))]
+        [crystal((rnd.uniform(-.6,.6),rnd.uniform(-.75,-.3),rnd.uniform(-.25,-.05)),(rnd.uniform(-.8,.8),-.4,1),rnd.uniform(.25,.5),.12,M('gem:d0a0ff'),6,k,.4) for k in range(9)]
         band((0,0,-.95),(0,0,1),1.02,'bronze',.06,1); tube([(math.cos(a)*.80,math.sin(a)*.80,.5) for a in [2*pi*k/50 for k in range(50)]],.06,M('leather'),10,close=True,ridge=.2,ridges=3,twist=20); plate([(-.42,.3),(.42,.3),(.42,-.3),(-.42,-.3)],M('paper'),.04,at=(0,-1.08,-.55),bevel=.02); tube([(-.18,-1.12,-.55),(.18,-1.12,-.55)],.035,M('darkwood'),6); tube([(0,-1.12,-.37),(0,-1.12,-.73)],.035,M('darkwood'),6); turn=(12,-8,0); w=4.4
     elif name=='A Round of Ale':
         for k in range(14): a=2*pi*k/14; plate([(-.215,-1.15),(.215,-1.15),(.195,.75),(-.195,.75)],M('wood'),.12,bevel=.035).matrix_local=Matrix.Rotation(a,4,'Z')@Matrix.Translation((0,-.94,0))
@@ -529,7 +589,7 @@ def make(n,out):
     s.render.filepath=f'{out}/{filed(n)}.png'; s.render.image_settings.color_mode='RGBA'; bpy.ops.render.render(write_still=True)
 if __name__=='__main__':
     import time,traceback
-    out=sys.argv[1]; SAMPLES=int(sys.argv[2]); WIDE=int(sys.argv[3]); os.makedirs(out,exist_ok=True); want=[n for n in ALL if n!='Tooth, Lent by Dorn' and (len(sys.argv)<5 or any(x==n or x==ALL[n][1] or x==ALL[n][0] for x in sys.argv[4].split(';')))]
+    out=sys.argv[1]; SAMPLES=int(sys.argv[2]); WIDE=int(sys.argv[3]); os.makedirs(out,exist_ok=True); want=[n for n in ALL if (len(sys.argv)<5 or any(x==n or x==ALL[n][1] or x==ALL[n][0] for x in sys.argv[4].split(';')))]
     for n in want:
         if len(sys.argv)<5 and os.path.exists(f'{out}/{filed(n)}.png'): continue
         t=time.time()

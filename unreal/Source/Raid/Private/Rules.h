@@ -173,6 +173,22 @@ struct FGuild
 	static int32 Sell(const FString& Item);
 	static bool Swap(const FString& Quest);
 	static bool Pick(const FString& Member, bool bComes);
+	static bool PickForRaid(const FString& Member, bool bComes);
+	/** The best raid there is. */
+	static bool FillRaid();
+	/** Into the next hall. */
+	static bool Grow();
+	/** Asks for a role, or -1 for anybody. */
+	static bool Seek(int32 Role);
+	static RfPool Pool();
+	static RfRival Rival();
+	static TArray<RfMember> RivalMembers();
+	/** Every boss in every difficulty. */
+	static TArray<RfRung> Ladder();
+	/** Oldest first. */
+	static TArray<RfRound> Rounds();
+	/** Newest first. */
+	static TArray<RfNews> News();
 	static bool Hire(const FString& Recruit);
 	static bool Dismiss(const FString& Member);
 	/** Whoever leads next to the player comes first, then those for hire. */

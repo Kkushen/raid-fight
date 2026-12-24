@@ -61,7 +61,7 @@ ALoungeGame::ALoungeGame()
 	PlayerControllerClass = ALoungePlayer::StaticClass();
 	DefaultPawnClass = ALoungeCamera::StaticClass();
 	HUDClass = ALoungeHud::StaticClass();
-	Things = { { TEXT("Chest"), TEXT("Loot"), EKeys::L }, { TEXT("Book"), TEXT("Roster"), EKeys::R }, { TEXT("Stall"), TEXT("Merchant"), EKeys::M }, { TEXT("Board"), TEXT("Quests"), EKeys::Q }, { TEXT("Table"), TEXT("War table"), EKeys::B } };
+	Things = { { TEXT("Chest"), TEXT("Loot"), EKeys::L }, { TEXT("Book"), TEXT("Roster"), EKeys::R }, { TEXT("Stall"), TEXT("Merchant"), EKeys::M }, { TEXT("Board"), TEXT("Quests"), EKeys::Q }, { TEXT("Table"), TEXT("War table"), EKeys::B }, { TEXT("Banner"), TEXT("Guild"), EKeys::G } };
 }
 
 void ALoungeGame::BeginPlay()
@@ -78,8 +78,8 @@ void ALoungeGame::BeginPlay()
 				}
 		if (UPointLightComponent* Lamp = It->FindComponentByClass<UPointLightComponent>()) Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
-	// the merchant may come without a stall
-	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
+	// the merchant may come without a stall, and the guild without a banner
+	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
 
 	Reread();
 	Gather();
@@ -189,14 +189,14 @@ EPlace ALoungeGame::PlaceOf(int32 Id) const
 
 void ALoungeGame::SetOut()
 {
-	if (bLeaving || (Bosses[Boss].Size == 5 && !Town.InParty)) return;
+	if (bLeaving || !Closed().IsEmpty()) return;
 	bLeaving = true;
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->PlayerCameraManager->StartCameraFade(0, 1, 0.7f, FLinearColor::Black, false, true);
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
 		if (Bosses[Boss].Size == 1) { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
-		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d%ls"), Bosses[Boss].Id, Bosses[Boss].Size, Bosses[Boss].Size == 5 ? Difficulty : 0, Bosses[Boss].Size == 5 ? TEXT("?Guild") : TEXT("")));
+		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Boss].Id, Bosses[Boss].Size > 5 ? Town.RaidSize : Town.PartySize, Difficulty));
 	}), 0.75f, false);
 }
 
@@ -424,8 +424,16 @@ void ALoungeHud::DrawWar()
 		if (!Second.IsEmpty()) Head(Second, PX + 48 + 2 * R, Middle + 5, 15, Faded(Brass, Shown));
 		if (i < 9) KeyBox(PX + LW - 40, Middle - 14, FString::FromInt(i + 1), Faded(Brass, Shown));
 		if (ALoungeGame::Bosses[i].Size < 2) continue;
-		Symbol(TEXT("key/roster"), PX + LW - 110, Middle - 2, 24, Faded(Grey, Shown));
-		Say(FString::FromInt(ALoungeGame::Bosses[i].Size), PX + LW - 92, Middle - 13, 13, Faded(Grey, Shown));
+		const bool bRaid = ALoungeGame::Bosses[i].Size > 5;
+		const RfRung* Rung = Game->RungOf(i, 0);
+		if (Rung && Rung->Locked) Symbol(TEXT("key/lock"), PX + LW - 102, Middle - 2, 24, Faded(Grey, Shown));
+		else
+		{
+			Symbol(TEXT("key/roster"), PX + LW - 110, Middle - 2, 24, Faded(Grey, Shown));
+			Say(FString::FromInt(bRaid ? Game->Town.RaidSize : Game->Town.PartySize), PX + LW - 92, Middle - 13, 13, Faded(Grey, Shown));
+		}
+		for (int32 In = 0; In < 3; In++) // beaten so far
+			if (const RfRung* Has = Game->RungOf(i, In)) Diamond(PX + LW - 216 + In * 24, Middle - 2, 8, Faded(Has->OurWins ? Glint : Bronze, Shown * (Has->OurWins ? 1 : 0.7f)), Has->OurWins ? 0 : 1.5f);
 	}
 
 	for (int32 n = 0; n < Count; n++) // the heads stand out over the row above
@@ -465,23 +473,29 @@ void ALoungeHud::DrawWar()
 		Symbol(TEXT("order/8"), Middle, 400, 260, Faded(Brass, Shown));
 		Head(First, Middle, 592, 46, Faded(FLinearColor::White, Shown), 0.5f);
 	}
-	if (Goal.Size == 5)
+	if (Goal.Size > 1)
 		for (int32 i = 0; i < 3; i++)
 		{
 			const float W = (Room - 32) / 3, X = In + i * (W + 16), Y = 830;
 			const bool bOn = Game->Difficulty == i, bOver = Spot(X, Y, W, 48, [this, i] { Game->Difficulty = i; });
 			Iron(X, Y, W, 48, 8, bOn ? EIron::Chosen : EIron::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
-			Head(Difficulties[i], X + W / 2, Y + 17, 20, Faded(bOn ? FLinearColor::White : White, Shown), 0.5f);
+			const RfRung* Rung = Game->RungOf(Game->Boss, i);
+			const bool bShut = Rung && Rung->Locked;
+			Head(Difficulties[i], X + W / 2, Y + 17, 20, Faded(bShut ? Grey : bOn ? FLinearColor::White : White, Shown), 0.5f);
+			if (bShut) Symbol(TEXT("key/lock"), X + 26, Y + 23, 20, Faded(Grey, Shown));
+			else if (Rung && Rung->OurWins) Diamond(X + 26, Y + 24, 7, Faded(Glint, Shown));
 		}
 	const float Y = 918, H = 76;
-	const bool bOurs = Goal.Size == 5, bCan = !bOurs || Game->Town.InParty > 0;
-	if (bOurs)
+	const FString Closed = Game->Closed();
+	const bool bCan = Closed.IsEmpty();
+	if (Goal.Size > 1)
 	{
 		TArray<const RfOffer*> Packed;
 		for (const RfOffer& Offer : Game->Offers) if (Offer.Bought) Packed.Add(&Offer);
 		for (int32 i = 0; i < Packed.Num(); i++)
 			if (!Picture(TEXT("Items/") + Filed(FRules::Text(Packed[i]->Name)), In + Room - 41 - i * 46, 785, 38, 38, Shown)) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + Room - 22 - i * 46, 804, 38, Shown);
-		if (Game->Town.Warning) Say(FRules::Text(Game->Town.Warning), Middle, 888, 14, Faded(Worse, Shown), 0.5f);
+		const int32 Warning = Goal.Size > 5 ? Game->Town.RaidWarning : Game->Town.Warning;
+		if (!bCan || Warning) Say(bCan ? FRules::Text(Warning) : Closed, Middle, 888, 14, Faded(Worse, Shown), 0.5f);
 	}
 	const bool bOver = Spot(In, Y, Room, H, [this] { Game->SetOut(); });
 	Press(In, Y, Room, H, TEXT("Set out"), bOver && bCan, bCan);
@@ -597,7 +611,7 @@ void ALoungeHud::DrawLeader(const RfLeader& Who)
 	Section(TEXT("Talents"), In + Room - Half, 386, Half);
 	TFunction<void(const FString&)> Learn;
 	if (Who.Hired) Learn = [this](const FString& Talent) { if (FGuild::TeachLeader(Talent)) Game->Reread(); };
-	DrawTalents(In + Room - Half, 434, Half, 158, Learn);
+	DrawTalents(In + Room - Half, 438, Half, 480, Learn);
 
 	constexpr float Y = 958, H = 60;
 	if (Who.Hired)
@@ -666,6 +680,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Loot) DrawEmpty(TEXT("key/chest"), TEXT("Empty"));
 	else if (On == EPlace::Quests) DrawQuests();
 	else if (On == EPlace::Merchant) DrawMerchant();
+	else if (On == EPlace::Guild) DrawGuild();
 	DrawNames();
 	DrawNav();
 	DrawLoad();

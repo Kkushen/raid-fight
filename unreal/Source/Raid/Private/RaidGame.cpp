@@ -98,11 +98,10 @@ void ARaidGame::BeginPlay()
 		if (AFightCamera* Eye = Cast<AFightCamera>(GetWorld()->GetFirstPlayerController()->GetPawn())) for (const FString& Part : Parts) Eye->Eye.Add(FCString::Atof(*Part));
 	}
 	if (Boss == TEXT("none")) return;
-	// the guild has five so far. A bigger raid still borrows people, and they keep nothing
 	int32 Difficulty = 0;
 	FParse::Value(Line, TEXT("-FightDifficulty="), Difficulty);
 	Difficulty = UGameplayStatics::GetIntOption(OptionsString, TEXT("Difficulty"), Difficulty);
-	const bool bGuild = Size == 5 && (UGameplayStatics::HasOption(OptionsString, TEXT("Guild")) || FParse::Param(Line, TEXT("FightGuild")));
+	const bool bGuild = UGameplayStatics::HasOption(OptionsString, TEXT("Guild")) || FParse::Param(Line, TEXT("FightGuild"));
 	if (bGuild && !FParse::Param(Line, TEXT("FightSeed")) && !FCString::Strifind(Line, TEXT("-FightSeed="))) Seed = FMath::RandRange(1, 1000000); // another evening, other loot
 	Director = GetWorld()->SpawnActor<AFightDirector>();
 	Director->bLead = IsMeasuring() || FParse::Param(Line, TEXT("FightLead"));

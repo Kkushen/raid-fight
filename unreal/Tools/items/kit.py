@@ -17,6 +17,7 @@ def rgb(h):
     f=lambda x:(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4)
     return tuple(f(int(h[i:i+2],16)/255) for i in(0,2,4))+(1,)
 def mat(name,base,metal=0.,rough=.4,worn=None,dirt=None,bump=.25,scale=6,emit=None,power=0,trans=0,ior=1.45,streak=(1,1,1),coat=0):
+    power*=.4 # a hint of light, not a lamp
     m=bpy.data.materials.new(name); m.use_nodes=True; t=m.node_tree; n=t.nodes; l=t.links
     b=n['Principled BSDF']; b.inputs['Metallic'].default_value=metal; b.inputs['Roughness'].default_value=rough
     b.inputs['Transmission Weight'].default_value=trans; b.inputs['IOR'].default_value=ior; b.inputs['Coat Weight'].default_value=coat
@@ -134,7 +135,7 @@ def studio(rim,wide=4.6,turn=(0,0,0)):
     ROOT.rotation_euler=[math.radians(a) for a in turn]
     w=bpy.data.worlds.new('w'); C.scene.world=w; w.use_nodes=True; n=w.node_tree.nodes; l=w.node_tree.links
     g=n.new('ShaderNodeTexGradient'); co=n.new('ShaderNodeTexCoord'); mp=n.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value=(0,math.radians(90),0); l.new(co.outputs['Generated'],mp.inputs[0]); l.new(mp.outputs[0],g.inputs[0])
-    r=n.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].color=(.012,.013,.018,1); r.color_ramp.elements[1].color=(.42,.45,.52,1); l.new(g.outputs[0],r.inputs[0]); l.new(r.outputs[0],n['Background'].inputs[0]); n['Background'].inputs[1].default_value=.55
-    light((-3.4,-4.2,4.6),(1,.90,.76),430,2.2); light((3.8,1.6,2.2),rim,520,1.6); light((-3.6,2.2,-1.2),rim,240,2); light((1.5,-5,-3),(.55,.65,.9),40,3)
+    r=n.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].color=(.05,.052,.06,1); r.color_ramp.elements[1].color=(.42,.45,.52,1); l.new(g.outputs[0],r.inputs[0]); l.new(r.outputs[0],n['Background'].inputs[0]); n['Background'].inputs[1].default_value=.55
+    light((-3.4,-4.2,4.6),(1,.94,.86),430,3.4); light((3.8,1.6,2.2),rim,230,3); light((-3.6,2.2,-1.2),rim,90,3); light((1.5,-5,-3),(.8,.85,.95),120,5); light((-1.5,-7,1),(1,1,1),150,5)
     cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); C.scene.collection.objects.link(co); co.location=(0,-11,0); co.rotation_euler=(math.pi/2,0,0); cam.sensor_width=36; cam.lens=36*11/wide; C.scene.camera=co
 def shoot(name): C.scene.render.filepath=f'/tmp/items/{name}.png'; C.scene.render.image_settings.color_mode='RGBA'; bpy.ops.render.render(write_still=True)
