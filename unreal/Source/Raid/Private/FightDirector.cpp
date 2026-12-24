@@ -12,6 +12,7 @@
 #include "EngineUtils.h"
 #include "Looks.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Rules.h"
 #include "SpellFx.h"
 #include "SpellArt.h"
@@ -66,6 +67,7 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	const bool bBrannoch = BossName == TEXT("brannoch");
 	bLesson = bBrannoch && Fight->State.Teaches; // whoever has beaten him gets the whole fight
 	BossName_ = BossName;
+	Grade = Difficulty;
 	if (bBrannoch || BossName == TEXT("gorrum")) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
@@ -73,7 +75,85 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	while (Fight->State.Time < StartAt && !Fight->State.Over) Step(true);
 	PlaceAll(true);
 	FindPortal();
+	bPlaces = bGuild && bWaits && !bLead && !bLesson;
+	if (bPlaces) RecallPlaces();
 	return true;
+}
+
+// ---- where everybody stands before the pull ----
+
+namespace { const TCHAR* const SpotsPart = TEXT("Raid.Spots"); }
+
+void AFightDirector::RecallPlaces()
+{
+	FString Kept;
+	TArray<FString> Lines;
+	if (!GConfig->GetString(SpotsPart, *PlacesKey(), Kept, GGameUserSettingsIni)) return;
+	Kept.ParseIntoArray(Lines, TEXT(" "));
+	struct FKept { FString Id; int32 Role; FVector2f At; };
+	TArray<FKept> Free;
+	for (const FString& Line : Lines)
+	{
+		TArray<FString> Words; // who, their role, and where
+		if (Line.ParseIntoArray(Words, TEXT("/")) == 4) Free.Add({ Words[0], FCString::Atoi(*Words[1]), FVector2f(FCString::Atof(*Words[2]), FCString::Atof(*Words[3])) });
+	}
+	for (int32 Round = 0; Round < 2; Round++)
+		for (const RfUnit& U : Fight->Units)
+		{
+			if (U.Role >= RoleBoss || Ways.Contains(U.Id)) continue;
+			const FString Id = FRules::Text(U.Id);
+			const int32 At = Free.IndexOfByPredicate([&](const FKept& One) { return Round ? One.Role == U.Role : One.Id == Id; });
+			if (At == INDEX_NONE) continue;
+			Ways.Add(U.Id, { Free[At].At, Free[At].At });
+			Placed.Add(U.Id);
+			Free.RemoveAt(At);
+		}
+}
+
+void AFightDirector::WalkToPlaces()
+{
+	const RfUnit* Him = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
+	if (!Him) return;
+	const FVector2f Middle1(Him->X, Him->Y);
+	const float Close = Fight->State.PullRadius + 1.5f; // nobody may come nearer, or it begins
+	for (auto It = Ways.CreateIterator(); It; ++It)
+	{
+		FWay& Way = It->Value;
+		const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == It->Key; });
+		if (!Who) { It.RemoveCurrent(); continue; }
+		const FVector2f At(Who->X, Who->Y);
+		if (Way.bOn && FVector2f::Distance(At, Way.Next) > 1.5f) continue;
+		if (Way.bOn && Way.Next == Way.Goal) { It.RemoveCurrent(); continue; }
+		// straight there, or in a bow around him
+		const FVector2f Line = Way.Goal - At, From = At - Middle1, To = Way.Goal - Middle1;
+		const float Part = FMath::Clamp(-FVector2f::DotProduct(From, Line) / FMath::Max(0.01f, Line.SizeSquared()), 0.f, 1.f);
+		Way.Next = Way.Goal;
+		if ((From + Line * Part).Size() < Close)
+		{
+			const float Turn = FMath::Atan2(From.X * To.Y - From.Y * To.X, FVector2f::DotProduct(From, To)), Angle = FMath::Atan2(From.Y, From.X) + FMath::Clamp(Turn, -0.7f, 0.7f);
+			Way.Next = Middle1 + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * (Close + 2.5f);
+		}
+		Way.bOn = true;
+		Fight->Order(FRules::Text(Who->Id), (int32)EOrder::Move, Way.Next);
+	}
+}
+
+void AFightDirector::KeepPlaces()
+{
+	const RfUnit* Him = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
+	TArray<FString> Lines;
+	for (const RfUnit& U : Fight->Units)
+	{
+		if (U.Role >= RoleBoss || !Placed.Contains(U.Id)) continue;
+		const FWay* Way = Ways.Find(U.Id); // still on the way
+		const FVector2f At = Way ? Way->Goal : FVector2f(U.X, U.Y);
+		if (Him && FVector2f::Distance(At, FVector2f(Him->X, Him->Y)) < Fight->State.PullRadius + 1.5f) continue; // that one started it
+		Lines.Add(FString::Printf(TEXT("%ls/%d/%.1f/%.1f"), *FRules::Text(U.Id), U.Role, At.X, At.Y));
+	}
+	if (Lines.Num()) GConfig->SetString(SpotsPart, *PlacesKey(), *FString::Join(Lines, TEXT(" ")), GGameUserSettingsIni);
+	else GConfig->RemoveKey(SpotsPart, *PlacesKey(), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	Ways.Reset();
 }
 
 bool AFightDirector::BeginPractice(const FString& Class, const FString& Talents, int32 Targets)
@@ -228,10 +308,21 @@ void AFightDirector::Order(EOrder Kind, const TArray<int32>& Who, const FVector&
 	const FVector2f Where(Point.X / Metre, Point.Y / Metre);
 	const FString On = Target ? FRules::Text(Target) : FString();
 	if (Who.IsEmpty()) Fight->Order(TEXT("*"), (int32)Kind, Where, On);
-	const bool bPlaces = Kind == EOrder::Move || Kind == EOrder::Stack;
+	if (bPlaces && !Fight->Engaged())
+	{
+		const bool bBack = Kind == EOrder::Home, bGoes = Kind == EOrder::Move || Kind == EOrder::Stack || Kind == EOrder::Spread || Kind == EOrder::Shift || Kind == EOrder::GetIn || Kind == EOrder::GetOut || Kind == EOrder::Behind;
+		if (bBack || bGoes)
+			for (const RfUnit& U : Fight->Units)
+			{
+				if (U.Role >= RoleBoss || (Who.Num() && !Who.Contains(U.Id))) continue;
+				Ways.Remove(U.Id);
+				if (bBack) Placed.Remove(U.Id); else Placed.Add(U.Id);
+			}
+	}
+	const bool bApart = Kind == EOrder::Move || Kind == EOrder::Stack;
 	for (int32 i = 0; i < Who.Num(); i++) // one goes exactly there, more stand around it
 	{
-		const float Angle = i * 2.4f, Out = bPlaces ? 1.4f * FMath::Sqrt((float)i) : 0;
+		const float Angle = i * 2.4f, Out = bApart ? 1.4f * FMath::Sqrt((float)i) : 0;
 		Fight->Order(FRules::Text(Who[i]), (int32)Kind, Where + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * Out, On);
 	}
 }
@@ -251,7 +342,9 @@ bool AFightDirector::Call(ECall Kind)
 void AFightDirector::Step(bool bQuiet)
 {
 	if (Fight->State.Over) { PlaceAll(false); return; }
+	if (bPlaces && !Fight->Engaged()) WalkToPlaces();
 	Fight->Step(bLead || bQuiet);
+	if (bPlaces && Fight->Engaged()) { bPlaces = false; KeepPlaces(); }
 	if (Fight->State.Over)
 	{
 		Fallen = Fight->Finish();

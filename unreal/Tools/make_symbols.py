@@ -337,6 +337,7 @@ storm_cloak cloak
 storm_shield lightning-shield
 planted_blade sword-in-stone
 storm_cut lightning-slashes
+storm_burn lightning-flame
 blade_return spinning-sword
 forked_spark lightning-branches
 long_arc lightning-arc

@@ -43,6 +43,10 @@ public:
 	void Light(EPlace What, bool bOn);
 	/** A little above it, for its name. */
 	FVector Above(EPlace What) const;
+	/** The arena, with this boss from the war table. */
+	static void GoTo(const UObject* From, int32 Which, int32 In);
+	/** The one after him on the war table, or INDEX_NONE if there is none or he cannot be fought yet. */
+	static int32 NextOf(const FString& Id, int32 In);
 	/** Leaves for the raid. */
 	void SetOut();
 
@@ -68,6 +72,11 @@ public:
 	const RfRung* RungOf(int32 Which, int32 In) const;
 	/** Why the chosen boss cannot be fought now, or empty. */
 	FString Closed() const;
+	/** Whom you last took to the chosen boss. Empty if they are the ones who come now, or if one of them has left the guild. */
+	TArray<FString> LineUp() const;
+	void TakeLineUp();
+	/** What was packed for the last fight that had supplies, by its place in Offers. Empty once something is packed. */
+	TArray<int32> LastSupplies() const;
 
 	RfTown Town{};
 	RfPool Pool{};

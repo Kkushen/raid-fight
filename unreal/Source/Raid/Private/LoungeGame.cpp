@@ -13,6 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LoungeParts.h"
 #include "Looks.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Rules.h"
 #include "TimerManager.h"
 
@@ -191,18 +192,91 @@ EPlace ALoungeGame::PlaceOf(int32 Id) const
 	return Index == INDEX_NONE ? EPlace::Nothing : (EPlace)((int32)EPlace::Raider + Index);
 }
 
+namespace { const TCHAR* const LineUpPart = TEXT("Raid.LineUps"); }
+
+TArray<FString> ALoungeGame::LineUp() const
+{
+	FString Kept;
+	TArray<FString> Then;
+	if (!GConfig->GetString(LineUpPart, Bosses[Boss].Id, Kept, GGameUserSettingsIni)) return Then;
+	Kept.ParseIntoArray(Then, TEXT(" "));
+	const bool bAll = Bosses[Boss].Size > 5;
+	int32 Now = 0, Known = 0, Same = 0;
+	for (const RfMember& One : Members)
+	{
+		const bool bComes = (bAll ? One.InRaid : One.InParty) != 0, bCame = Then.Contains(FRules::Text(One.Id));
+		Now += bComes;
+		Known += bCame;
+		Same += bComes && bCame;
+	}
+	// fewer than now would be from a smaller hall
+	if (Known < Then.Num() || Known < Now || Same == Known) Then.Reset();
+	return Then;
+}
+
+void ALoungeGame::TakeLineUp()
+{
+	const TArray<FString> Then = LineUp();
+	if (Then.IsEmpty()) return;
+	const bool bAll = Bosses[Boss].Size > 5;
+	for (const bool bComes : { false, true }) // first make room
+		for (const RfMember& One : Members)
+		{
+			const FString Who = FRules::Text(One.Id);
+			if (Then.Contains(Who) != bComes || ((bAll ? One.InRaid : One.InParty) != 0) == bComes) continue;
+			if (bAll) FGuild::PickForRaid(Who, bComes);
+			else FGuild::Pick(Who, bComes);
+		}
+	Changed();
+}
+
+TArray<int32> ALoungeGame::LastSupplies() const
+{
+	TArray<int32> Which;
+	FString Kept;
+	TArray<FString> Then;
+	if (Offers.ContainsByPredicate([](const RfOffer& Offer) { return Offer.Bought != 0; }) || !GConfig->GetString(LineUpPart, TEXT("Supplies"), Kept, GGameUserSettingsIni)) return Which;
+	Kept.ParseIntoArray(Then, TEXT(" "));
+	for (int32 i = 0; i < Offers.Num(); i++) if (Then.Contains(FRules::Text(Offers[i].Id))) Which.Add(i);
+	return Which;
+}
+
+void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
+{
+	LastBoss = Which;
+	LastDifficulty = In;
+	const RfTown Now = FGuild::Town();
+	TArray<FString> Along;
+	for (const RfMember& One : FGuild::Members()) if (Bosses[Which].Size > 5 ? One.InRaid : One.InParty) Along.Add(FRules::Text(One.Id));
+	GConfig->SetString(LineUpPart, Bosses[Which].Id, *FString::Join(Along, TEXT(" ")), GGameUserSettingsIni);
+	TArray<FString> Packed;
+	for (const RfOffer& Offer : FGuild::Offers()) if (Offer.Bought) Packed.Add(FRules::Text(Offer.Id));
+	if (Packed.Num()) GConfig->SetString(LineUpPart, TEXT("Supplies"), *FString::Join(Packed, TEXT(" ")), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Which].Id, Bosses[Which].Size > 5 ? Now.RaidSize : Now.PartySize, In));
+}
+
+int32 ALoungeGame::NextOf(const FString& Id, int32 In)
+{
+	constexpr int32 All = UE_ARRAY_COUNT(Bosses);
+	int32 Next = 0;
+	while (Next < All && Id != Bosses[Next].Id) Next++;
+	if (Next + 1 >= All || Bosses[Next + 1].Size != Bosses[Next].Size) return INDEX_NONE; // from the parties to the raid it takes a look at the line-up
+	Next++;
+	for (const RfRung& One : FGuild::Ladder()) if (One.Difficulty == In && FRules::Text(One.Boss) == Bosses[Next].Id) return One.Locked ? INDEX_NONE : Next;
+	return INDEX_NONE;
+}
+
 void ALoungeGame::SetOut()
 {
 	if (bLeaving || !Closed().IsEmpty()) return;
 	bLeaving = true;
-	LastBoss = Boss;
-	LastDifficulty = Difficulty;
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->PlayerCameraManager->StartCameraFade(0, 1, 0.7f, FLinearColor::Black, false, true);
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
 		if (Bosses[Boss].Size == 1) { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
-		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Boss].Id, Bosses[Boss].Size > 5 ? Town.RaidSize : Town.PartySize, Difficulty));
+		GoTo(this, Boss, Difficulty);
 	}), 0.75f, false);
 }
 
@@ -528,7 +602,35 @@ void ALoungeHud::DrawWar()
 	{
 		TArray<const RfOffer*> Packed;
 		for (const RfOffer& Offer : Game->Offers) if (Offer.Bought) Packed.Add(&Offer);
-		DrawParty(Goal.Size > 5, In, 798, Room - Packed.Num() * 46 - 12);
+		constexpr float LineW = 170;
+		const bool bOther = !Game->LineUp().IsEmpty(); // somebody else came along the last time
+		const TArray<int32> Again = bOther && Goal.Size > 5 ? TArray<int32>() : Game->LastSupplies(); // a whole raid needs the room
+		const float AgainW = Again.Num() * 40 + 84;
+		const float Free = Again.Num() ? Room - AgainW - 12 : Packed.IsEmpty() ? Room : Room - Packed.Num() * 46 - 12;
+		if (Again.Num()) // the same supplies as last time, all at once
+		{
+			int32 Costs = 0;
+			for (const int32 i : Again) Costs += Game->Offers[i].Price;
+			const bool bPays = Costs <= Game->Town.Gold;
+			const float X = In + Room - AgainW;
+			const bool bBuys = Spot(X, 776, AgainW, 44, [this, Again, bPays]
+			{
+				if (!bPays) return;
+				for (const int32 i : Again) FGuild::Buy(FRules::Text(Game->Offers[i].Id));
+				Game->Reread();
+			}) && bPays;
+			Press(X, 776, AgainW, 44, FString(), bBuys, bPays);
+			for (int32 n = 0; n < Again.Num(); n++)
+				if (!Picture(TEXT("Items/") + Filed(FRules::Text(Game->Offers[Again[n]].Name)), X + 8 + n * 40, 781, 34, 34, Shown * (bPays ? 1 : 0.4f))) Relic(TEXT("offer/") + FRules::Text(Game->Offers[Again[n]].Id), X + 25 + n * 40, 798, 34, Shown * (bPays ? 1 : 0.4f));
+			Coins(Costs, X + AgainW - 14, 789, 13, Faded(bPays ? Glint : Worse, Shown), 1);
+			if (Over(X, 776, AgainW, 44)) Tip(TEXT("Same supplies again"), FString(), X + AgainW - 340, 700);
+		}
+		DrawParty(Goal.Size > 5, In, 798, bOther ? Free - LineW - 12 : Free);
+		if (bOther)
+		{
+			const bool bBack = Spot(In + Free - LineW, 780, LineW, 36, [this] { Game->TakeLineUp(); });
+			Press(In + Free - LineW, 780, LineW, 36, TEXT("Last line-up"), bBack);
+		}
 		for (int32 i = 0; i < Packed.Num(); i++)
 			if (!Picture(TEXT("Items/") + Filed(FRules::Text(Packed[i]->Name)), In + Room - 41 - i * 46, 785, 38, 38, Shown)) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + Room - 22 - i * 46, 804, 38, Shown);
 		const int32 Warning = Goal.Size > 5 ? Game->Town.RaidWarning : Game->Town.Warning;

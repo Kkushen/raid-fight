@@ -1,5 +1,6 @@
 #include "FightHud.h"
 
+#include "LoungeGame.h"
 #include "LoungeParts.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -412,6 +413,7 @@ void AFightHud::DrawEnd()
 		EndedAt = Clock;
 		bBooked = Director->IsGuild() && FGuild::Report(Report, Finished);
 		if (bBooked) After = FGuild::Members();
+		bNext = bBooked && Rules->State.Won && ALoungeGame::NextOf(Director->Whom(), Director->Hardness()) != INDEX_NONE;
 		const TArray<RfRound> Rounds = bBooked ? FGuild::Rounds() : TArray<RfRound>();
 		if (Rounds.Num() && Rounds.Last().Won) // what the other guild did in the same time
 		{
@@ -518,11 +520,13 @@ void AFightHud::DrawEnd()
 		float Down = 276;
 		for (int32 i = 0; i < Falls.Num() && Down < 780; i++) Down = DrawFall(Falls[i], Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
 	}
-	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
-	for (int32 i = 0; i < 2; i++)
+	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Next, TEXT("N"), TEXT("Next boss") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
+	const int32 Many = bNext ? 3 : 2;
+	for (int32 i = 0, At = 0; i < 3; i++)
 	{
+		if (Offers[i].What == EButton::Next && !bNext) continue;
 		constexpr float W = 300, H = 60;
-		const float X = Middle + (i ? 15 : -W - 15), Top = 996, First = Wide(Offers[i].Key, 10) + 14, Long = First + 14 + HeadWide(Offers[i].Text, 24), Left = X + (W - Long) / 2;
+		const float X = Middle + (At++ - Many / 2.f) * (W + 30) + 15, Top = 996, First = Wide(Offers[i].Key, 10) + 14, Long = First + 14 + HeadWide(Offers[i].Text, 24), Left = X + (W - Long) / 2;
 		const FBox2D Where(FVector2D(X, Top) * Unit, FVector2D(X + W, Top + H) * Unit);
 		const bool bOver = Where.IsInside(Leader->Mouse);
 		Press(X, Top, W, H, FString(), bOver);
@@ -582,8 +586,18 @@ void AFightHud::DrawBoss(const RfUnit& Boss)
 	Head(First, NameAt, Y - 34, 30, FLinearColor::White);
 	if (!Second.IsEmpty()) Head(Second, NameAt + Long + 14, Y - 27, 18, Brass);
 	Head(FString::Printf(TEXT("%.0f%%"), FMath::CeilToFloat((1 - Gone1) * 100)), X + W - 10, Y + 6, 26, FLinearColor::White, 1, false);
-	const int32 Gone = Rules->Clock();
-	Head(FString::Printf(TEXT("%d:%02d"), Gone / 60, Gone % 60), X + W - 4, Y - 31, 24, White, 1, false);
+	const int32 Gone = Rules->Clock(), Rages = FMath::RoundToInt(Rules->State.EnrageAt);
+	float ClockEnd = X + W - 4;
+	if (Rages > 0) // when he loses patience, next to how long it has been
+	{
+		const float Leaves = Rules->State.EnrageAt - Rules->Clock();
+		const FString When = FString::Printf(TEXT("/ %d:%02d"), Rages / 60, Rages % 60);
+		const bool bClose = Leaves < 20;
+		const FLinearColor Shade = bClose ? Faded(Hurt, Leaves > 0 ? 0.65f + 0.35f * FMath::Sin(Clock * 6) : 1.f) : Brass;
+		Head(When, ClockEnd, Y - 26, 18, Shade, 1, false);
+		ClockEnd -= HeadWide(When, 18) + 8;
+	}
+	Head(FString::Printf(TEXT("%d:%02d"), Gone / 60, Gone % 60), ClockEnd, Y - 31, 24, Rages > 0 && Gone >= Rages ? Hurt : White, 1, false);
 	for (int32 n = 0; n < Boss.Poison; n++) Diamond(NameAt + 6 + n * 18, Y + H + 18, 6, Hex(TEXT("7fe04a"))); // venom of the rogues
 	if (!Boss.Casting || Boss.CastEnd <= Boss.CastStart) return;
 	const float Beat = 0.6f + 0.4f * FMath::Sin(Clock * 12), CW = 420, CX = (Across - CW) / 2 + 50 + By.X, CY = 146 + By.Y;
@@ -1261,6 +1275,13 @@ void AFightHud::DrawPull()
 	const FString Key = KeyFor(EButton::Pull);
 	KeyBox(Centre - FMath::Max(24.f, Wide(Key, 10) + 14) / 2, Y + H + 14, Key, Brass);
 	Places.Insert({ Where, EButton::Pull }, 0);
+	if (!Director->HasPlaced()) return;
+	// they went where they stood the last time, and this sends them back to the usual spots
+	constexpr float BW = 190, BH = 38;
+	const float BX = Centre - BW / 2, BY = Y + H + 50;
+	const FBox2D Back(FVector2D(BX, BY) * Unit, FVector2D(BX + BW, BY + BH) * Unit);
+	Press(BX, BY, BW, BH, TEXT("Usual spots"), Back.IsInside(Leader->Mouse));
+	Places.Insert({ Back, EButton::Home }, 0);
 }
 
 void AFightHud::DrawOverHeads()
