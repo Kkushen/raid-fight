@@ -57,7 +57,7 @@ public static class Nettle
 
     private static BossAbility Brew(float first, float every) => new(new("bitter_brew", "Bitter Brew", Nature, 5f) { Interruptible = true }, first, every)
     {
-        Holds = 7.5f, OnFinish = [new MendBoss(0.09f, "Bitter Brew")],
+        Holds = 7f, OnFinish = [new MendBoss(0.09f, "Bitter Brew")],
     };
 
     private static BossAbility Leap(float first, float every) => new(new("bog_leap", "Bog Leap", Nature, 1.2f), first, every)
