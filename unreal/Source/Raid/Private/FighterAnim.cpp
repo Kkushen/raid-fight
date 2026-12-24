@@ -50,6 +50,16 @@ struct FFighterProxy : FAnimInstanceProxy
 		for (const FFighterClip& Action : Actions)
 		{
 			if (!Action.Clip || Action.Weight <= 0) continue;
+			if (Action.Clip->IsValidAdditive()) // a flinch only holds the difference to how somebody stands. Played as a whole pose it folds the body into a point
+			{
+				FPoseContext Flinch(Output, true);
+				FAnimationPoseData Extra(Flinch);
+				Action.Clip->GetAnimationPose(Extra, FAnimExtractContext(Action.Time, false, {}, Action.bLoop));
+				Flinch.Pose[FCompactPoseBoneIndex(0)] = FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
+				FAnimationPoseData Under(Output);
+				FAnimationRuntime::AccumulateAdditivePose(Under, Extra, Action.Weight, Action.Clip->GetAdditiveAnimType());
+				continue;
+			}
 			FPoseContext Other(Output);
 			Sample(Action.Clip, Action.Time, Action.bLoop, Other);
 			const float Legs = Action.bLegsFree ? 1 - Run01 : 1;

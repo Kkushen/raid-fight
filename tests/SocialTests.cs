@@ -18,7 +18,7 @@ public class SocialTests(ITestOutputHelper output)
             string? chosen = null;
             Sim.Run(new Fight(seed, Sim.Boss(hit), raid), f =>
             {
-                foreach (FightEvent e in f.Events) if (e.Kind == EventKind.CastStart && e.SourceId == "r1" && e.Text is "rejuvenation" or "regrowth" && e.TargetId != "r1") chosen ??= e.TargetId;
+                foreach (FightEvent e in f.Events) if (e.Kind == EventKind.CastStart && e.SourceId == "r1" && e.Text is "rejuvenation" or "regrowth" or "radiant_mend" or "quick_mend" && e.TargetId != "r1") chosen ??= e.TargetId;
             }, 9f);
             if (chosen == "r4") first++;
         }
@@ -103,7 +103,7 @@ public class SocialTests(ITestOutputHelper output)
     public void ADeathShakesFriendsMoreThanStrangers()
     {
         BossAbility snipe = new(new SpellDef("snipe", "Snipe", School.Shadow, 0.5f), 3f, 1e6f) { Target = TargetRule.CurrentTank, OnFinish = [new HitTarget("Snipe", School.Shadow, 1e6f)] };
-        RaiderDef[] raid = Sim.Raid(10, Sim.Average);
+        RaiderDef[] raid = Sim.Raid(10, Sim.Average).Select(r => r with { Morale = 0.6f }).ToArray();
         raid[0] = raid[0] with { Bonds = [new(raid[5].Id, 0.9f)] };
         raid[1] = raid[1] with { Bonds = [new(raid[5].Id, 0.9f)] };
         var f = new Fight(1, Sim.Boss(snipe), raid);

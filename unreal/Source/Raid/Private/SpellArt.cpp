@@ -13,12 +13,13 @@
 #define AURORA(Name) TEXT("/Game/ParagonAurora/FX/Particles/Abilities/" Name)
 #define RAMPAGE(Name) TEXT("/Game/ParagonRampage/FX/Particles/Abilities/" Name)
 #define ZINX(Name) TEXT("/Game/ParagonZinx/FX/Particles/Zinx/Abilities/" Name)
+#define YIN(Name) TEXT("/Game/ParagonYin/FX/Particles/Yin/Abilities/" Name)
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
 #define LEAVES FEY("Nettles/FX/P_Fey_Nettles_HitWorld_Plants")
 
 const TArray<FSpellArt>& AllArt()
 {
-	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1);
+	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Dawn(1, 0.80f, 0.42f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1);
 	static const TArray<FSpellArt> All = {
 		// the tank. A shell always means: protected
 		{ .Spell = TEXT("sunstrike"), .Colour = Gold, .Hit = GOLD_HIT },
@@ -36,6 +37,15 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("swiftmend"), .Colour = Green, .Missile = EMissile::Orb, .Size = 1.1f, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer"), .Ground = LEAVES, .GroundSize = 1.3f },
 		{ .Spell = TEXT("thorn_dart"), .Colour = Venom, .Missile = EMissile::Arrow, .Size = 0.8f, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer") },
 		{ .Spell = TEXT("full_bloom"), .Colour = Green, .Self = FEY("Brambles/FX/P_Brambles_Dust_Flowers"), .Rune = 3, .Strength = 0.4f, .bLasts = true },
+		// the healer with the whip
+		{ .Spell = TEXT("radiant_mend"), .Colour = Dawn, .Hit = GOLD_HIT, .bWhip = true },
+		{ .Spell = TEXT("quick_mend"), .Colour = Dawn, .Size = 0.7f, .Hit = GOLD_HIT, .HitSize = 0.7f, .bWhip = true },
+		{ .Spell = TEXT("beacon"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.5f },
+		{ .Spell = TEXT("dawn_prayer"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.7f, .Hit = GOLD_HIT, .HitSize = 0.8f, .Self = GOLD_PILLAR, .SelfSize = 0.7f },
+		{ .Spell = TEXT("flash_of_dawn"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.7f, .Hit = GOLD_HIT },
+		{ .Spell = TEXT("guardian_light"), .Colour = Dawn, .Hit = GOLD_PILLAR, .HitSize = 0.6f, .Shell = 1.15f, .Strength = 0.45f, .bWhip = true, .bLasts = true },
+		{ .Spell = TEXT("zenith"), .Colour = Dawn, .Self = GOLD_PILLAR, .Rune = 1.8f, .Strength = 0.7f, .bLasts = true },
+		{ .Spell = TEXT("light_lash"), .Colour = Dawn, .Hit = YIN("Primary/FX/P_Yin_Primary_Impact"), .bWhip = true },
 		// the rogue
 		{ .Spell = TEXT("twin_stab"), .Colour = Venom, .Hit = KALLARI("Primary/FX/P_Kallari_Melee_SucessfulImpact") },
 		{ .Spell = TEXT("eviscerate"), .Colour = Violet, .Hit = SMOKE, .HitSize = 1.8f },
@@ -84,6 +94,7 @@ const TArray<FSpellArt>& AllArt()
 		// what everybody has once: their own defence
 		{ .Spell = TEXT("defence:dawnguard"), .Colour = Gold, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:wildkeeper"), .Colour = FLinearColor(0.45f, 0.8f, 0.15f), .Ground = LEAVES, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:lightbringer"), .Colour = Dawn, .Self = GOLD_HIT, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:shadowblade"), .Colour = Violet, .Self = SMOKE, .SelfSize = 2, .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:nightfang"), .Colour = Blood, .Self = COUNTESS("BlinkStrike/FX/P_Countess_TeleportBegin"), .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:pyromancer"), .Colour = Fire, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },

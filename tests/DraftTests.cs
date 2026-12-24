@@ -485,7 +485,7 @@ public class DraftTests
             return won / 240f;
         }
         float tank = Wins("dawnguard"), healer = Wins("wildkeeper");
-        Assert.All(Drafts.All.Where(c => c.Role is Role.Tank or Role.Healer), c =>
+        Assert.All(Drafts.All.Concat(Drafts.Ready).Where(c => c.Role is Role.Tank or Role.Healer), c =>
         {
             float usual = c.Role == Role.Tank ? tank : healer, wins = Wins(c.Id);
             Assert.True(MathF.Abs(wins - usual) < 0.17f, $"{c.Name} wins {wins:0%} instead of {usual:0%}");

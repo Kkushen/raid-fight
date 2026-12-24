@@ -150,6 +150,7 @@ void USpellFx::Land(FName Spell, int32 School, const AFighter* By, const AFighte
 	if (!Target) return;
 	const FSpellArt* Art = ArtOf(Spell);
 	if (Art && Art->Missile != EMissile::None && By && By != Target) { Shoot(Spell, School, By, Target, 0.22f); return; } // the rules let it land at once, the eye wants to follow it
+	if (Art && Art->bWhip && By && By != Target) Rope(By, Target, 0.42f, Art->Colour);
 	const FVector Chest = By && By != Target ? FMath::Lerp(By->Chest(), Target->Chest(), 0.72) : Target->Chest();
 	Arrive(Spell, School, Chest, Target->GetActorLocation());
 }

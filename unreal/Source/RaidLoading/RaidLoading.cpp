@@ -1,10 +1,13 @@
+#include "Engine/GameEngine.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Modules/ModuleManager.h"
 #include "MoviePlayer.h"
 #include "Styling/CoreStyle.h"
+#include "UnrealEngine.h"
 #include "UObject/UObjectGlobals.h"
 #include "Widgets/SLeafWidget.h"
+#include "Widgets/SWindow.h"
 
 namespace
 {
@@ -57,7 +60,27 @@ public:
 	virtual void ShutdownModule() override { FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this); }
 
 private:
-	void Before(const FWorldContext&, const FString&) { if (!GetMoviePlayer()->IsMovieCurrentlyPlaying()) Ready(); }
+	void Before(const FWorldContext&, const FString&)
+	{
+		KeepWindow();
+		if (!GetMoviePlayer()->IsMovieCurrentlyPlaying()) Ready();
+	}
+
+	/** After every loading screen the engine gives the window the size it once started with, in the middle of the main monitor. So this tells it the size it has now. */
+	static void KeepWindow()
+	{
+		const UGameEngine* Game = Cast<UGameEngine>(GEngine);
+		const TSharedPtr<SWindow> Window = Game ? Game->GameViewportWindow.Pin() : nullptr;
+		if (!Window || !Game->GameViewport || Window->GetWindowMode() == EWindowMode::Fullscreen) return;
+		const FVector2D Size = Window->GetClientSizeInScreen();
+		if (Size.X < 100 || Size.Y < 100) return; // minimised
+		GSystemResolution.ResX = FMath::RoundToInt(Size.X); // first, so that the line below does not resize anything itself
+		GSystemResolution.ResY = FMath::RoundToInt(Size.Y);
+		GSystemResolution.WindowMode = Window->GetWindowMode();
+		GSystemResolution.MonitorIndex = INDEX_NONE; // whichever it is on, not the one in the saved settings
+		FSystemResolution::SetMonitorIndex(INDEX_NONE);
+		FSystemResolution::RequestResolutionChange(GSystemResolution.ResX, GSystemResolution.ResY, GSystemResolution.WindowMode);
+	}
 
 	void Ready()
 	{

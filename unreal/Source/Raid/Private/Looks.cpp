@@ -102,6 +102,11 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Zinx") }, { TEXT("BattleQueen"), TEXT("Skins/BattleQueen/Meshes/Zinx_BattleQueen") } },
 				TEXT("Idle_Combat"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("Ability_Stun"), TEXT("HitReact_Fwd"), TEXT("Death_Front"),
 				{ TEXT("Primary_Fire_Fast"), TEXT("Primary_Fire_Med") }, 600, TEXT("Idle") },
+			{ TEXT("Yin"), {
+					{ TEXT("Plain"), TEXT("Meshes/Yin") }, { TEXT("CryptGoddess"), TEXT("Skins/CryptGoddess/Meshes/Yin_CryptGoddess") }, { TEXT("WindGauntlet"), TEXT("Skins/WindGauntlet/Meshes/Yin_WindGauntlet") } },
+				TEXT("Idle_Combat"), TEXT("Jog_Fwd_Combat"), TEXT("E_Ability_Intro"), TEXT("Primary_Attack_A_Slow"), TEXT("R_Ability"), TEXT("HitReact_Front"), TEXT("Death"),
+				{ TEXT("Primary_Attack_A_Slow"), TEXT("Primary_Attack_B_Slow") }, 600, nullptr, false,
+				TEXT("/Game/ParagonYin/FX/Particles/Yin/Abilities/Primary/FX/P_Yin_Primary_BrightTrail"), { TEXT("FX_MidWhip"), TEXT("FX_WhipEnd") }, TEXT("FX_WhipBase") },
 			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
 			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
 				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
@@ -120,6 +125,7 @@ namespace
 			{ TEXT("pyromancer"), { TEXT("Gideon/Tough"), TEXT("Gideon/Mephisto"), TEXT("Gideon/Inquisitor") } },
 			{ TEXT("ranger"), { TEXT("Sparrow/Rogue"), TEXT("Sparrow/Zechin"), TEXT("Sparrow/AutumnFire"), TEXT("Sparrow/Raven") } },
 			{ TEXT("nightfang"), { TEXT("Countess/Plain"), TEXT("Countess/RedRevo"), TEXT("Countess/Shogun"), TEXT("Countess/Gilded") } },
+			{ TEXT("lightbringer"), { TEXT("Yin/Plain"), TEXT("Yin/WindGauntlet"), TEXT("Yin/CryptGoddess") } },
 			{ TEXT("dummy"), { TEXT("Dummy") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },

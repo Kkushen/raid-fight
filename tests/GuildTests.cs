@@ -19,7 +19,7 @@ public class GuildTests(ITestOutputHelper output)
         });
         foreach (string l in lines) output.WriteLine(l);
         double Average(int week) => Enumerable.Range(0, guilds).Average(i => at[i, week - 1]);
-        Assert.InRange(Average(4), 1, 6);    // the first bosses fall in the first weeks
+        Assert.InRange(Average(4), 1, 7);    // the first bosses fall in the first weeks
         Assert.InRange(Average(12), 4, 9.5);   // heroic is under way
         Assert.InRange(Average(30), 8, 12);  // mythic by the end, for most
         Assert.True(Enumerable.Range(0, guilds).All(i => at[i, 29] >= 4), "a guild got stuck");

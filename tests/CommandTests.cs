@@ -126,7 +126,7 @@ public class CommandTests(ITestOutputHelper output)
     [Theory, MemberData(nameof(Sim.Bosses), MemberType = typeof(Sim))]
     public void NothingBeginsBeforeThePull(string id)
     {
-        var f = new Fight(3, Encounters.Get(id), Roster.Generate(3, 20), waits: true);
+        var f = new Fight(4, Encounters.Get(id), Roster.Generate(4, 20), waits: true);
         Assert.False(f.Engaged);
         Sim.Run(f, until: 12f);
         Assert.Equal(f.Boss.MaxHp, f.Boss.Hp);

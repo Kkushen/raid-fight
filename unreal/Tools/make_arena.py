@@ -73,9 +73,25 @@ return (cold * pow(1 - C, 2) + hot * C) * (0.45 + 0.75 * r) * (1 + C * 0.5) + (f
     return k.done()
 
 
+def make_lake():
+    """Calm water out to the horizon. The level's own water paints a stony shore, which turns into dark patches when it is made this big."""
+    k = Paint('M_Lake')
+    P, T = k.node(unreal.MaterialExpressionWorldPosition), k.node(unreal.MaterialExpressionTime)
+    eye = k.node(unreal.MaterialExpressionCameraPositionWS)
+    WAVES = '/Game/KiteDemo/Environments/Textures/T_Water_N'
+    small = k.picture(WAVES, k.code('return P.xy / 420 + float2(0.018, 0.011) * T;', 2, P=P, T=T), True)
+    large = k.picture(WAVES, k.code('return P.yx / 1730 - float2(0.007, 0.010) * T;', 2, P=P, T=T), True)
+    wind = k.picture(NOISE, k.code('return P.xy / 21000 + 0.0012 * T;', 2, P=P, T=T))
+    k.out(k.code('return lerp(float3(0.012, 0.022, 0.026), float3(0.020, 0.034, 0.036), W.r);', 3, W=wind), unreal.MaterialProperty.MP_BASE_COLOR)
+    k.out(k.code('float d = length(P - Eye) / 100; return lerp(0.10, 0.26, smoothstep(30, 260, d)) + (W.r - 0.5) * 0.10;', 1, P=P, Eye=eye, W=wind), unreal.MaterialProperty.MP_ROUGHNESS)
+    k.out(k.code('float d = length(P - Eye) / 100; return normalize(float3((A.xy * 0.45 + B.xy * 0.55) * lerp(0.42, 0.05, smoothstep(15, 220, d)), 1));', 3, P=P, Eye=eye, A=small, B=large), unreal.MaterialProperty.MP_NORMAL)
+    k.out(k.code('return 0.5;', 1), unreal.MaterialProperty.MP_SPECULAR)
+    return k.done()
+
+
 # ---- the level ----
 
-floor, portal = make_floor(), make_portal()
+floor, portal, lake = make_floor(), make_portal(), make_lake()
 # an old arena cannot be deleted from inside, so its file goes first
 import os
 old = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + 'Raid/Arena.umap'
@@ -100,6 +116,7 @@ for a in actors.get_all_level_actors():
     if name == 'SM_Plane_5x5m':
         a.set_actor_scale3d(unreal.Vector(90, 90, 1))
         c.set_editor_property('cast_shadow', False)
+        c.set_material(0, lake)
         continue
     o, e = a.get_actor_bounds(False)
     where = a.get_actor_location() if name.startswith(TREES) else o
