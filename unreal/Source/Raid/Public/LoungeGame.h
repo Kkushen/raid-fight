@@ -91,6 +91,7 @@ public:
 	TArray<RfItem> Shelf;
 	TArray<RfLeader> Leaders;   // whoever is hired comes first
 	TArray<RfOffer> Offers;
+	TArray<RfGroup> Groups;     // the parties, the player's first
 	int32 Wanted = 0;           // at the merchant
 	TArray<RfGain> Wanting;     // what that would mean for each member
 	int32 Studied = 0;          // whose the next three are
@@ -115,6 +116,8 @@ public:
 	struct FGoal { const TCHAR* Id; int32 Size; };
 	/** "Somebody, the Something" */
 	static FString Called(int32 Which);
+	/** Where this boss is among Bosses, or INDEX_NONE. */
+	static int32 PlaceOnTable(const FString& Id);
 	static const FGoal Bosses[14]; // the last one is no boss but the training yard
 
 protected:
@@ -147,7 +150,7 @@ public:
 	EPlace Hovered = EPlace::Nothing, Opened = EPlace::Nothing;
 	float Since = 0;            // seconds the open screen has been there
 	bool bTraining = false;     // the second page of a raider
-	bool bRaid = false;         // the roster shows who goes on raids
+	int32 Page = 1;             // of the roster: the party with this number, or 0 for the raid
 };
 
 /** Looks down into the room and leans a little with the mouse. */
@@ -201,8 +204,14 @@ private:
 	void DrawPiece(const RfItem& Item, float X, float Y);
 	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */
 	void Reseat(int32 Which, bool bParty, int32 Instead = INDEX_NONE);
-	/** To the party, or on the page of the raid to that. */
-	bool Comes(const RfMember& Who) const { return (Player->bRaid ? Who.InRaid : Who.InParty) != 0; }
+	/** To the party the page is about, or to the raid. */
+	bool Comes(const RfMember& Who) const { return Player->Page ? Who.Group == Player->Page : Who.InRaid != 0; }
+	/** Whose sheet is open as long as nobody was clicked: the first one the page is about. */
+	int32 FirstOf() const { return FMath::Max(0, Game->Members.IndexOfByPredicate([this](const RfMember& One) { return Comes(One); })); }
+	/** Where a party goes and who leads it: everything there is to choose from in one row. */
+	void DrawOrders(int32 Page, float Y);
+	/** The hired one who leads this party, or null. */
+	const RfLeader* LeaderOf(int32 Page) const { return Game->Leaders.FindByPredicate([Page](const RfLeader& One) { return One.Hired && One.Group == Page; }); }
 	void DrawWar();
 	/** The hall, the news, and the other guild. In GuildPage.cpp. */
 	void DrawGuild();
@@ -212,7 +221,9 @@ private:
 	/** How many bosses each had beaten after every fight. */
 	void DrawRace(float X, float Y, float W, float H);
 	/** Story and mechanics. */
-	void DrawBriefing(float X, float Y, float W);
+	void DrawBriefing(float X, float Y, float W, float End);
+	/** What a boss asks for and what a win brings. */
+	void DrawTerms(const RfRung& Rung, bool bAll, float X, float Y, float W);
 	/** Whoever leads next to the player, and who could. */
 	void DrawLeaders(float X, float Y, float W, float H);
 	void DrawLeader(const RfLeader& Who);
