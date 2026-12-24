@@ -8,7 +8,10 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Moves.h"
+#include "Particles/ParticleEmitter.h"
+#include "Particles/ParticleLODLevel.h"
 #include "Particles/ParticleSystem.h"
+#include "Particles/TypeData/ParticleModuleTypeDataAnimTrail.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLooks, Log, All);
 
@@ -204,6 +207,19 @@ static void CalmCloth(USkeletalMesh* Mesh, const TCHAR* Body, float Heavy)
 	}
 }
 
+/**
+ * A trail is drawn as a curve through where the blade was. When the blade hardly moves, those places nearly touch, and the curve between them
+ * shoots off to the horizon: a huge purple beam. Without points in between, the trail only ever goes where the blade has been.
+ */
+static void Straighten(UParticleSystem* Trail)
+{
+	if (!Trail) return;
+	for (UParticleEmitter* One : Trail->Emitters)
+		for (UParticleLODLevel* Level : One ? One->LODLevels : TArray<TObjectPtr<UParticleLODLevel>>())
+			if (auto* Kind = Level ? Cast<UParticleModuleTypeDataAnimTrail>(Level->TypeDataModule) : nullptr)
+				Kind->DistanceTessellationStepSize = Kind->TangentTessellationStepSize = Kind->WidthTessellationStepSize = 0;
+}
+
 FFighterLook LoadLook(FName Part)
 {
 	FFighterLook Look;
@@ -255,6 +271,7 @@ FFighterLook LoadLook(FName Part)
 	if (Hero->Spine) Look.Spine = Hero->Spine;
 	const FString Sparks = FString::Printf(TEXT("/Game/Paragon%ls/FX/Particles"), Hero->Name);
 	if (Hero->Trail) Look.Trail = Load<UParticleSystem>(Hero->Trail[0] == TEXT('/') ? FString(Hero->Trail) : Sparks / Hero->Trail);
+	Straighten(Look.Trail);
 	for (const TCHAR* Blade : Hero->Blades) Look.Blades.Add(Blade);
 	if (Hero->Launcher) Look.Launcher = Hero->Launcher;
 	for (const FMoveRow& Row : MovesOf(Hero->Name))

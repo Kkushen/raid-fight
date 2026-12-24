@@ -928,8 +928,8 @@ float AFightHud::PriceOf(EButton What) const
 			Kind = Acts[ActOf(What)].Kind;
 	}
 	const bool bWhole = What == EButton::Bloodlust || What == EButton::Dispel || What == EButton::Turn || What == EButton::Drag; // whoever is selected
-	const int32 Few = What == EButton::Taunt ? 1 : What == EButton::Interrupt ? FMath::Min(1, Leader->Selected.Num()) : bWhole ? 0 : Leader->Selected.Num();
-	return Rules->Price(Kind) * (Few ? FMath::Min(1.f, Few * FRules::OneRaider) : 1);
+	const int32 Asked = What == EButton::Taunt ? 1 : What == EButton::Interrupt ? FMath::Min(1, Leader->Selected.Num()) : bWhole ? 0 : Leader->Selected.Num();
+	return Rules->Price(Kind) * (Asked ? FMath::Min(1.f, Asked * FRules::OneRaider) : 1);
 }
 
 void AFightHud::DrawRage()
