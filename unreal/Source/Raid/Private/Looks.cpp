@@ -220,7 +220,22 @@ static void Straighten(UParticleSystem* Trail)
 				Kind->DistanceTessellationStepSize = Kind->TangentTessellationStepSize = Kind->WidthTessellationStepSize = 0;
 }
 
-FFighterLook LoadLook(FName Part)
+TArray<FSoftObjectPath> FaceFiles(FName Part)
+{
+	TArray<FSoftObjectPath> Files;
+	FString Name, SkinName;
+	Part.ToString().Split(TEXT("/"), &Name, &SkinName);
+	const FHero* Hero = Heroes().FindByPredicate([&](const FHero& H) { return Name == H.Name; });
+	const FSkin* Skin = Hero ? Hero->Skins.FindByPredicate([&](const FSkin& S) { return SkinName == S.Name; }) : nullptr;
+	if (!Skin) return Files;
+	const FString Home = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), Hero->Name, Hero->Name);
+	auto Add = [&Files](const FString& Path) { Files.Add(FSoftObjectPath(Path + TEXT(".") + FPaths::GetBaseFilename(Path))); };
+	Add(Home / Skin->Mesh);
+	for (const TCHAR* Clip : { Hero->Idle, Hero->Rest }) if (Clip) Add(FCString::Strchr(Clip, TEXT('/')) ? Home / Clip : Home / TEXT("Animations") / Clip);
+	return Files;
+}
+
+FFighterLook LoadLook(FName Part, bool bFace)
 {
 	FFighterLook Look;
 	Look.Part = Part;
@@ -260,6 +275,14 @@ FFighterLook LoadLook(FName Part)
 	if (Look.Mesh && SkinName == TEXT("BattleQueen")) MendCape(Look.Mesh);
 	Look.bSinks = SkinName == TEXT("BattleQueen"); // her clip for dying ends before she lies on the ground
 	CalmCloth(Look.Mesh, Name == TEXT("Kallari") ? TEXT("/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kallari_Physics") : Name == TEXT("Sparrow") ? TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Skins/Tough/Meshes/ToughPhysicsAsset") : nullptr, Name == TEXT("Kallari") ? 8 : 1.5f); // she fights bent over, so hers has to fall harder
+	if (bFace)
+	{
+		Look.Idle = Move(Hero->Idle);
+		if (Hero->Rest) Look.Rest = Move(Hero->Rest);
+		Look.Scale = Hero->Scale;
+		if (Hero->Spine) Look.Spine = Hero->Spine;
+		return Look;
+	}
 	Look.Idle = Move(Hero->Idle); Look.Run = Move(Hero->Run); Look.Cast = Move(Hero->Cast); Look.Release = Move(Hero->Release);
 	Look.Slam = Move(Hero->Slam); Look.Flinch = Move(Hero->Flinch); Look.Death = Move(Hero->Death);
 	for (const TCHAR* Swing : Hero->Swings) if (UAnimSequenceBase* Clip = Move(Swing)) Look.Swings.Add(Clip);

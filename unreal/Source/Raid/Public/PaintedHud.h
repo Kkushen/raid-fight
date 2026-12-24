@@ -7,6 +7,7 @@
 
 class AFighter;
 class USceneCaptureComponent2D;
+struct FStreamableHandle;
 class UTexture2D;
 class UTextureRenderTarget2D;
 struct FFighterLook;
@@ -207,6 +208,7 @@ private:
 	TMap<int32, FName> FaceOf;  // which picture is whose
 	struct FSitter { TWeakObjectPtr<AFighter> Who; int32 Seat = 0, Tries = 0, Step = 0; float From = 0, Far = 0, Large = 0, Free = 0, Side = 0; };
 	TMap<FName, FSitter> Sitters; // in the studio, waiting for their picture
+	TMap<FName, TSharedPtr<FStreamableHandle>> Coming; // the files of whoever sits down there next
 	/** The picture itself, or null. Alpha is where somebody is. */
 	const TArray<FColor>* ShotOf(int32 Id) const;
 	void Sit(FName Key, FName Part, const FFighterLook* Look);

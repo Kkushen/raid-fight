@@ -5,13 +5,19 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/AssetManager.h"
 #include "Engine/Canvas.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Fighter.h"
 #include "Looks.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "ReferenceSkeleton.h"
 #include "TextureResource.h"
 
@@ -53,6 +59,24 @@ namespace
 	/** Every picture taken since the game started, by the look. An empty one is of somebody who has no body. */
 	TMap<FName, TArray<FColor>>& Shots() { static TMap<FName, TArray<FColor>> All; return All; }
 
+	/** A picture once taken is kept on this computer, so nobody has to sit for it again. Count up when the studio or a look changes. */
+	constexpr int32 Studio = 1;
+
+	FString FileOf(FName Key) { return FPaths::ProjectSavedDir() / TEXT("Faces") / FString::Printf(TEXT("%ls %d.face"), *Key.ToString().Replace(TEXT("/"), TEXT(" ")), Studio); }
+
+	bool Remember(FName Key)
+	{
+		static TSet<FName> Asked;
+		if (Asked.Contains(Key) || FParse::Param(FCommandLine::Get(), TEXT("NewFaces"))) return false;
+		Asked.Add(Key);
+		TArray<uint8> Bytes;
+		if (!FFileHelper::LoadFileToArray(Bytes, *FileOf(Key), FILEREAD_Silent) || Bytes.Num() != Kept * Kept * sizeof(FColor)) return false;
+		TArray<FColor>& Shot = Shots().Add(Key);
+		Shot.SetNumUninitialized(Kept * Kept);
+		FMemory::Memcpy(Shot.GetData(), Bytes.GetData(), Bytes.Num());
+		return true;
+	}
+
 	/** Where the face looks. The body may well stand another way than the head. */
 	FVector Gaze(const AFighter& Who)
 	{
@@ -85,7 +109,7 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 {
 	if (Part.IsNone() || FaceOf.Contains(Id)) return;
 	const FName Key = bBoss ? FName(*(Part.ToString() + TEXT(" boss"))) : Part;
-	if (Shots().Contains(Key)) { FaceOf.Add(Id, Key); return; }
+	if (Shots().Contains(Key) || Remember(Key)) { FaceOf.Add(Id, Key); return; }
 	const float Time = GetWorld()->GetTimeSeconds();
 	if (GFrameCounter < NextFace || Time < 1) return;
 	if (FSitter* Sitter = Sitters.Find(Key))
@@ -106,10 +130,18 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 		if (!bDone) return;
 		if (AFighter* Sat = Sitter->Who.Get()) Sat->Destroy();
 		Sitters.Remove(Key);
+		Coming.Remove(Key);
 	}
 	else if (!Eye) { NextFace = GFrameCounter + 2; SetUpEye(); }
 	else if (Sitters.Num() < Seats)
 	{
+		if (!Look)
+		{
+			// nobody the game has at hand: their files come in the background, or everything would stand still until then
+			TSharedPtr<FStreamableHandle>& Way = Coming.FindOrAdd(Key);
+			if (!Way) Way = UAssetManager::GetStreamableManager().RequestAsyncLoad(FaceFiles(Part), FStreamableDelegate(), FStreamableManager::DefaultAsyncLoadPriority);
+			if (Way && !Way->HasLoadCompleted()) return;
+		}
 		NextFace = GFrameCounter + 2;
 		const double Began = FPlatformTime::Seconds();
 		Sit(Key, Part, Look);
@@ -119,7 +151,7 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 
 void APaintedHud::Sit(FName Key, FName Part, const FFighterLook* Look)
 {
-	FFighterLook Dress = Look ? *Look : LoadLook(Part);
+	FFighterLook Dress = Look ? *Look : LoadLook(Part, true);
 	if (!Dress.Mesh) { Shots().Add(Key); return; }
 	if (Dress.Rest) Dress.Idle = Dress.Rest;
 	int32 Seat = 0;
@@ -322,6 +354,7 @@ bool APaintedHud::Develop(FName Key)
 			Shot[Y * Kept + X] = FColor(R / 4, G / 4, B / 4, A / 4);
 		}
 	});
+	FFileHelper::SaveArrayToFile(TArrayView<const uint8>((const uint8*)Shot.GetData(), Shot.Num() * sizeof(FColor)), *FileOf(Key));
 	return true;
 }
 
