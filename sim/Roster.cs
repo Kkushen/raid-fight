@@ -14,15 +14,15 @@ public static class Roster
         {
             Temper = "Perfectionist", Talents = ["wildkeeper_green", "wildkeeper_germinate", "wildkeeper_sap", "wildkeeper_swiftmend", "wildkeeper_buds", "wildkeeper_roots"], Bonds = [new("cruella", -0.4f)],
         },
-        new("wurstbrot", "Wurstbrot", "shadowblade", Role.Melee, 90f, new(0.4f, 0.65f, 0.7f, 0.45f) { Rotation = 0.5f, Footwork = 0.5f })
+        new("wurstbrot", "Wurstbrot", "shadowblade", Role.Melee, 90f, new(0.4f, 0.65f, 0.7f, 0.45f) { Rotation = 0.35f, Footwork = 0.45f })
         {
             Temper = "Brawler", Talents = ["shadowblade_keen", "shadowblade_deep", "shadowblade_stab", "shadowblade_smoke", "shadowblade_cold", "shadowblade_marked"], Bonds = [new("yolofant", 0.8f)],
         },
-        new("cruella", "Cruella", "pyromancer", Role.Ranged, 100f, new(0.7f, 0.95f, 0.55f, 0.35f) { Rotation = 0.75f, Footwork = 0.45f })
+        new("cruella", "Cruella", "pyromancer", Role.Ranged, 100f, new(0.7f, 0.95f, 0.55f, 0.35f) { Rotation = 0.9f, Footwork = 0.75f })
         {
             Temper = "Diva", Talents = ["pyromancer_heat", "pyromancer_fourth", "pyromancer_hands", "pyromancer_steps", "pyromancer_fuel", "pyromancer_long"], Bonds = [new("yolofant", -0.7f)],
         },
-        new("yolofant", "Yolofant", "ranger", Role.Ranged, 90f, new(0.5f, 0.5f, 0.2f, 0.7f) { Rotation = 0.5f, Footwork = 0.7f })
+        new("yolofant", "Yolofant", "ranger", Role.Ranged, 90f, new(0.5f, 0.5f, 0.2f, 0.7f) { Rotation = 0.6f, Footwork = 0.65f })
         {
             Temper = "Nervous wreck", Talents = ["ranger_aim", "ranger_steady", "ranger_arrows", "ranger_jump", "ranger_eye", "ranger_mark"],
         },

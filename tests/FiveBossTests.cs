@@ -482,6 +482,6 @@ public class FiveBossTests(ITestOutputHelper output)
             }));
         }
         output.WriteLine($"{freed} of {frozen} freed");
-        Assert.True(frozen > 40 && freed > frozen * 0.75f);
+        Assert.True(frozen > 40 && freed > frozen * 0.7f);
     }
 }

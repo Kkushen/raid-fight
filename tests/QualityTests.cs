@@ -32,6 +32,22 @@ public class QualityTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AFreshGuildAlreadyShowsWhoIsGood()
+    {
+        Guild g = Guild.FoundFive("Us", 1);
+        Assert.Equal((0, 2), (Guild.TierOf(g.Find("wurstbrot")!.Def), Guild.TierOf(g.Find("cruella")!.Def)));
+        var done = Enumerable.Range(0, 60).AsParallel().Select(seed =>
+        {
+            Fight f = Guild.FoundFive("Us", seed).Begin(Encounters.Brannoch, seed);
+            var leader = new Leader(seed);
+            while (!f.Over && f.Time < 400f) { f.Step(); leader.Lead(f); }
+            return (Weak: f.Get("wurstbrot").DamageDone, Star: f.Get("cruella").DamageDone, Best: f.Raiders.Max(r => r.DamageDone));
+        }).ToArray();
+        output.WriteLine($"the weak one does {done.Sum(d => d.Weak) / done.Sum(d => d.Star):0%} of the star's damage, and is on top {done.Count(d => d.Weak == d.Best)} times in 60");
+        Assert.True(done.Sum(d => d.Weak) < 0.8f * done.Sum(d => d.Star) && done.Count(d => d.Weak == d.Best) <= 3);
+    }
+
+    [Fact]
     public void ThePoolHasFewStarsAndTheyCostALot()
     {
         Guild g = Guild.FoundFive("Us", 1);
