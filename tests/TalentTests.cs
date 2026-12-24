@@ -28,9 +28,9 @@ public class TalentTests
         var all = Classes.All.SelectMany(c => c.Tree.SelectMany(r => r).Select(t => (Class: c, Talent: t))).ToArray();
         Parallel.ForEach(all, x =>
         {
-            for (int seed = 0; seed < 24; seed++)
+            for (int seed = 0; seed < 60; seed++)
             {
-                RaiderDef[] raid = Roster.Generate(seed, 10).Select(r => r with { Talents = [] }).ToArray();
+                RaiderDef[] raid = Roster.Generate(seed, 10).Select(r => r with { Talents = [], Power = 1.6f }).ToArray();
                 int at = Array.FindIndex(raid, r => r.Role == x.Class.Role);
                 raid[at] = raid[at] with { Class = x.Class.Id, MaxHp = x.Class.MaxHp };
                 EncounterDef boss = Encounters.All[seed % Encounters.All.Length];

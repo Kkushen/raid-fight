@@ -37,14 +37,14 @@ public static class Ashka
             "From 75%, The Pack: her pups hunt one raider. Call Adds, so that your tank grabs them quickly, then send everybody at them. While they live, she gets stronger.",
         ],
         Phases = [new(0.75f, "Grenna calls her pups!"), new(0.3f, "Grenna smells blood!") { Pace = 0.85f }],
-        EnrageAt = 420f,
+        EnrageAt = 128f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("the_pack", "Something new: The Pack", "Her pups are coming. They hunt one of your raiders until the tank gets hold of them, and as long as they live she hits harder and harder. Warn your people, then send everybody at the pups until they are gone.", CallKind.Adds),
         ],
-        Tuning = ForFive.Tuned(2.2f, 3f, 1f, 2.15f),
+        Tuning = ForFive.Tuned(1.79f, 3.35f, 1.12f, 2.45f),
     };
 
     private static BossAbility Pounce(float first, float every) => new(new("pounce", "Pounce", Physical, 1.2f), first, every)

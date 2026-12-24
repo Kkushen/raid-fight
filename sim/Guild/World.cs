@@ -39,7 +39,7 @@ public sealed partial class Guild
     private HashSet<string> Known() =>
     [
         .. Everybody().Select(m => m.Name), .. Roster.Starting.Select(r => r.Name), .. BossNames,
-        .. new[] { this, Rival }.OfType<Guild>().SelectMany(g => g.LeadersForHire.Append(g.CoLeader)).OfType<CoLead>().Select(l => l.Name),
+        .. new[] { this, Rival }.OfType<Guild>().SelectMany(g => g.LeadersForHire.Concat(g.Staff)).Select(l => l.Name),
     ];
 
     // ---- the pool -------------------------------------------------------------------------------------
@@ -69,7 +69,7 @@ public sealed partial class Guild
             for (int n = there.GetValueOrDefault(cls.Id); n < share; n++)
             {
                 Member m = Hire(Roster.Newcomer(rng, cls, (rng.NextSingle() - 0.5f) * 0.4f, taken));
-                m.Xp = Math.Max((int)(usual * Eagerness(m)), Prices.XpAt(rng.Next(10) switch { < 6 => 1, < 9 => 2, _ => 3 })); // a few know more than you
+                m.Xp = Math.Max((int)(usual * Eagerness(m)), Prices.XpAt(rng.Next(4) == 0 ? 2 : 1)); // one of four knows a little already
                 m.InParty = false;
                 LearnTheGiven(m);
                 Pool.Add(m);
@@ -140,7 +140,7 @@ public sealed partial class Guild
         string leader = Roster.FreeName(rng, Known());
         CallKind[] calls = Enum.GetValues<CallKind>();
         rng.Shuffle(calls);
-        r.CoLeader = new CoLead($"lead_{leader.ToLowerInvariant()}", leader, "Raid Leader", new LeadSkill(attention, 1.3f - attention, 2f - 1.3f * attention, calls[0], calls[1]));
+        r.Staff.Add(new CoLead($"lead_{leader.ToLowerInvariant()}", leader, "Raid Leader", new LeadSkill(attention, 1.3f - attention, 2f - 1.3f * attention, calls[0], calls[1])) { Group = 1 });
         r.OpenTown();
         foreach (string key in Kills.Keys) WeWereFirst.TryAdd(key, true);
         for (int i = 0; i < 40 && r.Beaten < Beaten; i++) Manager.PlayRound(r); // in a game that has been going on, they are about as far
@@ -152,10 +152,9 @@ public sealed partial class Guild
     {
         foreach (Member m in Pool.Concat(Applicants))
         {
-            m.Xp += (int)MathF.Round(ours.Xp * Eagerness(m));
+            m.Xp += (int)MathF.Round(Prices.XpFor(LevelOf(m), Loot.LevelOf(ours.Boss), ours.Won, ours.BossHealthLeft) * Eagerness(m));
             LearnTheGiven(m);
         }
-        if (ours.FirstKill) WeWereFirst.TryAdd(KeyOf(ours.Boss), true);
         if (Rival is not Guild r) return ours;
 
         HashSet<string> members = [.. r.Members.Select(m => m.Id)];
@@ -163,17 +162,25 @@ public sealed partial class Guild
         foreach (Member m in r.Members) if (!members.Contains(m.Id)) Tell(NewsKind.Race, $"{r.Name} hired {m.Name}.");
         if (theirs.FirstKill)
         {
-            bool first = WeWereFirst.TryAdd(KeyOf(theirs.Boss), false);
-            Tell(NewsKind.Race, first ? $"{r.Name} beat {Label(theirs.Boss)} before you." : $"{r.Name} have now beaten {Label(theirs.Boss)} too.");
+            Tell(NewsKind.Race, theirs.Bounty > 0 ? $"{r.Name} beat {Label(theirs.Boss)} before you, and got {theirs.Bounty} gold for it." : $"{r.Name} have now beaten {Label(theirs.Boss)} too.");
         }
         Rounds.Add(new RaceStep(Beaten, r.Beaten, theirs.Boss.Id, theirs.Boss.Difficulty, theirs.Won, theirs.BossHealthLeft));
         return ours with { Theirs = theirs };
+    }
+
+    /// <summary>Saves from before every level took the same.</summary>
+    private void CountXpAnew()
+    {
+        foreach (Member m in Everybody()) m.Xp = Prices.FromOldXp(m.Xp);
+        foreach (Guild g in new[] { this, Rival }.OfType<Guild>())
+            foreach (CoLead l in g.LeadersForHire.Concat(g.Staff).Append(g.OnlyLeader).OfType<CoLead>()) l.Xp = Prices.FromOldXp(l.Xp);
     }
 
     /// <summary>After loading: brings everybody up to date, and adds the pool and the rival to saves from before they existed.</summary>
     private void RenewTheWorld()
     {
         if (Rival is not null) Rival._host = this;
+        if (Version < 3) CountXpAnew();
         Applicants.RemoveAll(m => !BringUpToDate(m));
         Renew();
         FillThePool();

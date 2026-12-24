@@ -11,7 +11,7 @@ using static School;
 public static class Halvard
 {
     /// <summary>Ice around one raider, who can do nothing until the others have broken it.</summary>
-    private static readonly EnemyDef Coffin = new("coffin", "Cold Coffin", "ice_coffin", 80f) { Still = true, Reach = 1.6f };
+    internal static readonly EnemyDef Coffin = new("coffin", "Cold Coffin", "ice_coffin", 80f) { Still = true, Reach = 1.6f };
 
     public static readonly EncounterDef Boss = new("halvard", "Halvard, King Under the Ice", "The frozen lake", "frost",
         new("halvard", "Halvard, King Under the Ice", "ice_king", 2625f)
@@ -37,19 +37,19 @@ public static class Halvard
             "From 33%, Winter Court: the cold hits everybody. Call Brace.",
         ],
         Phases = [new(0.75f, "Halvard loads four bullets!"), new(0.33f, "Halvard opens his court!")],
-        EnrageAt = 420f,
+        EnrageAt = 131f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("four_shots", "Something new: Four Shots", "He will name four raiders and shoot them one after the other. Nobody survives the last shot without a defensive. Find the raider he names last, select them, and order the defensive about two seconds before it comes. Too early, and it has run out again.", CallKind.Brace),
         ],
-        Tuning = ForFive.Tuned(2.3f, 2.4f, 1f, 2.4f),
+        Tuning = ForFive.Tuned(3.37f, 2.35f, 0.98f, 2.36f),
     };
 
     private static BossAbility FourShots(float first, float every) => new(new("four_shots", "Four Shots", Frost, 1.6f), first, every)
     {
-        Holds = 13.5f, OnFinish = [new Shots("four_shots", "Four Shots", Frost, 16f, 1.6f, 4, 4f, 2.5f)],
+        Holds = 13.5f, OnFinish = [new Shots("four_shots", "Four Shots", Frost, 16f, 1.4f, 4, 4f, 2.5f)],
     };
 
     private static BossAbility ColdCoffin(float first, float every) => new(new("cold_coffin", "Cold Coffin", Frost, 1.8f), first, every)
@@ -78,6 +78,7 @@ public sealed record Shots(string Id, string Name, School School, float Damage, 
 /// <summary>Closes something around one raider. They can do nothing while it stands.</summary>
 public sealed record Cage(EnemyDef Around, AuraDef Holds) : Piece
 {
+    public BySize Count { get; init; } = 1;
     internal override void Run(Fight fight, Enemy by) => fight.LockUp(this, by);
 }
 
@@ -125,10 +126,13 @@ public sealed partial class Fight
 
     internal void LockUp(Cage c, Enemy by)
     {
-        PickTargets(TargetRule.RandomNonTank, 1, by);
-        if (_picked.Count == 0) return;
-        Raider inside = _picked[0];
-        Enemy cage = NewEnemy($"add{_nextAddId++}", c.Around, c.Around.Health * DamageDealers[Tier] / DamageDealers[0] * Encounter.Hardness, false);
+        PickTargets(TargetRule.RandomNonTank, c.Count[Tier], by);
+        foreach (Raider r in _picked.ToArray()) if (r.Cage is null) LockUp(r, c, by);
+    }
+
+    private void LockUp(Raider inside, Cage c, Enemy by)
+    {
+        Enemy cage = NewEnemy($"add{_nextAddId++}", c.Around, c.Around.Health * DamageDealers[Tier] / DamageDealers[0] / c.Count[Tier] * Encounter.Hardness, false);
         cage.Pos = inside.Pos;
         Enemies.Add(cage);
         _byId[cage.Id] = cage;

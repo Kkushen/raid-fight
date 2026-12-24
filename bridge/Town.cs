@@ -7,10 +7,10 @@ namespace RaidFight.Bridge;
 // The town: levels, talents, quests, the merchant and the roster. The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; public int InRaid, RaidSize, RaidWarning; public float RaidBestCall; public int Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid; }
+public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; public int InRaid, RaidSize, RaidWarning; public float RaidBestCall; public int Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; public int Shared; }
+public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; public int Shared, Bounty, Others; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfStat { public int Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; }
@@ -28,7 +28,7 @@ public struct RfQuest { public int Id, Name, Text, Gold, Counts, Done, Goal; }
 public struct RfOffer { public int Id, Name, Text, Price, Bought; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfLeader { public int Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; public float Attention, Late, Off, Cool; public int Level, Xp, XpNext, Undecided; }
+public struct RfLeader { public int Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; public float Attention, Late, Off, Cool; public int Level, Xp, XpNext, Undecided, Group; }
 
 public static unsafe partial class Exports
 {
@@ -38,14 +38,17 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            CoLead? ours = Ours.CoLeader;
-            foreach (CoLead l in ours is null ? Ours.LeadersForHire : [ours, .. Ours.LeadersForHire])
-                if (n < room) into[n++] = new RfLeader
+            foreach (CoLead l in Ours.Staff.OrderByDescending(l => l.Group == 1).Concat(Ours.LeadersForHire))
+            {
+                if (n >= room) break;
+                bool ours = Ours.Staff.Contains(l);
+                into[n++] = new RfLeader
                 {
-                    Id = Number(l.Id), Name = Number(l.Name), Temper = Number(l.Temper), Text = Number(l.Text), Fee = l.Fee, Share = l.Share, Hired = l == ours ? 1 : 0, Comes = l == ours && Ours.CoLeaderComes ? 1 : 0,
+                    Id = Number(l.Id), Name = Number(l.Name), Temper = Number(l.Temper), Text = Number(l.Text), Fee = l.Fee, Share = l.Share, Hired = ours ? 1 : 0, Comes = l.Group == 1 ? 1 : 0, Group = l.Group,
                     Best = (int)l.Leads.Best, Blind = (int)l.Leads.Blind, Attention = l.Leads.Attention, Late = l.Leads.Late, Off = l.Leads.Off, Cool = l.Leads.Cool,
-                    Level = l.Level, Xp = Prices.LevelAt(l.Xp).Into, XpNext = l.Level < Prices.MostLevels ? Prices.XpNeeded(l.Level) : 0, Undecided = l == ours ? l.Undecided : 0,
+                    Level = l.Level, Xp = Prices.LevelAt(l.Xp).Into, XpNext = l.Level < Prices.MostLevels ? Prices.XpNeeded : 0, Undecided = ours ? l.Undecided : 0,
                 };
+            }
             return n;
         }
         catch (Exception e) { return Fail(e); }
@@ -63,9 +66,9 @@ public static unsafe partial class Exports
     {
         try
         {
-            if (Ours.CoLeader is null) return 0;
-            Ours.CoLeaderComes = comes != 0;
-            return Did(true);
+            if (Ours.Staff.Count == 0) return 0;
+            if (comes == 0) return Did(Ours.CoLeader is CoLead goes && Ours.Lead(goes, 0));
+            return Did(Ours.CoLeader is null && Ours.Lead(Ours.Staff.Find(l => l.Group == 0) ?? Ours.Staff[0], 1));
         }
         catch (Exception e) { return Fail(e); }
     }
@@ -73,7 +76,7 @@ public static unsafe partial class Exports
     private static CoLead Leading(byte* id)
     {
         string who = Read(id);
-        return Ours.CoLeader is CoLead ours && ours.Id == who ? ours : Ours.LeadersForHire.Find(l => l.Id == who) ?? throw new ArgumentException($"No co-leader called \"{who}\".");
+        return Ours.Staff.Find(l => l.Id == who) ?? Ours.LeadersForHire.Find(l => l.Id == who) ?? throw new ArgumentException($"No co-leader called \"{who}\".");
     }
 
     private static RfStat Line(StatLine l) =>
@@ -109,14 +112,14 @@ public static unsafe partial class Exports
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_drill", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildLeaderDrill(byte* habit)
     {
-        try { return Did(Ours.DrillLeader(Read(habit))); }
+        try { return Did(Ours.Staff.Count > 0 && Ours.DrillLeader(Ours.CoLeader ?? Ours.Staff[0], Read(habit))); }
         catch (Exception e) { return Fail(e); }
     }
 
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_learn", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildLeaderLearn(byte* talent)
     {
-        try { return Did(Ours.TeachLeader(Read(talent))); }
+        try { return Did(Ours.Staff.Count > 0 && Ours.TeachLeader(Ours.CoLeader ?? Ours.Staff[0], Read(talent))); }
         catch (Exception e) { return Fail(e); }
     }
 
@@ -149,6 +152,7 @@ public static unsafe partial class Exports
                 CanSwap = g.Swapped ? 0 : 1, Warning = Number(g.Warning), BestCall = Habits.BestCall([.. g.Party.Select(m => m.Def.Personality)]),
                 InRaid = g.Raid.Count(), RaidSize = g.RaidSize, RaidWarning = Number(g.RaidWarning), RaidBestCall = g.Raid.Any() ? Habits.BestCall([.. g.Raid.Select(m => m.Def.Personality)]) : 0f,
                 Hall = g.Home, HallName = Number(g.Hall.Name), NextHall = Number(g.NextHall?.Name), NextPrice = g.NextHall?.Price ?? 0, NextNeeds = Number(g.HallNeeds), NextRoom = g.NextHall?.Room ?? 0, NextRaid = g.NextHall?.RaidSize ?? 0,
+                NextGroups = g.NextHall?.Groups ?? 0, Groups = g.Groups, Leaders = g.Staff.Count, MostLeaders = g.MostLeaders, Reached = g.Reached,
             };
             return 0;
         }
@@ -189,7 +193,7 @@ public static unsafe partial class Exports
             *into = new RfReport
             {
                 Won = r.Won ? 1 : 0, First = r.FirstKill ? 1 : 0, Gold = r.Gold, QuestGold = r.Quests.Sum(q => q.Gold), Sold = r.Sold, Xp = r.Xp,
-                Quests = Fill(r.Quests, quests, room), LevelUps = Number(string.Join(',', r.LevelUps.Select(m => m.Id))), Shared = r.Shared, Seconds = r.Seconds, BossLeft = r.BossHealthLeft,
+                Quests = Fill(r.Quests, quests, room), LevelUps = Number(string.Join(',', r.LevelUps.Select(m => m.Id))), Shared = r.Shared, Seconds = r.Seconds, BossLeft = r.BossHealthLeft, Bounty = r.Bounty, Others = r.Others.Count,
             };
             return 1;
         }

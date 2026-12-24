@@ -13,7 +13,7 @@ public struct RfPool { public int Free, Tanks, Healers, Melee, Ranged, Seeks; }
 public struct RfRival { public int Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; public float OurLevel, TheirLevel; public int Hall, RaidSize; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfRung { public int Boss, Name, Difficulty, OurWins, TheirWins; public float OurBest, TheirBest; public int First, IsRaid, Locked; }
+public struct RfRung { public int Boss, Name, Difficulty, OurWins, TheirWins; public float OurBest, TheirBest; public int First, IsRaid, Locked, Stage, Pays, Gold, Bounty, Place, Size, Power; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfRound { public int Ours, Theirs, Boss, Name, Difficulty, Won; public float Left; }
@@ -58,7 +58,7 @@ public static unsafe partial class Exports
         {
             Guild us = Ours, them = Theirs;
             static float Level(Guild g) => (float)g.Party.Select(m => (double)Guild.LevelOf(m)).DefaultIfEmpty(0).Average();
-            static int Power(Guild g) => (int)Math.Round(g.Party.Select(m => (double)Percent(m.Gear)).DefaultIfEmpty(0).Average());
+            static int Power(Guild g) => (int)Math.Round(g.Party.Select(m => (double)Percent(m)).DefaultIfEmpty(0).Average());
             int Firsts(bool ours) => Guild.Ladder.Count(e => us.WeWereFirst.TryGetValue(Guild.KeyOf(e), out bool first) && first == ours);
             *into = new RfRival
             {
@@ -89,17 +89,23 @@ public static unsafe partial class Exports
             {
                 if (n >= room) break;
                 string key = Guild.KeyOf(e);
+                int stage = Loot.LevelOf(e);
+                (int gold, int bounty) = us.Pays(e);
                 float Best(Guild g) => g.Kills.ContainsKey(key) ? 0f : g.Best.GetValueOrDefault(key, 1f);
                 into[n++] = new RfRung
                 {
                     Boss = Number(e.Id), Name = Number(e.Name), Difficulty = (int)e.Difficulty, OurWins = us.Kills.GetValueOrDefault(key), TheirWins = them.Kills.GetValueOrDefault(key),
                     OurBest = Best(us), TheirBest = Best(them), First = us.WeWereFirst.TryGetValue(key, out bool ours) ? ours ? 1 : 2 : 0, IsRaid = Guild.IsRaid(e) ? 1 : 0, Locked = Number(us.Locked(e)),
+                    Stage = stage, Pays = (int)(100f * Prices.Worth(us.Reached - stage)), Gold = gold, Bounty = bounty,
+                    Place = Number(Place(e).Name), Size = Place(e).Size, Power = 10 * (stage - 1),
                 };
             }
             return n;
         }
         catch (Exception e) { return Fail(e); }
     }
+
+    private static Stage Place(EncounterDef boss) => Stages.All[Stages.Of(boss) - 1];
 
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_rounds", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildRounds(RfRound* into, int room)

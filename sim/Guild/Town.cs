@@ -12,7 +12,7 @@ public sealed record Offer(string Id, string Name, string Text, int Price);
 public sealed partial class Guild
 {
     public const int PartySize = 5;
-    private const int Newest = 2, OnTheShelf = 3;
+    private const int Newest = 3, OnTheShelf = 3;
 
     /// <summary>Which rules the save was written by. 0 is from before levels and gold.</summary>
     public int Version { get; set; }
@@ -35,7 +35,7 @@ public sealed partial class Guild
     {
         if (Version < 2)
         {
-            foreach (Member m in Members) m.Xp = m.Kills * Prices.XpForWinning(1); // their old wins count
+            foreach (Member m in Members) m.Xp = m.Kills * Prices.XpForWinning; // their old wins count
             Gold += Prices.Start;
         }
         foreach (Member m in Members) m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, m.Wears))];
@@ -48,8 +48,14 @@ public sealed partial class Guild
         FillTheBoard();
         HandOutOutfits();
         HandOutTraits();
+        if (OnlyLeader is CoLead only)
+        {
+            only.Group = OnlyLeaderComes == false ? 0 : 1;
+            Staff.Add(only);
+        }
+        (OnlyLeader, OnlyLeaderComes) = (null, null);
         static CoLead Voiced(CoLead l) => l.Skill.Cool > 0f ? l : l with { Skill = l.Skill with { Cool = 1f } }; // saves from before that was a thing
-        CoLeader = CoLeader is null ? null : Voiced(CoLeader);
+        Staff = [.. Staff.Select(Voiced)];
         LeadersForHire = [.. LeadersForHire.Select(Voiced)];
         if (LeadersForHire.Count == 0) LookForLeaders();
     }
@@ -61,6 +67,7 @@ public sealed partial class Guild
     {
         if (comes && !m.InParty && Party.Count() >= PartySize) return false;
         m.InParty = comes;
+        if (comes) m.Group = 0;
         return true;
     }
 
@@ -80,7 +87,7 @@ public sealed partial class Guild
     {
         if (Locked(boss) is { Length: > 0 } why) throw new InvalidOperationException(why);
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
-        var fight = new Fight(seed, boss, Lineup(boss).Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeaderComes ? CoLeader?.Leads : null };
+        var fight = new Fight(seed, boss, Lineup(boss).Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeader?.Leads };
         if (Supplies.Contains("salts")) fight.BringSalts();
         return fight;
     }
@@ -139,9 +146,9 @@ public sealed partial class Guild
         if (Members.Count <= PartySize || !Members.Contains(m)) return false;
         Dismiss(m);
         m.Def = m.Def with { Bonds = [] };
-        (m.Gear, m.InParty, m.InRaid) = ([], false, false);
+        (m.Gear, m.InParty, m.Group, m.InRaid) = ([], false, 0, false);
         World.Pool.Add(m);
-        if (Party.Count() < PartySize && Members.Find(o => !o.InParty) is Member next) next.InParty = true;
+        if (Party.Count() < PartySize && (Members.Find(o => !o.InParty && o.Group == 0) ?? Members.Find(o => !o.InParty)) is Member next) Assign(next, 1);
         if (Raid.Count() < RaidSize && Members.Find(o => !o.InRaid) is Member other) other.InRaid = true;
         FillTheBoard();
         return true;
@@ -248,6 +255,14 @@ public sealed partial class Guild
         return true;
     }
 
+    /// <summary>Everything in the chest to whoever gains most by it, those who fight for the player first. Answers how many things found somebody.</summary>
+    public int GiveAll()
+    {
+        int given = 0;
+        for (; Unclaimed.Find(i => Wanting(i).Count > 0) is Item i; given++) Award(i, Wanting(i).OrderByDescending(m => m.InParty || m.InRaid).First());
+        return given;
+    }
+
     /// <summary>Sells something from the chest. Answers the gold, or 0.</summary>
     public int Sell(Item item)
     {
@@ -270,40 +285,75 @@ public sealed partial class Guild
 
     // ---- after a fight --------------------------------------------------------------------------------
 
-    private PullReport Settle(Fight fight, PullReport report)
-    {
-        string key = KeyOf(report.Boss);
-        int loot = Loot.LevelOf(report.Boss), gold = 0, shared = 0;
-        int xp = report.Won ? Prices.XpForWinning(loot) : Prices.XpForLosing(report.BossHealthLeft);
-        Supplies.Clear();
+    /// <summary>The highest stage of a boss they have beaten, or 1. What is far below it no longer pays.</summary>
+    [JsonIgnore] public int Reached => Ladder.Where(e => Kills.ContainsKey(KeyOf(e))).Select(Loot.LevelOf).DefaultIfEmpty(1).Max();
 
-        var levelUps = new List<Member>();
-        foreach (Member m in Members)
-        {
-            int before = LevelOf(m);
-            m.Xp += (int)MathF.Round((fight.Find(m.Id) is Raider ? xp : xp / 2) * (m.Born?.Learns ?? 1f));
-            if (LevelOf(m) == before) continue;
-            levelUps.Add(m);
-            LearnTheGiven(m);
-        }
-        CoLead? led = fight.CoLeader is null ? null : CoLeader;
+    /// <summary>The gold for a win against this boss just now, before a co-leader takes a share, and what comes on top for beating it before the other guild.</summary>
+    public (int Gold, int Bounty) Pays(EncounterDef boss)
+    {
+        int stage = Loot.LevelOf(boss), many = Prices.ForMany(IsRaid(boss) ? RaidSize : PartySize);
+        return ((int)(Prices.ForWinning(stage) * many * Prices.Worth(Reached - stage)), World.WeWereFirst.ContainsKey(KeyOf(boss)) ? 0 : Prices.Bounty(stage) * many);
+    }
+
+    /// <summary>One round: the player's fight, those of the other parties, and then a new day in town.</summary>
+    private PullReport Round(Fight fight)
+    {
+        int sold = SellTheUseless();
+        Supplies.Clear();
+        List<(int Group, Fight Fight)> elsewhere = ElsewhereToday(fight);
+        PullReport ours = Settle(fight, 1);
+        PullReport[] others = [.. elsewhere.Select(e => Settle(e.Fight, e.Group))];
+
+        foreach (Member m in Members) // the others watch and learn half as much
+            if (fight.Find(m.Id) is null && elsewhere.All(e => e.Fight.Find(m.Id) is null) && Learns(m, ours, 0.5f)) ours.LevelUps.Add(m);
+        if (ours.Won || others.Any(o => o.Won)) { Restock(); LookForRecruits(); LookForLeaders(); }
+        Swapped = false;
+        FillTheBoard();
+        ours = ours with { Sold = sold, Others = [.. others] };
+        return this == World ? MeanwhileElsewhere(ours) : ours;
+    }
+
+    /// <summary>Experience from a fight. True if that was a new level.</summary>
+    private bool Learns(Member m, PullReport from, float share)
+    {
+        int before = LevelOf(m);
+        m.Xp += (int)MathF.Round(Prices.XpFor(before, Loot.LevelOf(from.Boss), from.Won, from.BossHealthLeft) * share * (m.Born?.Learns ?? 1f));
+        if (LevelOf(m) == before) return false;
+        LearnTheGiven(m);
+        return true;
+    }
+
+    /// <summary>What one fight brings home, whichever party had it.</summary>
+    private PullReport Settle(Fight fight, int group)
+    {
+        PullReport report = Book(fight);
+        int stage = Loot.LevelOf(report.Boss), gold = 0, shared = 0, bounty = 0;
+        CoLead? led = fight.CoLeader is null ? null : LeaderOf(group);
+        Member[] who = [.. Members.Where(m => fight.Find(m.Id) is Raider)];
+        int level = who.Length == 0 ? 1 : (int)Math.Round(who.Average(m => (double)LevelOf(m)));
+        List<Member> levelUps = [.. who.Where(m => Learns(m, report, 1f))];
         if (led is not null)
         {
             int before = led.Level;
-            led.Xp += xp;
+            led.Xp += (int)MathF.Round(Prices.XpFor(before, stage, report.Won, report.BossHealthLeft));
             if (led.Level > before) Tell(NewsKind.Good, $"{led.Name} is now level {led.Level} as a leader.");
         }
         if (report.Won)
         {
-            gold = (int)(Prices.ForWinning(loot) * Prices.ForMany(fight.Raiders.Count) * (report.FirstKill ? Prices.FirstKill : 1f));
+            string key = KeyOf(report.Boss);
+            int many = Prices.ForMany(fight.Raiders.Count);
+            if (World.WeWereFirst.TryAdd(key, this == World)) bounty = Prices.Bounty(stage) * many;
+            gold = (int)(Prices.ForWinning(stage) * many * Prices.Worth(Reached - stage)) + bounty;
             if (led is not null) gold -= shared = gold * led.Share / 100;
             Gold += gold;
             Fastest[key] = MathF.Min(Fastest.GetValueOrDefault(key, float.MaxValue), fight.Time - fight.PulledAt);
-            if (report.FirstKill) Tell(NewsKind.Good, $"{Label(report.Boss)} is beaten for the first time!");
+            if (report.FirstKill) Tell(NewsKind.Good, $"{Label(report.Boss)} is beaten for the first time!{(bounty > 0 ? $" Nobody did that before you: {bounty} gold on top." : "")}");
         }
-        List<Quest> quests = CheckQuests(fight);
-        if (report.Won) { Restock(); LookForRecruits(); LookForLeaders(); }
-        report = report with { Gold = gold, Shared = shared, Xp = xp, LevelUps = levelUps, Quests = quests };
-        return this == World ? MeanwhileElsewhere(report) : report;
+        if (group > 1) { Squad s = SquadOf(group); s.Lost = report.Won ? 0 : s.Lost + 1; }
+        return report with
+        {
+            Gold = gold, Shared = shared, Bounty = bounty, Xp = (int)MathF.Round(Prices.XpFor(level, stage, report.Won, report.BossHealthLeft)),
+            LevelUps = levelUps, Quests = CheckQuests(fight), Group = group, Leader = led?.Name ?? "",
+        };
     }
 }

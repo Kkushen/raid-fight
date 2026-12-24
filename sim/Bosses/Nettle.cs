@@ -33,14 +33,14 @@ public static class Nettle
             "From 45%, Bog Leap: a ring under somebody, then she lands on it. Call Dodge.",
         ],
         Phases = [new(0.75f, "Nettle opens her seed pods!"), new(0.45f, "Nettle leaves the mire!")],
-        EnrageAt = 420f,
+        EnrageAt = 180f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("spore_seeds", "Something new: Spore Seeds", "Her vines drag everybody into one heap, and two of them carry a seed. When it bursts, everybody close by is hit. Warn them, and as soon as you see the rings, spread them out.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(2.2f, 2.4f, 1f, 2.4f),
+        Tuning = ForFive.Tuned(2.24f, 4.46f, 1.86f, 4.46f),
     };
 
     /// <summary>For everybody who stood too close. The carrier only takes the burst.</summary>

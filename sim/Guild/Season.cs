@@ -6,8 +6,12 @@ public sealed record PullReport(EncounterDef Boss, bool Won, bool FirstKill, flo
     // The small guild only.
     public List<Quest> Quests { get; init; } = [];     // finished in this fight, already paid
     public List<Member> LevelUps { get; init; } = [];
-    public int Xp { get; init; }                       // for everybody who fought. The bench gets half
+    public int Xp { get; init; }                       // for those who fought, on average. The bench gets half
     public int Shared { get; init; }                   // what the co-leader took of it. Gold is without that
+    public int Bounty { get; init; }                   // the part of the gold for being the first guild to beat this boss
+    public int Group { get; init; } = 1;               // which party fought. 1 is the player's, or the raid
+    public string Leader { get; init; } = "";          // the co-leader, if there was one
+    public List<PullReport> Others { get; init; } = []; // the other parties at the same time
     public PullReport? Theirs { get; init; }           // the fight of the rival guild at the same time
     public int Sold { get; init; }                     // gold for things nobody had a use for
 }
@@ -41,12 +45,13 @@ public sealed partial class Guild
     public Fight StartPull(EncounterDef boss, IEnumerable<Member> raid) => new(Dice().Next(), boss, raid.Select(m => m.ForTheFight()));
 
     /// <summary>Books a finished fight. A pull that is walked out of counts as a wipe.</summary>
-    public PullReport Finish(Fight fight)
+    public PullReport Finish(Fight fight) => Weekly ? Book(fight) : Round(fight);
+
+    private PullReport Book(Fight fight)
     {
         EncounterDef boss = fight.Encounter;
         Random rng = Dice();
         if (Weekly) PullsLeft--;
-        int sold = Weekly ? 0 : SellTheUseless();
         string key = KeyOf(boss);
         bool won = fight.Won, first = won && !Kills.ContainsKey(key);
         float left = fight.Boss.HpFraction, before = Best.GetValueOrDefault(key, 1f);
@@ -89,8 +94,7 @@ public sealed partial class Guild
             }
         }
         if (!won && !(Kills.ContainsKey(key) && !Weekly)) Best[key] = Math.Min(before, left);
-        var report = new PullReport(boss, won, first, left, fight.Time, drops, gold) { Sold = sold };
-        return Weekly ? report : Settle(fight, report);
+        return new PullReport(boss, won, first, left, fight.Time, drops, gold);
     }
 
     /// <summary>People get better at raiding by raiding, the young ones fastest. Mistakes teach awareness.</summary>

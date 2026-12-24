@@ -6,6 +6,7 @@ using Xunit.Abstractions;
 namespace Tests;
 
 /// <summary>What happens between two fights: levels, skills, talents, quests, the merchant and the roster.</summary>
+[Collection("one open guild")] // the bridge has only one
 public unsafe class TownTests(ITestOutputHelper output)
 {
     private static Guild New(int seed = 1) => Guild.FoundFive("Test", seed);
@@ -166,10 +167,10 @@ public unsafe class TownTests(ITestOutputHelper output)
         Guild g = New();
         Assert.Equal((Prices.Start, 3), (g.Gold, g.Quests.Count));
         PullReport first = Win(g), second = Win(g);
-        Assert.Equal((40, 20), (first.Gold, second.Gold)); // the first time counts double
+        Assert.Equal((50, 30, 20, 0), (first.Gold, first.Bounty, second.Gold, second.Bounty)); // nobody beat him before
         Assert.Contains(first.Quests, q => q.Kind == QuestKind.Wins);
         Assert.Contains(first.Quests, q => q.Kind == QuestKind.Reach);
-        Assert.Equal(Prices.Start + 60 + first.Quests.Concat(second.Quests).Sum(q => q.Gold) + first.Sold + second.Sold, g.Gold);
+        Assert.Equal(Prices.Start + 70 + first.Quests.Concat(second.Quests).Sum(q => q.Gold) + first.Sold + second.Sold, g.Gold);
         Assert.Equal(3, g.Quests.Count);
         Assert.Equal(3, g.Quests.Select(q => q.Kind).Distinct().Count());
         Quest sent = g.Quests[0];
@@ -338,12 +339,12 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.True(g.HireLeader(who.Id));
         Assert.Equal((0, who.Skill), (g.Gold, g.Begin(Encounters.Brannoch, 1).CoLeader));
         PullReport won = Win(g);
-        Assert.Equal((40, 40 * who.Share / 100), (won.Gold + won.Shared, won.Shared));
+        Assert.Equal((50, 50 * who.Share / 100), (won.Gold + won.Shared, won.Shared));
         Assert.Equal((who.Skill, who.Xp), (Guild.Load(g.Save()).CoLeader!.Skill, 10));
         int gold = g.Gold;
         PullReport lost = g.Finish(g.Begin(Encounters.Brannoch, 1)); // walked out
         Assert.Equal((0, gold), (lost.Shared, g.Gold - lost.Quests.Sum(q => q.Gold) - lost.Sold));
-        g.CoLeaderComes = false;
+        Assert.True(g.Lead(who, 0));
         Assert.Equal((null, 0), (g.Begin(Encounters.Brannoch, 1).CoLeader, Win(g).Shared));
     }
 
@@ -353,17 +354,17 @@ public unsafe class TownTests(ITestOutputHelper output)
         Guild g = New(3);
         g.Gold = 1000;
         CoLead who = g.LeadersForHire[0];
-        Assert.False(g.DrillLeader("attention") || g.TeachLeader("lead_eyes"));
+        Assert.False(g.DrillLeader(who, "attention") || g.TeachLeader(who, "lead_eyes"));
         g.HireLeader(who.Id);
         (int fee, int share) = (who.Fee, who.Share);
-        Assert.False(g.TeachLeader("lead_stopwatch")); // too early
+        Assert.False(g.TeachLeader(who, "lead_stopwatch")); // too early
         g.Gold = 1000;
-        for (int i = 0; i < Prices.MostDrills; i++) Assert.True(g.DrillLeader(new[] { "attention", "late", "off", "cool" }.First(who.CanDrill)));
-        Assert.False(g.DrillLeader("attention") || g.DrillLeader("nonsense"));
+        for (int i = 0; i < Prices.MostDrills; i++) Assert.True(g.DrillLeader(who, new[] { "attention", "late", "off", "cool" }.First(who.CanDrill)));
+        Assert.False(g.DrillLeader(who, "attention") || g.DrillLeader(who, "nonsense"));
         Assert.Equal(1000 - Enumerable.Range(0, Prices.MostDrills).Sum(Prices.ForDrill), g.Gold);
-        for (int i = 0; i < 25; i++) Win(g);
+        for (int i = 0; i < 12; i++) Win(g, FiveBosses.All[^1]);
         Assert.True(g.CoLeader == who && who.Level >= 6 && who.Undecided == 3);
-        Assert.True(g.TeachLeader("lead_stopwatch") && g.TeachLeader("lead_tongue") && g.TeachLeader("lead_eyes") && g.TeachLeader("lead_calm"));
+        Assert.True(g.TeachLeader(who, "lead_stopwatch") && g.TeachLeader(who, "lead_tongue") && g.TeachLeader(who, "lead_eyes") && g.TeachLeader(who, "lead_calm"));
         Assert.Equal(["lead_tongue", "lead_eyes", "lead_calm"], who.Talents); // one of each row
 
         LeadSkill now = g.Begin(Encounters.Brannoch, 1).CoLeader!;
@@ -371,10 +372,10 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.Equal((fee, share), (who.Fee, who.Share));
         CoLead again = Guild.Load(g.Save()).CoLeader!;
         Assert.Equal((now, who.Level, who.Text), (again.Leads, again.Level, again.Text));
-        Assert.True(g.TeachLeader("lead_calm") && who.Undecided == 1); // dropped again
+        Assert.True(g.TeachLeader(who, "lead_calm") && who.Undecided == 1); // dropped again
 
         int xp = who.Xp;
-        g.CoLeaderComes = false;
+        Assert.True(g.Lead(who, 0));
         Win(g);
         Assert.Equal(xp, who.Xp); // nobody learns at home
         g.Gold = 1000;
@@ -389,12 +390,16 @@ public unsafe class TownTests(ITestOutputHelper output)
         g.Gold = 1000;
         g.HireLeader(g.LeadersForHire[0].Id);
         var save = System.Text.Json.Nodes.JsonNode.Parse(g.Save())!;
-        var led = save["CoLeader"]!.AsObject();
+        var led = save["Staff"]![0]!.AsObject();
         foreach (string later in new[] { "Xp", "Drills", "Talents" }) Assert.True(led.Remove(later));
         Assert.True(led["Skill"]!.AsObject().Remove("Cool"));
+        save["CoLeader"] = save["Staff"]![0]!.DeepClone();
+        save["Staff"] = new System.Text.Json.Nodes.JsonArray();
+        save["CoLeaderComes"] = true;
         Guild old = Guild.Load(save.ToJsonString());
+        Assert.DoesNotContain("\"CoLeaderComes\"", old.Save());
         Assert.Equal((1f, 1, g.CoLeader!.Skill.Attention), (old.CoLeader!.Leads.Cool, old.CoLeader.Level, old.CoLeader.Leads.Attention));
-        Assert.True(old.DrillLeader("attention"));
+        Assert.True(old.DrillLeader(old.CoLeader, "attention"));
     }
 
     [Fact]
@@ -553,7 +558,7 @@ public unsafe class TownTests(ITestOutputHelper output)
                 Assert.Equal((1, 1, 1, 0, 4), (p[0].Chosen, p[2].Chosen, p[2].Open, p[3].Open, p[3].OpensAt));
                 Assert.Equal((1, 0), (train(her, fireball), train(her, nonsense)));
                 Assert.Equal(6, skills(her, k, 12));
-                Assert.Equal((1, "Hits for 14.7. Hurts for 1.05 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
+                Assert.Equal((1, "Hits for 16.5. Hurts for 1.18 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
                 Assert.Equal(1, drill(her, awareness));
                 delegate* unmanaged[Cdecl]<RfLeader*, int, int> leaders = &Exports.GuildLeaders;
                 delegate* unmanaged[Cdecl]<byte*, int> lead = &Exports.GuildLeaderHire;
@@ -562,7 +567,7 @@ public unsafe class TownTests(ITestOutputHelper output)
                 Assert.Equal((0, 2, 0), (comes(1), leaders(l, 4), l[0].Hired));
                 fixed (byte* leader = C(Say(l[0].Id))) Assert.Equal((1, 2, 1, 1), (lead(leader), leaders(l, 4), l[0].Hired, l[0].Comes));
                 Assert.Equal((1, 2, 0), (comes(0), leaders(l, 4), l[0].Comes));
-                Assert.Equal((1, 0, 10, 0), (l[0].Level, l[0].Xp, l[0].XpNext, l[0].Undecided));
+                Assert.Equal((1, 0, 20, 0), (l[0].Level, l[0].Xp, l[0].XpNext, l[0].Undecided));
                 delegate* unmanaged[Cdecl]<byte*, RfStat*, int, int> leaderStats = &Exports.GuildLeaderStats;
                 delegate* unmanaged[Cdecl]<byte*, RfPick*, int, int> leaderTalents = &Exports.GuildLeaderTalents;
                 delegate* unmanaged[Cdecl]<byte*, int> leaderDrill = &Exports.GuildLeaderDrill, leaderLearn = &Exports.GuildLeaderLearn;

@@ -21,7 +21,8 @@ public sealed class Member
     public int Xp { get; set; }
     public Dictionary<string, int> Ranks { get; set; } = []; // what their skill points went into, by spell
     public int Drills { get; set; }               // how often a drill was paid for
-    public bool InParty { get; set; } = true;     // or waiting on the bench
+    public bool InParty { get; set; } = true;     // the party the player leads
+    public int Group { get; set; }                // the other party they are in, 2 or more. 0: none. See Groups.cs
     public bool InRaid { get; set; }              // comes along to raids, whether or not they are in the party
     public int Outfit { get; set; } = -1;         // which look of their class they wear: 0 is the usual one. -1 until they got one
 
@@ -30,7 +31,8 @@ public sealed class Member
     [JsonIgnore] public string Id => Def.Id;
     [JsonIgnore] public string Name => Def.Name;
     [JsonIgnore] public Role Role => Def.Role;
-    [JsonIgnore] public float Power => Loot.Power(Gear);
+    /// <summary>From gear and level: 1.05 is 5% more damage, healing and health.</summary>
+    [JsonIgnore] public float Power => Loot.Power(Gear) + Prices.PowerPerLevel * (Prices.LevelAt(Xp).Level - 1);
     [JsonIgnore] public Wearer Wears => Loot.WearerOf(Def.Class, Role);
     [JsonIgnore] public MainStat Main => Loot.MainOf(Def.Class, Role);
     [JsonIgnore] public Stats Stats => Loot.Bonuses(Gear);

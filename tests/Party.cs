@@ -1,0 +1,59 @@
+using RaidFight.Sim;
+
+namespace Tests;
+
+/// <summary>Raiders of the guild as a stage expects them: that level, points and talents spent, and most slots filled with what the stage before gives.</summary>
+public static class Party
+{
+    private const float LevelGives = 0.06f;
+
+    /// <param name="level">Of everybody.</param>
+    /// <param name="gear">The stage their gear comes from, in four of five slots. 0 for none.</param>
+    public static RaiderDef[] Of(IEnumerable<RaiderDef> who, int level, int gear, int seed) => [.. who.Select((r, i) =>
+    {
+        var rng = new Random(seed * 101 + i);
+        ClassDef cls = Classes.Get(r.Class);
+        string[] talents = [.. cls.Tree.Take(Prices.RowsOpenAt(cls.Tree.Length).Count(at => level >= at)).Select(row => row[rng.Next(row.Length)].Id)];
+        var ranks = new Dictionary<string, int>();
+        SpellDef[] kit = [.. Talents.Apply(cls, talents).Kit.Where(Skills.CanTrain)];
+        for (int point = 1; point < level && kit.Any(s => ranks.GetValueOrDefault(s.Id) < Skills.MostRanks);)
+        {
+            SpellDef s = kit[rng.Next(kit.Length)];
+            if (ranks.GetValueOrDefault(s.Id) >= Skills.MostRanks) continue;
+            ranks[s.Id] = ranks.GetValueOrDefault(s.Id) + 1;
+            point++;
+        }
+        int bonus = gear == 0 ? 0 : 2 + gear / 3; // on about two pieces
+        return r with
+        {
+            Morale = 0.6f, Talents = talents, Ranks = ranks, Power = 1f + LevelGives * (level - 1) + 0.01f * 4 * gear,
+            Stats = r.Role switch { Role.Tank => new(0, 2 * bonus, 0), Role.Healer => new(0, 0, 2 * bonus), _ => new(2 * bonus, 0, 0) },
+        };
+    })];
+
+    /// <summary>The familiar five.</summary>
+    public static RaiderDef[] Five(int level, int gear, int seed = 0) => Of(Roster.Starting, level, gear, seed);
+
+    /// <summary>Five who found each other: one tank, one healer, and three others of any class.</summary>
+    public static RaiderDef[] AnyFive(int level, int gear, int seed) => Of(Mixed(5, seed), level, gear, seed);
+
+    public static RaiderDef[] Ten(int level, int gear, int seed) => Of(Mixed(10, seed), level, gear, seed);
+
+    private static IEnumerable<RaiderDef> Mixed(int size, int seed)
+    {
+        var rng = new Random(seed * 13 + 5);
+        return Roster.Generate(seed, size).Select(r =>
+        {
+            ClassDef[] fit = [.. Classes.All.Where(c => c.Role == r.Role || (c.Role is Role.Melee or Role.Ranged && r.Role is Role.Melee or Role.Ranged))];
+            ClassDef cls = fit[rng.Next(fit.Length)];
+            return r with { Class = cls.Id, Role = cls.Role, MaxHp = cls.MaxHp };
+        });
+    }
+
+    /// <summary>As the stage of this boss expects them.</summary>
+    public static RaiderDef[] For(EncounterDef boss, int seed)
+    {
+        int stage = Stages.Of(boss);
+        return stage > 5 ? Ten(stage, stage - 1, seed) : AnyFive(stage, stage - 1, seed);
+    }
+}

@@ -31,9 +31,8 @@ public static class Manager
     /// <summary>One round for a guild that nobody plays: a fight, led by its raid leader, and everything that comes after it.</summary>
     public static PullReport PlayRound(Guild g)
     {
-        EncounterDef? next = Array.Find(Guild.Ladder, e => !g.Kills.ContainsKey(Guild.KeyOf(e)) && g.Locked(e) == ""), last = Array.FindLast(Guild.Ladder, e => g.Kills.ContainsKey(Guild.KeyOf(e)));
-        bool rests = next is null || (g.Stuck >= GivesUpAfter && last is not null); // back to one they can beat, for better gear
-        Fight f = g.Begin(rests ? last! : next!, unchecked(g.Seed + 7919 * g.Rolls));
+        (EncounterDef boss, bool rests) = Choose(g);
+        Fight f = g.Begin(boss, unchecked(g.Seed + 7919 * g.Rolls));
         while (!f.Over && f.Time < 500f) f.Step();
         g.Stuck = rests || f.Won ? 0 : g.Stuck + 1;
         PullReport report = g.Finish(f);
@@ -41,11 +40,28 @@ public static class Manager
         return report;
     }
 
+    /// <summary>The next boss, if they are about ready for it. Otherwise one they have beaten, for levels and gear, and the same after losing too often.</summary>
+    public static (EncounterDef Boss, bool Rests) Choose(Guild g)
+    {
+        EncounterDef[] beaten = [.. Guild.Ladder.Where(e => g.Kills.ContainsKey(Guild.KeyOf(e)) && g.Locked(e) == "")];
+        EncounterDef? next = Array.Find(Guild.Ladder, e => !g.Kills.ContainsKey(Guild.KeyOf(e)) && g.Locked(e) == "");
+        if (beaten.Length == 0) return (next!, false);
+        // Of the best they can beat, the one they know least.
+        EncounterDef again = beaten.Where(e => Loot.LevelOf(e) == beaten.Max(Loot.LevelOf)).MinBy(e => g.Kills[Guild.KeyOf(e)])!;
+        return next is null || g.Stuck >= GivesUpAfter || (!Ready(g, next) && StillPays(g, again)) ? (again, true) : (next, false);
+    }
+
+    /// <summary>A stage wants its level, and most of the gear from the one before.</summary>
+    private static bool Ready(Guild g, EncounterDef boss) => g.Lineup(boss).Select(m => m.Power).DefaultIfEmpty(1f).Average() >= 1f + 0.1f * (Loot.LevelOf(boss) - 1) - 0.01f;
+
+    private static bool StillPays(Guild g, EncounterDef boss) => g.Lineup(boss).Any(m => Guild.LevelOf(m) <= Loot.LevelOf(boss) || m.Gear.Count(i => i.Level >= Loot.LevelOf(boss)) < 5);
+
     /// <summary>Everything between two fights: gear, talents, skills, recruits and drills, the best five into the party.</summary>
     public static void Tend(Guild g)
     {
         var rng = new Random(unchecked(g.Seed + g.Rolls));
-        Equip(g);
+        g.SwapQuest(g.Quests[rng.Next(g.Quests.Count)].Id); // whatever hangs there for long is not for them
+        g.GiveAll();
         while (g.Grow()) { }
         // Room for more comes first, then people to fill it. Only then better things.
         int saves = g.NextHall is Hall hall && g.HallNeeds == "" ? hall.Price : 0;
@@ -54,15 +70,16 @@ public static class Manager
         while (complete && g.Shelf.Where(i => Prices.ForItem(i) <= g.Gold && g.Wanting(i).Count > 0).MaxBy(i => g.Wanting(i)[0].Gain(i)) is Item buy && g.Buy(buy.Id)) g.Award(buy, g.Wanting(buy)[0]);
 
         foreach (Member m in g.Members) Teach(g, m, rng);
-        if (g.CoLeader is CoLead leader)
-            foreach (LeadTalent[] row in CoLead.Tree.Take(leader.OpenRows)) if (!row.Any(t => leader.Talents.Contains(t.Id))) g.TeachLeader(row[rng.Next(row.Length)].Id);
-        if (complete && g.Gold >= Prices.ForDrill(0) + 2 * KeepsGold && !g.DrillLeader("attention"))
+        foreach (CoLead leader in g.Staff)
+            foreach (LeadTalent[] row in CoLead.Tree.Take(leader.OpenRows)) if (!row.Any(t => leader.Talents.Contains(t.Id))) g.TeachLeader(leader, row[rng.Next(row.Length)].Id);
+        g.FillAll();
+        for (int n = 2; n <= g.Groups; n++)
+            if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.LeadersForHire.Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
+        if (complete && g.Gold >= Prices.ForDrill(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
             foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= Prices.ForDrill(m.Drills) + KeepsGold && g.Drill(m, "awareness")) break;
-        ChooseTheParty(g);
-        g.FillRaid();
     }
 
-    private static int Wants(Guild g) => g.RaidSize == 0 ? 8 : g.RaidSize + Spare;
+    private static int Wants(Guild g) => g.RaidSize == 0 ? 8 : Math.Max(g.RaidSize + Spare, g.Groups * Guild.PartySize);
 
     /// <summary>Fills the guild first, with whatever job is short of people. After that only somebody clearly better than the worst they take along for the same job.</summary>
     private static void Recruit(Guild g)
@@ -72,23 +89,16 @@ public static class Manager
         {
             bool full = g.Members.Count >= Wants(g);
             Role needs = g.Scarcest();
-            Member? Weakest(Role role) => g.Members.Where(m => (m.InParty || m.InRaid) && Same(m.Role, role)).MinBy(Value);
-            Member? recruit = g.Applicants.Where(a => g.Gold >= Prices.ForHiring(a) + (full ? KeepsGold : 0) && (!full || Weakest(a.Role) is not Member worst || Value(a) > Value(worst) * 1.03f))
-                .OrderByDescending(a => !full && Same(a.Role, needs)).ThenByDescending(Value).FirstOrDefault();
+            Member? Weakest(Role role) => g.Members.Where(m => (m.InParty || m.InRaid) && Same(m.Role, role)).MinBy(Guild.Value);
+            Member? recruit = g.Applicants.Where(a => g.Gold >= Prices.ForHiring(a) + (full ? KeepsGold : 0) && (!full || Weakest(a.Role) is not Member worst || Guild.Value(a) > Guild.Value(worst) * 1.03f))
+                .OrderByDescending(a => !full && Same(a.Role, needs)).ThenByDescending(Guild.Value).FirstOrDefault();
             if (recruit is null) break;
-            if (full && g.Members.Where(m => !m.InParty && !m.InRaid).MinBy(Value) is Member goes) g.LetGo(goes);
+            if (full && g.Members.Where(m => !m.InParty && !m.InRaid).MinBy(Guild.Value) is Member goes) g.LetGo(goes);
             if (!g.HireOne(recruit)) break;
             if (full) break; // one at a time
         }
         g.Seeks = g.Members.Count < Wants(g) ? g.Scarcest() : null;
-        Equip(g);
-    }
-
-    private static float Value(Member m) => m.Power * (0.75f + 0.35f * Guild.Rating(m.Def)) * (1f + 0.02f * Guild.LevelOf(m));
-
-    private static void Equip(Guild g)
-    {
-        while (g.Unclaimed.Find(i => g.Wanting(i).Count > 0) is Item i) g.Award(i, g.Wanting(i)[0]);
+        g.GiveAll();
     }
 
     private static void Teach(Guild g, Member m, Random rng)
@@ -96,14 +106,5 @@ public static class Manager
         TalentDef[][] tree = Classes.Get(m.Def.Class).Tree;
         for (int row = 0; row < tree.Length; row++) if (!tree[row].Any(t => m.Def.Talents.Contains(t.Id))) g.Learn(m, row, tree[row][rng.Next(tree[row].Length)].Id);
         foreach (SpellDef s in Guild.Kit(m).Reverse()) while (g.Train(m, s.Id)) { }
-    }
-
-    /// <summary>The best tank and healer, and the three best others.</summary>
-    private static void ChooseTheParty(Guild g)
-    {
-        Member[] best = [.. g.Members.OrderByDescending(Value)];
-        Member[] party = [.. best.Where(m => m.Role == Role.Tank).Take(1), .. best.Where(m => m.Role == Role.Healer).Take(1)];
-        party = [.. party, .. best.Where(m => m.Role is Role.Melee or Role.Ranged).Take(Guild.PartySize - party.Length)];
-        foreach (Member m in g.Members) m.InParty = party.Contains(m);
     }
 }

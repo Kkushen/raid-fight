@@ -15,6 +15,7 @@ public sealed record CoLead(string Id, string Name, string Temper, LeadSkill Ski
     public int Xp { get; set; }
     public List<string> Drills { get; set; } = [];  // a habit for every drill that was paid for
     public List<string> Talents { get; set; } = [];
+    public int Group { get; set; }                 // the party they lead. 1 is the player's, or the raid. 0: none
 
     [JsonIgnore] public int Fee => Prices.ForLeader(Skill);
     [JsonIgnore] public int Share => Prices.ShareOf(Skill); // percent
@@ -113,9 +114,21 @@ public sealed partial class Guild
     /// <summary>A sought-after co-leader looks for a guild until so many wins later, so that there is time to save up for them.</summary>
     private const int GoodOnesWait = 3;
 
-    /// <summary>The one who was hired. They stay, with all they have learned, until somebody else is hired.</summary>
-    public CoLead? CoLeader { get; set; }
-    public bool CoLeaderComes { get; set; } = true;
+    /// <summary>Everybody who was hired. They stay, with all they have learned.</summary>
+    public List<CoLead> Staff { get; set; } = [];
+
+    /// <summary>As many as there are parties, and at least two to choose from.</summary>
+    [JsonIgnore] public int MostLeaders => Math.Max(2, Groups);
+
+    /// <summary>Whoever leads for the player.</summary>
+    [JsonIgnore] public CoLead? CoLeader => LeaderOf(1);
+
+    // Saves from when there was only one.
+    [JsonPropertyName("CoLeader"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CoLead? OnlyLeader { get; set; }
+    [JsonPropertyName("CoLeaderComes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? OnlyLeaderComes { get; set; }
+
+    /// <summary>Wins since the good one for hire came to town.</summary>
+    public int GoodOneWaits { get; set; }
 
     /// <summary>One who is cheap and one who is good.</summary>
     public List<CoLead> LeadersForHire { get; set; } = [];
@@ -134,7 +147,8 @@ public sealed partial class Guild
     private void LookForLeaders()
     {
         Random rng = Dice();
-        CoLead? waiting = Kills.Values.Sum() % GoodOnesWait == 0 ? null : LeadersForHire.Find(l => Array.Exists(LeaderKinds, k => k.Good && k.Temper == l.Temper));
+        if (++GoodOneWaits > GoodOnesWait) GoodOneWaits = 1;
+        CoLead? waiting = GoodOneWaits == 1 ? null : LeadersForHire.Find(l => Array.Exists(LeaderKinds, k => k.Good && k.Temper == l.Temper));
         HashSet<string> taken = World.Known();
         LeadersForHire = [Somebody(false), waiting ?? Somebody(true)];
 
@@ -151,31 +165,50 @@ public sealed partial class Guild
         }
     }
 
-    /// <summary>Hires a co-leader. Whoever led before goes for good, without their fee and with all they have learned.</summary>
+    /// <summary>Hires a co-leader. They lead the first of the other parties that has nobody, or the player's.</summary>
     public bool HireLeader(string id)
     {
-        if (LeadersForHire.Find(l => l.Id == id) is not CoLead who || Gold < who.Fee) return false;
+        if (LeadersForHire.Find(l => l.Id == id) is not CoLead who || Gold < who.Fee || Staff.Count >= MostLeaders) return false;
         Gold -= who.Fee;
         LeadersForHire.Remove(who);
-        (CoLeader, CoLeaderComes) = (who, true);
-        Tell(NewsKind.Good, $"{who.Name} will lead the raid for you.");
+        Staff.Add(who);
+        int free = Enumerable.Range(2, Groups - 1).FirstOrDefault(n => LeaderOf(n) is null && GroupOf(n).Any());
+        Lead(who, free > 0 ? free : 1);
+        Tell(NewsKind.Good, $"{who.Name} will lead {(who.Group == 1 ? "the raid for you" : $"party {who.Group}")}.");
         return true;
     }
 
-    /// <summary>Pays for a drill that makes the co-leader better at one thing: attention, late, off or cool.</summary>
-    public bool DrillLeader(string habit)
+    /// <summary>Gives them a party to lead: 1 is the player's or the raid, 0 none. Whoever led it before is free.</summary>
+    public bool Lead(CoLead who, int group)
     {
-        if (CoLeader is not CoLead who || !who.CanDrill(habit) || Gold < Prices.ForDrill(who.Drills.Count)) return false;
+        if (!Staff.Contains(who) || (group != 0 && !Exists(group)) || who.Group == group) return false;
+        if (group != 0 && LeaderOf(group) is CoLead before) before.Group = 0;
+        who.Group = group;
+        return true;
+    }
+
+    /// <summary>For good. Nobody gets a fee back.</summary>
+    public bool LetGo(CoLead who)
+    {
+        if (!Staff.Remove(who)) return false;
+        Tell(NewsKind.Info, $"{who.Name} is let go.");
+        return true;
+    }
+
+    /// <summary>Pays for a drill that makes a co-leader better at one thing: attention, late, off or cool.</summary>
+    public bool DrillLeader(CoLead who, string habit)
+    {
+        if (!Staff.Contains(who) || !who.CanDrill(habit) || Gold < Prices.ForDrill(who.Drills.Count)) return false;
         Gold -= Prices.ForDrill(who.Drills.Count);
         who.Drills.Add(habit);
         return true;
     }
 
     /// <summary>Chooses a talent instead of the other one in its row, or drops it if it was chosen. Free.</summary>
-    public bool TeachLeader(string talent)
+    public bool TeachLeader(CoLead who, string talent)
     {
         int row = Array.FindIndex(CoLead.Tree, r => r.Any(t => t.Id == talent));
-        if (CoLeader is not CoLead who || row < 0 || row >= who.OpenRows) return false;
+        if (!Staff.Contains(who) || row < 0 || row >= who.OpenRows) return false;
         bool had = who.Talents.Contains(talent);
         who.Talents.RemoveAll(id => CoLead.Tree[row].Any(t => t.Id == id));
         if (!had) who.Talents.Add(talent);

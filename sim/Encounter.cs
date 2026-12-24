@@ -166,6 +166,8 @@ public sealed record HitTarget(string Name, School School, float Damage) : Piece
 
 public sealed record Summon(EnemyDef Add, BySize Count) : Piece
 {
+    /// <summary>Once all of them are dead, the boss lies open for a few seconds. What he says then, or empty.</summary>
+    public string LeavesOpen { get; init; } = "";
     internal override void Run(Fight fight, Enemy by) => fight.SummonAdds(this);
 }
 
@@ -189,7 +191,7 @@ public sealed partial class Fight
     private const int MaxAdds = 12;
     private static readonly float[] DamageDealers = [3f, 5.5f, 13.5f, 28f]; // typical, per raid size
 
-    private static readonly AuraDef Fury = new("rage", "Enrage", School.Fire, 600f) { MaxStacks = 40, DamageDone = 1.12f };
+    private static readonly AuraDef Fury = new("rage", "Enrage", School.Fire, 600f) { MaxStacks = 40, DamageDone = 1.25f };
 
     private readonly List<Raider> _picked = new(); // reused by PickTargets
     private int _phase;
@@ -206,6 +208,7 @@ public sealed partial class Fight
         StepSpurs();
         StepNamed();
         MeltEmptyCages();
+        StepOpening();
         while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
             PhaseDef phase = Encounter.Phases[_phase++];
@@ -495,6 +498,19 @@ public sealed partial class Fight
             Emit(EventKind.AddSpawn, add.Id);
         }
         if (count > 0) NoticeAdds();
+        if (count > 0 && summon.LeavesOpen.Length > 0) _opensWith = summon.LeavesOpen;
+    }
+
+    private string _opensWith = "";
+
+    /// <summary>The wave that kept him going is dead: this is the time to hit him with everything.</summary>
+    private void StepOpening()
+    {
+        if (_opensWith.Length == 0 || Boss.Airborne) return;
+        foreach (Enemy e in Enemies) if (e is { IsBoss: false, Alive: true }) return;
+        Emit(EventKind.Phase, Boss.Id, text: _opensWith);
+        _opensWith = "";
+        Daze(Boss);
     }
 
     internal void ThrowBack(Enemy by, float distance)

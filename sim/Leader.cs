@@ -220,13 +220,13 @@ public sealed class Leader
     private void WatchTanks(Fight f)
     {
         if (f.Time < _swapPlannedUntil || f.Find(f.Boss.TargetId) is not Raider { Role: Role.Tank } holding) return;
-        if (!holding.Auras.Any(a => a.Def.Harmful && a.Def.MaxStacks > 1 && a.Stacks >= 3)) return;
+        if (!holding.Auras.Any(a => a.Def.Harmful && (a.Def.MaxStacks > 1 ? a.Stacks >= 3 : a.Def.DamageTaken >= 1.5f))) return;
         _swapPlannedUntil = f.Time + 5f;
         Plan(f, CallKind.Brace, 0.4f, g =>
         {
             Raider? fresh = g.Raiders.Where(r => r.Alive && r.Role == Role.Tank && r != holding && r.TauntReadyAt <= g.Time)
                 .MinBy(r => r.Auras.Where(a => a.Def.Harmful).Sum(a => a.Stacks));
-            if (fresh is not null) Say(g, new Order(fresh.Id, OrderKind.Taunt));
+            if (fresh is not null && !fresh.Auras.Any(a => a.Def.Harmful && a.Def.MaxStacks == 1 && a.Def.DamageTaken >= 1.5f)) Say(g, new Order(fresh.Id, OrderKind.Taunt));
         });
     }
 }

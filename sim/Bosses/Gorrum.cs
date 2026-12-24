@@ -33,14 +33,14 @@ public static class Gorrum
             "From 30%, Pummel: he stands up and beats the tank. Call Brace.",
         ],
         Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!")],
-        EnrageAt = 420f,
+        EnrageAt = 137f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("earthshaker", "Something new: Earthshaker", "He is about to shake the whole floor. The rocks he threw are still lying there, and behind one of them nothing can hit you. Get everybody behind the same rock, the tank too.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(2.2f, 3.5f, 1f, 3.1f),
+        Tuning = ForFive.Tuned(2.33f, 3.85f, 1.1f, 3.4f),
     };
 
     /// <summary>One quake hurts. Two in a row are what kills.</summary>

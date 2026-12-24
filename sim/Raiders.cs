@@ -509,7 +509,9 @@ public sealed partial class Fight
         int most = 0;
         foreach (Aura a in tank.Auras)
         {
-            if (a.Def.Harmful && a.Def.MaxStacks > 1 && a.Stacks > most) most = a.Stacks;
+            if (!a.Def.Harmful) continue;
+            int counts = a.Def.MaxStacks > 1 ? a.Stacks : a.Def.DamageTaken >= 1.5f ? 3 : 0; // crushed is as good as worn down
+            if (counts > most) most = counts;
         }
         return most;
     }
