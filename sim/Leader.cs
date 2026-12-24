@@ -9,10 +9,12 @@ namespace RaidFight.Sim;
 public sealed class Leader(int seed)
 {
     private const double Attention = 0.8;
+    private const float SparesFrom = 0.6f; // calls that would make it hotter than this stay unsaid, to leave room for orders
 
     private readonly Random _rng = new(seed * 31 + 7);
     private readonly List<(float At, Action<Fight> Do)> _plans = new();
     private readonly Dictionary<string, float> _castsSeen = new();
+    private readonly Caller _calls = new(new LeadSkill(0.68f, 0.4f, 1f, CallKind.Kick, CallKind.Gather), new Random(seed * 17 + 3));
     private float _swapPlannedUntil;
     private bool _burst, _answering;
 
@@ -33,12 +35,14 @@ public sealed class Leader(int seed)
             else if (e.Kind == EventKind.AddSpawn && f.Events.First(x => x.Kind == EventKind.AddSpawn) == e) Plan(f, 1.2f, g => CallAdds(g));
         }
         WatchTanks(f);
+        WatchHarm(f);
+        _calls.Watch(f, kind => f.Rage + f.PriceNow(kind) > SparesFrom || f.Call(kind)); // better to say nothing than to overheat
         if (f.Offer is { Id: "last_toll" } && !_answering)
         {
             _answering = true;
             Plan(f, 1f, g => { if (g.Offer is { Id: "last_toll" }) g.Choose(1); }, certain: true); // everybody shares the hammer
         }
-        if (!_burst && f.Boss.HpFraction < 0.32f)
+        if (!_burst && f.BurstReadyAt <= f.Time && f.Boss.HpFraction < 0.32f)
         {
             _burst = true;
             Plan(f, 0.5f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Burst)), certain: true);
@@ -85,7 +89,11 @@ public sealed class Leader(int seed)
     private void WatchZone(Fight f, Hazard? h)
     {
         if (h is null) return;
-        if (h.Cover) Plan(f, 0.8f, g => { if (h.Radius > 0f) g.Issue(new Order(Groups.Everyone, OrderKind.Stack, h.Center + h.Direction * 3.6f)); });
+        if (h.Cover)
+        {
+            if (f.Hazards.Where(o => o.Cover && !o.Impacted).MinBy(o => o.Center.LengthSquared()) != h) return; // one rock for all, the most central
+            Plan(f, 0.8f, g => { if (h.Radius > 0f) g.Issue(new Order(Groups.Everyone, OrderKind.Stack, h.Center + h.Direction * 3.6f)); });
+        }
         else if (h.Dazzles) Plan(f, 0.6f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Shift, AheadOf(g, h))));
         else if (h.Aims is not null) Plan(f, 0.6f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Behind)));
         else if (h.SoulOf is not null) Plan(f, 0.8f, g => CatchSoul(g, h));
@@ -123,6 +131,15 @@ public sealed class Leader(int seed)
         if (add is null) return;
         f.Issue(new Order(Groups.Ranged, OrderKind.Focus, TargetId: add.Id));
         f.Issue(new Order(Groups.Melee, OrderKind.Focus, TargetId: add.Id));
+    }
+
+    private float _dispelsAt;
+
+    private void WatchHarm(Fight f)
+    {
+        if (f.Time < _dispelsAt || !f.Raiders.Exists(r => r.Alive && r.Auras.Exists(a => a.Def.Cleansable))) return;
+        _dispelsAt = f.Time + 6f;
+        Plan(f, 1f, g => g.Issue(new Order(Groups.Healers, OrderKind.Dispel)));
     }
 
     private void WatchTanks(Fight f)

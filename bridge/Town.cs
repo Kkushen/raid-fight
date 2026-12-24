@@ -7,10 +7,10 @@ namespace RaidFight.Bridge;
 // The town: levels, talents, quests, the merchant and the roster. The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; }
+public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; }
+public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; public int Shared; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfStat { public int Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; }
@@ -27,8 +27,48 @@ public struct RfQuest { public int Id, Name, Text, Gold, Counts, Done, Goal; }
 [StructLayout(LayoutKind.Sequential)]
 public struct RfOffer { public int Id, Name, Text, Price, Bought; }
 
+[StructLayout(LayoutKind.Sequential)]
+public struct RfLeader { public int Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; public float Attention, Late, Off; }
+
 public static unsafe partial class Exports
 {
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leaders", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaders(RfLeader* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            CoLead? ours = Ours.CoLeader;
+            foreach (CoLead l in ours is null ? Ours.LeadersForHire : [ours, .. Ours.LeadersForHire])
+                if (n < room) into[n++] = new RfLeader
+                {
+                    Id = Number(l.Id), Name = Number(l.Name), Temper = Number(l.Temper), Text = Number(l.Text), Fee = l.Fee, Share = l.Share, Hired = l == ours ? 1 : 0, Comes = l == ours && Ours.CoLeaderComes ? 1 : 0,
+                    Best = (int)l.Skill.Best, Blind = (int)l.Skill.Blind, Attention = l.Skill.Attention, Late = l.Skill.Late, Off = l.Skill.Off,
+                };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_hire", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaderHire(byte* leader)
+    {
+        try { return Did(Ours.HireLeader(Read(leader))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_comes", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaderComes(int comes)
+    {
+        try
+        {
+            if (Ours.CoLeader is null) return 0;
+            Ours.CoLeaderComes = comes != 0;
+            return Did(true);
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
     /// <summary>Saves if something changed. Answers 1 or 0.</summary>
     private static int Did(bool changed)
     {
@@ -55,7 +95,7 @@ public static unsafe partial class Exports
             *into = new RfTown
             {
                 Name = Number(g.Name), Gold = g.Gold, Raiders = g.Members.Count, MostRaiders = Guild.MostRaiders, InParty = g.Party.Count(), PartySize = Guild.PartySize,
-                CanSwap = g.Swapped ? 0 : 1, Warning = Number(g.Warning),
+                CanSwap = g.Swapped ? 0 : 1, Warning = Number(g.Warning), BestCall = Habits.BestCall([.. g.Party.Select(m => m.Def.Personality)]),
             };
             return 0;
         }
@@ -71,7 +111,7 @@ public static unsafe partial class Exports
             *into = new RfReport
             {
                 Won = r.Won ? 1 : 0, First = r.FirstKill ? 1 : 0, Gold = r.Gold, QuestGold = r.Quests.Sum(q => q.Gold), Sold = r.Sold, Xp = r.Xp,
-                Quests = Fill(r.Quests, quests, room), LevelUps = Number(string.Join(',', r.LevelUps.Select(m => m.Id))), Seconds = r.Seconds, BossLeft = r.BossHealthLeft,
+                Quests = Fill(r.Quests, quests, room), LevelUps = Number(string.Join(',', r.LevelUps.Select(m => m.Id))), Shared = r.Shared, Seconds = r.Seconds, BossLeft = r.BossHealthLeft,
             };
             return 1;
         }

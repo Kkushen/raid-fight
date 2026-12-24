@@ -24,10 +24,12 @@ public static class Nettle
         })
     {
         Intro = "Everything grows here. Especially on you.",
+        Story = "The village by the mire asked its herb woman for a harvest that would never fail. Nettle kept her word. The wheat came through the floors, then through the beds, then through the villagers. She is proud of them all and waters them daily. She would love to show you where you could stand.",
         Briefing =
         [
             "Bitter Brew heals her. Call Kick, then interrupt her.",
             "From 75%, Spore Seeds: vines drag everybody into one heap, and two carry a seed that bursts. Call Dodge, then Spread.",
+            "Spore Rot stays on whoever stood too close to a seed. Order a dispel.",
             "From 45%, Bog Leap: a ring under somebody, then she lands on it. Call Dodge.",
         ],
         Phases = [new(0.75f, "Nettle opens her seed pods!"), new(0.45f, "Nettle leaves the mire!")],
@@ -42,7 +44,7 @@ public static class Nettle
     };
 
     /// <summary>For everybody who stood too close. The carrier only takes the burst.</summary>
-    private static AuraDef Rot => new("spore_rot", "Spore Rot", Nature, 24f) { Harmful = true, MaxStacks = 4, TickEvery = 2f, TickAmount = 5f };
+    private static AuraDef Rot => new("spore_rot", "Spore Rot", Nature, 24f) { Harmful = true, Cleansable = true, MaxStacks = 4, TickEvery = 2f, TickAmount = 5f };
 
     private static BossAbility Seeds(float first, float every) => new(new("spore_seeds", "Spore Seeds", Nature, 1.6f), first, every)
     {

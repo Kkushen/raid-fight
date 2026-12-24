@@ -68,6 +68,8 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public string ModelId => Boss.ModelId;
     public float Health => Boss.Health;
     public string Intro { get; init; } = "";
+    /// <summary>Who he is and why the raid is here, in a few sentences.</summary>
+    public string Story { get; init; } = "";
     /// <summary>What a raid leader should know, one line per mechanic.</summary>
     public string[] Briefing { get; init; } = [];
     public PhaseDef[] Phases { get; init; } = [];
@@ -141,7 +143,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public AuraDef? Leaves { get; init; }        // on everybody it hits, except whoever carries it
     public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
     public bool Dazzles { get; init; }           // a turning beam that strikes whoever it passes once, and is hard to read
-    public bool Rock { get; init; }              // what falls stays there, and one can hide behind it. Only the last one does
+    public bool Rock { get; init; }              // what falls stays there, and one can hide behind it, until a quake breaks it
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
 }
@@ -215,6 +217,7 @@ public sealed partial class Fight
                 if (a.FromPhase == _phase) Boss.AbilityReadyAt[i] = Time + a.First;
             }
             foreach (Piece piece in phase.OnEnter) piece.Run(this, Boss);
+            ReleaseSpecials();
         }
         if (Time >= _nextRageAt)
         {
@@ -411,8 +414,9 @@ public sealed partial class Fight
         {
             if (!r.Alive || !h.Contains(r.Pos)) continue;
             if (h.Spread && h.Follow != r) BlameTheCarrier(r, (Raider)h.Follow!);
-            if (h.Follow != r && !IsTheirJob(r, h)) r.AvoidableTaken += h.ImpactDamage;
-            Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            bool theirs = h.Follow == r || IsTheirJob(r, h);
+            float hurt = Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            if (!theirs) r.AvoidableTaken += hurt;
             if (h.Leaves is not null && h.Follow != r && r.Alive) ApplyAura(r, h.Leaves, Boss);
         }
     }
@@ -425,8 +429,7 @@ public sealed partial class Fight
             ulong bit = 1UL << r.Index;
             if (!r.Alive || (h.Struck & bit) != 0 || !h.Contains(r.Pos)) continue;
             h.Struck |= bit;
-            r.AvoidableTaken += h.ImpactDamage;
-            Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            r.AvoidableTaken += Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
         }
     }
 
@@ -435,8 +438,7 @@ public sealed partial class Fight
         foreach (Raider r in Raiders)
         {
             if (!r.Alive || !h.Contains(r.Pos)) continue;
-            r.AvoidableTaken += h.BurnPerSecond * 0.5f;
-            Hurt(r, h.BurnPerSecond * 0.5f, Boss, h.Name, h.School);
+            r.AvoidableTaken += Hurt(r, h.BurnPerSecond * 0.5f, Boss, h.Name, h.School);
         }
     }
 
@@ -525,7 +527,7 @@ public sealed partial class Fight
         var e = new Enemy
         {
             Id = id, Name = def.Name, Def = def, IsBoss = boss, MaxHp = health, Hp = health,
-            MeleeDamage = def.MeleeDamage * _tuning.Tank, AbilityReadyAt = new float[def.Abilities.Length],
+            MeleeDamage = def.MeleeDamage * _tuning.Tank, Anger = boss ? [] : new float[MaxRaiders], AbilityReadyAt = new float[def.Abilities.Length],
         };
         for (int i = 0; i < def.Abilities.Length; i++) e.AbilityReadyAt[i] = Time + def.Abilities[i].First;
         return e;
@@ -572,13 +574,14 @@ public sealed partial class Fight
             PickTargets(TargetRule.RandomNonTank, 1, e);
             return _picked.Count > 0 ? _picked[0] : null;
         }
-        // The boss turns to a tank while there is one. Helpers go for the soft ones.
+        // The boss turns to a tank while there is one. Helpers go for healers first, then for the other soft ones.
         Raider? best = null;
         float bestScore = float.MaxValue;
         foreach (Raider r in Raiders)
         {
             if (!r.Alive) continue;
-            float score = Vector2.DistanceSquared(r.Pos, e.Pos) + ((r.Role == Role.Tank) != e.IsBoss ? 10000f : 0f);
+            float score = Vector2.DistanceSquared(r.Pos, e.Pos) 
+                + (e.IsBoss ? r.Role == Role.Tank ? 0f : 10000f : r.Role switch { Role.Healer => 0f, Role.Tank => 20000f, _ => 10000f });
             if (score < bestScore) (best, bestScore) = (r, score);
         }
         return best;

@@ -274,7 +274,7 @@ public sealed partial class Fight
             foreach (Raider r in Raiders)
             {
                 if (!r.Alive || (hit >> r.Index & 1) != 0) continue;
-                if (Vector2.DistanceSquared(r.Pos, by.Pos) > spell.Range * spell.Range) continue;
+                if (!CanHeal(by, r, spell.Range)) continue;
                 if (best is null || r.HpFraction < best.HpFraction) best = r;
             }
             if (best is null || (n > 0 && best.HpFraction >= 1f && spell.Aura is null)) return;
@@ -342,12 +342,16 @@ public sealed partial class Fight
         float dealt = Hurt(target, amount, by, spell.Name, spell.School);
         if (spell.Leech > 0f && by.Alive) Heal(by, dealt * spell.Leech, by, spell.Name, spell.School);
         if (spell.Gift > 0f && by.Alive) Heal(MostHurt(by), dealt * spell.Gift, by, spell.Name, spell.School);
-        Attract(by, target);
+        Attract(by, target, dealt);
     }
 
-    /// <summary>A tank who hits a stray add gets its attention.</summary>
-    private void Attract(Raider by, Enemy target)
+    /// <summary>A helper turns to whoever hurts it most. Once a tank has hit it, it stays with him.</summary>
+    private void Attract(Raider by, Enemy target, float dealt = 0f)
     {
+        if (target.IsBoss || !target.Alive || !target.Def.Minds) return;
+        target.Anger[by.Index] += dealt;
+        if (by.Role != Role.Tank && !target.Def.Fixates && target.Target is { Role: not Role.Tank } now && now != by
+            && target.Anger[by.Index] > target.Anger[now.Index] * 1.3f + 4f) target.Target = by;
         if (by.Role == Role.Tank && target is { Alive: true, IsBoss: false, Def.Minds: true, Target: not { Role: Role.Tank } }) Grab(target, by);
     }
 
@@ -384,6 +388,12 @@ public sealed partial class Fight
             if (dealer.Has(Quirk.Vampiric) && dealer.Alive) Heal(dealer, real * 0.12f, dealer, "Vampirism", School.Shadow);
         }
         target.Hp = MathF.Max(0f, target.Hp - amount);
+        if (raider is not null && amount > 0f)
+        {
+            raider.DamageTaken += real;
+            if (raider.LastHits.Count == Raider.HitsKept) raider.LastHits.RemoveAt(0);
+            raider.LastHits.Add(new HitTaken(Time, source?.Id ?? raider.Id, source?.Name ?? raider.Name, what, school, amount, target.Hp));
+        }
         if (amount > 0f) Emit(EventKind.Damage, source?.Id ?? target.Id, target.Id, what, amount, school: school);
         if (!target.Alive) Die(target);
         else if (raider is not null && source is Enemy) Ward(raider);

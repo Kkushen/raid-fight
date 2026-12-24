@@ -18,13 +18,19 @@ namespace
 		rf_units_t Units = nullptr;
 		rf_zones_t Zones = nullptr;
 		rf_events_t Events = nullptr;
+		rf_auras_t Auras = nullptr;
 		rf_order_t Order = nullptr;
 		rf_call_t Call = nullptr;
 		rf_calls_t Calls = nullptr;
+		rf_curve_t Curve = nullptr;
 		rf_timers_t Timers = nullptr;
 		rf_lessons_t Lessons = nullptr;
+		rf_boss_t Boss = nullptr;
+		rf_boss_moves_t BossMoves = nullptr;
+		rf_meters_t Meters = nullptr;
+		rf_recap_t Recap = nullptr;
 		rf_pull_t Pull = nullptr;
-		rf_rage_t Rage = nullptr;
+		rf_prices_t Prices = nullptr;
 		rf_ready_t Ready = nullptr;
 		rf_people_t People = nullptr;
 		rf_choice_t Choice = nullptr;
@@ -59,6 +65,9 @@ namespace
 		rf_guild_recruits_t GuildRecruits = nullptr;
 		rf_guild_hire_t GuildHire = nullptr;
 		rf_guild_dismiss_t GuildDismiss = nullptr;
+		rf_guild_leaders_t GuildLeaders = nullptr;
+		rf_guild_leader_hire_t GuildLeaderHire = nullptr;
+		rf_guild_leader_comes_t GuildLeaderComes = nullptr;
 		rf_classes_t ClassList = nullptr;
 		rf_talents_t TalentList = nullptr;
 		rf_practice_t Practice = nullptr;
@@ -81,9 +90,10 @@ namespace
 				if (!Into) { bReady = false; UE_LOGF(LogRules, Error, "The rules have no %ls. Run rules.cmd.", Name); }
 			};
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
-			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events"));
-			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Timers, TEXT("rf_timers")); Find(Lessons, TEXT("rf_lessons"));
-			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
+			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events")); Find(Auras, TEXT("rf_auras"));
+			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Curve, TEXT("rf_curve")); Find(Timers, TEXT("rf_timers")); Find(Lessons, TEXT("rf_lessons"));
+			Find(Boss, TEXT("rf_boss")); Find(BossMoves, TEXT("rf_boss_moves")); Find(Meters, TEXT("rf_meters")); Find(Recap, TEXT("rf_recap"));
+			Find(Pull, TEXT("rf_pull")); Find(Prices, TEXT("rf_prices")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
@@ -92,6 +102,7 @@ namespace
 			Find(GuildLearn, TEXT("rf_guild_learn")); Find(GuildTrain, TEXT("rf_guild_train")); Find(GuildUnlearn, TEXT("rf_guild_unlearn")); Find(GuildDrill, TEXT("rf_guild_drill")); Find(GuildShop, TEXT("rf_guild_shop"));
 			Find(GuildShelf, TEXT("rf_guild_shelf")); Find(GuildBuy, TEXT("rf_guild_buy")); Find(GuildSell, TEXT("rf_guild_sell")); Find(GuildQuests, TEXT("rf_guild_quests")); Find(GuildSwap, TEXT("rf_guild_swap"));
 			Find(GuildPick, TEXT("rf_guild_pick")); Find(GuildRecruits, TEXT("rf_guild_recruits")); Find(GuildHire, TEXT("rf_guild_hire")); Find(GuildDismiss, TEXT("rf_guild_dismiss"));
+			Find(GuildLeaders, TEXT("rf_guild_leaders")); Find(GuildLeaderHire, TEXT("rf_guild_leader_hire")); Find(GuildLeaderComes, TEXT("rf_guild_leader_comes"));
 			Find(ClassList, TEXT("rf_classes")); Find(TalentList, TEXT("rf_talents")); Find(Practice, TEXT("rf_practice")); Find(Actions, TEXT("rf_actions"));
 			Find(Perform, TEXT("rf_perform")); Find(Rotate, TEXT("rf_rotate")); Find(Measure, TEXT("rf_measure"));
 		}
@@ -278,6 +289,9 @@ int32 FGuild::Sell(const FString& Item)
 bool FGuild::Swap(const FString& Quest) { return Done(Library().GuildSwap(TCHAR_TO_UTF8(*Quest))); }
 bool FGuild::Pick(const FString& Member, bool bComes) { return Done(Library().GuildPick(TCHAR_TO_UTF8(*Member), bComes ? 1 : 0)); }
 bool FGuild::Hire(const FString& Recruit) { return Done(Library().GuildHire(TCHAR_TO_UTF8(*Recruit))); }
+TArray<RfLeader> FGuild::Leaders() { return List<RfLeader>([](RfLeader* Into, int32 Room) { return Library().GuildLeaders(Into, Room); }); }
+bool FGuild::HireLeader(const FString& Leader) { return Done(Library().GuildLeaderHire(TCHAR_TO_UTF8(*Leader))); }
+bool FGuild::TakeLeader(bool bComes) { return Done(Library().GuildLeaderComes(bComes)); }
 bool FGuild::Dismiss(const FString& Member) { return Done(Library().GuildDismiss(TCHAR_TO_UTF8(*Member))); }
 
 FString FGuild::Says(const RfItem& Item)
@@ -315,7 +329,10 @@ void FRules::Read()
 	Events.SetNum(FMath::Max(0, L.Events(Handle, Events.GetData(), Events.Num())), EAllowShrinking::No);
 	L.Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
 	L.Ready(Handle, OrderAt, UE_ARRAY_COUNT(OrderAt));
+	Auras.SetNumUninitialized(256, EAllowShrinking::No);
+	Auras.SetNum(FMath::Max(0, L.Auras(Handle, Auras.GetData(), Auras.Num())), EAllowShrinking::No);
 	ReadComing();
+	ReadCurve();
 	RfChoice Raw;
 	const int32 Options = L.Choice(Handle, &Raw);
 	if (Options <= 0) Choice.Options.Reset();
@@ -324,6 +341,32 @@ void FRules::Read()
 		Choice = { Text(Raw.Title), Text(Raw.Text) };
 		for (int32 i = 0; i < Options; i++) Choice.Options.Add({ Text(Raw.Names[i]), Text(Raw.Texts[i]) });
 	}
+}
+
+bool FBriefing::Read(const FString& Id, FBriefing& Into)
+{
+	const FLibrary& L = Library();
+	Into = FBriefing();
+	if (!L.bReady || L.Boss(TCHAR_TO_UTF8(*Id), &Into.Boss) < 0) return false;
+	Into.Moves.SetNumZeroed(Into.Boss.Moves);
+	Into.Moves.SetNum(FMath::Max(0, L.BossMoves(TCHAR_TO_UTF8(*Id), Into.Moves.GetData(), Into.Moves.Num())));
+	return true;
+}
+
+TArray<RfMeter> FRules::Meters() const
+{
+	TArray<RfMeter> All;
+	All.SetNumZeroed(Units.Num());
+	All.SetNum(FMath::Max(0, Library().Meters(Handle, All.GetData(), All.Num())));
+	return All;
+}
+
+TArray<RfHit> FRules::Recap(const FString& Who) const
+{
+	TArray<RfHit> All;
+	All.SetNumZeroed(8);
+	All.SetNum(FMath::Max(0, Library().Recap(Handle, TCHAR_TO_UTF8(*Who), All.GetData(), All.Num())));
+	return All;
 }
 
 TArray<RfPerson> FRules::People() const
@@ -336,7 +379,13 @@ TArray<RfPerson> FRules::People() const
 
 void FRules::Choose(int32 Option) { Library().Choose(Handle, Option); Choice.Options.Reset(); Library().State(Handle, &State); }
 void FRules::Pull() { Library().Pull(Handle); Library().State(Handle, &State); }
-void FRules::SetRage(float Rage) { Library().Rage(Handle, Rage); State.Rage = FMath::Clamp(Rage, 0.f, 1.f); }
+
+float FRules::PriceAt(int32 Which) const
+{
+	float All[(int32)ECall::Count + OrderKinds] = {};
+	Library().Prices(Handle, All, UE_ARRAY_COUNT(All));
+	return All[Which];
+}
 
 TArray<FLesson> FRules::Lessons() const
 {
@@ -345,6 +394,31 @@ TArray<FLesson> FRules::Lessons() const
 	TArray<FLesson> All;
 	for (int32 i = 0; i < Count; i++) All.Add({ *Text(Raw[i].Spell), Text(Raw[i].Title), Text(Raw[i].Text), (ECall)Raw[i].Call });
 	return All;
+}
+
+void FRules::ReadCurve()
+{
+	if (CurveAge-- > 0) return;
+	CurveAge = 10; // it moves slowly
+	Curve.SetNumZeroed(49);
+	if (Library().Curve(Handle, Curve.GetData(), Curve.Num()) < 0) { Curve.Reset(); return; }
+	int32 Top = 0;
+	for (int32 i = 0; i < Curve.Num(); i++) if (Curve[i] > Curve[Top]) Top = i;
+	Peak = Curve[Top];
+	int32 First = Top, Last = Top;
+	while (First > 0 && Curve[First - 1] >= Peak * GoodCall) First--;
+	while (Last + 1 < Curve.Num() && Curve[Last + 1] >= Peak * GoodCall) Last++;
+	Late = First / 4.f;
+	Best = Top / 4.f;
+	Early = Last / 4.f;
+}
+
+float FRules::Fits(float Ahead) const
+{
+	const float At = Ahead * 4;
+	const int32 Low = FMath::FloorToInt(At);
+	if (Ahead < 0 || Peak <= 0 || Low + 1 >= Curve.Num()) return 0;
+	return FMath::Lerp(Curve[Low], Curve[Low + 1], At - Low) / Peak;
 }
 
 void FRules::ReadComing()
@@ -366,8 +440,14 @@ void FRules::ReadComing()
 bool FRules::Call(ECall Kind)
 {
 	const bool bHeard = Library().Call(Handle, (int32)Kind) == 1;
-	if (bHeard) Library().Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt)); // also while the fight is paused
-	return bHeard;
+	if (!bHeard) return false;
+	// also while the fight is paused. The next step forgets what happened now, so it has to be read here
+	const FLibrary& L = Library();
+	L.Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
+	L.State(Handle, &State);
+	Events.SetNumUninitialized(State.Events, EAllowShrinking::No);
+	Events.SetNum(FMath::Max(0, L.Events(Handle, Events.GetData(), Events.Num())), EAllowShrinking::No);
+	return true;
 }
 
 void FRules::Order(const FString& Who, int32 Kind, FVector2f Point, const FString& Target)
@@ -375,6 +455,7 @@ void FRules::Order(const FString& Who, int32 Kind, FVector2f Point, const FStrin
 	const FTCHARToUTF8 TargetText(*Target);
 	if (Library().Order(Handle, TCHAR_TO_UTF8(*Who), Kind, Point.X, Point.Y, Target.IsEmpty() ? nullptr : TargetText.Get()) < 0)
 		UE_LOGF(LogRules, Warning, "Order refused: %ls", *Library().Why());
+	Library().State(Handle, &State); // also while the fight is paused
 }
 
 const FString& FRules::Text(int32 Number)

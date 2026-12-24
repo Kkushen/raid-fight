@@ -32,7 +32,7 @@ public sealed partial class Fight
         SaveThemselves(r);
         NoticeZones(r);
         if (IsDragged(r)) return;
-        if (WalkTheCircle(r) || AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r))
+        if (WalkTheCircle(r) || AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r) || LookForTheHurt(r))
         {
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, PickEnemy(r), onTheRun: true);
             return;
@@ -40,6 +40,7 @@ public sealed partial class Fight
 
         if (r.Casting is not null || StepRaising(r)) return;
         AutoInterrupt(r);
+        AutoDispel(r);
         if (r.Role == Role.Tank) MindThreat(r);
         DoJob(r);
     }
@@ -50,10 +51,13 @@ public sealed partial class Fight
     private bool IsTheirJob(Raider r, Hazard h) =>
         h.Shape == HazardShape.Cone && r.Role == Role.Tank && Boss.Target == r;
 
+    /// <summary>Around 1: some see it at once, a few far too late. Nobody moves in step.</summary>
+    private float Spread() => 0.35f + 1.95f * Roll() * (0.35f + 0.65f * Roll());
+
     /// <summary>Everyone gets a fresh reaction roll: awareness helps, stress and low spirits hurt, nobody is perfect.</summary>
     private float Reaction(Raider r) =>
-        (0.25f + (1f - r.Def.Personality.Awareness) * 2.1f * (0.5f + Roll()) + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
-        * (0.85f + 0.3f * Rage) * (Time < r.CarefulUntil ? 0.6f : 1f); // those who only follow orders think less for themselves
+        (Habits.NoticesAfter(r.Def.Personality) * Spread() + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
+        * (1f + Temper.SlowerBy * Hot(Loudest)) * (Time < r.CarefulUntil ? 0.6f : 1f); // and nobody thinks well while being shouted at
 
     private void NoticeZones(Raider r)
     {
@@ -76,6 +80,7 @@ public sealed partial class Fight
             else if (notices < 0f && Fears(r, h) && h.Threatens(r.Pos, Margin))
             {
                 notices = Time + Reaction(r) * (1f - 0.45f * Prepared(r, CallKind.Dodge));
+                Regret(r, CallKind.Dodge);
                 if (h.Dazzles) GuessTheWay(r, h);
             }
         }
@@ -114,7 +119,17 @@ public sealed partial class Fight
 
         if (!MoveToward(r, r.Escape!.Value, SpeedOf(r))) return true;
         r.Escape = null;
+        Settle(r);
         return false;
+    }
+
+    /// <summary>Whoever dodged stays there if the place is any good, instead of running back. Unless the player gave them theirs.</summary>
+    private void Settle(Raider r)
+    {
+        if (r.UpClose || r.Placed) return;
+        float far = Vector2.Distance(r.Pos, Boss.Pos);
+        if (far < Boss.Reach + 5f || far > 17f || Crowding(r, r.Pos, 2.2f) > 0) return;
+        r.HomeOffset = r.HomeSlot = r.Pos - Anchor;
     }
 
     /// <summary>Those who can jump do, unless the way out is only a step.</summary>
@@ -392,6 +407,48 @@ public sealed partial class Fight
         }
     }
 
+    private const float DispelEvery = 8f;
+
+    /// <summary>Takes one harmful thing off somebody, all of its stacks: off whoever was named, or whoever carries the most.</summary>
+    private bool TryDispel(Raider r, Raider? wanted = null)
+    {
+        if (r.Role != Role.Healer || Time < r.DispelReadyAt || Time < r.KnockedUntil) return false;
+        Raider? best = null;
+        int most = 0;
+        foreach (Raider o in Raiders)
+        {
+            if (!o.Alive || (wanted is not null && o != wanted) || !CanHeal(r, o)) continue;
+            foreach (Aura a in o.Auras) if (a.Def.Cleansable && a.Stacks > most) (best, most) = (o, a.Stacks);
+        }
+        if (best is null) return false;
+        int i = best.Auras.FindIndex(a => a.Def.Cleansable && a.Stacks == most);
+        string what = best.Auras[i].Id;
+        r.DispelReadyAt = Time + DispelEvery;
+        r.Dispels++;
+        RemoveAura(best, i);
+        RefreshMods(best);
+        Emit(EventKind.Dispelled, r.Id, best.Id, what);
+        return true;
+    }
+
+    /// <summary>By themselves healers get around to it sooner or later, mostly later.</summary>
+    private void AutoDispel(Raider r)
+    {
+        if (r.Role != Role.Healer || Time < r.DispelReadyAt || Roll() > 0.007f * r.Def.Personality.Awareness) return;
+        TryDispel(r);
+    }
+
+    private Raider? BestDispeller(Order order)
+    {
+        Raider? best = null, wanted = Find(order.TargetId) as Raider;
+        foreach (Raider r in Raiders)
+        {
+            if (!r.Alive || r.Role != Role.Healer || Time < r.DispelReadyAt || (wanted is not null && !CanHeal(r, wanted))) continue;
+            if (best is null || r.Def.Personality.Discipline > best.Def.Personality.Discipline) best = r;
+        }
+        return best;
+    }
+
     private float InterruptReach(Raider r, Enemy e) =>
         r.Role == Role.Ranged || r.Has(Quirk.QuickKick) ? 27f : e.Reach + 2f;
 
@@ -654,10 +711,12 @@ public sealed partial class Fight
             }
             spot = ClampToArena(Anchor + r.HomeOffset);
             slack = 0.8f;
-            if (!target.IsBoss && Vector2.DistanceSquared(spot, target.Pos) > 26f * 26f)
+            if (!target.IsBoss && Vector2.DistanceSquared(spot, target.Pos) > 23f * 23f)
             {
-                spot = target.Pos + Geometry.DirectionOr(r.Pos - target.Pos, target.Facing) * 24f;
+                spot = target.Pos + Geometry.DirectionOr(r.Pos - target.Pos, target.Facing) * 22f;
             }
+            if (r.Role == Role.Ranged) spot = WhereToAimFrom(spot, target);
+            spot = ClampToArena(BesideRocks(spot));
         }
 
         float off = Vector2.DistanceSquared(r.Pos, spot);
@@ -701,7 +760,7 @@ public sealed partial class Fight
             float fraction = (o.Hp + (attentive ? o.IncomingHeal * 0.8f : 0f)) / o.MaxHp;
             bool tank = o.Role == Role.Tank;
             if (fraction >= (tank ? 0.88f : 0.8f)) continue;
-            if (Vector2.DistanceSquared(o.Pos, healer.Pos) > 30f * 30f) continue;
+            if (!CanHeal(healer, o)) continue;
             // Tanks first, themselves a little, and friends more than rivals.
             float score = fraction - (tank ? 0.18f : 0f) - (o == healer ? 0.08f : 0f) - 0.15f * BondBetween(healer, o);
             if (score < best) (_worst, best, _worstFraction) = (o, score, fraction);
@@ -761,7 +820,7 @@ public sealed partial class Fight
             case Use.Scratched:
                 return WhoLacks(r, spell);
             case Use.TankUpkeep:
-                return Boss.Target is { Alive: true, Role: Role.Tank } tank && tank.HpFraction < 0.97f && !Carries(tank, spell.Aura!, r) ? tank : null;
+                return Boss.Target is { Alive: true, Role: Role.Tank } tank && tank.HpFraction < 0.97f && CanHeal(r, tank) && !Carries(tank, spell.Aura!, r) ? tank : null;
             case Use.Rescue:
                 return WhoNeedsRescue(r, spell);
             case Use.Stray:
@@ -784,7 +843,7 @@ public sealed partial class Fight
                 break;
         }
         if (spell.Aura is { Field: > 0f } field) return InBlast(r.Pos, field.Field * 0.7f, enemy) ? r : null;
-        if (spell.Aim == Aim.Self) return enemy.IsBoss ? r : null; // save the big cooldowns for the boss
+        if (spell.Aim == Aim.Self) return enemy.IsBoss || spell.Hides ? r : null; // save the big cooldowns for the boss
         return InRange(r, spell, enemy) ? enemy : null;
     }
 
@@ -807,7 +866,7 @@ public sealed partial class Fight
         {
             if (!o.Alive || o == r) continue;
             if (Carries(o, spell.Aura!, r)) { bonds++; continue; }
-            if (Vector2.DistanceSquared(o.Pos, r.Pos) > spell.Range * spell.Range) continue;
+            if (!CanHeal(r, o, spell.Range)) continue;
             if (best is null || o.HpFraction < best.HpFraction) best = o;
         }
         return bonds < spell.Targets ? best : null;
@@ -824,10 +883,53 @@ public sealed partial class Fight
 
     private static bool InMelee(Raider r, Enemy e) => Vector2.DistanceSquared(r.Pos, e.Pos) <= MeleeReach(e) * MeleeReach(e);
 
-    private static bool InRange(Raider r, SpellDef spell, Enemy e)
+    private bool InRange(Raider r, SpellDef spell, Enemy e)
     {
-        float range = spell.Melee ? MeleeReach(e) : spell.Range;
-        return Vector2.DistanceSquared(r.Pos, e.Pos) <= range * range;
+        float range = spell.Melee ? MeleeReach(e) : MathF.Min(spell.Range, ShotRange);
+        return Vector2.DistanceSquared(r.Pos, e.Pos) <= range * range && (spell.Melee || Sees(r.Pos, e.Pos));
+    }
+
+    private const float ShotRange = 24f, HealRange = 21f;
+
+    private bool CanHeal(Raider healer, Raider who, float range = HealRange)
+    {
+        range = MathF.Min(range, HealRange);
+        return healer == who || (Vector2.DistanceSquared(healer.Pos, who.Pos) <= range * range && Sees(healer.Pos, who.Pos));
+    }
+
+    /// <summary>
+    /// Somebody is badly hurt where no heal reaches them. The healer goes looking: roughly the right way, as well as they can
+    /// tell, and corrects it every few steps. True while on the way.
+    /// </summary>
+    private bool LookForTheHurt(Raider r)
+    {
+        if (r.Role != Role.Healer || Time < r.HoldUntil || Time < r.FormationUntil || r.Duty is not null || Time < r.TangledUntil) return false;
+        Raider? lost = null;
+        float worst = 0.65f;
+        foreach (Raider o in Raiders)
+        {
+            if (!o.Alive || o == r) continue;
+            if (CanHeal(r, o))
+            {
+                if (o.HpFraction < 0.5f) return false; // enough to do right here
+                continue;
+            }
+            if (o.HpFraction < worst) (lost, worst) = (o, o.HpFraction);
+        }
+        if (lost is null) { r.SearchUntil = 0f; return false; }
+        if (Time >= r.SearchUntil)
+        {
+            float eye = r.Def.Personality.Awareness, astray = (Roll() - 0.5f) * 2f * (1.1f - 0.7f * eye);
+            Vector2 way = lost.Pos - r.Pos;
+            if (!Sees(r.Pos, lost.Pos)) astray += r.Index % 2 == 0 ? 1f : -1f; // around the rock
+            r.SearchSpot = BesideRocks(ClampToArena(r.Pos + Geometry.Rotate(Geometry.DirectionOr(way, r.Facing), astray) * 6f));
+            r.SearchUntil = Time + 0.9f;
+            if (Roll() < 0.4f) Say(r, Moment.Searching, lost);
+        }
+        if (SpotIsDangerous(r, r.SearchSpot)) return false;
+        r.NextStrafeAt = Time + 6f; // and stays around there for a while
+        r.HomeOffset = r.SearchSpot - Anchor;
+        return !Walk(r, r.SearchSpot, 0.3f);
     }
 
     /// <summary>Still carries this raider's copy of the aura, at full stacks and with time left.</summary>
@@ -848,7 +950,7 @@ public sealed partial class Fight
         {
             if (!o.Alive) continue;
             float fraction = o.HpFraction - 0.1f * BondBetween(healer, o);
-            if (fraction >= lowest) continue;
+            if (fraction >= lowest || !CanHeal(healer, o)) continue;
             Aura? mine = null;
             foreach (Aura a in o.Auras) if (a.Def.Id == spell.Aura!.Id && a.Source == healer) mine = a;
             if (mine is not null && mine.Stacks >= spell.Aura!.MaxStacks && mine.ExpiresAt - Time > 1.5f) continue;
@@ -871,7 +973,7 @@ public sealed partial class Fight
             float line = 0.32f + 0.18f * bond + (o.Role == Role.Tank ? 0.08f : 0f);
             if (tankHit && Boss.CastTarget == o && Roll() < alert * 0.1f) line = 0.95f;
             if (o.HpFraction > line || o.HpFraction >= lowest) continue;
-            if (Vector2.DistanceSquared(o.Pos, r.Pos) > spell.Range * spell.Range) continue;
+            if (!CanHeal(r, o, spell.Range)) continue;
             (best, lowest) = (o, o.HpFraction);
         }
         if (best is not null) Cover(r, best);

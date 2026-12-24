@@ -14,20 +14,29 @@ public sealed partial class Fight
 
     private readonly List<Pending> _pending = new();
 
-    /// <summary>When the raid can burst again. Once per fight in practice.</summary>
+    /// <summary>When the raid can burst: at once, or never again. It works once per fight.</summary>
     public float BurstReadyAt { get; private set; }
+    /// <summary>Asked for before the pull: the fight begins with it. Asking again takes it back.</summary>
+    public bool BurstArmed { get; private set; }
     public float BurstUntil { get; private set; }
 
     /// <summary>
     /// Tell a raider, or a group (see <see cref="Groups"/>), what to do. Spread, Stack and Burst are usually for everyone;
     /// Interrupt to a group picks the best kicker in it. Stack gathers at Point, or on the raider named by TargetId.
     /// </summary>
-    public void Issue(Order order)
+    public void Issue(Order order) => Issue(order, _player);
+
+    /// <summary>Without a speaker nobody has to raise their voice: choices cost nothing.</summary>
+    private void Issue(Order order, Speaker? by)
     {
-        if (Over) return;
-        if (!Engaged && PullAt < 0f && order.Kind is OrderKind.Burst or OrderKind.Special or (>= OrderKind.Burn and <= OrderKind.Hype and not OrderKind.Calm)) return; // it would only be wasted
+        if (Over || (by is { IsSilent: true } && !by.IsSaying(order.Kind, Time))) return;
+        if (!Engaged && order.Kind == OrderKind.Burst)
+        {
+            BurstArmed = !BurstArmed;
+            return;
+        }
+        if (!Engaged && PullAt < 0f && order.Kind is OrderKind.Special or (>= OrderKind.Burn and <= OrderKind.Hype and not OrderKind.Calm)) return; // it would only be wasted
         if (order.Kind == OrderKind.Burst && !StartBurst(ref order)) return;
-        if (!MayCommand(order.Kind)) return;
         if (order.Kind == OrderKind.Raise && !SendRaiser(ref order)) return;
         if (order.Kind is OrderKind.TurnBoss or OrderKind.DragBoss)
         {
@@ -39,13 +48,21 @@ public sealed partial class Fight
         {
             if (Find(order.RaiderId) is not Raider { Alive: true } one) return;
             Vector2 spot = order.Kind == OrderKind.Spread ? PickLonelySpot(one, 4f) : StackPoint(order);
-            Hear(one, order, spot, answers: true);
+            if (Engaged && by is not null) Heat(by, by.Charge(order.Kind, one: true, Time));
+            Hear(one, order, spot, by, answers: true);
             return;
         }
 
+        if (Engaged && by is not null) Heat(by, by.Charge(order.Kind, one: false, Time));
         if (order.Kind == OrderKind.Interrupt)
         {
-            if (BestKicker(order) is Raider kicker) Hear(kicker, order, default, answers: true);
+            if (BestKicker(order) is Raider kicker) Hear(kicker, order, default, by, answers: true);
+            return;
+        }
+
+        if (order.Kind == OrderKind.Dispel)
+        {
+            if (BestDispeller(order) is Raider healer) Hear(healer, order, default, by, answers: true);
             return;
         }
 
@@ -62,14 +79,16 @@ public sealed partial class Fight
         int middle = order.Kind == OrderKind.Stack ? called.FindIndex(r => r.Id == order.TargetId) : -1;
         if (middle > 0) (spots[0], spots[middle]) = (spots[middle], spots[0]);
         int voice = _chatter.Next(called.Count);
-        for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], answers: i == voice);
+        for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], by, answers: i == voice);
     }
 
-    private void Hear(Raider r, Order order, Vector2 spot, bool answers)
+    private void Hear(Raider r, Order order, Vector2 spot, Speaker? by, bool answers)
     {
-        float delay = 0.1f + (1f - r.Def.Personality.Discipline) * 0.9f + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
-        delay *= 1.4f - 0.8f * Rage;
-        Press(r);
+        if (by is not null && Ignores(r, by)) return;
+        float delay = Habits.FollowsAfter(r.Def.Personality) + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
+        delay *= (by is null ? 1f : 1f + Temper.SlowerBy * Hot(by.Rage)) * (0.75f + 0.5f * Roll());
+        if (order.Kind is OrderKind.Interrupt or OrderKind.Defensive or OrderKind.Taunt or OrderKind.Dispel) delay *= 0.6f; // one button, nothing to think about
+        if (by is not null) Press(r, by);
         _pending.Add(new Pending(Time + delay, r, order, spot, answers));
     }
 
@@ -85,7 +104,7 @@ public sealed partial class Fight
             }
             return false;
         }
-        BurstReadyAt = Time + 300f;
+        BurstReadyAt = float.MaxValue;
         BurstUntil = Time + BurstLasts;
         order = order with { RaiderId = Groups.Everyone };
         return true;
@@ -181,7 +200,8 @@ public sealed partial class Fight
 
             case OrderKind.Spread:
             case OrderKind.Stack:
-                if (r.Role == Role.Tank && HasToHold(r) && p.Order.Kind == OrderKind.Spread) return (true, Moment.Holding); // on a stack he brings the boss along
+                // Whoever holds the boss stays with it, unless he is named. He is free to come while it is in the air or shakes the floor.
+                if (r.Role == Role.Tank && HasToHold(r) && (p.Order.Kind == OrderKind.Spread || Groups.IsGroup(p.Order.RaiderId))) return (true, Moment.Holding);
                 r.TangledUntil = 0f;
                 r.FormationSpot = p.Spot;
                 r.FormationUntil = FormationEnds();
@@ -250,7 +270,11 @@ public sealed partial class Fight
         if (r.OrderedSpot is not Vector2 spot) return false;
         if (!Walk(r, spot, 0.15f, insist: true)) return true;
         r.OrderedSpot = null;
-        if (!r.UpClose) r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
+        if (!r.UpClose)
+        {
+            r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
+            r.Placed = true;
+        }
         else if (Engaged && Vector2.DistanceSquared(r.Pos, Boss.Pos) > MeleeReach(Boss) * MeleeReach(Boss))
         {
             r.FormationSpot = r.Pos; // out there they can do nothing, so only for a while

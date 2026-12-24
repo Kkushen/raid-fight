@@ -81,6 +81,14 @@ order/22 shield-reflect
 order/23 healing
 order/24 meditation
 order/25 sing
+order/26 magic-broom
+sharp_eyes hunter-eyes
+quick_feet running-shoe
+nerves_of_rope rope-coil
+fast_kick high-kick
+second_wind lungs
+always_ready ringing-alarm
+fast_learner graduate-cap
 hold_the_dawn sunrise
 bulwark bolt-shield
 shield_of_dawn winged-shield
@@ -167,7 +175,7 @@ tempest_call lightning-storm
 thunder_ring fire-ring
 void_pool magic-swirl
 war_chant shouting
-whiteout uncertainty
+whiteout snowing
 slam hammer-drop
 pounce wolf-trap
 the_pack wolf-howl
@@ -654,6 +662,8 @@ stat/main/3 brain
 habit/mood half-heart
 key/stall swap-bag
 key/lock padlock
+key/rage shouting
+key/hush silenced
 key/packed check-mark
 key/swap cycle
 key/xp laurels

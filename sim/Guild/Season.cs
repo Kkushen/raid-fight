@@ -7,6 +7,7 @@ public sealed record PullReport(EncounterDef Boss, bool Won, bool FirstKill, flo
     public List<Quest> Quests { get; init; } = [];     // finished in this fight, already paid
     public List<Member> LevelUps { get; init; } = [];
     public int Xp { get; init; }                       // for everybody who fought. The bench gets half
+    public int Shared { get; init; }                   // what the co-leader took of it. Gold is without that
     public int Sold { get; init; }                     // gold for things nobody had a use for
 }
 

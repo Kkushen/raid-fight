@@ -4,7 +4,8 @@ using static School;
 
 /// <summary>
 /// The third boss teaches that the floor can help. The rock he throws stays where it fell, and when he shakes the earth
-/// only the space behind it is safe. Everybody has to go, the tank too.
+/// only the space behind a rock is safe. Everybody has to go, the tank too. The quake breaks the rocks, and until then nobody can
+/// shoot or heal through them.
 /// </summary>
 public static class Gorrum
 {
@@ -24,11 +25,12 @@ public static class Gorrum
         })
     {
         Intro = "He throws away what he cannot eat. He can eat most things.",
+        Story = "The quarry paid well until the workers dug into something that was asleep. Gorrum ate the crane first, then the carts, then the contract. He calls himself king because nobody has come back to argue. The good stone is still down there, and he throws the bad stone at anyone who asks.",
         Briefing =
         [
-            "Rock Throw: a rock lands on somebody and stays there. Call Dodge.",
-            "From 75%, Earthshaker: only the space behind his last rock is safe. Call Gather, then send everybody there.",
-            "From 30% he stands up and pummels the tank. Call Brace.",
+            "Rock Throw: a rock lands on somebody and stays there. Call Dodge. Nobody can shoot or heal through a rock.",
+            "From 75%, Earthshaker: only the space behind a rock is safe. Call Gather, then send everybody behind the same one. The quake breaks them.",
+            "From 30%, Pummel: he stands up and beats the tank. Call Brace.",
         ],
         Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!")],
         EnrageAt = 420f,
@@ -36,9 +38,9 @@ public static class Gorrum
         Asks = false,
         Teaches =
         [
-            new("earthshaker", "Something new: Earthshaker", "He is about to shake the whole floor. The rock he threw is still lying there, and behind it nothing can hit you. Get everybody behind it, the tank too.", CallKind.Gather),
+            new("earthshaker", "Something new: Earthshaker", "He is about to shake the whole floor. The rocks he threw are still lying there, and behind one of them nothing can hit you. Get everybody behind the same rock, the tank too.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(2.2f, 3.05f, 1f, 3.1f),
+        Tuning = ForFive.Tuned(2.2f, 3.5f, 1f, 3.1f),
     };
 
     /// <summary>One quake hurts. Two in a row are what kills.</summary>

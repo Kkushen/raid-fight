@@ -1,19 +1,19 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FightKeys.h"
 #include "GuildRules.h"
 #include "PaintedHud.h"
+#include "RaidRules.h"
 #include "FightHud.generated.h"
 
 class AFightDirector;
 class AFighter;
 class ARaidCommander;
 class FRules;
-enum class EButton : int32;
 enum class ECall : int32;
 enum class EOrder : int32;
-struct RfEvent;
-struct RfUnit;
+struct FComing;
 
 /** The boss above, what he does next on the right, the raid on the left, and the raid leader's buttons below. */
 UCLASS(Transient)
@@ -29,36 +29,59 @@ public:
 	EButton Under(const FVector2D& Pixel) const;
 	/** The button lights up. */
 	void Flash(EButton What) { Flashes.Add((int32)What, 1.f); }
-	/** The player called something out, so many seconds before it happens. */
-	void Called(ECall Kind, float Ahead);
+	/** The player called something out. How well it was timed comes with the event. */
+	void Called(ECall Kind);
 	/** The player gave a command. What the raid makes of it is shown as they carry it out. */
 	void Commanded(EOrder Kind);
 	/** The player said this out loud. */
 	void Decided(const FString& Words);
-	/** The setting of the rage meter at this pixel. */
-	float RageAt(const FVector2D& Pixel) const;
 	/** Shows this list of the meter, or folds it away. */
 	void ShowMeter(int32 Which) { Meter = Meter == Which ? -1 : Which; }
+	/** Moves the part under the mouse along, or puts it back. */
+	void MoveParts(bool bPressed, bool bHeld, bool bBack);
 	/** A short remark to the player. */
 	void Hint(const FString& Text);
+	/** Nobody can hear that. */
+	void Muted() { Hush = 0.4f; }
+
+protected:
+	virtual bool CanArrange() const override;
+	virtual void StartArranging() override;
 
 private:
-	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, float Left = 0);
+	/** Where a part belongs, in units. */
+	FBox2D HomeOf(EPart Part) const;
+	/** How far it was moved, but never off the screen. */
+	FVector2D ShiftOf(EPart Part) const;
+	FBox2D PlaceOf(EPart Part) const { return HomeOf(Part).ShiftBy(ShiftOf(Part)); }
+	bool IsThere(EPart Part) const;
+	/** The smallest one at this pixel, or Count. */
+	EPart PartAt(const FVector2D& Pixel) const;
+	void DrawParts();
+	/** Which corner the meter has, and how many lines. */
+	FBox2D MeterHome(int32& Rows) const;
+	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit);
 	/** Whoever stands at this place now, with their key. */
 	void Slot(EButton Place, float X, float Y, float Size);
 	void DrawLust();
+	/** Somebody has already warned them of this. */
+	bool IsCalled(const FComing& Next) const;
 	void DrawEnd();
 	void Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn);
 
 	void DrawBoss(const RfUnit& Boss);
 	void DrawRaid();
 	void DrawComing();
+	/** The curve of the rules under a timer, and where on it the raid is. To see how it behaves: the settings can turn it off. */
+	void DrawCurve(float X, float Y, float W, float H, float In, bool bCalled);
 	void DrawButtons();
 	/** A screen less wide than 16:9: the buttons of the right corner go to the top, and everything else moves together. */
 	bool IsTight() const { return Across < 1900; }
 	float CommandsLeft() const { return Across - (IsTight() ? 350 : 660); }
 	void DrawCommands();
-	void DrawRage(float X, float Y, float W);
+	void DrawRage();
+	/** What pressing this would add to the rage, or 0. */
+	float PriceOf(EButton What) const;
 	void DrawPull();
 	void DrawSpecials();
 	void DrawChoice();
@@ -72,11 +95,9 @@ private:
 	void DrawNamed();
 	void DrawNews();
 	void Happened(const RfEvent& Event);
-	/** For the meter, the last blows and what weighs on everybody. */
-	void Remember(const RfEvent& Event, const RfUnit* From, const RfUnit* To);
-	struct FHit { float At; FString What; int32 From; float Amount; int32 School, Times; };
-	struct FFall { int32 Who; float At; TArray<FHit> Hits; };
-	struct FIll { FString What; int32 School = 0, Stacks = 0; float Until = 0; };
+	struct FFall { int32 Who; float At; TArray<RfHit> Hits; };
+	/** What the enemy has put on this raider. What a healer can take off comes first. */
+	TArray<const RfAura*> IllsOf(int32 Who) const;
 	const FFall* LastFall(int32 Who) const;
 	/** Answers where the next one would begin. */
 	float DrawFall(const FFall& Fall, float X, float Y, float W, int32 Most = 5);
@@ -97,9 +118,11 @@ private:
 	TArray<FBubble> Bubbles;
 	TArray<FFloater> Floaters;
 	TArray<FNews> News;
-	FNews Shout{ FString(), FLinearColor::White, 100 }, Verdict{ FString(), FLinearColor::White, 100 };
+	FNews Shout{ FString(), FLinearColor::White, 100 }, Verdict{ FString(), FLinearColor::White, 100 }, OtherShout{ FString(), FLinearColor::White, 100 };
 
-	FBox2D RageBar = FBox2D(ForceInit);
+	EPart Held = EPart::Count;      // in the hand
+	FVector2D HeldFrom = FVector2D::ZeroVector, HeldWas = FVector2D::ZeroVector;
+	float Hush = 0;                 // how much of the red of a lost voice is on the screen
 	float FollowSum = 0, CountAge = 10;
 	int32 Followed = 0, Count = 0;
 	TSet<int32> Heard;              // who has answered the latest shout
@@ -109,11 +132,10 @@ private:
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards
-	TMap<int32, float> Healed, Suffered;
-	TMap<int32, TArray<FHit>> Hits; // of the last seconds
 	TArray<FFall> Falls;
-	TMap<int32, TArray<FIll>> Ills;
-	int32 Meter = 0;                // damage, healing, taken, or -1: folded away
+	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
+	FString SecondName;             // of whoever leads next to the player
+	int32 Meter = 0;                // damage, healing, taken, kicks, or -1: folded away
 	int32 LostOf = 0;
 	float Lost = 1;                 // the health of the boss a moment ago
 	TMap<int32, float> Spoke, Said; // who spoke when, and which words

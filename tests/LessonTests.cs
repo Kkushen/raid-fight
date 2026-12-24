@@ -34,7 +34,7 @@ public class LessonTests(ITestOutputHelper output)
         }
         string line = $"brannoch: {alone}% alone ({idle / seeds:0.0} down), {taught}% with the three calls ({deaths / seeds:0.0} down), {time / seeds:0} s";
         output.WriteLine(line);
-        Assert.True(taught >= 95 && alone is >= 70 and <= 97 && time / seeds is > 120 and < 240, line);
+        Assert.True(taught >= 95 && alone is >= 35 and <= 75 && time / seeds is > 120 and < 240, line);
     }
 
     [Fact]

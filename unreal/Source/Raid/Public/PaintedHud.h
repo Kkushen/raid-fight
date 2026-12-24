@@ -53,6 +53,9 @@ public:
 	void LetGo(const FVector2D& Pixel);
 
 protected:
+	/** Whether this screen can be taken apart in the settings, and what begins it. */
+	virtual bool CanArrange() const { return false; }
+	virtual void StartArranging() {}
 	/** Call first in DrawHUD. */
 	void Measure();
 	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
@@ -206,5 +209,6 @@ private:
 	TArray<FSetting> Settings;  // as last drawn, in pixels
 	FBox2D OptionsPage = FBox2D(ForceInit);
 	int32 Few = 0;              // FOptions::bFew as a number
+	int32 Curves = 1;           // and bCurve
 	float Smooth = 16;          // milliseconds a frame
 };

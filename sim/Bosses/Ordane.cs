@@ -24,6 +24,7 @@ public static class Ordane
         })
     {
         Intro = "The temple fell long ago. Nobody told her.",
+        Story = "Ordane swore to hold the temple until the last prayer was said. The priests ran, the roof came down, and the last prayer was interrupted. So she holds. Pilgrims, looters and rescuers all look the same to her: people without an appointment. She fights by the old rules and expects you to know them.",
         Briefing =
         [
             "Halo: light hits everybody. Call Brace.",
@@ -38,7 +39,7 @@ public static class Ordane
         [
             new("judgement", "Something new: Judgement", "She flies up and comes down on one raider. That would kill one, but five can share it. Warn them, then stack everybody on the marked raider until she has landed.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(2.2f, 2.8f, 1f, 2.3f),
+        Tuning = ForFive.Tuned(2.2f, 2.63f, 1f, 2.3f),
     };
 
     private static BossAbility Judgement(float first, float every) => new(new("judgement", "Judgement", Holy, 1.2f), first, every)

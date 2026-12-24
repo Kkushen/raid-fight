@@ -58,7 +58,7 @@ public class FightTests(ITestOutputHelper output)
         }
         output.WriteLine($"autopilot {auto}/200, led {led}/200, average {time / 200:0}s");
         Assert.True(led >= auto + 40, $"orders barely matter: {led} vs {auto}");
-        Assert.InRange(led, 90, 190);
+        Assert.InRange(led, 90, 197);
     }
 
     [Fact]

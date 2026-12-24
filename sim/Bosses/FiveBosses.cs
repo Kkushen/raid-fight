@@ -17,7 +17,12 @@ public static class FiveBosses
 internal static class ForFive
 {
     /// <summary>They are balanced for five. For more raiders these are only first guesses.</summary>
-    public static SizeTuning[] Tuned(float health, float mechanics, float attrition, float tank) =>
+    public static SizeTuning[] Tuned(float health, float mechanics, float attrition, float tank) => Sized(health, mechanics * Unforgiving, attrition, tank);
+
+    /// <summary>What mistakes cost on all of them. Turn this one to make every boss need its leader more, or less.</summary>
+    private const float Unforgiving = 1.1f;
+
+    private static SizeTuning[] Sized(float health, float mechanics, float attrition, float tank) =>
     [
         new(health, mechanics, attrition, tank), new(health * 2.1f, mechanics, attrition * 1.2f, tank * 1.1f),
         new(health * 4.5f, mechanics, attrition * 1.2f, tank * 1.2f), new(health * 8.5f, mechanics, attrition * 1.2f, tank * 1.3f),

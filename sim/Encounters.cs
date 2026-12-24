@@ -40,6 +40,7 @@ public static class Encounters
         })
     {
         Intro = "He has been knocking on doors since before there were doors.",
+        Story = "Every raiding guild has a story about the day it lost to Brannoch. He guards nothing and wants nothing. He simply cannot see a closed gate without hitting it, and the valley's insurance no longer pays. The guild hall keeps him on the list because he is slow, loud and honest: he shows you what he is about to do, and then he does it.",
         Briefing =
         [
             "Boulder Toss: a rock lands on somebody. Call Dodge while it is coming.",
@@ -48,9 +49,9 @@ public static class Encounters
         ],
         Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
         EnrageAt = 420f,
-        Hardnesses = [1f, 1.15f, 1.22f], // heroic wants about three normal pieces on everybody, mythic most of a heroic set
+        Hardnesses = [1f, 1.22f, 1.3f], // heroic wants about three normal pieces on everybody, mythic most of a heroic set
         IsLesson = true,
-        Tuning = [new(2.1f, 2.6f, 1f, 2.8f), new(4.4f, 2.6f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
+        Tuning = [new(2.1f, 2.85f, 1f, 2.8f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
     };
 
     private static BossAbility Boulder(float first, float every) => new(new("boulder", "Boulder Toss", Physical, 1.6f), first, every)
@@ -96,11 +97,12 @@ public static class Encounters
         })
     {
         Intro = "The gate remembers every footstep. It has burned most of them.",
+        Story = "Morvane was built to keep the Cinder Gate shut from the outside. Then the masons died, the orders stopped, and the fire behind the gate began to talk to him. He is still on duty. He has only changed his mind about which side he is on. The cinderlings that crawl out of him were once his tools.",
         Briefing =
         [
             "Soul Scorch burns everybody. Kick it.",
             "Cinder Slam hits everything in front of the tank. Stand to the side.",
-            "Falling Embers land on people and keep burning. Walk out.",
+            "Falling Embers land on people and keep burning. Walk out. Whoever is hit smoulders until dispelled.",
             "Cinderlings crawl out twice and go for the soft ones. Switch to them.",
         ],
         Phases =
@@ -110,19 +112,21 @@ public static class Encounters
             new(0.25f, "Morvane burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2f, 1.84f, 0.85f, 0.95f), new(2.74f, 2.18f, 1.57f, 0.99f), new(7.11f, 1.81f, 1.84f, 1.13f), new(13.51f, 1.81f, 1.84f, 1.13f)],
+        Tuning = [new(2f, 1.74f, 0.81f, 0.93f), new(2.74f, 2.18f, 1.57f, 0.99f), new(7.11f, 1.81f, 1.84f, 1.13f), new(13.51f, 1.81f, 1.84f, 1.13f)],
     };
+
+    private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
 
     private static Zone Embers(BySize count) => new("embers", "Falling Embers", Fire, HazardShape.Circle, 3.4f)
     {
-        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 32f, Burn = 10.5f,
+        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 32f, Burn = 10.5f, Leaves = Smoulder,
     };
 
     // ---- Ysolde: together for one mark, apart for the other ----------------------------------
 
     private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 4.4f) { Harmful = true };
     private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
-    private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
+    private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
     public static readonly EncounterDef Ysolde = new("ysolde", "Ysolde, the Hoarfrost Queen", "She Who Outlasts", "frost",
         new("ysolde", "Ysolde, the Hoarfrost Queen", "witch", 2500f)
@@ -167,12 +171,13 @@ public static class Encounters
         })
     {
         Intro = "Come in. Close the door. You are letting the cold out.",
+        Story = "Ysolde married into a warm country and never forgave it. She outlived her husband, then his kingdom, then the summer. The court still stands in her hall, exactly as it stood on the last evening, under a hand's width of ice. She likes company. It keeps so well.",
         Briefing =
         [
             "Rime Brand bursts around whoever carries it. Marked raiders run out, or call Spread.",
             "Shared Winter is split by everybody in the circle. Call Stack on the marked one.",
             "Shatterline sends walls of ice at people. Step sideways.",
-            "Glacial Hymn chills everybody for a long time. Kick it.",
+            "Glacial Hymn chills everybody for a long time. Kick it, or dispel the worst.",
             "Below 60% Whiteout freezes everything far from her. Come in close.",
         ],
         Phases =
@@ -236,6 +241,7 @@ public static class Encounters
         })
     {
         Intro = "It does not hate you. It is only collecting.",
+        Story = "After the plague there were more dead than graves, and the gravediggers of Hollow Hill started to stack them. Nobody knows who said the wrong word over the pile. What got up has a hundred hands and one idea: nobody should lie alone. It has been fetching the rest ever since.",
         Briefing =
         [
             "Bonecrusher nearly kills a tank. Call a defensive.",
@@ -302,6 +308,7 @@ public static class Encounters
         })
     {
         Intro = "The storm had a heart once. This is what grew around the hole.",
+        Story = "The sky over the Broken Coast once had a dragon in it, and sailors steered by her. Somebody shot her down for the bounty and sold the heart. The storm stayed, and it has been looking for something to beat in its chest again. Lightning rods, church bells and paladins have all been tried.",
         Briefing =
         [
             "Static Charge piles up on the tank. Swap tanks before it gets silly.",
@@ -316,7 +323,7 @@ public static class Encounters
             new(0.3f, "The storm splits in two!") { Pace = 0.85f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.27f, 1.66f, 1.15f, 1.29f), new(4.24f, 1.85f, 1.69f, 1.46f), new(7.84f, 2.01f, 1.76f, 1.53f), new(14.9f, 2.01f, 1.76f, 1.53f)],
+        Tuning = [new(2.27f, 1.66f, 1.15f, 1.29f), new(4.24f, 1.85f, 1.69f, 1.46f), new(7.84f, 2.2f, 1.76f, 1.53f), new(14.9f, 2.01f, 1.76f, 1.53f)],
     };
 
     private static Zone Beam(int count) => new("arc_sweep", "Arc Sweep", Storm, HazardShape.Line, 45f)

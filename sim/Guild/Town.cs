@@ -27,6 +27,7 @@ public sealed partial class Guild
         else Quests = [new Quest("first1", QuestKind.Reach, 50, 15) { Boss = FiveBosses.All[0].Id, About = Short(FiveBosses.All[0]) }, new Quest("first2", QuestKind.Kicks, 3, 15), new Quest("first3", QuestKind.Wins, 1, 20)];
         Restock();
         LookForRecruits();
+        LookForLeaders();
     }
 
     /// <summary>After loading: whatever the save does not know yet.</summary>
@@ -48,6 +49,8 @@ public sealed partial class Guild
         Quests.RemoveAll(q => q.Boss != "" && FiveBosses.IndexOf(q.Boss) < 0);
         FillTheBoard();
         HandOutOutfits();
+        HandOutTraits();
+        if (LeadersForHire.Count == 0) LookForLeaders();
     }
 
     // ---- who fights -----------------------------------------------------------------------------------
@@ -75,7 +78,7 @@ public sealed partial class Guild
     public Fight Begin(EncounterDef boss, int seed, bool waits = false)
     {
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
-        var fight = new Fight(seed, boss, Party.Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits);
+        var fight = new Fight(seed, boss, Party.Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeaderComes ? CoLeader?.Skill : null };
         if (Supplies.Contains("salts")) fight.BringSalts();
         return fight;
     }
@@ -83,17 +86,59 @@ public sealed partial class Guild
     private void LookForRecruits()
     {
         Random rng = Dice();
-        var taken = Members.Select(m => m.Name).Concat(FiveBosses.All.Concat(Encounters.All).Select(e => e.Name)).Concat(["Ashka", "Dorn", "Krag", "Nettle"]).ToHashSet();
+        HashSet<string> taken = [.. Members.Select(m => m.Name), CoLeader?.Name ?? "", .. BossNames];
         int level = Math.Max(1, (int)Members.Average(m => LevelOf(m)) - 1);
         Applicants = [.. Enumerable.Range(0, Looking).Select(i =>
         {
             Role role = i == 0 ? Role.Tank + rng.Next(2) : rng.Next(3) switch { 0 => Role.Melee, 1 => Role.Ranged, _ => (Role)rng.Next(4) };
-            Member m = Hire(Roster.Stranger(rng, role, 0f, taken) with { Talents = [] });
+            Member m = Hire(SomebodyElse(rng, role, taken) with { Talents = [] });
             m.Xp = Prices.XpAt(level);
             m.InParty = false;
             return m;
         })];
         HandOutOutfits();
+        HandOutTraits();
+    }
+
+    private static IEnumerable<string> BossNames => FiveBosses.All.Concat(Encounters.All).Select(e => e.Name.Split(',')[0]).Concat(["Dorn", "Krag"]);
+
+    /// <summary>A stranger who plays differently from everybody of their class in the guild. Some are simply better than others, and cost more.</summary>
+    private RaiderDef SomebodyElse(Random rng, Role role, HashSet<string> taken)
+    {
+        RaiderDef? best = null;
+        float most = -1f;
+        for (int tries = 0; tries < 8 && most < Distinct; tries++)
+        {
+            RaiderDef one = Roster.Stranger(rng, role, (rng.NextSingle() - 0.5f) * 0.4f, [.. taken]);
+            float apart = Members.Where(m => m.Def.Class == one.Class).Select(m => Apart(m.Def, one)).DefaultIfEmpty(1f).Min();
+            if (apart > most) (best, most) = (one, apart);
+        }
+        taken.Add(best!.Name);
+        return best;
+    }
+
+    private const float Distinct = 0.4f;
+
+    /// <summary>How differently two people play, by the habit in which they differ most. The same temper counts as the same person.</summary>
+    public static float Apart(RaiderDef a, RaiderDef b)
+    {
+        (Personality p, Personality q) = (a.Personality, b.Personality);
+        float apart = MathF.Max(MathF.Max(MathF.Abs(p.Awareness - q.Awareness), MathF.Abs(p.Discipline - q.Discipline)), MathF.Max(MathF.Abs(p.Greed - q.Greed), MathF.Abs(p.Composure - q.Composure)));
+        return a.Temper == b.Temper ? apart * 0.5f : apart;
+    }
+
+    /// <summary>Everybody has one trait, and no two of a class share theirs while there are others left.</summary>
+    private void HandOutTraits()
+    {
+        Member[] all = [.. Members, .. Applicants];
+        Random? rng = null;
+        foreach (Member m in all.Where(m => m.Born is null))
+        {
+            if (Trait.Of(m.Id) is string own) { m.Trait = own; continue; }
+            Trait[] fit = [.. Trait.All.Where(t => t.Suits(m.Def))], free = [.. fit.Where(t => all.All(o => o.Trait != t.Id || o.Def.Class != m.Def.Class))];
+            Trait[] from = free.Length > 0 ? free : fit;
+            m.Trait = from[(rng ??= Dice()).Next(from.Length)].Id;
+        }
     }
 
     /// <summary>Everybody gets a look of their own once and keeps it: the first one nobody else of their class wears.</summary>
@@ -244,7 +289,7 @@ public sealed partial class Guild
     private PullReport Settle(Fight fight, PullReport report)
     {
         string key = KeyOf(report.Boss);
-        int loot = Loot.LevelOf(report.Boss), gold = 0;
+        int loot = Loot.LevelOf(report.Boss), gold = 0, shared = 0;
         int xp = report.Won ? Prices.XpForWinning(loot) : Prices.XpForLosing(report.BossHealthLeft);
         Supplies.Clear();
 
@@ -252,18 +297,19 @@ public sealed partial class Guild
         foreach (Member m in Members)
         {
             int before = LevelOf(m);
-            m.Xp += fight.Find(m.Id) is Raider ? xp : xp / 2;
+            m.Xp += (int)MathF.Round((fight.Find(m.Id) is Raider ? xp : xp / 2) * (m.Born?.Learns ?? 1f));
             if (LevelOf(m) > before) levelUps.Add(m);
         }
         if (report.Won)
         {
             gold = (int)(Prices.ForWinning(loot) * (report.FirstKill ? Prices.FirstKill : 1f));
+            if (fight.CoLeader is LeadSkill lead) gold -= shared = gold * Prices.ShareOf(lead) / 100;
             Gold += gold;
             Fastest[key] = MathF.Min(Fastest.GetValueOrDefault(key, float.MaxValue), fight.Time - fight.PulledAt);
             if (report.FirstKill) Tell(NewsKind.Good, $"{Label(report.Boss)} is beaten for the first time!");
         }
         List<Quest> quests = CheckQuests(fight);
-        if (report.Won) { Restock(); LookForRecruits(); }
-        return report with { Gold = gold, Xp = xp, LevelUps = levelUps, Quests = quests };
+        if (report.Won) { Restock(); LookForRecruits(); LookForLeaders(); }
+        return report with { Gold = gold, Shared = shared, Xp = xp, LevelUps = levelUps, Quests = quests };
     }
 }

@@ -109,7 +109,7 @@ public unsafe class TownTests(ITestOutputHelper output)
             }
             return times.Average();
         }
-        foreach (float d in new[] { 0.2f, 0.9f }) Assert.Equal(Sheet.FollowsAfter(Sim.Average with { Discipline = d }), Measure(d), 0.12f);
+        foreach (float d in new[] { 0.2f, 0.9f }) Assert.Equal(Habits.FollowsAfter(Sim.Average with { Discipline = d }), Measure(d), 0.12f);
     }
 
     [Fact]
@@ -276,6 +276,88 @@ public unsafe class TownTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void CallsHaveABestMomentForEverybody()
+    {
+        foreach ((string who, Personality p, float best) in new[] { ("sharp", Sim.Sharp, 3f), ("average", Sim.Average, 4f), ("sloppy", Sim.Sloppy, 5.5f) })
+        {
+            (float latest, float earliest) = Habits.CallWindow(p);
+            output.WriteLine($"{who}: best {Habits.BestCall(p):0.0} s ahead, half as good at {latest:0.0} and {earliest:0.0}; follows after {Habits.FollowsAfter(p):0.00} s, notices after {Habits.NoticesAfter(p):0.00} s");
+            Assert.Equal(best, Habits.BestCall(p), 0.1f);
+            Assert.Equal((1f, 0.5f, 0.5f), (Habits.CallFits(p, Habits.BestCall(p)), MathF.Round(Habits.CallFits(p, latest), 3), MathF.Round(Habits.CallFits(p, earliest), 3)));
+            Assert.InRange(latest, 0.5f, best);
+        }
+        // drills widen it on both sides
+        Personality more = Sim.Average with { Awareness = 0.65f, Discipline = 0.65f };
+        Assert.True(Habits.CallWindow(more).Latest < Habits.CallWindow(Sim.Average).Latest && Habits.CallFits(more, 9f) > Habits.CallFits(Sim.Average, 9f));
+    }
+
+    [Fact]
+    public void TwoOfAClassAreTwoPeople()
+    {
+        var apart = new List<float>(); var ratings = new List<float>(); var fees = new List<int>();
+        var examples = new List<string>();
+        for (int seed = 0; seed < 100; seed++)
+        {
+            Guild g = New(seed);
+            Assert.All(g.Members.Concat(g.Applicants), m => Assert.NotNull(m.Born));
+            Assert.Equal(["tough", "learner", "wind", "sharp", "feet"], g.Members.Select(m => m.Trait));
+            foreach (Member a in g.Applicants)
+            {
+                ratings.Add(Guild.Rating(a.Def)); fees.Add(Prices.ForHiring(a));
+                foreach (Member m in g.Members.Where(m => m.Def.Class == a.Def.Class))
+                {
+                    apart.Add(Guild.Apart(m.Def, a.Def));
+                    Assert.NotEqual(m.Trait, a.Trait);
+                    if (a.Def.Class == "ranger" && examples.Count < 4) examples.Add($"{a.Name}, {a.Def.Temper}, {a.Born!.Name}, {Prices.ForHiring(a)} gold: starts to run after {Habits.NoticesAfter(a.Def.Personality):0.0} s, follows after {Habits.FollowsAfter(a.Def.Personality):0.0} s, best call {Habits.BestCall(a.Def.Personality):0.0} s ahead");
+                }
+            }
+        }
+        output.WriteLine($"differ by {apart.Average():0.00} in one habit, at least {apart.Min():0.00}; rating {ratings.Min():0.00} to {ratings.Max():0.00}, fee {fees.Min()} to {fees.Max()}");
+        examples.ForEach(output.WriteLine);
+        Assert.True(apart.Min() > 0.25f && apart.Average() > 0.4f);
+        Assert.True(ratings.Max() - ratings.Min() > 0.4f);
+    }
+
+    [Fact]
+    public void TraitsReachTheFightButNotTheGear()
+    {
+        Guild g = New();
+        Fight f = g.Begin(Encounters.Brannoch, 1);
+        Assert.Equal(new Stats(4, 0, 0), f.Get("cruella").Def.Stats);
+        Assert.True(f.Get("yolofant").Has(Quirk.Fleet) && f.Get("wurstbrot").Has(Quirk.HealingDefense));
+        Assert.Equal(default, g.Find("cruella")!.Stats);
+        Win(g);
+        Assert.True(g.Find("mythmaster")!.Xp > g.Find("varedan")!.Xp);
+    }
+
+    [Fact]
+    public void ACoLeaderCostsAFeeAndAShareOfEveryWin()
+    {
+        var all = new List<CoLead>();
+        for (int seed = 0; seed < 100; seed++) all.AddRange(New(seed).LeadersForHire);
+        foreach (CoLead l in all.DistinctBy(l => l.Temper).OrderBy(l => l.Fee)) output.WriteLine($"{l.Name}, {l.Temper}: {l.Fee} gold and {l.Share}% a win. {l.Text}");
+        Assert.True(all.Min(l => l.Fee) <= 45 && all.Max(l => l.Fee) >= 80);
+        Assert.All(all, l => Assert.True(l.Share is >= 10 and <= 40 && l.Skill.Best != l.Skill.Blind && l.Skill.AttentionFor(l.Skill.Best) > 3f * l.Skill.AttentionFor(l.Skill.Blind)));
+
+        Guild g = New();
+        CoLead who = g.LeadersForHire[0];
+        Assert.Null(g.Begin(Encounters.Brannoch, 1).CoLeader);
+        g.Gold = who.Fee - 1;
+        Assert.False(g.HireLeader(who.Id));
+        g.Gold++;
+        Assert.True(g.HireLeader(who.Id));
+        Assert.Equal((0, who.Skill), (g.Gold, g.Begin(Encounters.Brannoch, 1).CoLeader));
+        PullReport won = Win(g);
+        Assert.Equal((40, 40 * who.Share / 100), (won.Gold + won.Shared, won.Shared));
+        Assert.Equal(who, Guild.Load(g.Save()).CoLeader);
+        int gold = g.Gold;
+        PullReport lost = g.Finish(g.Begin(Encounters.Brannoch, 1)); // walked out
+        Assert.Equal((0, gold), (lost.Shared, g.Gold - lost.Quests.Sum(q => q.Gold) - lost.Sold));
+        g.CoLeaderComes = false;
+        Assert.Equal((null, 0), (g.Begin(Encounters.Brannoch, 1).CoLeader, Win(g).Shared));
+    }
+
+    [Fact]
     public void AnOldSaveGetsTheNewThings()
     {
         Guild g = New(4);
@@ -394,6 +476,15 @@ public unsafe class TownTests(ITestOutputHelper output)
                 Assert.Equal(6, skills(her, k, 12));
                 Assert.Equal((1, "Hits for 14.7. Hurts for 1.05 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
                 Assert.Equal(1, drill(her, awareness));
+                delegate* unmanaged[Cdecl]<RfLeader*, int, int> leaders = &Exports.GuildLeaders;
+                delegate* unmanaged[Cdecl]<byte*, int> lead = &Exports.GuildLeaderHire;
+                delegate* unmanaged[Cdecl]<int, int> comes = &Exports.GuildLeaderComes;
+                var l = stackalloc RfLeader[4];
+                Assert.Equal((0, 2, 0), (comes(1), leaders(l, 4), l[0].Hired));
+                fixed (byte* leader = C(Say(l[0].Id))) Assert.Equal((1, 2, 1, 1), (lead(leader), leaders(l, 4), l[0].Hired, l[0].Comes));
+                Assert.Equal((1, 2, 0), (comes(0), leaders(l, 4), l[0].Comes));
+                town(&t);
+                Assert.InRange(t.BestCall, 3f, 6f);
                 Assert.Equal(1, open(path)); // all of it was saved
                 Assert.Equal(6, members(m, 12));
                 Assert.Equal(1, m[3].Points);

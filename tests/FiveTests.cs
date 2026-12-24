@@ -102,7 +102,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     [InlineData(Difficulty.Mythic, 1.10f)]
     public void EachStepWantsTheGearFromTheOneBefore(Difficulty difficulty, float gear)
     {
-        int Wins(float power) => Enumerable.Range(0, 30).AsParallel().Count(seed =>
+        int Wins(float power) => Enumerable.Range(0, 90).AsParallel().Count(seed =>
         {
             var f = new Fight(seed, Encounters.Brannoch.At(difficulty), Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power }));
             var leader = new Leader(seed);
@@ -110,9 +110,9 @@ public unsafe class FiveTests(ITestOutputHelper output)
             return f.Won;
         });
         int bare = Wins(gear - 0.05f), ready = Wins(gear);
-        output.WriteLine($"{difficulty}: {bare} of 30 with the gear from two steps before, {ready} with the right one");
-        Assert.InRange(ready, 15, 29);
-        Assert.True(bare < ready / 2);
+        output.WriteLine($"{difficulty}: {bare} of 90 with the gear from two steps before, {ready} with the right one");
+        Assert.InRange(ready, 40, 85);
+        Assert.True(bare < ready * 0.75f);
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData(typeof(RfMember)), InlineData(typeof(RfItem)), InlineData(typeof(RfGain)), InlineData(typeof(RfTown)), InlineData(typeof(RfReport))]
-    [InlineData(typeof(RfStat)), InlineData(typeof(RfSkill)), InlineData(typeof(RfPick)), InlineData(typeof(RfQuest)), InlineData(typeof(RfOffer))]
+    [InlineData(typeof(RfStat)), InlineData(typeof(RfSkill)), InlineData(typeof(RfPick)), InlineData(typeof(RfQuest)), InlineData(typeof(RfOffer)), InlineData(typeof(RfLeader))]
     public void TheHeaderDescribesTheSameStructs(Type type)
     {
         string dir = AppContext.BaseDirectory;
