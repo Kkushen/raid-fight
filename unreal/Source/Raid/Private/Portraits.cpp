@@ -122,6 +122,12 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 	if (FSitter* Sitter = Sitters.Find(Key))
 	{
 		if (Time < Sitter->From) return;
+		if (const AFighter* Sits = Sitter->Who.Get(); Sits && !Sitter->Tries && Time < Sitter->From + 5) // hair without its textures is a helmet
+		{
+			TArray<UTexture*> Worn;
+			Sits->Body->GetUsedTextures(Worn, EMaterialQualityLevel::Num);
+			if (Worn.ContainsByPredicate([](UTexture* One) { UTexture2D* Is = Cast<UTexture2D>(One); return Is && Is->IsStreamable() && !Is->IsFullyStreamedIn(); })) return;
+		}
 		if (InFocus != Key)
 		{
 			if (!InFocus.IsNone() && Time < FocusUntil) return; // one after the other. But nobody waits for somebody who is not on the screen any more

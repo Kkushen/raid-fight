@@ -389,6 +389,17 @@ FFighterLook LoadLook(FName Part, bool bFace)
 	return Look;
 }
 
+TArray<FName> RaiderLooks()
+{
+	TArray<FName> All;
+	for (const auto& One : Cast())
+	{
+		if (One.Key == TEXT("dummy")) break; // from here on nobody is on our side
+		for (const TCHAR* Part : One.Value) All.AddUnique(Part);
+	}
+	return All;
+}
+
 TArray<FName> EveryLook()
 {
 	TArray<FName> All;

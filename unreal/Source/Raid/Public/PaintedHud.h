@@ -108,6 +108,7 @@ protected:
 	    They stand in a studio of their own far below the ground, so the light is always the same. Of a boss it is more than the face, or nobody would know what it is. In Portraits.cpp. */
 	void Meet(int32 Id, FName Part, const FFighterLook* Look = nullptr, bool bBoss = false);
 	void Meet(int32 Id, const AFighter* Who, bool bBoss = false);
+	bool HasMet(int32 Id) const { return FaceOf.Contains(Id); }
 	/** A Gem with the face of whoever this is, or the symbol of their class as long as there is no picture. */
 	void Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** The picture in a square. */

@@ -12,5 +12,7 @@ FFighterLook LoadLook(FName Part, bool bFace = false); // with bFace only what a
 TArray<FSoftObjectPath> LookFiles(FName Part, bool bFace = false);
 /** The looks of a boss and of whoever helps them. */
 TArray<FName> PartsOf(const FString& Boss);
+/** What the raiders of all classes can wear. */
+TArray<FName> RaiderLooks();
 /** All of them, as "Hero/Skin". */
 TArray<FName> EveryLook();
