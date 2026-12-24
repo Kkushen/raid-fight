@@ -108,7 +108,7 @@ public static unsafe partial class Exports
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_worn", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildWorn(byte* member, RfItem* into, int room)
     {
-        try { return Fill(Who(member).Gear.OrderBy(i => i.Slot), into, room); }
+        try { return Fill(Anybody(member).Gear.OrderBy(i => i.Slot), into, room); }
         catch (Exception e) { return Fail(e); }
     }
 

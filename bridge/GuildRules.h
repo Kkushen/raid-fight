@@ -39,7 +39,7 @@ typedef int32_t (*rf_guild_finish_t)(int32_t Fight, RfItem* Into, int32_t Room);
 typedef int32_t (*rf_guild_members_t)(RfMember* Into, int32_t Room);
 // What lies in the chest, best first.
 typedef int32_t (*rf_guild_chest_t)(RfItem* Into, int32_t Room);
-// What a raider wears, by slot.
+// What a raider wears, by slot. Also for those of the rival guild.
 typedef int32_t (*rf_guild_worn_t)(const char* Member, RfItem* Into, int32_t Room);
 // Everybody in the order of rf_guild_members, for one item from the chest or the shelf.
 typedef int32_t (*rf_guild_gains_t)(const char* Item, RfGain* Into, int32_t Room);
@@ -61,7 +61,8 @@ typedef struct RfReport { int32_t Won, First, Gold, QuestGold, Sold, Xp, Quests,
 typedef struct RfStat { int32_t Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; } RfStat;
 // Text has the numbers with gear and training in them, Next is the same one rank higher, or 0. MostRanks 0: cannot be trained at all.
 typedef struct RfSkill { int32_t Id, Name, School, Rank, MostRanks, CanTrain, Text, Next; } RfSkill;
-// A talent. One of each row can be Chosen once the row is Open, which happens at level OpensAt.
+// A talent. Rows have one, two or three. One of each row can be Chosen once the row is Open, which happens at level OpensAt. The talent of a row with
+// only one is Chosen by itself when the row opens, and stays.
 typedef struct RfPick { int32_t Id, Name, Text, Row, Chosen, Open, OpensAt; } RfPick;
 // Counts 1: show Done of Goal.
 typedef struct RfQuest { int32_t Id, Name, Text, Gold, Counts, Done, Goal; } RfQuest;
@@ -79,7 +80,7 @@ typedef struct RfLeader { int32_t Id, Name, Temper, Text, Fee, Share, Hired, Com
 typedef int32_t (*rf_guild_town_t)(RfTown* Into);
 // Answers 1, or 0 if there was no fight since the game started.
 typedef int32_t (*rf_guild_report_t)(RfReport* Into, RfQuest* Quests, int32_t Room);
-// The next three also work for recruits.
+// The next three also work for recruits and for the raiders of the rival guild.
 typedef int32_t (*rf_guild_stats_t)(const char* Member, RfStat* Into, int32_t Room);
 typedef int32_t (*rf_guild_skills_t)(const char* Member, RfSkill* Into, int32_t Room);
 typedef int32_t (*rf_guild_talents_t)(const char* Member, RfPick* Into, int32_t Room);
@@ -101,10 +102,10 @@ typedef int32_t (*rf_guild_quests_t)(RfQuest* Into, int32_t Room);
 typedef int32_t (*rf_guild_swap_t)(const char* Quest);
 // Comes 1: into the party. 0: onto the bench. Answers 0 if the party is full.
 typedef int32_t (*rf_guild_pick_t)(const char* Member, int32_t Comes);
-// Who would like to join. New faces after every win.
+// Who would like to join, five of the many in the pool. New faces after every win.
 typedef int32_t (*rf_guild_recruits_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_hire_t)(const char* Recruit);
-// For good. Their gear stays. Answers 0 if only five are left.
+// They go back into the pool, where the rival guild may find them. Their gear stays. Answers 0 if only five are left.
 typedef int32_t (*rf_guild_dismiss_t)(const char* Member);
 // The hired one first, if there is one, then a cheap one and a good one for hire. A new cheap one after every win, a new good one after every third.
 // The hired one stays.
@@ -120,6 +121,34 @@ typedef int32_t (*rf_guild_leader_talents_t)(const char* Leader, RfPick* Into, i
 typedef int32_t (*rf_guild_leader_drill_t)(const char* Habit);
 // Chooses a talent for the hired one instead of the other one in its row, or drops it if it was chosen. Free.
 typedef int32_t (*rf_guild_leader_learn_t)(const char* Talent);
+
+// ---- the pool and the rival guild ----
+
+// The raiders without a guild, by role. Whoever is on a board just now is not counted. Seeks: the role the guild asks for, as in RfUnit, or -1.
+typedef struct RfPool { int32_t Free, Tanks, Healers, Melee, Ranged, Seeks; } RfPool;
+// The other guild. It has a fight of its own whenever a fight is booked, recruits from the same pool, and plays by the same rules. Leader is the name
+// of its raid leader. Bosses is how many there are with all difficulties, and OurBosses and TheirBosses how many each has beaten. Firsts: how many of
+// those each beat before the other. Power (as in RfMember) and Level are averages of the five who fight.
+typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; float OurLevel, TheirLevel; } RfRival;
+// One boss in one difficulty (0 normal, 1 heroic, 2 mythic), in the order of the ladder. Best is the smallest share of health it was left with: 0 beaten,
+// 1 never tried. First: 1 we beat it first, 2 they did, 0 nobody has.
+typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First; } RfRung;
+// One round of fights: how many bosses each had beaten after it, and the fight the rival had in it. Left is what was left of the boss.
+typedef struct RfRound { int32_t Ours, Theirs, Boss, Name, Difficulty, Won; float Left; } RfRound;
+// Kind: 0 news, 1 good, 2 bad, 3 loot, 4 about the rival.
+typedef struct RfNews { int32_t Kind, Text; } RfNews;
+
+typedef int32_t (*rf_guild_pool_t)(RfPool* Into);
+// Asks for a role, or -1 for anybody. Counts from the next new faces on: three of the five then have it. Answers 0 if nothing changed.
+typedef int32_t (*rf_guild_seek_t)(int32_t Role);
+typedef int32_t (*rf_guild_rival_t)(RfRival* Into);
+// Those who fight come first. InParty says who.
+typedef int32_t (*rf_guild_rival_members_t)(RfMember* Into, int32_t Room);
+typedef int32_t (*rf_guild_ladder_t)(RfRung* Into, int32_t Room);
+// The latest rounds, oldest first. The last one is the round of the fight that was just booked.
+typedef int32_t (*rf_guild_rounds_t)(RfRound* Into, int32_t Room);
+// What happened, newest first.
+typedef int32_t (*rf_guild_news_t)(RfNews* Into, int32_t Room);
 
 #ifdef __cplusplus
 }
