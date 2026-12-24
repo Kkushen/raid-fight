@@ -246,6 +246,26 @@ public class FiveBossTests(ITestOutputHelper output)
     // ---- Ordane -------------------------------------------------------------------------------------
 
     [Fact]
+    public void WhoeverIsNotInTheJudgementYetIsMissing()
+    {
+        var f = new Fight(3, Ordane.Boss, Party.AnyFive(3, 2, 3));
+        var leader = new Leader(3);
+        int missing = 0, there = 0;
+        while (!f.Over && f.Time < 200f)
+        {
+            f.Step();
+            leader.Lead(f);
+            Hazard? light = f.Hazards.Find(h => h.Soak && !h.Impacted);
+            foreach (Raider r in f.Raiders.Where(r => r.Alive))
+            {
+                Assert.Equal(light is not null && !light.Contains(r.Pos), f.IsMissing(r));
+                if (light is not null) { if (f.IsMissing(r)) missing++; else there++; }
+            }
+        }
+        Assert.True(missing > 0 && there > 0);
+    }
+
+    [Fact]
     public void TheTankComesToShareTheLanding()
     {
         int full = 0, all = 0;

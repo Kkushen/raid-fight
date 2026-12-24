@@ -23,6 +23,7 @@ typedef struct RfUnit {
 	float X, Y, FaceX, FaceY, Hp, MaxHp, Shield, CastStart, CastEnd, Stress, InterruptAt, DefensiveAt, TauntAt, DispelAt, DamageDone;
 	int32_t Special, Saves; float SpecialAt, SpecialCool; // their big ability: its name, whether they keep it, when it is ready, how long it takes
 	int32_t Resource, Charges, MostCharges, Poison; float Fuel; // Resource: 0 none, 1 mana, 2 energy, 3 focus. Fuel is how full it is, 0 to 100. Poison: stacks on an enemy
+	int32_t Missing; // everybody is wanted somewhere, and they are not there yet
 } RfUnit;
 
 // Shape: 0 circle, 1 cone, 2 ring, 3 line. Lengths are in metres.

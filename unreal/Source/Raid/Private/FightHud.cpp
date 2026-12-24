@@ -752,6 +752,11 @@ void AFightHud::DrawRaid()
 			static const FLinearColor Fuels[] = { Dim, Hex(TEXT("5aa9ff")), Hex(TEXT("ffd84a")), Hex(TEXT("ff9a4a")), Hex(TEXT("e0503c")) }; // mana, energy, focus, rage
 			Thin(X + R * 0.6f, Y + H + 2, W - R * 0.6f - 12, Who.Fuel / 100, Fuels[FMath::Clamp(Who.Resource, 0, 4)], 0, 3);
 		}
+		if (Who.Alive && Who.Missing) // everybody else is on the way
+		{
+			const float From = bSmall ? X - 3 : X + R + 2;
+			Frame(From, Y - 3, X + W + 3 - From, H + 6, 3, Faded(Glint, 0.45f + 0.55f * FMath::Abs(FMath::Sin(Clock * 6))));
+		}
 		if (Who.Alive && Who.Stress > 0.05f) Fill(X + W + 4, Y + H * (1 - FMath::Min(1.f, Who.Stress)), 3, H * FMath::Min(1.f, Who.Stress), Hex(TEXT("c04aff")));
 		if (!bSmall) Face(Who.Id, Kind, X, Middle, R, bAimed ? Hex(TEXT("ff4a2a")) : bOver ? Brass : Class, bChosen, Who.Alive ? 1 : 0.35f);
 		else Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
@@ -1345,7 +1350,7 @@ void AFightHud::DrawOverHeads()
 	for (int32 Pass = 0; Pass < 2; Pass++)
 		for (const RfUnit& U : Rules->Units)
 		{
-			const bool bAdd = U.Role == RoleAdd, bPicked = U.Role < RoleBoss && (Leader->Selected.Contains(U.Id) || Leader->Hovered == U.Id);
+			const bool bAdd = U.Role == RoleAdd, bLate = U.Role < RoleBoss && U.Missing, bPicked = U.Role < RoleBoss && (bLate || Leader->Selected.Contains(U.Id) || Leader->Hovered == U.Id);
 			const AFighter* Who = U.Alive && U.Role != RoleBoss && (bAdd || bPicked) == (Pass == 0) ? Director->Find(U.Id) : nullptr;
 			FVector2D At;
 			if (!Who || !Above(Who, 14, At)) continue;
@@ -1363,6 +1368,12 @@ void AFightHud::DrawOverHeads()
 			Named.Add(Where);
 			Say(Name, At.X, At.Y - 20, 10, Faded(bAdd ? Hex(TEXT("ff8a72")) : FMath::Lerp(ClassColour(FRules::Text(U.Kind)), FLinearColor::White, 0.25f), Pass ? 0.85f : 1), 0.5f);
 			auto Little = [&](float Down, float H, float Part1, const FLinearColor& Colour) { Fill(At.X - 31, At.Y + Down - 1, 62, H + 2, Faded(Night, 0.85f)); Fill(At.X - 30, At.Y + Down, 60 * FMath::Clamp(Part1, 0.f, 1.f), H, Colour); };
+			if (bLate) // not where everybody is wanted
+			{
+				Diamond(At.X, At.Y - 42, 17, Faded(Night, 0.9f));
+				Diamond(At.X, At.Y - 42, 17, Faded(Glint, 0.45f + 0.55f * FMath::Abs(FMath::Sin(Clock * 6))), 2);
+				Symbol(TEXT("call/4"), At.X, At.Y - 42, 20, FLinearColor::White);
+			}
 			if (bAdd || bPicked || Part < 0.9f) Little(0, bAdd ? 5 : 4, Part, bAdd ? Hex(TEXT("d23a22")) : Part < 0.35f ? Hex(TEXT("ff5a3a")) : Better);
 			if (bAdd && U.Casting && U.CastEnd > U.CastStart) Little(9, 4, (Rules->State.Time - U.CastStart) / (U.CastEnd - U.CastStart), U.CanStop ? Hex(TEXT("5aa9ff")) : Hurt);
 		}

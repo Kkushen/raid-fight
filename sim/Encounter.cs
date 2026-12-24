@@ -410,6 +410,22 @@ public sealed partial class Fight
         return n;
     }
 
+    /// <summary>Everybody is wanted somewhere, and this raider is not there yet: in the light that all have to share, or behind a rock.</summary>
+    public bool IsMissing(Raider r)
+    {
+        if (!r.Alive) return false;
+        int alive = 0;
+        foreach (Raider o in Raiders) if (o.Alive) alive++;
+        bool wanted = false;
+        foreach (Hazard h in Hazards)
+        {
+            if (!h.Soak || h.Impacted || !(h.Cover || h.SoakNeeded >= alive)) continue;
+            if (h.Contains(r.Pos)) return false;
+            wanted = true;
+        }
+        return wanted;
+    }
+
     private void Impact(Hazard h)
     {
         if (h.ImpactDamage <= 0f) return;
