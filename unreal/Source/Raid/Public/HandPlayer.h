@@ -26,11 +26,14 @@ protected:
 
 private:
 	void RunTry(float Seconds);
+	void Plan(const FString& Script);
 
 	// -FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton" presses real keys at those seconds, for tests without a player
+	// -FightAsk=file does the same with whatever is written into that file while the game runs, "Shot@file.png" and "Quit" included
 	struct FTry { float At; FString What; };
 	TArray<FTry> Tries;
 	TArray<FKey> Held;
+	FString Asks;
 	float Lived = 0;
 	bool bTestMouse = false;
 };
