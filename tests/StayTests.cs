@@ -85,4 +85,29 @@ public class StayTests(ITestOutputHelper output)
         Sim.Run(f, until: 30f);
         for (int i = 0; i < f.Raiders.Count; i++) if (!Close(f.Raiders[i])) Assert.True(Vector2.Distance(f.Raiders[i].Pos, plain.Raiders[i].Pos) < 4f);
     }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void APlacedTankComesBackToTheirSpot(bool stack)
+    {
+        // Fire right under the tank, or everybody called together somewhere else: then back to where the player put them.
+        var fire = new Zone("fire", "Fire", School.Fire, HazardShape.Circle, 3.4f) { Target = TargetRule.CurrentTank, Delay = 3f, Lasts = 3f, Damage = 5f, Burn = 2f };
+        int dodged = 0;
+        for (int seed = 0; seed < 10; seed++)
+        {
+            var f = Sim.Run(new Fight(seed, Sim.Boss(new BossAbility(new SpellDef("test_cast", "Test", School.Fire, 0.5f), 18f, 1e6f) { OnFinish = [fire] }), Sim.Raid(5, Sim.Average, seed)), until: 5f);
+            Raider tank = f.Get(f.Boss.TargetId!);
+            var spot = new Vector2(-6, 5);
+            f.Issue(new Order(tank.Id, OrderKind.Move, spot));
+            Sim.Run(f, until: 17f);
+            Assert.True(Vector2.Distance(tank.Pos, spot) < 1.5f, $"{seed}: never got there, {tank.Pos}");
+            if (stack) f.Issue(new Order(tank.Id, OrderKind.Stack, new Vector2(6, 5)));
+            float away = 0f;
+            Sim.Run(f, x => away = MathF.Max(away, Vector2.Distance(tank.Pos, spot)), 40f);
+            if (away > 2.5f) dodged++;
+            Assert.Equal(tank.Id, f.Boss.TargetId);
+            Assert.True(Vector2.Distance(tank.Pos, spot) < 1.5f, $"{seed}: is at {tank.Pos}");
+        }
+        output.WriteLine($"{dodged} of 10 left the spot for a while");
+        Assert.True(dodged > 5);
+    }
 }
