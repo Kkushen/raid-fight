@@ -24,9 +24,12 @@ public sealed partial class Fight
     /// Tell a raider, or a group (see <see cref="Groups"/>), what to do. Spread, Stack and Burst are usually for everyone;
     /// Interrupt to a group picks the best kicker in it. Stack gathers at Point, or on the raider named by TargetId.
     /// </summary>
-    public void Issue(Order order)
+    public void Issue(Order order) => Issue(order, _player);
+
+    /// <summary>Without a speaker nobody has to raise their voice: choices cost nothing.</summary>
+    private void Issue(Order order, Speaker? by)
     {
-        if (Over) return;
+        if (Over || (by is { IsSilent: true } && !by.IsSaying(order.Kind, Time))) return;
         if (!Engaged && order.Kind == OrderKind.Burst)
         {
             BurstArmed = !BurstArmed;
@@ -34,7 +37,6 @@ public sealed partial class Fight
         }
         if (!Engaged && PullAt < 0f && order.Kind is OrderKind.Special or (>= OrderKind.Burn and <= OrderKind.Hype and not OrderKind.Calm)) return; // it would only be wasted
         if (order.Kind == OrderKind.Burst && !StartBurst(ref order)) return;
-        if (!MayCommand(order.Kind)) return;
         if (order.Kind == OrderKind.Raise && !SendRaiser(ref order)) return;
         if (order.Kind is OrderKind.TurnBoss or OrderKind.DragBoss)
         {
@@ -46,19 +48,21 @@ public sealed partial class Fight
         {
             if (Find(order.RaiderId) is not Raider { Alive: true } one) return;
             Vector2 spot = order.Kind == OrderKind.Spread ? PickLonelySpot(one, 4f) : StackPoint(order);
-            Hear(one, order, spot, answers: true);
+            if (Engaged && by is not null) Heat(by, by.Charge(order.Kind, one: true, Time));
+            Hear(one, order, spot, by, answers: true);
             return;
         }
 
+        if (Engaged && by is not null) Heat(by, by.Charge(order.Kind, one: false, Time));
         if (order.Kind == OrderKind.Interrupt)
         {
-            if (BestKicker(order) is Raider kicker) Hear(kicker, order, default, answers: true);
+            if (BestKicker(order) is Raider kicker) Hear(kicker, order, default, by, answers: true);
             return;
         }
 
         if (order.Kind == OrderKind.Dispel)
         {
-            if (BestDispeller(order) is Raider healer) Hear(healer, order, default, answers: true);
+            if (BestDispeller(order) is Raider healer) Hear(healer, order, default, by, answers: true);
             return;
         }
 
@@ -75,15 +79,16 @@ public sealed partial class Fight
         int middle = order.Kind == OrderKind.Stack ? called.FindIndex(r => r.Id == order.TargetId) : -1;
         if (middle > 0) (spots[0], spots[middle]) = (spots[middle], spots[0]);
         int voice = _chatter.Next(called.Count);
-        for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], answers: i == voice);
+        for (int i = 0; i < called.Count; i++) Hear(called[i], order, spots[i], by, answers: i == voice);
     }
 
-    private void Hear(Raider r, Order order, Vector2 spot, bool answers)
+    private void Hear(Raider r, Order order, Vector2 spot, Speaker? by, bool answers)
     {
+        if (by is not null && Ignores(r, by)) return;
         float delay = Habits.FollowsAfter(r.Def.Personality) + r.Stress * 0.3f + MathF.Max(0f, 0.5f - r.Morale) * 0.4f;
-        delay *= (1.3f - 0.6f * Rage) * (0.75f + 0.5f * Roll());
+        delay *= (by is null ? 1f : 1f + Temper.SlowerBy * Hot(by.Rage)) * (0.75f + 0.5f * Roll());
         if (order.Kind is OrderKind.Interrupt or OrderKind.Defensive or OrderKind.Taunt or OrderKind.Dispel) delay *= 0.6f; // one button, nothing to think about
-        Press(r);
+        if (by is not null) Press(r, by);
         _pending.Add(new Pending(Time + delay, r, order, spot, answers));
     }
 

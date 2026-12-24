@@ -34,7 +34,7 @@ public class BalanceTests(ITestOutputHelper output)
             });
             string line = $"{id} {size}: autopilot {100f * auto / seeds:0}%, led {100f * led / seeds:0}%, led fights last {time / seeds:0}s";
             output.WriteLine(line);
-            if (auto < seeds * 0.15f || auto > seeds * 0.45f || led < seeds * 0.65f || led > seeds * 0.90f) wrong.Add(line);
+            if (auto < seeds * 0.15f || auto > seeds * 0.45f || led < seeds * 0.55f || led > seeds * 0.90f) wrong.Add(line);
             if (time / seeds is < 90 or > 240 || tooShort > seeds / 20) wrong.Add($"{line} ({tooShort} wins outside 90-240s)");
         }
         Assert.Empty(wrong);

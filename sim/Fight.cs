@@ -105,6 +105,7 @@ public sealed partial class Fight
         StepSocial();
         StepRaises();
         StepChoices();
+        StepRage();
         StepCoLeader();
         if (_practice) StepPractice();
         foreach (Raider raider in Raiders)

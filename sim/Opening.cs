@@ -101,7 +101,7 @@ public sealed partial class Fight
             if (Vector2.DistanceSquared(r.GatherSpot, Boss.Pos) > PullRadius * PullRadius) HoldFrom(r.GatherSpot);
             break;
         }
-        if (BurstArmed) Issue(new Order(Groups.Everyone, OrderKind.Burst));
+        if (BurstArmed) Issue(new Order(Groups.Everyone, OrderKind.Burst), null);
         BurstArmed = false;
     }
 }

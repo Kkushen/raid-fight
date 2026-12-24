@@ -7,6 +7,9 @@ namespace RaidFight.Sim;
 /// </summary>
 public sealed record LeadSkill(float Attention, float Late, float Off, CallKind Best, CallKind Blind)
 {
+    /// <summary>How much rage their words build up: 1 is normal, 0.6 calm, 1.5 a hothead.</summary>
+    public float Cool { get; init; } = 1f;
+
     /// <summary>The chance that they call something of this kind.</summary>
     public float AttentionFor(CallKind kind) => kind == Best ? MathF.Min(0.95f, Attention + 0.25f) : kind == Blind ? Attention * 0.25f : Attention;
 
@@ -17,6 +20,11 @@ public sealed record LeadSkill(float Attention, float Late, float Off, CallKind 
 
 public sealed partial class Fight
 {
-    /// <summary>Somebody who leads next to the player, or null. Their calls have cooldowns of their own, so they never take the player's turn.</summary>
-    public LeadSkill? CoLeader { get; init; }
+    /// <summary>Somebody who leads next to the player, or null. They have a rage meter of their own.</summary>
+    public LeadSkill? CoLeader
+    {
+        get => _coLeader;
+        init { _coLeader = value; _second = value is null ? null : new Speaker("coleader") { Cool = value.Cool }; }
+    }
+    private readonly LeadSkill? _coLeader;
 }

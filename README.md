@@ -18,7 +18,7 @@ The older Godot version is still here and starts with `play.cmd`.
 | T, M | Whoever holds the boss turns him away, or drags him to where you click next |
 | G, H | Hold your ground whatever happens, back to your spots |
 | 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
-| Rage meter, + and - | High: calls are followed fast and exactly, but it stresses the raid and they look after themselves less. Low: followed roughly, in their own way |
+| Rage meter | Every call and order heats it up, big ones more, and it cools when you are quiet. A perfectly timed call costs half, a useless one double. Hot: slower raiders, and some ignore you. Full: you are silent for 5 seconds |
 | Click a special on the right | That raider uses it as soon as possible. With somebody else selected, protective ones go to them |
 | J, K | Everybody uses their special now; everybody saves it for your call, or stops saving |
 | U, or click a fallen raider | Bring them back. Two per fight with 20 raiders, and one returns after 150 seconds |
