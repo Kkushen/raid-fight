@@ -61,18 +61,6 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
-    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_comes", CallConvs = [typeof(CallConvCdecl)])]
-    public static int GuildLeaderComes(int comes)
-    {
-        try
-        {
-            if (Ours.Staff.Count == 0) return 0;
-            if (comes == 0) return Did(Ours.CoLeader is CoLead goes && Ours.Lead(goes, 0));
-            return Did(Ours.CoLeader is null && Ours.Lead(Ours.Staff.Find(l => l.Group == 0) ?? Ours.Staff[0], 1));
-        }
-        catch (Exception e) { return Fail(e); }
-    }
-
     private static CoLead Leading(byte* id)
     {
         string who = Read(id);
@@ -106,20 +94,6 @@ public static unsafe partial class Exports
                     if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(t.Text), Row = row, Chosen = who.Talents.Contains(t.Id) ? 1 : 0, Open = row < who.OpenRows ? 1 : 0, OpensAt = Prices.RowsOpenAt(CoLead.Tree.Length)[row] };
             return n;
         }
-        catch (Exception e) { return Fail(e); }
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_drill", CallConvs = [typeof(CallConvCdecl)])]
-    public static int GuildLeaderDrill(byte* habit)
-    {
-        try { return Did(Ours.Staff.Count > 0 && Ours.DrillLeader(Ours.CoLeader ?? Ours.Staff[0], Read(habit))); }
-        catch (Exception e) { return Fail(e); }
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_learn", CallConvs = [typeof(CallConvCdecl)])]
-    public static int GuildLeaderLearn(byte* talent)
-    {
-        try { return Did(Ours.Staff.Count > 0 && Ours.TeachLeader(Ours.CoLeader ?? Ours.Staff[0], Read(talent))); }
         catch (Exception e) { return Fail(e); }
     }
 

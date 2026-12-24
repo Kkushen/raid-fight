@@ -6,7 +6,6 @@ Start it with `lounge.cmd`: the guild's room seen from above, where L, R, M, Q, 
 The scripts open the packed game in `unreal/Packed` if there is one: it is in the lounge after two seconds. `pack.cmd` makes it (about 26 minutes), and is only needed again when levels, materials or models change. `update.cmd` brings a change of the code, the rules or the interface into it in about two minutes. Without a packed game the scripts start the project in the engine, which takes longer. Both use the same guild and settings in `unreal/Saved`.
 Start a fight directly with `fight.cmd`, or `fight.cmd ysolde 10` for another boss and size. That needs Unreal 5.9 and the free packs named in `unreal/Tools/make_arena.py`.
 `practice.cmd` opens the training yard: one hero against dummies that never hit back, spell by spell or in the normal rotation, and a table of what every class does. `balance.cmd` prints the same numbers, `balance.cmd ranger` those of one class with each talent.
-The older Godot version is still here and starts with `play.cmd`.
 
 ## Controls
 
@@ -41,39 +40,8 @@ The older Godot version is still here and starts with `play.cmd`.
 | O, Autopilot, then L | For testing: a script gives the orders. In the game that is what a co-leader is for |
 | Enter | Before the fight: pull, after a countdown of 3. Place your raiders first if you like. After the fight: go again. Backspace goes back to the lounge |
 
-## How it is built
+## The code
 
-- `sim/` is the whole fight: 20 steps a second, no engine code, and the same seed with the same orders always gives the same fight.
-- `unreal/` shows it, through the C functions in `bridge/`. After changing `sim/`, run `rules.cmd`.
-- `sim/Guild/` is what lasts between fights: raiders, gear, moods, the chest, levels, quests and the shop. Unreal plays the small guild of five (`Guild.FoundFive`) through `bridge/Guild.cs` and `bridge/Town.cs`.
-- `game/` is the older Godot version. It reads the state of a `Fight` and its `Events`, and the only thing it ever sends back is an `Order`.
-- `tests/` checks the simulation. `dotnet test tests`
+[AGENTS.md](AGENTS.md) explains how the project is put together, how to build and test it, and how to add a boss, a class or an item.
 
-No bought or downloaded art, apart from the free CC0 Quaternius files in `game/art`, of which only the Knight's body movements are used. The interface uses free fonts and symbols, see [CREDITS.md](CREDITS.md).
-Models, armour, spells, arenas, sounds and music are made by code.
-
-| To add | Edit |
-|---|---|
-| A boss | `sim/Encounters.cs`. Abilities are combinations of pieces (`Zone`, `HitRaid`, `HitTarget`, `Summon`, `Repel`, `MendBoss`). A new kind of mechanic is a new `Piece` |
-| Its body | `game/scripts/RiggedEnemyView.cs` (`BossLooks`) for a humanoid, or a class of its own like `GolemView` |
-| An arena | An `ArenaTheme` in `game/scripts/Arena.cs`, chosen by the boss's theme id |
-| A class, spell or talent | `sim/Classes.cs`, or `sim/Drafts.cs` while it has no looks yet. Its hero and outfits in `Looks.cpp`, the animation of each spell in `Moves.cpp`, its light in `SpellArt.cpp` (all in `unreal/Source/Raid/Private`) |
-| How a school of magic looks and sounds | `game/scripts/SpellFx.cs`, `game/scripts/Synth.cs` |
-| Loot, or how much it gives | The numbers and names at the top of `sim/Guild/Items.cs` |
-| Prices, rewards, experience | `sim/Guild/Prices.cs`. `dotnet test tests --filter AnEveningOfFights --logger "console;verbosity=detailed"` plays 40 fights and prints level, gear and gold |
-| A quest, a trait, a co-leader | `sim/Guild/Quests.cs`, `Traits.cs`, `Leaders.cs` |
-| The raider the player makes: how they start, how fast they learn | `sim/Guild/Own.cs` |
-| The pool of raiders, the rival guild | `sim/Guild/World.cs`, and what the rival decides in `Manager.cs` |
-| The three halls: how many raiders fit in, and how big a raid is | `sim/Guild/Halls.cs` |
-| How habits turn into seconds, in the fight and on the raider sheet | `sim/Habits.cs` |
-| What raiders say | `sim/Callouts.cs` |
-
-## Useful switches
-
-Run the Godot console exe with `--path game --` followed by any of these:
-
-- `boss=ysolde size=20 seed=3` starts that fight. `auto` lets a stand-in leader give the orders.
-- `bench` prints frame times after 13 seconds and quits. `bench=vsync` measures what a player sees.
-- `handtest` plays with a simulated mouse and keyboard and checks that every control works.
-- `shot=boss boss=gravemaw`, `shot=raid`, `shot=portrait class=reaver moves=1` show the models.
-- `sounds=folder` writes every sound to a .wav file.
+The figures are Epic's free Paragon characters, the furniture is from polyhaven.com, fonts and symbols are free ones, see [CREDITS.md](CREDITS.md). Items are modelled and painted by the scripts in `unreal/Tools`.

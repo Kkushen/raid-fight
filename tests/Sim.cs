@@ -9,7 +9,7 @@ internal static class Sim
     public static readonly int[] Sizes = [5, 10, 20, 40], Balanced = [5, 10, 20]; // raids stop at 20 for now
     public static readonly Personality Sharp = new(0.95f, 0.1f, 0.95f, 0.95f), Sloppy = new(0.1f, 0.95f, 0.1f, 0.2f), Average = new(0.6f, 0.4f, 0.6f, 0.6f);
 
-    public static IEnumerable<object[]> Bosses => Encounters.All.Select(e => new object[] { e.Id });
+    public static IEnumerable<object[]> Bosses => Encounters.Raids.Select(e => new object[] { e.Id });
 
     public static Fight Run(Fight f, Action<Fight>? each = null, float until = 500f)
     {
@@ -25,7 +25,7 @@ internal static class Sim
     public static EncounterDef Boss(params BossAbility[] abilities) => Boss(1e6f, abilities);
 
     public static EncounterDef Boss(float health, params BossAbility[] abilities) =>
-        new("test", "Test", "", "", new EnemyDef("test", "Test", "", health) { Reach = 4f, MeleeDamage = 1f, Abilities = abilities })
+        new("test", "Test", "", new EnemyDef("test", "Test", health) { Reach = 4f, MeleeDamage = 1f, Abilities = abilities })
         { EnrageAt = 1e6f, Tuning = Enumerable.Repeat(new SizeTuning(1f, 1f, 1f, 1f), 4).ToArray() };
 
     /// <summary>Casts once, a second into the fight.</summary>

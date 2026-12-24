@@ -126,18 +126,15 @@ public sealed partial class Guild
     /// <summary>Bosses beaten, all difficulties counted.</summary>
     [JsonIgnore] public int Beaten => Ladder.Count(e => Kills.ContainsKey(KeyOf(e)));
 
-    /// <summary>Bosses with rules but no figure in the game yet. Nobody can fight them, so they do not count for the race either. Take one out once it can be seen.</summary>
-    private static readonly string[] Unseen = [];
-
     /// <summary>All bosses of the small guild in the order in which somebody sensible fights them.</summary>
-    public static readonly EncounterDef[] Ladder = [.. Enum.GetValues<Difficulty>().SelectMany(d => FiveBosses.All.Concat(Encounters.All).Where(e => !Unseen.Contains(e.Id)).Select(e => e.At(d)))];
+    public static readonly EncounterDef[] Ladder = [.. Enum.GetValues<Difficulty>().SelectMany(d => Encounters.All.Select(e => e.At(d)))];
 
     /// <summary>Another guild starts like the player's, with five people from the pool and as many coins. Their raid leader is a member, but costs them a share all the same.</summary>
     private void MeetTheRival()
     {
         Random rng = Dice();
         var (name, motto, attention) = Contenders[rng.Next(Contenders.Length)];
-        var r = new Guild { Name = name, Motto = motto, Seed = rng.Next(), Weekly = false, Version = Newest, Gold = Prices.Start, Picky = attention >= 0.6f ? 1 : 0, _host = this };
+        var r = new Guild { Name = name, Motto = motto, Seed = rng.Next(), Version = Newest, Gold = Prices.Start, Picky = attention >= 0.6f ? 1 : 0, _host = this };
         Rival = r;
         foreach (Role[] roles in new Role[][] { [Role.Tank], [Role.Healer], [Role.Melee], [Role.Ranged], [Role.Melee, Role.Ranged] })
         {

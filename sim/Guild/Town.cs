@@ -24,7 +24,7 @@ public sealed partial class Guild
     private void OpenTown()
     {
         if (Kills.Count > 0) FillTheBoard();
-        else Quests = [new Quest("first1", QuestKind.Reach, 50, 15) { Boss = FiveBosses.All[0].Id, About = Short(FiveBosses.All[0]) }, new Quest("first2", QuestKind.Kicks, 3, 15), new Quest("first3", QuestKind.Wins, 1, 20)];
+        else Quests = [new Quest("first1", QuestKind.Reach, 50, 15) { Boss = Encounters.Five[0].Id, About = Short(Encounters.Five[0]) }, new Quest("first2", QuestKind.Kicks, 3, 15), new Quest("first3", QuestKind.Wins, 1, 20)];
         Restock();
         LookForRecruits();
         LookForLeaders();
@@ -38,7 +38,7 @@ public sealed partial class Guild
             foreach (Member m in Members) m.Xp = m.Kills * Prices.XpForWinning; // their old wins count
             Gold += Prices.Start;
         }
-        foreach (Member m in Members) m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, m.Wears))];
+        foreach (Member m in Members) m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, Classes.Find(m.Def.Class)?.Wears))]; // an old save can name a class that is gone
         Unclaimed = [.. Unclaimed.Select(i => Loot.Renewed(i, null))];
         Shelf = [.. Shelf.Select(i => Loot.Renewed(i, null))];
         MeetTheFive();
@@ -94,7 +94,7 @@ public sealed partial class Guild
         return fight;
     }
 
-    private static IEnumerable<string> BossNames => FiveBosses.All.Concat(Encounters.All).Select(e => e.Name.Split(',')[0]).Concat(["Dorn", "Krag"]);
+    private static IEnumerable<string> BossNames => Encounters.All.Select(e => e.Name.Split(',')[0]).Concat(["Dorn", "Krag"]);
 
     private const float Distinct = 0.4f;
 
@@ -166,7 +166,7 @@ public sealed partial class Guild
     public static int PointsOf(Member m) => LevelOf(m) - 1 - m.Ranks.Values.Sum();
 
     private int OpenRows(Member m) => OpenRows(m, Classes.Get(m.Def.Class));
-    private int OpenRows(Member m, ClassDef cls) => Weekly ? cls.Tree.Length : Prices.RowsOpenAt(cls.Tree.Length).Count(at => LevelOf(m) >= at);
+    private int OpenRows(Member m, ClassDef cls) => Prices.RowsOpenAt(cls.Tree.Length).Count(at => LevelOf(m) >= at);
 
     /// <summary>Open rows with a single talent leave nothing to choose, so it is simply theirs.</summary>
     private void LearnTheGiven(Member m)
@@ -292,7 +292,7 @@ public sealed partial class Guild
     /// <summary>Things somebody could use, as good as what the strongest boss beaten so far carries.</summary>
     private void Restock()
     {
-        EncounterDef from = Met().FindLast(e => Kills.ContainsKey(KeyOf(e))) ?? FiveBosses.All[0];
+        EncounterDef from = Met().FindLast(e => Kills.ContainsKey(KeyOf(e))) ?? Encounters.Five[0];
         Shelf = [];
         for (int tries = 0; Shelf.Count < OnTheShelf && tries < 20; tries++)
             foreach (Item i in Loot.Drop(from, [.. Members.Select(m => m.Wears)], Dice(), i => Wanting(i).Count > 0))
@@ -314,8 +314,11 @@ public sealed partial class Guild
         return ((int)(Prices.ForWinning(stage) * many * Worth(boss)), World.WeWereFirst.ContainsKey(KeyOf(boss)) ? 0 : Prices.Bounty(stage) * many);
     }
 
-    /// <summary>One round: the player's fight, those of the other parties, and then a new day in town.</summary>
-    private PullReport Round(Fight fight)
+    /// <summary>
+    /// Books a finished fight, those of the other parties, and then a new day begins in town.
+    /// A fight that is walked out of counts as a wipe.
+    /// </summary>
+    public PullReport Finish(Fight fight)
     {
         Settled();
         int sold = SellTheUseless();

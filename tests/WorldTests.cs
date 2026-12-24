@@ -12,7 +12,7 @@ public class WorldTests(ITestOutputHelper output)
 
     private static PullReport Win(Guild g, EncounterDef? against = null)
     {
-        EncounterDef boss = against ?? Encounters.Brannoch;
+        EncounterDef boss = against ?? Brannoch.Boss;
         return g.Finish(Sim.Run(g.Begin(boss with { Tuning = [.. boss.Tuning.Select(t => t with { Health = t.Health * 0.01f })] }, g.Rolls)));
     }
 
@@ -77,7 +77,7 @@ public class WorldTests(ITestOutputHelper output)
         for (int n = 1; n <= 15; n++)
         {
             HashSet<string> had = [.. them.Members.Select(m => m.Id)];
-            PullReport ours = g.Finish(g.Begin(Encounters.Brannoch, n)); // walked out at once: they do not mind
+            PullReport ours = g.Finish(g.Begin(Brannoch.Boss, n)); // walked out at once: they do not mind
             Assert.NotNull(ours.Theirs);
             Assert.Equal((n, ours.Theirs.Won, them.Beaten, 0), (g.Rounds.Count, g.Rounds[^1].Won, g.Rounds[^1].Theirs, g.Rounds[^1].Ours));
             Assert.Equal(5, them.Party.Count());
@@ -139,7 +139,7 @@ public class WorldTests(ITestOutputHelper output)
         var parties = new HashSet<string>();
         for (int n = 0; n < 10; n++)
         {
-            g.Finish(g.Begin(Encounters.Brannoch, n)); // walked out at once
+            g.Finish(g.Begin(Brannoch.Boss, n)); // walked out at once
             Manager.Tend(g);
             Assert.Equal((n + 1, "", 5), (g.Lost, g.Warning, g.Party.Count()));
             if (n > 0) parties.Add(string.Join(",", g.Party.Select(m => m.Id).Order()));
@@ -158,15 +158,15 @@ public class WorldTests(ITestOutputHelper output)
         Guild g = New(9);
         g.Gold = 10000;
         Assert.Equal((10, 0, "Beat 4 bosses first.", false), (g.MostRaiders, g.RaidSize, g.HallNeeds, g.Grow()));
-        Assert.Equal("Raids need a Longhouse.", g.Locked(Encounters.Morvane));
-        Assert.Throws<InvalidOperationException>(() => g.Begin(Encounters.Morvane, 1));
+        Assert.Equal("Raids need a Longhouse.", g.Locked(Morvane.Boss));
+        Assert.Throws<InvalidOperationException>(() => g.Begin(Morvane.Boss, 1));
         foreach (EncounterDef e in Guild.Ladder.Take(4)) g.Kills[Guild.KeyOf(e)] = 1;
         g.Gold = 119;
         Assert.False(g.Grow());
         g.Gold = 120;
         Assert.True(g.Grow());
         Assert.Equal((0, 16, 10, 5, "Beat 4 raid bosses first."), (g.Gold, g.MostRaiders, g.RaidSize, g.Raid.Count(), g.HallNeeds));
-        Assert.Equal("A raid takes 10 people, and you have 5.", g.Locked(Encounters.Morvane));
+        Assert.Equal("A raid takes 10 people, and you have 5.", g.Locked(Morvane.Boss));
 
         void Fill()
         {
@@ -181,17 +181,17 @@ public class WorldTests(ITestOutputHelper output)
         }
         Fill();
         Assert.Equal((16, 10, 5, ""), (g.Members.Count, g.Raid.Count(), g.Party.Count(), g.RaidWarning));
-        Assert.Equal((10, 5), (g.Begin(Encounters.Morvane, 1).Raiders.Count, g.Begin(Encounters.Brannoch, 1).Raiders.Count));
+        Assert.Equal((10, 5), (g.Begin(Morvane.Boss, 1).Raiders.Count, g.Begin(Brannoch.Boss, 1).Raiders.Count));
         Member bench = g.Members.First(m => !m.InRaid);
         Assert.False(g.PickForRaid(bench, true));
         Assert.True(g.PickForRaid(g.Raid.First(), false) && g.PickForRaid(bench, true));
 
-        foreach (EncounterDef e in Encounters.All) g.Kills[Guild.KeyOf(e)] = 1;
+        foreach (EncounterDef e in Encounters.Raids) g.Kills[Guild.KeyOf(e)] = 1;
         g.Gold = 300;
         Assert.True(g.Grow() && g.NextHall is null);
         Fill();
         Assert.Equal((28, 20, ""), (g.Members.Count, g.Raid.Count(), g.RaidWarning));
-        Fight f = Sim.Run(g.Begin(Encounters.Morvane with { Tuning = [.. Encounters.Morvane.Tuning.Select(t => t with { Health = 0.01f })] }, 1));
+        Fight f = Sim.Run(g.Begin(Morvane.Boss with { Tuning = [.. Morvane.Boss.Tuning.Select(t => t with { Health = 0.01f })] }, 1));
         PullReport r = g.Finish(f);
         Assert.True(r.Won && f.Raiders.Count == 20);
         Assert.Equal((0, 4 * Prices.Bounty(6)), (r.Gold - r.Bounty, r.Bounty)); // three stages below what they have reached
@@ -217,7 +217,7 @@ public class WorldTests(ITestOutputHelper output)
     {
         Guild g = New(5);
         Guild them = g.Rival!;
-        bool There() => them.RaidSize >= 10 && them.RaidWarning == "" && Encounters.All.Any(e => them.Kills.ContainsKey(Guild.KeyOf(e)));
+        bool There() => them.RaidSize >= 10 && them.RaidWarning == "" && Encounters.Raids.Any(e => them.Kills.ContainsKey(Guild.KeyOf(e)));
         for (int n = 0; n < 100 && !There(); n++) Win(g);
         output.WriteLine($"{them.Name}: {them.Hall.Name} after {g.Rounds.Count} rounds with everybody, {them.Members.Count} raiders, {them.Beaten} bosses");
         foreach (News n in g.Log.Where(n => n.Text.Contains("moved into"))) output.WriteLine(n.Text);
@@ -265,7 +265,7 @@ public class WorldTests(ITestOutputHelper output)
         g.Pick(m, true);
         Assert.Equal(0, g.Undecided(m));
         m.Xp = Prices.XpAt(6) - 1;
-        Win(g, FiveBosses.All[^1]);
+        Win(g, Encounters.Five[^1]);
         Assert.Equal((6, 2), (Guild.LevelOf(m), g.Undecided(m) - Guild.PointsOf(m))); // two rows with a choice
         Assert.Equal(["six_a", "six_c"], m.Def.Talents);
         g.Learn(m, 3, "six_d3");

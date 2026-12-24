@@ -5,6 +5,9 @@ namespace Tests;
 /// <summary>Raiders of the guild as a stage expects them: that level, points and talents spent, and most slots filled with what the stage before gives.</summary>
 public static class Party
 {
+    /// <summary>These people of the guild against this boss, whether or not he is open to them yet.</summary>
+    public static Fight Pull(this Guild g, EncounterDef boss) => new(g.Seed * 1009 + g.Rolls, boss, g.Members.Select(m => m.ForTheFight()));
+
     private static readonly Quirk[] Rare = [Quirk.CheatDeath, Quirk.Vampiric, Quirk.Unshaken, Quirk.QuickKick, Quirk.KillRush, Quirk.HealingDefense, Quirk.Fleet, Quirk.QuickDefense];
 
     /// <param name="level">Of everybody.</param>
@@ -37,7 +40,7 @@ public static class Party
         string[] bosses = Stages.All.First(s => s.Number == stage).Bosses.Select(b => b.Id).ToArray();
         var worn = new Dictionary<Slot, Item>();
         while (worn.Count < 4)
-            foreach (Item i in Loot.Drop(Encounters.Get(bosses[rng.Next(bosses.Length)]), [Loot.WearerOf(r.Class, r.Role)], rng))
+            foreach (Item i in Loot.Drop(Encounters.Get(bosses[rng.Next(bosses.Length)]), [Classes.Get(r.Class).Wears], rng))
                 if (i.Slot != Slot.Trinket) worn.TryAdd(i.Slot, i);
         return [.. worn.Values];
     }

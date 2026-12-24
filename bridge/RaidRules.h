@@ -88,7 +88,6 @@ typedef int32_t (*rf_people_t)(int32_t Fight, RfPerson* Into, int32_t Room);
 typedef int32_t (*rf_choice_t)(int32_t Fight, RfChoice* Into);
 typedef int32_t (*rf_choose_t)(int32_t Fight, int32_t Option);
 typedef int32_t (*rf_pull_t)(int32_t Fight);
-typedef int32_t (*rf_rage_t)(int32_t Fight, float Rage);
 // The price in rage of each call and then of each order, in the order of the enums.
 typedef int32_t (*rf_prices_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_ready_t)(int32_t Fight, float* Into, int32_t Room);

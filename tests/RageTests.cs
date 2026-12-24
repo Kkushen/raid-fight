@@ -109,7 +109,7 @@ public class RageTests(ITestOutputHelper output)
     [Fact]
     public void TheCoLeaderHasTheirOwn()
     {
-        var f = new Fight(4, Encounters.Morvane, Roster.Generate(4, 10)) { CoLeader = new(0.95f, 0f, 0.3f, CallKind.Dodge, CallKind.Dodge) { Cool = 1.5f } };
+        var f = new Fight(4, Morvane.Boss, Roster.Generate(4, 10)) { CoLeader = new(0.95f, 0f, 0.3f, CallKind.Dodge, CallKind.Dodge) { Cool = 1.5f } };
         float most = 0f;
         Sim.Run(f, x => most = MathF.Max(most, x.CoLeaderRage), 90f);
         Assert.True(most > 0.1f);

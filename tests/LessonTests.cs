@@ -28,7 +28,7 @@ public class LessonTests(ITestOutputHelper output)
         RaiderDef[] fresh = [.. Roster.Starting.Select(r => r with { Talents = [] })]; // this is everybody's first fight
         for (int seed = 0; seed < seeds; seed++)
         {
-            Fight a = Sim.Run(new Fight(seed, Encounters.Brannoch, fresh)), b = Sim.Run(new Fight(seed, Encounters.Brannoch, fresh), Pupil());
+            Fight a = Sim.Run(new Fight(seed, Brannoch.Boss, fresh)), b = Sim.Run(new Fight(seed, Brannoch.Boss, fresh), Pupil());
             if (a.Won) alone++;
             if (b.Won) taught++;
             time += b.Time; idle += a.Raiders.Count(r => !r.Alive); deaths += b.Raiders.Count(r => !r.Alive);
@@ -45,7 +45,7 @@ public class LessonTests(ITestOutputHelper output)
         {
             float last = -100f;
             var kinds = new List<string>();
-            Sim.Run(new Fight(seed, Encounters.Brannoch, Roster.Starting), f =>
+            Sim.Run(new Fight(seed, Brannoch.Boss, Roster.Starting), f =>
             {
                 Assert.Null(f.Offer);
                 Assert.True(f.Hazards.Count <= 1);

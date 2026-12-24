@@ -11,7 +11,7 @@ namespace Tests;
 public unsafe class GroupTests(ITestOutputHelper output)
 {
     private static Guild New(int seed = 1) => Guild.FoundFive("Test", seed);
-    private static readonly EncounterDef First = Encounters.Brannoch, Last = FiveBosses.All[^1];
+    private static readonly EncounterDef First = Brannoch.Boss, Last = Encounters.Five[^1];
 
     private static PullReport Win(Guild g, EncounterDef boss) =>
         g.Finish(Sim.Run(g.Begin(boss with { Tuning = [.. boss.Tuning.Select(t => t with { Health = t.Health * 0.01f })] }, g.Rolls)));
@@ -45,7 +45,7 @@ public unsafe class GroupTests(ITestOutputHelper output)
         int xp = m.Xp;
         Assert.Equal(0, Win(g, First).Xp);
         Assert.Equal((xp, 1.12f), (m.Xp, MathF.Round(m.Power - Loot.Power(m.Gear) + 1f, 3)));
-        Win(g, FiveBosses.All[2]);
+        Win(g, Encounters.Five[2]);
         Assert.Equal(xp + 5, m.Xp); // one stage below their level
     }
 
@@ -57,9 +57,9 @@ public unsafe class GroupTests(ITestOutputHelper output)
         PullReport first = Win(g, First);
         Assert.Equal((30, 20), (first.Gold, first.Bounty));
         Assert.Equal((10, 0), g.Pays(First));
-        Win(g, FiveBosses.All[2]);
+        Win(g, Encounters.Five[2]);
         Assert.Equal((5, 0), (Win(g, First).Gold, g.Pays(First).Bounty));
-        Win(g, FiveBosses.All[4]);
+        Win(g, Encounters.Five[4]);
         Assert.Equal((0, 0), g.Pays(First));
         Assert.Equal((0, 0), (Win(g, First).Gold, Win(g, First).Bounty));
         // and quests that are not about one boss want the stage they have reached
@@ -77,7 +77,7 @@ public unsafe class GroupTests(ITestOutputHelper output)
         g.Quests = [wins];
         Win(g, First);
         Assert.Equal(wins.Done, g.Quests.Find(q => q.Id == wins.Id)!.Done);
-        Assert.Equal(10, g.Pays(FiveBosses.All[1]).Gold); // the next one does
+        Assert.Equal(10, g.Pays(Encounters.Five[1]).Gold); // the next one does
     }
 
     [Fact]
@@ -117,8 +117,8 @@ public unsafe class GroupTests(ITestOutputHelper output)
 
         // whoever is needed in the raid is not in two places
         g.FillRaid();
-        Win(g, Encounters.Morvane);
-        Assert.All(g.Members.Where(m => m.InRaid && m.Group > 0).Select(m => m.Group), n => Assert.DoesNotContain(n, Win(g, Encounters.Morvane).Others.Select(o => o.Group)));
+        Win(g, Morvane.Boss);
+        Assert.All(g.Members.Where(m => m.InRaid && m.Group > 0).Select(m => m.Group), n => Assert.DoesNotContain(n, Win(g, Morvane.Boss).Others.Select(o => o.Group)));
 
         // somebody missing: they stay at home
         Member one = g.GroupOf(3).First();
@@ -133,13 +133,13 @@ public unsafe class GroupTests(ITestOutputHelper output)
     public void TheyChooseWhatFitsAndDoWhatTheyAreTold()
     {
         Guild g = Big(level: 3);
-        foreach (EncounterDef e in FiveBosses.All.Take(7)) g.Kills[Guild.KeyOf(e)] = 1;
+        foreach (EncounterDef e in Encounters.Five.Take(7)) g.Kills[Guild.KeyOf(e)] = 1;
         Assert.Equal(3, Stages.Of(g.Goal(2)));
         g.Squads.Find(s => s.Number == 2)!.Lost = 2;
         Assert.Equal(2, Stages.Of(g.Goal(2)));
         Assert.True(g.Send(2, Last));
         Assert.Equal(Last.Id, g.Goal(2).Id);
-        Assert.False(g.Send(2, Encounters.Morvane) || g.Send(1, First) || g.Send(4, First));
+        Assert.False(g.Send(2, Morvane.Boss) || g.Send(1, First) || g.Send(4, First));
         Assert.True(g.Send(2, null));
         Assert.Equal(3, Stages.Of(g.Goal(2)));
     }

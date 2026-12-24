@@ -370,14 +370,6 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
-    /// <summary>Does nothing: the rage in <see cref="RfState"/> rises with every call now. It stays until the interface no longer asks for it.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "rf_rage", CallConvs = [typeof(CallConvCdecl)])]
-    public static int Rage(int fight, float rage)
-    {
-        try { Get(fight); return 0; }
-        catch (Exception e) { return Fail(e); }
-    }
-
     /// <summary>How much rage each call would cost right now, in the order of <see cref="CallKind"/>, and then each order to the whole raid, in the order of <see cref="OrderKind"/>.</summary>
     [UnmanagedCallersOnly(EntryPoint = "rf_prices", CallConvs = [typeof(CallConvCdecl)])]
     public static int CallPrices(int fight, float* into, int room)

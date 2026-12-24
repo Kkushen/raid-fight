@@ -7,7 +7,7 @@ namespace Tests;
 /// <summary>The bosses for five: what holds for all of them, then what each one teaches.</summary>
 public class FiveBossTests(ITestOutputHelper output)
 {
-    public static IEnumerable<object[]> Bosses => FiveBosses.All.Skip(1).Select(e => new object[] { e.Id });
+    public static IEnumerable<object[]> Bosses => Encounters.Five.Skip(1).Select(e => new object[] { e.Id });
 
     private sealed record Score(int Wins, float Seconds, float Down);
 
@@ -51,7 +51,7 @@ public class FiveBossTests(ITestOutputHelper output)
         EncounterDef boss = Encounters.Get(id);
         Assert.NotEmpty(boss.Teaches);
         Assert.All(boss.Teaches, t => Assert.Equal(t.Answer, Fight.CallFor(boss.Boss.Abilities.First(a => a.Spell.Id == t.SpellId))));
-        Wearer[] five = [.. Roster.Starting.Select(r => Loot.WearerOf(r.Class, r.Role))];
+        Wearer[] five = [.. Roster.Starting.Select(r => Classes.Get(r.Class).Wears)];
         for (int seed = 0; seed < 50; seed++) Assert.Equal(Loot.DropsFor(5), Loot.Drop(boss, five, new Random(seed)).Count);
     }
 
@@ -78,7 +78,7 @@ public class FiveBossTests(ITestOutputHelper output)
     [Fact]
     public void TheRightCallKeepsThemStanding()
     {
-        foreach (EncounterDef boss in FiveBosses.All)
+        foreach (EncounterDef boss in Encounters.Five)
         {
             string[] taught = [.. boss.Teaches.Select(t => boss.Boss.Abilities.First(a => a.Spell.Id == t.SpellId).Spell.Name)];
             int felled = Enumerable.Range(0, 100).AsParallel().Sum(seed =>
@@ -104,7 +104,7 @@ public class FiveBossTests(ITestOutputHelper output)
     [Fact]
     public void HeroicChangesOneThingAndSaysSo()
     {
-        foreach (EncounterDef boss in FiveBosses.All)
+        foreach (EncounterDef boss in Encounters.Five)
             foreach (Difficulty d in new[] { Difficulty.Heroic, Difficulty.Mythic })
             {
                 EncounterDef hard = boss.At(d);
@@ -124,7 +124,7 @@ public class FiveBossTests(ITestOutputHelper output)
     [InlineData(Difficulty.Heroic, 1.5f, 0, 5), InlineData(Difficulty.Heroic, 2.18f, 25, 65), InlineData(Difficulty.Mythic, 2.18f, 0, 15)]
     public void HarderBossesTakeAFewTries(Difficulty difficulty, float power, int least, int most)
     {
-        int[] won = [.. FiveBosses.All.Select(b => Enumerable.Range(0, 30).AsParallel().Count(s =>
+        int[] won = [.. Encounters.Five.Select(b => Enumerable.Range(0, 30).AsParallel().Count(s =>
             Sim.Run(new Fight(s, b.At(difficulty), Party.AnyFive(10, 5, s).Select(r => r with { Power = power })), new Leader(s).Lead).Won) * 100 / 30)];
         output.WriteLine($"{difficulty} at power {power}: {string.Join(' ', won)}");
         Assert.InRange(won.Average(), least, most);

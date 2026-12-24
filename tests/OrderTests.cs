@@ -42,7 +42,7 @@ public class OrderTests
     [Fact]
     public void StackingOnAMarkedRaiderCatchesNearlyEverybody()
     {
-        Zone mark = Encounters.Ysolde.Boss.Abilities.SelectMany(a => a.OnFinish).OfType<Zone>().First(z => z.Id == "shared_winter");
+        Zone mark = Ysolde.Boss.Boss.Abilities.SelectMany(a => a.OnFinish).OfType<Zone>().First(z => z.Id == "shared_winter");
         for (int seed = 0; seed < 10; seed++)
         {
             int inside = -1;

@@ -2,6 +2,7 @@ using System.Numerics;
 
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -11,10 +12,10 @@ using static School;
 /// </summary>
 public static class Brothers
 {
-    internal static readonly EnemyDef Krag = new("krag", "Krag", "krag", 1f) { Speed = 5f, Reach = 3f, Scale = 1f, Twin = true };
+    internal static readonly EnemyDef Krag = new("krag", "Krag", 1f) { Speed = 5f, Reach = 3f, Twin = true };
 
-    public static readonly EncounterDef Boss = new("brothers", "Krag and Dorn", "The north road", "stone",
-        new("dorn", "Krag and Dorn", "dorn", 2625f)
+    public static readonly EncounterDef Boss = new("brothers", "Krag and Dorn", "The north road",
+        new("dorn", "Krag and Dorn", 2625f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 10.5f, SwingEvery = 2f,
             Abilities =
@@ -44,7 +45,10 @@ public static class Brothers
         [
             new("stampede", "Something new: Stampede", "Krag will aim at one of your raiders and run through everything in his way. Warn them, then call everybody behind Dorn. Krag runs into his brother instead, and both of them lie there.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(4.15f, 4.88f, 1.63f, 5.21f),
+        Tuning = TunedForFive(4.15f, 4.88f, 1.63f, 5.21f),
+        Drops = new(["Warchief's Wall", "Older Brother's Fist", "Younger Brother's Knives", "Horn-Tipped Bow", "Staff of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
+            ["Hoof-Dented Greaves", "Stampede Leathers", "Leggings for Standing Behind Someone"], ["Ring They Fought Over", "Band of the Other One"],
+            [("Tooth, Lent by Dorn", Quirk.KillRush), ("Letter About Brannoch", Quirk.Unshaken)]),
     };
 
     private static BossAbility Stampede(float first, float every) => new(new("stampede", "Stampede", Physical, 1.4f), first, every)
@@ -58,10 +62,6 @@ public static class Brothers
     {
         Target = TargetRule.CurrentTank, Holds = 8f, OnFinish = [new Flurry("Four Strikes", Physical, 14f, 4, 0.35f)],
     };
-
-    internal static readonly Loot.Set Drops = new("brothers", ["Warchief's Wall", "Older Brother's Fist", "Younger Brother's Knives", "Horn-Tipped Bow", "Staff of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
-        ["Hoof-Dented Greaves", "Stampede Leathers", "Leggings for Standing Behind Someone"], ["Ring They Fought Over", "Band of the Other One"],
-        [("Tooth, Lent by Dorn", Quirk.KillRush), ("Letter About Brannoch", Quirk.Unshaken)]);
 }
 
 /// <summary>A second boss who shares the health of the first. Nobody can hurt him, and nobody has to hold him.</summary>

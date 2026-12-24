@@ -42,7 +42,7 @@ public sealed partial class Guild
         // Strangers nobody has met yet do not count: they make room for the name.
         IEnumerable<string> known = [.. Everybody().Except(Pool).Select(m => m.Name), .. Roster.Starting.Select(r => r.Name), .. BossNames,
             .. new[] { this, Rival }.OfType<Guild>().SelectMany(g => g.LeadersForHire.Concat(g.Staff)).Select(l => l.Name)];
-        return Weekly || _host is not null ? "This guild cannot have one."
+        return _host is not null ? "This guild cannot have one."
             : Own is not null ? "There can only be one."
             : name.Length < 2 ? "They need a name."
             : name.Length > LongestName ? $"A name has at most {LongestName} letters."

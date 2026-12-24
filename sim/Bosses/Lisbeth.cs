@@ -1,5 +1,6 @@
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -8,8 +9,8 @@ using static School;
 /// </summary>
 public static class Lisbeth
 {
-    public static readonly EncounterDef Boss = new("lisbeth", "Lisbeth, Ferry Singer", "The river crossing", "crypt",
-        new("lisbeth", "Lisbeth, Ferry Singer", "drowned_voice", 2625f)
+    public static readonly EncounterDef Boss = new("lisbeth", "Lisbeth, Ferry Singer", "The river crossing",
+        new("lisbeth", "Lisbeth, Ferry Singer", 2625f)
         {
             Speed = 3f, Reach = 3.2f, MeleeDamage = 10.5f, SwingEvery = 1.8f,
             Abilities =
@@ -40,7 +41,10 @@ public static class Lisbeth
         [
             new("sweeping_light", "Something new: Sweeping Light", "A beam of light will turn around her. Warn them, then look at the arrow and send everybody the same way, left or right. They will walk around her, ahead of the light.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(2.9f, 2.65f, 0.95f, 2.25f),
+        Tuning = TunedForFive(2.9f, 2.65f, 0.95f, 2.25f),
+        Drops = new(["Shipwreck Shield", "Anchor Splinter", "Glass Fishing Knives", "Harpoon Bow", "Staff of the Last Boat"], ["Barnacle Plate", "Drowned Sailor's Coat", "Gown of Still Water"],
+            ["Diver's Leaden Greaves", "Saltstiff Leathers", "Tideline Leggings"], ["Ring of the Front Row", "Pearl She Cried"],
+            [("Note Nobody Heard", Quirk.QuickKick), ("Bottled Encore", Quirk.HealingDefense)]),
     };
 
     private static AuraDef Dazzled => new("dazzled", "Dazzled", Holy, 60f) { Harmful = true, MaxStacks = 3, DamageTaken = 1.35f };
@@ -63,8 +67,4 @@ public static class Lisbeth
     {
         Holds = 9f, OnFinish = [new HitRaid("Last Note", Frost, 22f)],
     };
-
-    internal static readonly Loot.Set Drops = new("lisbeth", ["Shipwreck Shield", "Anchor Splinter", "Glass Fishing Knives", "Harpoon Bow", "Staff of the Last Boat"], ["Barnacle Plate", "Drowned Sailor's Coat", "Gown of Still Water"],
-        ["Diver's Leaden Greaves", "Saltstiff Leathers", "Tideline Leggings"], ["Ring of the Front Row", "Pearl She Cried"],
-        [("Note Nobody Heard", Quirk.QuickKick), ("Bottled Encore", Quirk.HealingDefense)]);
 }

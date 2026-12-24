@@ -33,7 +33,7 @@ public class TalentTests
                 RaiderDef[] raid = Roster.Generate(seed, 10).Select(r => r with { Talents = [], Power = 2f }).ToArray();
                 int at = Array.FindIndex(raid, r => r.Role == x.Class.Role);
                 raid[at] = raid[at] with { Class = x.Class.Id, MaxHp = x.Class.MaxHp };
-                EncounterDef boss = Encounters.All[seed % Encounters.All.Length];
+                EncounterDef boss = Encounters.Raids[seed % Encounters.Raids.Length];
                 int without = Sim.Fingerprint(new Fight(seed, boss, raid));
                 raid[at] = raid[at] with { Talents = [x.Talent.Id] };
                 if (Sim.Fingerprint(new Fight(seed, boss, raid)) != without) return;
@@ -47,7 +47,7 @@ public class TalentTests
     public void EverySpellOfEveryKitGetsUsedAndAnnounced()
     {
         var seen = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
-        Parallel.For(0, 96, seed => Sim.Run(new Fight(seed, Encounters.All[seed % 4], Roster.Generate(seed, 20)), f =>
+        Parallel.For(0, 96, seed => Sim.Run(new Fight(seed, Encounters.Raids[seed % 4], Roster.Generate(seed, 20)), f =>
         {
             foreach (FightEvent e in f.Events) if (e.Kind == EventKind.SpellHit) seen[e.Text!] = true;
         }));
@@ -74,7 +74,7 @@ public class TalentTests
         Assert.True(f.Over && !f.Won);
     }
 
-    private static readonly EnemyDef Pest = new("pest", "Pest", "", 1e5f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
+    private static readonly EnemyDef Pest = new("pest", "Pest", 1e5f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
     private static BossAbility Adds(int n) => new(new SpellDef("s", "s", School.Shadow, 0.1f), 1f, 1e6f) { OnFinish = [new Summon(Pest, n)] };
 
     /// <summary>Everybody pays: nothing below 0, nothing over the top, and what costs embers comes after the fireballs that lit them.</summary>

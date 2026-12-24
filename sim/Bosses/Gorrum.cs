@@ -1,5 +1,6 @@
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -9,10 +10,10 @@ using static School;
 /// </summary>
 public static class Gorrum
 {
-    public static readonly EncounterDef Boss = new("gorrum", "Gorrum, Quarry King", "The stone quarry", "stone",
-        new("gorrum", "Gorrum, Quarry King", "quarry_king", 2625f)
+    public static readonly EncounterDef Boss = new("gorrum", "Gorrum, Quarry King", "The stone quarry",
+        new("gorrum", "Gorrum, Quarry King", 2625f)
         {
-            Speed = 2.6f, Reach = 4f, MeleeDamage = 10.5f, SwingEvery = 2.4f, Scale = 1.2f,
+            Speed = 2.6f, Reach = 4f, MeleeDamage = 10.5f, SwingEvery = 2.4f,
             Abilities =
             [
                 RockThrow(8f, 17f) with { UntilPhase = 0 },
@@ -41,7 +42,10 @@ public static class Gorrum
         [
             new("earthshaker", "Something new: Earthshaker", "He is about to shake the whole floor. The rocks he threw are still lying there, and behind one of them nothing can hit you. Get everybody behind the same rock, the tank too.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(2.41f, 4.04f, 1.15f, 3.57f),
+        Tuning = TunedForFive(2.41f, 4.04f, 1.15f, 3.57f),
+        Drops = new(["Slab That Held", "Unfinished Statue's Arm", "Chipped Obsidian", "Quarry Longbow", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
+            ["Rubble Greaves", "Sure-Foot Leathers", "Leggings of the Deep Vein"], ["Ring He Could Not Chew", "Band of Fool's Gold"],
+            [("Pebble That Said No", Quirk.CheatDeath), ("Gorrum's Second Breakfast", Quirk.HealingDefense)]),
     };
 
     /// <summary>One quake hurts. Two in a row are what kills.</summary>
@@ -62,8 +66,4 @@ public static class Gorrum
     {
         Target = TargetRule.CurrentTank, Holds = 8f, OnFinish = [new HitTarget("Pummel", Physical, 45f)],
     };
-
-    internal static readonly Loot.Set Drops = new("gorrum", ["Slab That Held", "Unfinished Statue's Arm", "Chipped Obsidian", "Quarry Longbow", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
-        ["Rubble Greaves", "Sure-Foot Leathers", "Leggings of the Deep Vein"], ["Ring He Could Not Chew", "Band of Fool's Gold"],
-        [("Pebble That Said No", Quirk.CheatDeath), ("Gorrum's Second Breakfast", Quirk.HealingDefense)]);
 }

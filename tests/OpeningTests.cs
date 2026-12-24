@@ -51,7 +51,7 @@ public class OpeningTests
     [Theory, InlineData(5), InlineData(10), InlineData(20), InlineData(40)]
     public void NobodyWaitsTooClose(int size)
     {
-        foreach (EncounterDef e in FiveBosses.All.Concat(Encounters.All))
+        foreach (EncounterDef e in Encounters.All)
             Assert.False(Sim.Run(new Fight(1, e, Roster.Generate(1, size), waits: true), until: 20f).Engaged, $"{e.Id} at {size}");
     }
 
@@ -71,7 +71,7 @@ public class OpeningTests
         Assert.All(f.Raiders, r => Assert.NotNull(r.FindAura("bloodlust")));
     }
 
-    private static readonly EnemyDef Add = new("add", "Add", "", 1e6f) { Speed = 3f, MeleeDamage = 0.01f };
+    private static readonly EnemyDef Add = new("add", "Add", 1e6f) { Speed = 3f, MeleeDamage = 0.01f };
 
     [Fact]
     public void HelpersRunToHealersThenToWhoeverHurtsThem()

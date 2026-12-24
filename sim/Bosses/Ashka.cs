@@ -1,5 +1,6 @@
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -12,15 +13,15 @@ public static class Ashka
     /// <summary>What makes leaving the pups to the tank a bad idea.</summary>
     private static readonly AuraDef Fury = new("mothers_fury", "Mother's Fury", Physical, 5.5f) { MaxStacks = 6, DamageDone = 1.25f };
 
-    private static readonly EnemyDef Pup = new("pup", "Pup", "wolf_pup", 100f)
+    private static readonly EnemyDef Pup = new("pup", "Pup", 100f)
     {
-        Speed = 3.6f, Reach = 1.8f, MeleeDamage = 7f, SwingEvery = 1.4f, Scale = 0.5f, Fixates = true, Hunts = true, Spurs = Fury,
+        Speed = 3.6f, Reach = 1.8f, MeleeDamage = 7f, SwingEvery = 1.4f, Fixates = true, Hunts = true, Spurs = Fury,
     };
 
-    public static readonly EncounterDef Boss = new("ashka", "Grenna, Pack Mother", "The high pass", "frost",
-        new("ashka", "Grenna, Pack Mother", "wolf", 2625f)
+    public static readonly EncounterDef Boss = new("ashka", "Grenna, Pack Mother", "The high pass",
+        new("ashka", "Grenna, Pack Mother", 2625f)
         {
-            Speed = 4.2f, Reach = 3.4f, MeleeDamage = 10f, SwingEvery = 2.2f, Scale = 1.1f,
+            Speed = 4.2f, Reach = 3.4f, MeleeDamage = 10f, SwingEvery = 2.2f,
             Abilities =
             [
                 Pounce(9f, 28f) with { UntilPhase = 0 },
@@ -45,7 +46,10 @@ public static class Ashka
         [
             new("the_pack", "Something new: The Pack", "Her pups are coming. They hunt one of your raiders until the tank gets hold of them, and as long as they live she hits harder and harder. Warn your people, then send everybody at the pups until they are gone.", CallKind.Adds),
         ],
-        Tuning = ForFive.Tuned(1.72f, 3.35f, 1.13f, 2.48f),
+        Tuning = TunedForFive(1.72f, 3.35f, 1.13f, 2.48f),
+        Drops = new(["Shield of the Old Alpha", "Alpha's Jawbone", "Milk Teeth", "Howling Bow", "Moonlit Antler"], ["Packleader's Hauberk", "Shed Winter Fur", "Howler's Mantle"],
+            ["Wolfhide Greaves", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Band Cut from a Collar"],
+            [("Paw Print in Amber", Quirk.Fleet), ("First Howl", Quirk.KillRush)]),
     };
 
     private static BossAbility Pounce(float first, float every) => new(new("pounce", "Pounce", Physical, 1.2f), first, every)
@@ -58,8 +62,4 @@ public static class Ashka
     {
         Holds = 9f, OnFinish = [new Summon(Pup, new(2, 4, 7, 12))],
     };
-
-    internal static readonly Loot.Set Drops = new("ashka", ["Shield of the Old Alpha", "Alpha's Jawbone", "Milk Teeth", "Howling Bow", "Moonlit Antler"], ["Packleader's Hauberk", "Shed Winter Fur", "Howler's Mantle"],
-        ["Wolfhide Greaves", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Band Cut from a Collar"],
-        [("Paw Print in Amber", Quirk.Fleet), ("First Howl", Quirk.KillRush)]);
 }
