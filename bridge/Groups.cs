@@ -4,7 +4,7 @@ using RaidFight.Sim;
 
 namespace RaidFight.Bridge;
 
-// Several parties at once, their co-leaders, and what saves clicks. The same structs as in GuildRules.h, which also says what the fields mean.
+// Several parties at once and their co-leaders. The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfGroup { public int Number, Members, Boss, Name, Stage, Chosen, Leader, LeaderName, Warning, Power; public float Level; }
@@ -110,39 +110,6 @@ public static unsafe partial class Exports
     public static int GuildLeaderDismiss(byte* leader)
     {
         try { return Did(Ours.LetGo(Leading(leader))); }
-        catch (Exception e) { return Fail(e); }
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "rf_guild_lineup_keep", CallConvs = [typeof(CallConvCdecl)])]
-    public static int GuildLineupKeep(byte* boss)
-    {
-        try { return Did(Ours.Keep(Encounters.Get(Read(boss)))); }
-        catch (Exception e) { return Fail(e); }
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "rf_guild_lineup_load", CallConvs = [typeof(CallConvCdecl)])]
-    public static int GuildLineupLoad(byte* boss)
-    {
-        try { return Did(Ours.Recall(Encounters.Get(Read(boss)))); }
-        catch (Exception e) { return Fail(e); }
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "rf_guild_usual", CallConvs = [typeof(CallConvCdecl)])]
-    public static int GuildUsual()
-    {
-        try { return Did(Ours.BuyTheUsual()); }
-        catch (Exception e) { return Fail(e); }
-    }
-
-    [UnmanagedCallersOnly(EntryPoint = "rf_guild_give_all", CallConvs = [typeof(CallConvCdecl)])]
-    public static int GuildGiveAll()
-    {
-        try
-        {
-            int given = Ours.GiveAll();
-            if (given > 0) SaveGuild();
-            return given;
-        }
         catch (Exception e) { return Fail(e); }
     }
 }

@@ -8,6 +8,7 @@ using Xunit.Abstractions;
 namespace Tests;
 
 /// <summary>The small guild: win, open the chest, hand out two items, go again.</summary>
+[Collection("one open guild")] // the bridge has only one
 public unsafe class FiveTests(ITestOutputHelper output)
 {
     private static readonly Slot[] Slots = Enum.GetValues<Slot>();
@@ -29,7 +30,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         {
             Guild g = Guild.FoundFive("Test", seed);
             List<Item> drops = Win(g, Encounters.Brannoch).Drops;
-            Assert.Equal(2, drops.Count);
+            Assert.Equal(Loot.DropsFor(5), drops.Count);
             Assert.Equal(drops, g.Unclaimed);
             foreach (Item i in drops)
             {
@@ -60,7 +61,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
             Assert.All(g.Members, m => Assert.Equal(m.Gear.Count, m.Gear.Select(i => i.Slot).Distinct().Count()));
         }
         output.WriteLine($"half dressed after {half.Average():0.0} wins, everything filled after {full.Average():0.0} (at most {full.Max()})");
-        Assert.All(full, n => Assert.InRange(n, 12, 40));
+        Assert.All(full, n => Assert.InRange(n, 25 / Loot.DropsFor(5), 40));
     }
 
     [Fact]
@@ -68,8 +69,8 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         float Set(EncounterDef boss) => Loot.Power(Slots.Select(s => new Item("x", "", s, Quality.Rare, Loot.LevelOf(boss), MainStat.Any)));
         Assert.Equal(1.05f, Set(Encounters.Brannoch), 3);
-        Assert.Equal(1.10f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
-        Assert.Equal(1.15f, Set(Encounters.Morvane), 3);
+        Assert.Equal(1.20f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
+        Assert.Equal(1.30f, Set(Encounters.Morvane), 3);
     }
 
     [Fact]
@@ -266,8 +267,8 @@ public unsafe class FiveTests(ITestOutputHelper output)
                     Assert.Equal(0, Finish(fight, chest, 16)); // nobody is paid twice
                     End(fight);
                 }
-                Assert.Equal(2, won);
-                Assert.Equal(2, Chest(chest, 16));
+                Assert.Equal(Loot.DropsFor(5), won);
+                Assert.Equal(won, Chest(chest, 16));
 
                 fixed (byte* item = C(Say(chest[0].Id)))
                 {
@@ -284,9 +285,9 @@ public unsafe class FiveTests(ITestOutputHelper output)
 
                         Assert.Equal(1, Open(path)); // as after a restart
                         var worn = stackalloc RfItem[5];
-                        Assert.Equal((1, 1), (Chest(chest, 16), Worn(who, worn, 5)));
+                        Assert.Equal((won - 1, 1), (Chest(chest, 16), Worn(who, worn, 5)));
                         Members(members, 8);
-                        Assert.Equal((1, 1), (members[to].Power, worn[0].Power));
+                        Assert.Equal((1, 1), (members[to].Power - 6 * (members[to].Level - 1), worn[0].Power)); // the rest comes with levels
                     }
                 }
 

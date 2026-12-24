@@ -18,9 +18,6 @@ public sealed partial class Guild
 {
     public List<Squad> Squads { get; set; } = [];
 
-    /// <summary>The line-up the player kept for a boss, by its id.</summary>
-    public Dictionary<string, List<string>> Lineups { get; set; } = [];
-
     /// <summary>How many parties can go out, with the player's.</summary>
     [JsonIgnore] public int Groups => Hall.Groups;
 
@@ -116,27 +113,5 @@ public sealed partial class Guild
         }
         Parallel.ForEach(fights, f => { while (!f.Fight.Over && f.Fight.Time < 500f) f.Fight.Step(); });
         return fights;
-    }
-
-    // ---- kept line-ups ----------------------------------------------------------------------------------
-
-    /// <summary>Remembers who fights this boss now.</summary>
-    public bool Keep(EncounterDef boss)
-    {
-        List<string> who = [.. Lineup(boss).Select(m => m.Id)];
-        if (who.Count == 0) return false;
-        Lineups[boss.Id] = who;
-        return true;
-    }
-
-    /// <summary>Brings back whoever was kept for this boss and is still here.</summary>
-    public bool Recall(EncounterDef boss)
-    {
-        if (!Lineups.TryGetValue(boss.Id, out List<string>? ids)) return false;
-        Member[] who = [.. ids.Select(Find).OfType<Member>()];
-        if (who.Length == 0) return false;
-        foreach (Member m in Lineup(boss).ToArray()) if (IsRaid(boss)) m.InRaid = false; else Assign(m, 0);
-        foreach (Member m in who) if (IsRaid(boss)) PickForRaid(m, true); else Assign(m, 1);
-        return true;
     }
 }

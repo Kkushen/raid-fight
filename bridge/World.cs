@@ -13,7 +13,7 @@ public struct RfPool { public int Free, Tanks, Healers, Melee, Ranged, Seeks; }
 public struct RfRival { public int Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; public float OurLevel, TheirLevel; public int Hall, RaidSize; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfRung { public int Boss, Name, Difficulty, OurWins, TheirWins; public float OurBest, TheirBest; public int First, IsRaid, Locked, Stage, Pays, Gold, Bounty, Kept; }
+public struct RfRung { public int Boss, Name, Difficulty, OurWins, TheirWins; public float OurBest, TheirBest; public int First, IsRaid, Locked, Stage, Pays, Gold, Bounty; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfRound { public int Ours, Theirs, Boss, Name, Difficulty, Won; public float Left; }
@@ -96,7 +96,7 @@ public static unsafe partial class Exports
                 {
                     Boss = Number(e.Id), Name = Number(e.Name), Difficulty = (int)e.Difficulty, OurWins = us.Kills.GetValueOrDefault(key), TheirWins = them.Kills.GetValueOrDefault(key),
                     OurBest = Best(us), TheirBest = Best(them), First = us.WeWereFirst.TryGetValue(key, out bool ours) ? ours ? 1 : 2 : 0, IsRaid = Guild.IsRaid(e) ? 1 : 0, Locked = Number(us.Locked(e)),
-                    Stage = stage, Pays = (int)(100f * Prices.Worth(us.Reached - stage)), Gold = gold, Bounty = bounty, Kept = us.Lineups.ContainsKey(e.Id) ? 1 : 0,
+                    Stage = stage, Pays = (int)(100f * Prices.Worth(us.Reached - stage)), Gold = gold, Bounty = bounty,
                 };
             }
             return n;

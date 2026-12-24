@@ -18,7 +18,6 @@ public sealed partial class Guild
     public int Version { get; set; }
     public List<Item> Shelf { get; set; } = [];       // what the merchant sells, new after every win
     public List<string> Supplies { get; set; } = [];  // offers bought for the next fight
-    public List<string> LastSupplies { get; set; } = []; // and for the last one that had any
 
     [JsonIgnore] public IEnumerable<Member> Party => Members.Where(m => m.InParty);
 
@@ -256,16 +255,6 @@ public sealed partial class Guild
         return true;
     }
 
-    /// <summary>What it costs to pack the same supplies as the last time, without those that are packed already.</summary>
-    [JsonIgnore] public int PriceOfTheUsual => Offers.Where(o => LastSupplies.Contains(o.Id) && !Supplies.Contains(o.Id)).Sum(o => o.Price);
-
-    public bool BuyTheUsual()
-    {
-        if (PriceOfTheUsual == 0 || Gold < PriceOfTheUsual) return false;
-        foreach (string id in LastSupplies) Buy(id);
-        return true;
-    }
-
     /// <summary>Everything in the chest to whoever gains most by it, those who fight for the player first. Answers how many things found somebody.</summary>
     public int GiveAll()
     {
@@ -310,7 +299,6 @@ public sealed partial class Guild
     private PullReport Round(Fight fight)
     {
         int sold = SellTheUseless();
-        if (Supplies.Count > 0) LastSupplies = [.. Supplies];
         Supplies.Clear();
         List<(int Group, Fight Fight)> elsewhere = ElsewhereToday(fight);
         PullReport ours = Settle(fight, 1);

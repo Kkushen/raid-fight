@@ -59,8 +59,8 @@ typedef int32_t (*rf_guild_give_t)(const char* Item, const char* Member);
 // NextHall is the name of the next one, or 0 in the last. It costs NextPrice and has room for NextRoom raiders and raids of NextRaid. NextNeeds says
 // what has to happen first, such as "Beat 4 bosses first.", or is 0.
 // Groups: how many parties of five can go out at once, with the player's, and NextGroups how many in the next hall. Leaders of MostLeaders co-leaders are
-// hired. Reached is the highest stage of a boss they have beaten. UsualPrice: what rf_guild_usual costs now, 0 if there is nothing to buy again.
-typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, UsualPrice; } RfTown;
+// hired. Reached is the highest stage of a boss they have beaten.
+typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached; } RfTown;
 // The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
 // Shared is what the co-leader took, already taken off Gold.
@@ -155,8 +155,8 @@ typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Boss
 // Stage is the level a party should have for it, with most of the gear from the stage before, and also the Power of its items. Pays: how many percent of
 // the gold a win still brings: 100, 50 one stage below what the guild has Reached, and 0 below that. For experience the same goes by the level of each
 // raider. Gold is what a win brings now, without quests and before a co-leader's share, and Bounty what comes on top for the first of the two guilds, or
-// 0 once one has beaten it. Kept 1: there is a line-up for rf_guild_lineup_load.
-typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First, IsRaid, Locked, Stage, Pays, Gold, Bounty, Kept; } RfRung;
+// 0 once one has beaten it.
+typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First, IsRaid, Locked, Stage, Pays, Gold, Bounty; } RfRung;
 // One round of fights: how many bosses each had beaten after it, and the fight the rival had in it. Left is what was left of the boss.
 typedef struct RfRound { int32_t Ours, Theirs, Boss, Name, Difficulty, Won; float Left; } RfRound;
 // Kind: 0 news, 1 good, 2 bad, 3 loot, 4 about the rival.
@@ -201,16 +201,6 @@ typedef int32_t (*rf_guild_leader_train_t)(const char* Leader, const char* Habit
 typedef int32_t (*rf_guild_leader_teach_t)(const char* Leader, const char* Talent);
 // For good, without the fee.
 typedef int32_t (*rf_guild_leader_dismiss_t)(const char* Leader);
-
-// ---- fewer clicks ----
-
-// Remembers the party, or the raid for a raid boss, under this boss, and brings it back. Answers 0 if there is nobody to remember or to bring back.
-typedef int32_t (*rf_guild_lineup_keep_t)(const char* Boss);
-typedef int32_t (*rf_guild_lineup_load_t)(const char* Boss);
-// Buys the supplies of the last fight that had any, for RfTown.UsualPrice. All of them or none.
-typedef int32_t (*rf_guild_usual_t)(void);
-// Gives everything in the chest to whoever gains most, the player's party and raid first. Answers how many things were given.
-typedef int32_t (*rf_guild_give_all_t)(void);
 
 #ifdef __cplusplus
 }

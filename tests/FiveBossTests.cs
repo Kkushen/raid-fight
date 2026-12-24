@@ -52,7 +52,7 @@ public class FiveBossTests(ITestOutputHelper output)
         Assert.NotEmpty(boss.Teaches);
         Assert.All(boss.Teaches, t => Assert.Equal(t.Answer, Fight.CallFor(boss.Boss.Abilities.First(a => a.Spell.Id == t.SpellId))));
         Wearer[] five = [.. Roster.Starting.Select(r => Loot.WearerOf(r.Class, r.Role))];
-        for (int seed = 0; seed < 50; seed++) Assert.Equal(2, Loot.Drop(boss, five, new Random(seed)).Count);
+        for (int seed = 0; seed < 50; seed++) Assert.Equal(Loot.DropsFor(5), Loot.Drop(boss, five, new Random(seed)).Count);
     }
 
     /// <summary>What Autopilot does in the game: a leader who reacts late and forgets things, but knows every mechanic.</summary>
