@@ -38,12 +38,14 @@ public sealed class Member
     [JsonIgnore] public Stats Stats => Loot.Bonuses(Gear);
     [JsonIgnore] public Trait? Born => RaidFight.Sim.Trait.Get(Trait);
     /// <summary>From gear and from what they were born with.</summary>
-    [JsonIgnore] public Stats AllStats => Stats is var s && Born?.Stats is Stats t ? new(s.Crit + t.Crit, s.Toughness + t.Toughness, s.Spirit + t.Spirit) : Stats;
+    [JsonIgnore] public Stats AllStats => Stats + (Born?.Stats ?? default);
 
     public Item? Worn(Slot slot) => Gear.Find(i => i.Slot == slot);
 
     /// <summary>How much better this item is than what they wear. Zero or less means it is no use to them.</summary>
-    public int Gain(Item item) => !item.Suits(Wears) ? 0 : Loot.Worth(item, this) - (Worn(item.Slot) is Item now ? Loot.Worth(now, this) : 0);
+    public int Gain(Item item) => item.Suits(Wears) ? Loot.Gain(this, item) : 0;
+    /// <summary>The average level of what they wear, with 0 for an empty place.</summary>
+    [JsonIgnore] public float GearLevel => Gear.Sum(i => i.Level) / 5f;
 
     /// <summary>The raider as they walk into the next pull.</summary>
     public RaiderDef ForTheFight() => Def with
@@ -254,7 +256,6 @@ public sealed partial class Guild
     public void Dismiss(Member m)
     {
         if (!Members.Remove(m)) return;
-        foreach (Item i in m.Gear) Unclaimed.Add(i);
         foreach (Bond b in m.Def.Bonds)
             if (Find(b.OtherId) is Member o) { Cheer(o, b.Value > 0 ? -0.18f * b.Value : 0.1f); o.Def = o.Def with { Bonds = o.Def.Bonds.Where(x => x.OtherId != m.Id).ToList() }; }
         Dilemmas.RemoveAll(d => d.WhoId == m.Id || d.OtherId == m.Id);
@@ -305,6 +306,7 @@ public sealed partial class Guild
     public string Save() => JsonSerializer.Serialize(this, GuildJson.Default.Guild);
     public static Guild Load(string json)
     {
+        json = json.Replace("\"Bonus\":\"Toughness\"", "\"Bonus\":\"Stamina\""); // what it was called in older saves
         Guild g = JsonSerializer.Deserialize(json, GuildJson.Default.Guild) ?? throw new InvalidDataException("Empty save.");
         if (!g.Weekly) g.RenewTheWorld();
         return g;

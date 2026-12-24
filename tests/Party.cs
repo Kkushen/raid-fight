@@ -23,13 +23,24 @@ public static class Party
             ranks[s.Id] = ranks.GetValueOrDefault(s.Id) + 1;
             point++;
         }
-        int bonus = gear == 0 ? 0 : 2 + gear / 3; // on about two pieces
+        Item[] worn = Worn(r, gear, rng);
         return r with
         {
-            Morale = 0.6f, Talents = talents, Ranks = ranks, Power = 1f + Prices.PowerPerLevel * (level - 1) + 0.01f * 4 * gear,
-            Stats = r.Role switch { Role.Tank => new(0, 2 * bonus, 0), Role.Healer => new(0, 0, 2 * bonus), _ => new(2 * bonus, 0, 0) },
+            Morale = 0.6f, Talents = talents, Ranks = ranks, Power = Loot.Power(worn) + Prices.PowerPerLevel * (level - 1), Stats = Loot.Bonuses(worn),
         };
     })];
+
+    /// <summary>What bosses of that stage really carry, as it falls, on four of the five slots. No trinkets, so no reflexes either.</summary>
+    private static Item[] Worn(RaiderDef r, int stage, Random rng)
+    {
+        if (stage == 0) return [];
+        string[] bosses = Stages.All.First(s => s.Number == stage).Bosses.Select(b => b.Id).ToArray();
+        var worn = new Dictionary<Slot, Item>();
+        while (worn.Count < 4)
+            foreach (Item i in Loot.Drop(Encounters.Get(bosses[rng.Next(bosses.Length)]), [Loot.WearerOf(r.Class, r.Role)], rng))
+                if (i.Slot != Slot.Trinket) worn.TryAdd(i.Slot, i);
+        return [.. worn.Values];
+    }
 
     /// <summary>The familiar five.</summary>
     public static RaiderDef[] Five(int level, int gear, int seed = 0) => Of(Roster.Starting, level, gear, seed);
@@ -37,7 +48,7 @@ public static class Party
     /// <summary>Five who found each other: one tank, one healer, and three others of any class.</summary>
     public static RaiderDef[] AnyFive(int level, int gear, int seed) => Of(Mixed(5, seed), level, gear, seed);
 
-    /// <summary>As a guild goes on its first raids: two tanks, two healers, six for damage, people who have learned to play and trained by then, a bonus on every piece, and two rare items.</summary>
+    /// <summary>As a guild goes on its first raids: two tanks, two healers, six for damage, people who have learned to play and trained by then, and two rare items.</summary>
     public static RaiderDef[] Ten(int level, int gear, int seed)
     {
         var rng = new Random(seed * 13 + 5);
@@ -48,7 +59,6 @@ public static class Party
         {
             Personality = r.Personality with { Awareness = Around(0.8f), Discipline = Around(0.8f), Composure = Around(0.7f), Greed = Around(0.43f) },
             Morale = 0.8f, Boons = gear == 0 ? Quirk.None : Rare[rng.Next(Rare.Length)] | Rare[rng.Next(Rare.Length)],
-            Stats = gear == 0 ? default : r.Role switch { Role.Tank => new(2, 1 + gear, 0), Role.Healer => new(1, 3, gear), _ => new(1 + gear, 3, 0) },
         })];
     }
 
