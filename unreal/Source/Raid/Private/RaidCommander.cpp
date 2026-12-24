@@ -7,7 +7,6 @@
 #include "Misc/App.h"
 #include "FightDirector.h"
 #include "FightHud.h"
-#include "Framework/Application/SlateApplication.h"
 #include "FightKeys.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -24,21 +23,6 @@ void ARaidCommander::BeginPlay()
 {
 	Super::BeginPlay();
 	MarkPaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Mark.M_Mark"));
-	if (FSlateApplication::IsInitialized()) Listener = FSlateApplication::Get().OnApplicationPreInputKeyDownListener().AddUObject(this, &ARaidCommander::Typed);
-}
-
-void ARaidCommander::EndPlay(const EEndPlayReason::Type Reason)
-{
-	if (Listener.IsValid() && FSlateApplication::IsInitialized()) FSlateApplication::Get().OnApplicationPreInputKeyDownListener().Remove(Listener);
-	Super::EndPlay(Reason);
-}
-
-void ARaidCommander::Typed(const FKeyEvent& Event)
-{
-	// plus and minus are different keys on every keyboard, so these two go by what is written on them
-	if (Event.IsRepeat()) return;
-	bPlus |= Event.GetCharacter() == TEXT('+') || Event.GetKey() == EKeys::Add;
-	bMinus |= Event.GetCharacter() == TEXT('-') || Event.GetKey() == EKeys::Subtract;
 }
 
 void ARaidCommander::Keep()
@@ -58,7 +42,7 @@ void ARaidCommander::PlayerTick(float Seconds)
 	Keep();
 	Teach();
 	SlowDown();
-	if (bTaken) { bBoxing = bTurning = bRaging = bPlus = bMinus = false; Carried = Placing = EButton::None; return; }
+	if (bTaken) { bBoxing = bTurning = false; Carried = Placing = EButton::None; return; }
 	ReadMouse();
 	Buttons(Seconds);
 }
@@ -79,7 +63,7 @@ void ARaidCommander::Arrange(bool bOn)
 bool ARaidCommander::Knows(EButton What) const
 {
 	if (!Director || What >= EButton::Frame || What == EButton::None) return true;
-	if (What >= EButton::Pull && What != EButton::Rage && What != EButton::AllSpecials && What != EButton::Save) return true;
+	if (What >= EButton::Pull && What != EButton::AllSpecials && What != EButton::Save) return true;
 	if (Director->IsLesson()) switch (What)
 	{
 		case EButton::Dodge: return true;
@@ -181,7 +165,6 @@ void ARaidCommander::Buttons(float Seconds)
 		if (bAlt && FFightKeys::CanMove(Under)) Carried = Under;
 		else if (Placing != EButton::None && bSpot) Place();
 		else if (Under == EButton::None) { bBoxing = true; BoxStart = Mouse; }
-		else if (Under == EButton::Rage) bRaging = true;
 		else if ((int32)Under >= (int32)EButton::Special) { if (AFightHud* Hud = Screen()) Hud->Flash(Under); OrderSpecial((int32)Under - (int32)EButton::Special); }
 		else if ((int32)Under >= (int32)EButton::Frame)
 		{
@@ -195,8 +178,6 @@ void ARaidCommander::Buttons(float Seconds)
 		FFightKeys::Get().Swap(Carried, Under); // anywhere else it falls back
 		Carried = EButton::None;
 	}
-	bRaging &= IsInputKeyDown(EKeys::LeftMouseButton);
-	if (bRaging && Screen()) Director->SetRage(Screen()->RageAt(Mouse));
 	if (bBoxing && !IsInputKeyDown(EKeys::LeftMouseButton))
 	{
 		bBoxing = false;
@@ -220,9 +201,6 @@ void ARaidCommander::Buttons(float Seconds)
 
 	const int32 Options = Director->Rules()->Choice.Options.Num();
 	const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
-	const FFightKeys& Keys = FFightKeys::Get();
-	const bool bTypedPlus = bPlus, bTypedMinus = bMinus;
-	bPlus = bMinus = false;
 	if (Director->Rules()->State.Over)
 	{
 		Placing = EButton::None;
@@ -242,13 +220,7 @@ void ARaidCommander::Buttons(float Seconds)
 	}
 	if (bControl || bAlt) return; // belongs to Windows
 	for (int32 i = 0; i < Options; i++) if (WasInputKeyJustPressed(Numbers[i])) { Press((EButton)((int32)EButton::Option + i)); return; }
-	for (const FFightKeys::FBind& Bind : Keys.All())
-	{
-		const bool bUsual = Bind.Now == Bind.Usual;
-		if (Bind.What == EButton::RageUp && bUsual) { if (bTypedPlus || WasInputKeyJustPressed(EKeys::PageUp)) Press(Bind.What); }
-		else if (Bind.What == EButton::RageDown && bUsual) { if (bTypedMinus || WasInputKeyJustPressed(EKeys::PageDown)) Press(Bind.What); }
-		else if (Bind.Now.IsValid() && WasInputKeyJustPressed(Bind.Now)) Press(Bind.What);
-	}
+	for (const FFightKeys::FBind& Bind : FFightKeys::Get().All()) if (Bind.Now.IsValid() && WasInputKeyJustPressed(Bind.Now)) Press(Bind.What);
 	if (!WasInputKeyJustPressed(EKeys::Escape)) return;
 	if (Placing != EButton::None) Placing = EButton::None;
 	else { Selected.Reset(); Target = 0; }
@@ -275,6 +247,8 @@ void ARaidCommander::Press(EButton What)
 		Card.Reset();
 		Director->bHold = false;
 	}
+	const bool bSpeaks = (What >= EButton::Dodge && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype) || (What >= EButton::AllSpecials && What <= EButton::Raise);
+	if (bSpeaks && IsMute()) return;
 	if (AFightHud* Hud = Screen()) Hud->Flash(What);
 	if (What >= EButton::Option && What <= EButton::LastOption)
 	{
@@ -290,8 +264,6 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Dodge: case EButton::Brace: case EButton::Kick: case EButton::Adds: case EButton::Gather:
 			MakeCall((ECall)((int32)What - (int32)EButton::Dodge)); break;
 		case EButton::Bloodlust: Director->Order(EOrder::Burst, {}); break; // before the pull that sets it, or takes it back
-		case EButton::RageUp: Director->SetRage(FMath::Min(1.f, Director->Rules()->State.Rage + 0.1f)); break;
-		case EButton::RageDown: Director->SetRage(FMath::Max(0.f, Director->Rules()->State.Rage - 0.1f)); break;
 		case EButton::Interrupt: OrderInterrupt(); break;
 		case EButton::Defensive: Director->Order(EOrder::Defensive, Selected); break;
 		case EButton::Taunt: OrderTaunt(); break;
@@ -358,6 +330,13 @@ void ARaidCommander::Press(EButton What)
 	}
 }
 
+bool ARaidCommander::IsMute() const
+{
+	if (!Director->Rules()->IsSilent()) return false;
+	if (AFightHud* Hud = Screen()) Hud->Muted();
+	return true;
+}
+
 void ARaidCommander::MakeCall(ECall Kind)
 {
 	if (Director->Call(Kind)) if (AFightHud* Hud = Screen()) Hud->Called(Kind);
@@ -415,7 +394,7 @@ void ARaidCommander::OrderDispel()
 void ARaidCommander::OrderSpecial(int32 Index)
 {
 	const FRules& Rules = *Director->Rules();
-	if (!Rules.Units.IsValidIndex(Index) || !Rules.Units[Index].Alive) return;
+	if (!Rules.Units.IsValidIndex(Index) || !Rules.Units[Index].Alive || IsMute()) return;
 	const RfUnit& Who = Rules.Units[Index];
 	AFightHud* Hud = Screen();
 	const float Wait = Who.SpecialAt - Rules.State.Time;
@@ -428,6 +407,7 @@ void ARaidCommander::OrderSpecial(int32 Index)
 
 void ARaidCommander::OrderRaise(int32 Id)
 {
+	if (IsMute()) return;
 	const FRules& Rules = *Director->Rules();
 	AFightHud* Hud = Screen();
 	const RfUnit* Fallen = nullptr;
@@ -447,6 +427,7 @@ void ARaidCommander::Place()
 	const RfUnit* Raider = What == EButton::Stack ? RaiderUnder() : nullptr;
 	if (!Raider && Screen() && Screen()->Under(Mouse) != EButton::None) return; // a frame that is of no use here
 	Placing = EButton::None;
+	if (IsMute()) return;
 	if (What == EButton::Drag) { Command(EOrder::DragBoss, Ground(Mouse)); return; }
 	const AFighter* On = Raider ? Director->Find(Raider->Id) : nullptr;
 	const FVector Where = On ? On->GetActorLocation() : Ground(Mouse);
@@ -460,11 +441,13 @@ void ARaidCommander::SendThem()
 	if (On && On->Role >= RoleBoss)
 	{
 		Target = On->Id;
+		if (IsMute()) return;
 		Director->Order(EOrder::Focus, Selected, FVector::ZeroVector, On->Id);
 		if (const AFighter* Enemy = Director->Find(On->Id)) Spots.Add({ Enemy->GetActorLocation(), 0, FLinearColor(1, 0.12f, 0.05f) });
 		return;
 	}
 	if (Selected.IsEmpty()) { if (AFightHud* Hud = Screen()) Hud->Hint(TEXT("Select somebody first")); return; }
+	if (IsMute()) return;
 	const FVector Where = Ground(Mouse);
 	Director->Order(EOrder::Move, Selected, Where);
 	Spots.Add({ Where, 0, FLinearColor(0.25f, 1, 0.35f) });

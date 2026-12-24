@@ -74,7 +74,6 @@ public:
 	void Order(EOrder Kind, const TArray<int32>& Who, const FVector& Point = FVector::ZeroVector, int32 Target = 0);
 	bool Call(ECall Kind);
 	void Pull();
-	void SetRage(float Rage);
 	void Choose(int32 Option);
 	/** The boss has made his entrance. */
 	bool Arrived() const { return Entrance >= 1; }

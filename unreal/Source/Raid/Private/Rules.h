@@ -67,7 +67,13 @@ public:
 	bool Call(ECall Kind);
 	/** Counts down from three. */
 	void Pull();
-	void SetRage(float Rage);
+	/** What this would add to the rage right now, said to the whole raid. */
+	float Price(ECall Kind) const { return PriceAt((int32)Kind); }
+	float Price(EOrder Kind) const { return PriceAt((int32)ECall::Count + (int32)Kind); }
+	/** The player has overheated and cannot say anything. */
+	bool IsSilent() const { return State.SilentUntil > State.Time; }
+	static constexpr float HotFrom = 0.6f; // from here on the raid minds
+	static constexpr float OneRaider = 0.35f; // of the price, for each raider an order is meant for
 	/** Answers the choice. -1 says nothing. */
 	void Choose(int32 Option);
 	/** What the raiders are like, in raid order. */
@@ -109,6 +115,7 @@ private:
 	void Read();
 	void ReadComing();
 	void ReadCurve();
+	float PriceAt(int32 Which) const;
 	int32 Handle;
 	TArray<float> Curve;     // one for every quarter of a second ahead
 	float Peak = 0;

@@ -10,7 +10,6 @@ class AFightHud;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 enum class ECall : int32;
-struct FKeyEvent;
 struct RfUnit;
 enum class EOrder : int32;
 
@@ -24,12 +23,11 @@ enum class EButton : int32
 	All, Tanks, Healers, Melee, Ranged,                        // whom to select
 	Turn, Drag, Left, Right, In, Out, Behind, Hold, Home,      // commands: where to be
 	AllIn, Safe, HealUp, Calm, Hype,                           // and how to play
-	Pull, Rage,
+	Pull,
 	AllSpecials, Save, Raise,                                  // big abilities, and the fallen
 	Option,                                                    // the answers to a choice, up to four
 	LastOption = Option + 3,
 	Pause, Lead, Options,
-	RageUp, RageDown,
 	Again, Leave, Abandon,                                     // once it is over, or before
 	Meter,                                                     // damage, healing, taken, kicks
 	LastMeter = Meter + 3,
@@ -71,7 +69,6 @@ class RAID_API ARaidCommander : public AHandPlayer
 public:
 	ARaidCommander();
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void PlayerTick(float Seconds) override;
 
 	void Press(EButton What);
@@ -110,6 +107,8 @@ private:
 	void Place();
 	const RfUnit* RaiderUnder() const; // the raider under the mouse, or null
 	void MakeCall(ECall Kind);
+	/** The player has lost their voice. The screen shows it once more. */
+	bool IsMute() const;
 	void Command(EOrder Kind, const FVector& Point = FVector::ZeroVector);
 	void OrderInterrupt();
 	void OrderTaunt();
@@ -118,7 +117,6 @@ private:
 	void OrderRaise(int32 Id);       // 0: whoever is needed most
 	void SlowDown();
 	void Keep();       // what goes on without the player
-	void Typed(const FKeyEvent& Event);
 	void Teach();
 	int32 UnitAt(const FVector2D& Pixel) const;
 	FVector Ground(const FVector2D& Pixel) const;
@@ -133,8 +131,6 @@ private:
 
 	FVector2D TurnFrom = FVector2D::ZeroVector, TurnStart = FVector2D::ZeroVector;
 	float Sure = 0;
-	FDelegateHandle Listener;
-	bool bPlus = false, bMinus = false; // typed since the last frame
 	float Speed = 1;                // of the whole game, slow while there is something to decide
-	bool bTurning = false, bRaging = false, bWasPaused = false;
+	bool bTurning = false, bWasPaused = false;
 };

@@ -35,14 +35,14 @@ public:
 	void Commanded(EOrder Kind);
 	/** The player said this out loud. */
 	void Decided(const FString& Words);
-	/** The setting of the rage meter at this pixel. */
-	float RageAt(const FVector2D& Pixel) const;
 	/** Shows this list of the meter, or folds it away. */
 	void ShowMeter(int32 Which) { Meter = Meter == Which ? -1 : Which; }
 	/** Moves the part under the mouse along, or puts it back. */
 	void MoveParts(bool bPressed, bool bHeld, bool bBack);
 	/** A short remark to the player. */
 	void Hint(const FString& Text);
+	/** Nobody can hear that. */
+	void Muted() { Hush = 0.4f; }
 
 protected:
 	virtual bool CanArrange() const override;
@@ -60,7 +60,7 @@ private:
 	void DrawParts();
 	/** Which corner the meter has, and how many lines. */
 	FBox2D MeterHome(int32& Rows) const;
-	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, float Left = 0);
+	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit);
 	/** Whoever stands at this place now, with their key. */
 	void Slot(EButton Place, float X, float Y, float Size);
 	void DrawLust();
@@ -79,7 +79,9 @@ private:
 	bool IsTight() const { return Across < 1900; }
 	float CommandsLeft() const { return Across - (IsTight() ? 350 : 660); }
 	void DrawCommands();
-	void DrawRage(float X, float Y, float W);
+	void DrawRage();
+	/** What pressing this would add to the rage, or 0. */
+	float PriceOf(EButton What) const;
 	void DrawPull();
 	void DrawSpecials();
 	void DrawChoice();
@@ -120,7 +122,7 @@ private:
 
 	EPart Held = EPart::Count;      // in the hand
 	FVector2D HeldFrom = FVector2D::ZeroVector, HeldWas = FVector2D::ZeroVector;
-	FBox2D RageBar = FBox2D(ForceInit);
+	float Hush = 0;                 // how much of the red of a lost voice is on the screen
 	float FollowSum = 0, CountAge = 10;
 	int32 Followed = 0, Count = 0;
 	TSet<int32> Heard;              // who has answered the latest shout

@@ -662,6 +662,8 @@ stat/main/3 brain
 habit/mood half-heart
 key/stall swap-bag
 key/lock padlock
+key/rage shouting
+key/hush silenced
 key/packed check-mark
 key/swap cycle
 key/xp laurels

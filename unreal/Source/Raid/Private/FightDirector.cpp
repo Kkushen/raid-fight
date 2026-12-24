@@ -219,7 +219,6 @@ void AFightDirector::Order(EOrder Kind, const TArray<int32>& Who, const FVector&
 
 void AFightDirector::Choose(int32 Option) { if (Fight) Fight->Choose(Option); }
 void AFightDirector::Pull() { if (Fight && Arrived()) Fight->Pull(); }
-void AFightDirector::SetRage(float Rage) { if (Fight) Fight->SetRage(Rage); }
 
 bool AFightDirector::Call(ECall Kind)
 {

@@ -30,7 +30,7 @@ namespace
 		rf_meters_t Meters = nullptr;
 		rf_recap_t Recap = nullptr;
 		rf_pull_t Pull = nullptr;
-		rf_rage_t Rage = nullptr;
+		rf_prices_t Prices = nullptr;
 		rf_ready_t Ready = nullptr;
 		rf_people_t People = nullptr;
 		rf_choice_t Choice = nullptr;
@@ -93,7 +93,7 @@ namespace
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events")); Find(Auras, TEXT("rf_auras"));
 			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Curve, TEXT("rf_curve")); Find(Timers, TEXT("rf_timers")); Find(Lessons, TEXT("rf_lessons"));
 			Find(Boss, TEXT("rf_boss")); Find(BossMoves, TEXT("rf_boss_moves")); Find(Meters, TEXT("rf_meters")); Find(Recap, TEXT("rf_recap"));
-			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
+			Find(Pull, TEXT("rf_pull")); Find(Prices, TEXT("rf_prices")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
@@ -379,7 +379,13 @@ TArray<RfPerson> FRules::People() const
 
 void FRules::Choose(int32 Option) { Library().Choose(Handle, Option); Choice.Options.Reset(); Library().State(Handle, &State); }
 void FRules::Pull() { Library().Pull(Handle); Library().State(Handle, &State); }
-void FRules::SetRage(float Rage) { Library().Rage(Handle, Rage); State.Rage = FMath::Clamp(Rage, 0.f, 1.f); }
+
+float FRules::PriceAt(int32 Which) const
+{
+	float All[(int32)ECall::Count + OrderKinds] = {};
+	Library().Prices(Handle, All, UE_ARRAY_COUNT(All));
+	return All[Which];
+}
 
 TArray<FLesson> FRules::Lessons() const
 {

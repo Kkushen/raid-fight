@@ -10,7 +10,7 @@ namespace
 	const TCHAR* ScreenPart = TEXT("RaidFight.Screen");
 	const struct { const TCHAR* Id; const TCHAR* Name; } Parts[] = {
 		{ TEXT("Boss"), TEXT("Boss") }, { TEXT("Shout"), TEXT("Shouts") }, { TEXT("Pull"), TEXT("Pull") }, { TEXT("Raid"), TEXT("Raid") }, { TEXT("Target"), TEXT("Targets") }, { TEXT("Coming"), TEXT("Coming up") },
-		{ TEXT("Lust"), TEXT("Bloodlust") }, { TEXT("Specials"), TEXT("Cooldowns") }, { TEXT("Meter"), TEXT("Meter") }, { TEXT("Calls"), TEXT("Calls") }, { TEXT("Orders"), TEXT("Orders") }, { TEXT("Mood"), TEXT("Mood and rage") },
+		{ TEXT("Lust"), TEXT("Bloodlust") }, { TEXT("Specials"), TEXT("Cooldowns") }, { TEXT("Meter"), TEXT("Meter") }, { TEXT("Calls"), TEXT("Calls and rage") }, { TEXT("Orders"), TEXT("Orders") }, { TEXT("Mood"), TEXT("Mood") },
 		{ TEXT("Moves"), TEXT("Moves") }, { TEXT("Decision"), TEXT("Decisions") }, { TEXT("News"), TEXT("News") }, { TEXT("Menu"), TEXT("Menu") },
 	};
 	static_assert(UE_ARRAY_COUNT(Parts) == (int32)EPart::Count);
@@ -49,7 +49,6 @@ FFightKeys& FFightKeys::Get()
 		{ EButton::Bloodlust, TEXT("Bloodlust"), TEXT("Bloodlust"), EKeys::Z },
 		{ EButton::AllIn, TEXT("AllIn"), TEXT("All in"), EKeys::Six }, { EButton::Safe, TEXT("Safe"), TEXT("Play safe"), EKeys::Seven }, { EButton::HealUp, TEXT("HealUp"), TEXT("Heal up"), EKeys::Eight },
 		{ EButton::Calm, TEXT("Calm"), TEXT("Calm down"), EKeys::Nine }, { EButton::Hype, TEXT("Hype"), TEXT("Hype"), EKeys::Zero },
-		{ EButton::RageDown, TEXT("RageDown"), TEXT("Less rage"), EKeys::Hyphen }, { EButton::RageUp, TEXT("RageUp"), TEXT("More rage"), EKeys::Equals },
 		{ EButton::Left, TEXT("Left"), TEXT("Go left"), EKeys::X }, { EButton::Right, TEXT("Right"), TEXT("Go right"), EKeys::C }, { EButton::In, TEXT("In"), TEXT("Get in"), EKeys::V },
 		{ EButton::Out, TEXT("Out"), TEXT("Get out"), EKeys::B }, { EButton::Behind, TEXT("Behind"), TEXT("Behind"), EKeys::D }, { EButton::Turn, TEXT("Turn"), TEXT("Turn boss"), EKeys::T },
 		{ EButton::Drag, TEXT("Drag"), TEXT("Drag boss"), EKeys::M }, { EButton::Hold, TEXT("Hold"), TEXT("Hold"), EKeys::G }, { EButton::Home, TEXT("Home"), TEXT("Your spots"), EKeys::H },
@@ -94,7 +93,6 @@ FString FFightKeys::Label(EButton What) const
 {
 	const FKey Key = Of(What);
 	if (!Key.IsValid()) return FString();
-	if (What == EButton::RageUp && Key == EKeys::Equals) return TEXT("+"); // see ARaidCommander::Typed
 	static const TPair<FKey, const TCHAR*> Short[] = {
 		{ EKeys::Zero, TEXT("0") }, { EKeys::One, TEXT("1") }, { EKeys::Two, TEXT("2") }, { EKeys::Three, TEXT("3") }, { EKeys::Four, TEXT("4") }, { EKeys::Five, TEXT("5") }, { EKeys::Six, TEXT("6") }, { EKeys::Seven, TEXT("7") },
 		{ EKeys::Eight, TEXT("8") }, { EKeys::Nine, TEXT("9") }, { EKeys::Hyphen, TEXT("-") }, { EKeys::Equals, TEXT("=") }, { EKeys::SpaceBar, TEXT("Space") }, { EKeys::BackSpace, TEXT("Back") }, { EKeys::CapsLock, TEXT("Caps") },
