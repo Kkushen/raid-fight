@@ -12,6 +12,8 @@ public sealed class Leader
 {
     private const float LeavesToPlayer = 4f; // seconds: a co-leader does not talk over what the player just said
 
+    private const float BetweenBlunders = 30f; // seconds: more goes on in a raid, but nobody talks nonsense all the time
+
     private readonly Random _rng;
     private readonly LeadSkill? _skill;
     private readonly List<(float At, Action<Fight> Do)> _plans = new();
@@ -20,6 +22,7 @@ public sealed class Leader
     private readonly float _sparesFrom; // calls that would make them hotter than this stay unsaid, to leave room for orders
     private readonly float _burstsAt;
     private float _swapPlannedUntil;
+    private float _keepsQuietUntil;
     private bool _burst;
     private string? _answering;
 
@@ -93,7 +96,11 @@ public sealed class Leader
         double sees = _skill is null ? 0.8 : about is CallKind kind ? _skill.AttentionFor(kind) : _skill.Attention;
         float at = f.Time + after + (_skill?.Late ?? 0f) + (float)_rng.NextDouble() * 0.6f;
         if (certain || _rng.NextDouble() < sees) _plans.Add((at, act));
-        else if (_skill is not null && _rng.NextDouble() < _skill.Blunders) _plans.Add((at, Blunder));
+        else if (_skill is not null && f.Time >= _keepsQuietUntil && _rng.NextDouble() < _skill.Blunders)
+        {
+            _keepsQuietUntil = f.Time + BetweenBlunders;
+            _plans.Add((at, Blunder));
+        }
     }
 
     /// <summary>Something has to be said, and this is the first thing that came to mind.</summary>
@@ -115,7 +122,8 @@ public sealed class Leader
     private void WatchOffer(Fight f)
     {
         if (f.Offer is not Choice offer || offer.Id == _answering) return;
-        bool toll = offer.Id == "last_toll"; // everybody shares the hammer
+        bool toll = offer.Id == "last_toll";
+        int wise = toll || offer.Id == "finish" ? 1 : 0; // everybody shares the hammer, and nobody stops dodging because he is almost down
         if (_skill is null)
         {
             if (!toll) return;
@@ -125,7 +133,7 @@ public sealed class Leader
         else if (f.OfferEndsAt - f.Time < 1.5f)
         {
             _answering = offer.Id;
-            f.Choose(_rng.NextDouble() < _skill.Attention ? toll ? 1 : 0 : _rng.Next(offer.Options.Length));
+            f.Choose(_rng.NextDouble() < _skill.Attention ? wise : _rng.Next(offer.Options.Length));
         }
     }
 
