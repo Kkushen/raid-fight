@@ -15,10 +15,10 @@ public static class Nettle
             Abilities =
             [
                 Brew(9f, 22f) with { UntilPhase = 0 },
-                Seeds(7f, 38f) with { FromPhase = 1, UntilPhase = 1 },
+                Seeds(8f, 38f) with { FromPhase = 1, UntilPhase = 1 },
                 Brew(24f, 38f) with { FromPhase = 1, UntilPhase = 1 },
-                Leap(6f, 52f) with { FromPhase = 2 },
-                Seeds(19f, 52f) with { FromPhase = 2 },
+                Leap(8f, 52f) with { FromPhase = 2 },
+                Seeds(20f, 52f) with { FromPhase = 2 },
                 Brew(37f, 52f) with { FromPhase = 2 },
             ],
         })
