@@ -68,6 +68,7 @@ public:
 	TArray<TArray<RfItem>> Worn; // of each member
 	TArray<RfQuest> Quests;
 	TArray<RfItem> Shelf;
+	TArray<RfLeader> Leaders;   // whoever is hired comes first
 	TArray<RfOffer> Offers;
 	int32 Wanted = 0;           // at the merchant
 	TArray<RfGain> Wanting;     // what that would mean for each member
@@ -166,6 +167,10 @@ private:
 	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */
 	void Reseat(int32 Which, bool bParty, int32 Instead = INDEX_NONE);
 	void DrawWar();
+	/** Story and mechanics. */
+	void DrawBriefing(float X, float Y, float W);
+	/** Whoever leads next to the player, and who could. */
+	void DrawLeaders(float X, float Y, float W, float H);
 	void DrawChest();
 	void DrawEmpty(const FString& Symbol, const FString& Text);
 	void DrawNames();
@@ -176,5 +181,8 @@ private:
 	bool bFull = false;         // a page covers the room
 	float PX = 0, LW = 0, SX = 0, SW = 0;
 	int32 Taker = 0, TakerOf = 0; // who is to get the piece from the chest, and which piece that was
+	int32 BriefOf = INDEX_NONE; // the boss these belong to
+	RfBoss Brief{};
+	TArray<RfMove> BossMoves;
 	int32 Sacking = 0;          // who is dismissed with one more click
 };

@@ -73,6 +73,10 @@ public:
 	/** What the raiders are like, in raid order. */
 	TArray<RfPerson> People() const;
 	TArray<FLesson> Lessons() const;
+	/** What everybody has done and suffered so far, in raid order. */
+	TArray<RfMeter> Meters() const;
+	/** The latest hits on this raider, oldest first. */
+	TArray<RfHit> Recap(const FString& Who) const;
 	bool Engaged() const { return State.PulledAt >= 0; }
 	/** Whether a call that was worth this much was about as good as it gets. */
 	bool IsGood(float Worth) const { return Worth > 0 && Worth >= Peak * GoodCall; }
@@ -110,6 +114,15 @@ private:
 	float Peak = 0;
 	int32 CurveAge = 0;      // steps since it was read
 	bool bGuild = false;     // and not booked yet
+};
+
+/** Who a boss is and what he does, for reading before the fight. */
+struct FBriefing
+{
+	RfBoss Boss{};
+	TArray<RfMove> Moves;
+	/** False for what is no boss. */
+	static bool Read(const FString& Id, FBriefing& Into);
 };
 
 /** What there is to practise, and what it is worth. */

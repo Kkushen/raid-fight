@@ -25,6 +25,10 @@ namespace
 		rf_curve_t Curve = nullptr;
 		rf_timers_t Timers = nullptr;
 		rf_lessons_t Lessons = nullptr;
+		rf_boss_t Boss = nullptr;
+		rf_boss_moves_t BossMoves = nullptr;
+		rf_meters_t Meters = nullptr;
+		rf_recap_t Recap = nullptr;
 		rf_pull_t Pull = nullptr;
 		rf_rage_t Rage = nullptr;
 		rf_ready_t Ready = nullptr;
@@ -88,6 +92,7 @@ namespace
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events")); Find(Auras, TEXT("rf_auras"));
 			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Curve, TEXT("rf_curve")); Find(Timers, TEXT("rf_timers")); Find(Lessons, TEXT("rf_lessons"));
+			Find(Boss, TEXT("rf_boss")); Find(BossMoves, TEXT("rf_boss_moves")); Find(Meters, TEXT("rf_meters")); Find(Recap, TEXT("rf_recap"));
 			Find(Pull, TEXT("rf_pull")); Find(Rage, TEXT("rf_rage")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
@@ -336,6 +341,32 @@ void FRules::Read()
 		Choice = { Text(Raw.Title), Text(Raw.Text) };
 		for (int32 i = 0; i < Options; i++) Choice.Options.Add({ Text(Raw.Names[i]), Text(Raw.Texts[i]) });
 	}
+}
+
+bool FBriefing::Read(const FString& Id, FBriefing& Into)
+{
+	const FLibrary& L = Library();
+	Into = FBriefing();
+	if (!L.bReady || L.Boss(TCHAR_TO_UTF8(*Id), &Into.Boss) < 0) return false;
+	Into.Moves.SetNumZeroed(Into.Boss.Moves);
+	Into.Moves.SetNum(FMath::Max(0, L.BossMoves(TCHAR_TO_UTF8(*Id), Into.Moves.GetData(), Into.Moves.Num())));
+	return true;
+}
+
+TArray<RfMeter> FRules::Meters() const
+{
+	TArray<RfMeter> All;
+	All.SetNumZeroed(Units.Num());
+	All.SetNum(FMath::Max(0, Library().Meters(Handle, All.GetData(), All.Num())));
+	return All;
+}
+
+TArray<RfHit> FRules::Recap(const FString& Who) const
+{
+	TArray<RfHit> All;
+	All.SetNumZeroed(8);
+	All.SetNum(FMath::Max(0, Library().Recap(Handle, TCHAR_TO_UTF8(*Who), All.GetData(), All.Num())));
+	return All;
 }
 
 TArray<RfPerson> FRules::People() const

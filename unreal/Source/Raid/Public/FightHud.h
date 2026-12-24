@@ -4,6 +4,7 @@
 #include "FightKeys.h"
 #include "GuildRules.h"
 #include "PaintedHud.h"
+#include "RaidRules.h"
 #include "FightHud.generated.h"
 
 class AFightDirector;
@@ -13,9 +14,6 @@ class FRules;
 enum class ECall : int32;
 enum class EOrder : int32;
 struct FComing;
-struct RfAura;
-struct RfEvent;
-struct RfUnit;
 
 /** The boss above, what he does next on the right, the raid on the left, and the raid leader's buttons below. */
 UCLASS(Transient)
@@ -95,10 +93,7 @@ private:
 	void DrawNamed();
 	void DrawNews();
 	void Happened(const RfEvent& Event);
-	/** For the meter, the last blows and what weighs on everybody. */
-	void Remember(const RfEvent& Event, const RfUnit* From, const RfUnit* To);
-	struct FHit { float At; FString What; int32 From; float Amount; int32 School, Times; };
-	struct FFall { int32 Who; float At; TArray<FHit> Hits; };
+	struct FFall { int32 Who; float At; TArray<RfHit> Hits; };
 	/** What the enemy has put on this raider. What a healer can take off comes first. */
 	TArray<const RfAura*> IllsOf(int32 Who) const;
 	const FFall* LastFall(int32 Who) const;
@@ -135,12 +130,10 @@ private:
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards
-	TMap<int32, float> Healed, Suffered;
-	TMap<int32, TArray<FHit>> Hits; // of the last seconds
 	TArray<FFall> Falls;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	FString SecondName;             // of whoever leads next to the player
-	int32 Meter = 0;                // damage, healing, taken, or -1: folded away
+	int32 Meter = 0;                // damage, healing, taken, kicks, or -1: folded away
 	int32 LostOf = 0;
 	float Lost = 1;                 // the health of the boss a moment ago
 	TMap<int32, float> Spoke, Said; // who spoke when, and which words

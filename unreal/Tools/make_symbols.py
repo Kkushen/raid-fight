@@ -175,7 +175,7 @@ tempest_call lightning-storm
 thunder_ring fire-ring
 void_pool magic-swirl
 war_chant shouting
-whiteout uncertainty
+whiteout snowing
 slam hammer-drop
 pounce wolf-trap
 the_pack wolf-howl

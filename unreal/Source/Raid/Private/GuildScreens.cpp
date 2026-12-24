@@ -31,6 +31,7 @@ void ALoungeGame::Reread()
 	Chest = FGuild::Chest();
 	Shelf = FGuild::Shelf();
 	Offers = FGuild::Offers();
+	Leaders = FGuild::Leaders();
 	Quests = FGuild::Quests();
 	Studied = 0;
 	Worn.Reset();
@@ -197,6 +198,16 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	Say(FString::Printf(TEXT("Level %d"), Who.Level), Text, 238, 14, Faded(White, Shown));
 	if (Who.XpNeeded) Say(FString::Printf(TEXT("%d / %d"), Who.Xp, Who.XpNeeded), In + Room, 240, 12, Faded(Grey, Shown), 1, false);
 	Thin(Text, 268, Room - 176, Who.XpNeeded ? (float)Who.Xp / Who.XpNeeded : 1, Faded(Brass, Shown), 0, 6);
+
+	if (Who.Trait)
+	{
+		const FString Trait = FRules::Text(Who.Trait);
+		Symbol(Trait, Text + 12, 292, 24, Faded(Glint, Shown));
+		Say(Trait, Text + 32, 281, 13, Faded(Glint, Shown));
+		const float Long = Wide(Trait, 13) + 46;
+		const FString Means = FRules::Text(Who.TraitText);
+		Say(Means, Text + Long, 282, Fit(Means, 12, Room - 176 - Long), Faded(Grey, Shown), 0, false);
+	}
 
 	// two pages, or it would be too much at once
 	const FString Pages[] = { TEXT("Character"), Who.Undecided && !bRecruit ? FString::Printf(TEXT("Training %d"), Who.Undecided) : FString(TEXT("Training")) };

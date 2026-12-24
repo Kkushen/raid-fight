@@ -31,8 +31,8 @@ enum class EButton : int32
 	Pause, Lead, Options,
 	RageUp, RageDown,
 	Again, Leave, Abandon,                                     // once it is over, or before
-	Meter,                                                     // damage, healing, taken
-	LastMeter = Meter + 2,
+	Meter,                                                     // damage, healing, taken, kicks
+	LastMeter = Meter + 3,
 	Arranged, Unmoved,                                         // everything has its place, or gets the old one back
 	Covered,                                                   // a window. It only keeps clicks from what lies behind
 	Frame = 100,
