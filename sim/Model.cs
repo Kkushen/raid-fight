@@ -163,7 +163,7 @@ public sealed class Raider : Unit
     public string? FocusId { get; set; }
     public float DamageDone { get; set; }
     public float HealingDone { get; set; }
-    public float AvoidableTaken { get; set; }
+    public float AvoidableTaken { get; set; }  // the part of DamageTaken that they could have dodged
     public int Kicks { get; internal set; }     // casts they interrupted
     public int Falls { get; internal set; }     // how often they died, also when somebody brought them back
     public int Potions { get; internal set; }

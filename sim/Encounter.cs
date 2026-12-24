@@ -414,8 +414,9 @@ public sealed partial class Fight
         {
             if (!r.Alive || !h.Contains(r.Pos)) continue;
             if (h.Spread && h.Follow != r) BlameTheCarrier(r, (Raider)h.Follow!);
-            if (h.Follow != r && !IsTheirJob(r, h)) r.AvoidableTaken += h.ImpactDamage;
-            Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            bool theirs = h.Follow == r || IsTheirJob(r, h);
+            float hurt = Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            if (!theirs) r.AvoidableTaken += hurt;
             if (h.Leaves is not null && h.Follow != r && r.Alive) ApplyAura(r, h.Leaves, Boss);
         }
     }
@@ -428,8 +429,7 @@ public sealed partial class Fight
             ulong bit = 1UL << r.Index;
             if (!r.Alive || (h.Struck & bit) != 0 || !h.Contains(r.Pos)) continue;
             h.Struck |= bit;
-            r.AvoidableTaken += h.ImpactDamage;
-            Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            r.AvoidableTaken += Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
         }
     }
 
@@ -438,8 +438,7 @@ public sealed partial class Fight
         foreach (Raider r in Raiders)
         {
             if (!r.Alive || !h.Contains(r.Pos)) continue;
-            r.AvoidableTaken += h.BurnPerSecond * 0.5f;
-            Hurt(r, h.BurnPerSecond * 0.5f, Boss, h.Name, h.School);
+            r.AvoidableTaken += Hurt(r, h.BurnPerSecond * 0.5f, Boss, h.Name, h.School);
         }
     }
 
