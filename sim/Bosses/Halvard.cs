@@ -2,6 +2,7 @@ using System.Numerics;
 
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -45,7 +46,10 @@ public static class Halvard
         [
             new("four_shots", "Something new: Four Shots", "He will name four raiders and shoot them one after the other. Nobody survives the last shot without a defensive. Find the raider he names last, select them, and order the defensive about two seconds before it comes. Too early, and it has run out again.", CallKind.Brace),
         ],
-        Tuning = ForFive.Tuned(3.67f, 2.65f, 1.11f, 2.66f),
+        Tuning = TunedForFive(3.67f, 2.65f, 1.11f, 2.66f),
+        Drops = new(["Door of the Frozen Hall", "Crown Splitter", "Icicles That Never Fell", "Bow of the Silent Hunt", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
+            ["Glacier Greaves", "Leathers of the Silent Hunt", "Leggings of Black Ice"], ["Ring with Your Name on It", "Signet of the Last Guest"],
+            [("The Fifth Bullet", Quirk.KillRush), ("Frozen Heartbeat", Quirk.CheatDeath)]),
     };
 
     private static BossAbility FourShots(float first, float every) => new(new("four_shots", "Four Shots", Frost, 1.6f), first, every)
@@ -62,10 +66,6 @@ public static class Halvard
     {
         Holds = 9f, OnFinish = [new HitRaid("Winter Court", Frost, 21f)],
     };
-
-    internal static readonly Loot.Set Drops = new("halvard", ["Door of the Frozen Hall", "Crown Splitter", "Icicles That Never Fell", "Bow of the Silent Hunt", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
-        ["Glacier Greaves", "Leathers of the Silent Hunt", "Leggings of Black Ice"], ["Ring with Your Name on It", "Signet of the Last Guest"],
-        [("The Fifth Bullet", Quirk.KillRush), ("Frozen Heartbeat", Quirk.CheatDeath)]);
 }
 
 /// <summary>

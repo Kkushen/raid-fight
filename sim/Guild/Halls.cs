@@ -46,7 +46,7 @@ public sealed partial class Guild
 
     // ---- who goes on a raid ---------------------------------------------------------------------------
 
-    public static bool IsRaid(EncounterDef boss) => FiveBosses.IndexOf(boss.Id) < 0;
+    public static bool IsRaid(EncounterDef boss) => Encounters.IsRaid(boss);
 
     public const int SmallestRaid = 10;
 

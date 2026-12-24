@@ -15,7 +15,7 @@ public class LootTests(ITestOutputHelper output)
         return m.Damage + m.Healing;
     }
 
-    public static IEnumerable<object[]> Everybody => Classes.All.Concat(Drafts.All).Select(c => c.Id).Distinct().Select(id => new object[] { id });
+    public static IEnumerable<object[]> Everybody => Classes.All.Select(c => c.Id).Distinct().Select(id => new object[] { id });
 
     /// <summary>The gains the player reads come from a formula. The training yard has to agree with it.</summary>
     [Theory, MemberData(nameof(Everybody))]
@@ -39,7 +39,7 @@ public class LootTests(ITestOutputHelper output)
     [Fact]
     public void CritAndHasteMakeEachOtherBetter()
     {
-        foreach (ClassDef c in Classes.All.Concat(Drafts.All).DistinctBy(c => c.Id))
+        foreach (ClassDef c in Classes.All.DistinctBy(c => c.Id))
         {
             var who = new Member { Def = new RaiderDef("a", "A", c.Id, c.Role, c.MaxHp, Sim.Average) };
             float More(Item wears, Bonus more) => Loot.Strength(who, [wears, Ring(1, 0, more, 10)]).Output / Loot.Strength(who, [wears]).Output;
@@ -51,7 +51,7 @@ public class LootTests(ITestOutputHelper output)
     public void StaminaIsHealthAndNothingElse()
     {
         RaiderDef tank = Roster.Starting.First(r => r.Role == Role.Tank);
-        Raider Walks(RaiderDef d) => new Fight(1, Encounters.Brannoch, [d]).Raiders[0];
+        Raider Walks(RaiderDef d) => new Fight(1, Brannoch.Boss, [d]).Raiders[0];
         Raider plain = Walks(tank), tough = Walks(tank with { Stats = new(0, 20, 0) }), old = Walks(tank with { Power = 2f }), both = Walks(tank with { Power = 2f, Stats = new(0, 20, 0) });
         Assert.Equal(1.3f, tough.MaxHp / plain.MaxHp, 3);
         Assert.Equal(1.15f, both.MaxHp / old.MaxHp, 3); // worth less, the further they are
@@ -60,7 +60,7 @@ public class LootTests(ITestOutputHelper output)
     [Fact]
     public void OnlyTanksFindStaminaOnTheirWeaponsAndOnlyCastersSpirit()
     {
-        Wearer[] all = [.. Classes.All.Concat(Drafts.All).Select(c => Loot.WearerOf(c.Id, c.Role))];
+        Wearer[] all = [.. Classes.All.Select(c => c.Wears)];
         Item[] found = [.. Enumerable.Range(0, 300).SelectMany(seed => Loot.Drop(Encounters.Get("halvard"), all, new Random(seed)))];
         Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(12, i.Might + i.Amount));
         Assert.All(found.Where(i => i.Bonus == Bonus.Spirit), i => Assert.True(i.Main is MainStat.Any or MainStat.Intellect));

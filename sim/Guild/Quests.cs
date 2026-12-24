@@ -78,7 +78,7 @@ public sealed partial class Guild
     {
         List<EncounterDef> met = [];
         foreach (EncounterDef e in Ladder) if (Kills.ContainsKey(KeyOf(e)) || Best.ContainsKey(KeyOf(e))) met.Add(e);
-        if (met.Count == 0) met.Add(FiveBosses.All[0]);
+        if (met.Count == 0) met.Add(Encounters.Five[0]);
         return [.. met.OrderBy(Loot.LevelOf)];
     }
 

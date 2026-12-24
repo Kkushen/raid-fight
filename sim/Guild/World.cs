@@ -126,11 +126,8 @@ public sealed partial class Guild
     /// <summary>Bosses beaten, all difficulties counted.</summary>
     [JsonIgnore] public int Beaten => Ladder.Count(e => Kills.ContainsKey(KeyOf(e)));
 
-    /// <summary>Bosses with rules but no figure in the game yet. Nobody can fight them, so they do not count for the race either. Take one out once it can be seen.</summary>
-    private static readonly string[] Unseen = [];
-
     /// <summary>All bosses of the small guild in the order in which somebody sensible fights them.</summary>
-    public static readonly EncounterDef[] Ladder = [.. Enum.GetValues<Difficulty>().SelectMany(d => FiveBosses.All.Concat(Encounters.All).Where(e => !Unseen.Contains(e.Id)).Select(e => e.At(d)))];
+    public static readonly EncounterDef[] Ladder = [.. Enum.GetValues<Difficulty>().SelectMany(d => Encounters.All.Select(e => e.At(d)))];
 
     /// <summary>Another guild starts like the player's, with five people from the pool and as many coins. Their raid leader is a member, but costs them a share all the same.</summary>
     private void MeetTheRival()

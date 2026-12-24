@@ -3,8 +3,8 @@ using RaidFight.Sim;
 
 namespace Tests;
 
-/// <summary>Classes that nobody can see yet: complete, balanced, and doing what their text says.</summary>
-public class DraftTests
+/// <summary>What is special about each class does what its text says. What holds for all of them is in <see cref="TalentTests"/>.</summary>
+public class ClassTests
 {
     private static readonly EnemyDef Pest = new("pest", "Pest", 60f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
 
@@ -22,61 +22,6 @@ public class DraftTests
     }
 
     private static float Dps(ClassDef c, int targets) => Practice.Measure(c.Id, [], targets).Damage;
-
-    [Fact]
-    public void DraftsAreCompleteAndNobodyMeetsThem()
-    {
-        Assert.All(Drafts.All, c =>
-        {
-            Assert.InRange(c.Kit.Length, 3, 7);
-            Assert.Equal([1, 2, 1, 3, 1, 2], c.Tree.Select(row => row.Length));
-            Assert.Same(c, Classes.Get(c.Id));
-        });
-        ClassDef[] both = [.. Classes.All, .. Drafts.All];
-        string[] talents = both.SelectMany(c => c.Tree).SelectMany(r => r).Select(t => t.Id).ToArray();
-        Assert.Equal(both.Length, both.Select(c => c.Id).Distinct().Count());
-        Assert.Equal(talents.Length, talents.Distinct().Count());
-        Assert.DoesNotContain(Enumerable.Range(0, 40).SelectMany(s => Roster.Generate(s, 20)), r => Drafts.All.Any(d => d.Id == r.Class));
-    }
-
-    [Fact]
-    public void TheyDealAsMuchAsTheOthersToOneTarget()
-    {
-        float usual = Classes.All.Where(c => c.Role is Role.Melee or Role.Ranged).Average(c => Dps(c, 1));
-        Assert.All(Drafts.All.Where(c => c.Role is Role.Melee or Role.Ranged), c => Assert.InRange(Dps(c, 1), usual * 0.85f, usual * 1.15f));
-    }
-
-    [Fact]
-    public void EverySpellAndTalentOfADraftMatters()
-    {
-        var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
-        Parallel.ForEach(Drafts.All, c =>
-        {
-            var used = new HashSet<string>();
-            Dictionary<string, int> plain = [];
-            Fight Real(int seed, string[] talents)
-            {
-                RaiderDef[] raid = Roster.Generate(seed, 10).Select(r => r with { Talents = [] }).ToArray();
-                int at = Array.FindIndex(raid, r => r.Role == c.Role);
-                raid[at] = raid[at] with { Id = "me", Class = c.Id, MaxHp = c.MaxHp, Talents = talents };
-                return new Fight(seed, Encounters.All[seed % Encounters.All.Length], raid);
-            }
-            foreach (string[] talents in c.Tree.SelectMany(r => r).Select(t => new[] { t.Id }))
-            {
-                bool matters = false;
-                for (int seed = 0; seed < (matters ? 12 : 60); seed++)
-                {
-                    Sim.Run(Real(seed, talents), f => { foreach (FightEvent e in f.Events) if (e.SourceId == "me" && e.Kind == EventKind.CastDone) used.Add(e.Text!); });
-                    if (matters) continue;
-                    if (!plain.TryGetValue($"{seed}", out int before)) plain[$"{seed}"] = before = Sim.Fingerprint(Real(seed, []));
-                    matters = Sim.Fingerprint(Real(seed, talents)) != before;
-                }
-                if (!matters) wrong.Add($"{talents[0]} changes nothing");
-                foreach (SpellDef s in Talents.Apply(c, talents).Kit) if (!used.Contains(s.Id)) wrong.Add($"{s.Id} is never used");
-            }
-        });
-        Assert.Empty(wrong.Distinct());
-    }
 
     // ---- Nightfang ------------------------------------------------------------------------
 
@@ -477,14 +422,14 @@ public class DraftTests
                 RaiderDef[] raid = Roster.Generate(i, 10);
                 int at = Array.FindIndex(raid, r => r.Role == role);
                 raid[at] = raid[at] with { Class = cls, MaxHp = Classes.Get(cls).MaxHp, Talents = [] };
-                var f = new Fight(i, Encounters.All[i % Encounters.All.Length], raid);
+                var f = new Fight(i, Encounters.Raids[i % Encounters.Raids.Length], raid);
                 Sim.Run(f);
                 if (f.Won) Interlocked.Increment(ref won);
             });
             return won / 240f;
         }
         float tank = Wins("dawnguard"), healer = Wins("wildkeeper");
-        Assert.All(Drafts.All.Concat(Drafts.Ready).Where(c => c.Role is Role.Tank or Role.Healer), c =>
+        Assert.All(Classes.All.Where(c => c.Role is Role.Tank or Role.Healer), c =>
         {
             float usual = c.Role == Role.Tank ? tank : healer, wins = Wins(c.Id);
             Assert.True(MathF.Abs(wins - usual) < 0.17f, $"{c.Name} wins {wins:0%} instead of {usual:0%}");

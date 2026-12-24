@@ -1,0 +1,82 @@
+namespace RaidFight.Sim;
+
+using static BossParts;
+using static School;
+
+/// <summary>Together for one mark, apart for the other.</summary>
+public static class Ysolde
+{
+    private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 4.4f) { Harmful = true };
+    private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
+    private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
+
+    public static readonly EncounterDef Boss = new("ysolde", "Hedda, Queen of Coldwater", "Coldwater hall",
+        new("ysolde", "Hedda, Queen of Coldwater", 2760f)
+        {
+            Speed = 3.2f, Reach = 3.4f, MeleeDamage = 12f, SwingEvery = 1.7f,
+            Abilities =
+            [
+                new(new("glacial_hymn", "Glacial Hymn", Frost, 3f) { Interruptible = true, Danger = Danger.RaidHit }, 24f, 26f)
+                {
+                    OnFinish = [new HitRaid("Glacial Hymn", Frost, 30f) { Aura = Chill }],
+                },
+                new(new("whiteout", "Whiteout", Frost, 3.1f), 6f, 34f)
+                {
+                    FromPhase = 1,
+                    OnStart = [new Zone("whiteout", "Whiteout", Frost, HazardShape.Ring, 60f) { Place = Place.OnCaster, InnerRadius = 9f, WithCast = true, Lasts = 5f, Damage = 28f, Burn = 11f }],
+                },
+                new(new("shared_winter", "Shared Winter", Frost, 1f), 16f, 31f)
+                {
+                    Holds = 7f,
+                    OnFinish = [new Zone("shared_winter", "Shared Winter", Frost, HazardShape.Circle, 4.5f)
+                    {
+                        Place = Place.Carried, Delay = 7f, Damage = 112f, MissDamage = 52f, Soak = true, SoakNeeded = new(3, 7, 15, 30), Mark = SharedWinter,
+                    }],
+                },
+                new(new("rime_brand", "Rime Brand", Frost, 1f), 9f, 23f)
+                {
+                    Holds = 3.5f,
+                    OnFinish = [new Zone("rime_brand", "Rime Brand", Frost, HazardShape.Circle, 4.6f)
+                    {
+                        Place = Place.Carried, Count = new(2, 3, 5, 8), Delay = 4.4f, Damage = 29f, Mark = RimeBrand,
+                    }],
+                },
+                new(new("shatterline", "Shatterline", Frost, 1.2f), 13f, 12f)
+                {
+                    OnFinish = [new Zone("shatterline", "Shatterline", Frost, HazardShape.Line, 45f)
+                    {
+                        Place = Place.Aimed, Count = new(2, 3, 5, 7), HalfWidth = 1.1f, Delay = 2f, Lasts = 5f, Damage = 29f, Burn = 9f,
+                    }],
+                },
+                new(new("cold_coffin", "Cold Coffin", Frost, 1.8f), 21f, 38f)
+                {
+                    Holds = 6f, OnFinish = [new Cage(Halvard.Coffin, new("frozen", "Frozen", Frost, 40f) { Harmful = true, TickEvery = 1f, TickAmount = 4f }) { Count = new(1, 2, 3, 5) }],
+                },
+                Pulse("biting_cold", "Biting Cold", Frost, 12.5f, 4f, 6f),
+            ],
+        })
+    {
+        Intro = "The hall froze with her in it. She is still alive.",
+        Story = "Hedda let the winter into her own hall when her enemies came through the door. It killed them, and it killed her people too. The ice has reached the farms below, and it gets further every week.",
+        Briefing =
+        [
+            "Rime Brand bursts around whoever carries it. Marked raiders run out, or call Spread.",
+            "Shared Winter is split by everybody in the circle. Call Stack on the marked one.",
+            "Shatterline sends walls of ice at people. Step sideways.",
+            "Cold Coffin freezes people in blocks of ice, far apart. Break them out, those who reach far first.",
+            "Glacial Hymn chills everybody for a long time. Kick it, or dispel the worst.",
+            "Below 60% Whiteout freezes everything far from her. Come in close.",
+        ],
+        Phases =
+        [
+            new(0.6f, "The windows burst. Winter comes in!"),
+            new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
+        ],
+        EnrageAt = 210f,
+        Hardnesses = [1f, 2.8f, 3.6f],
+        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.8f, 3.6f, 3.6f, 1.47f), new(9f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
+        Drops = new(["Frozen Aegis", "Shatterline", "Icicles of the Queen", "Winter's Reach", "Staff of the Frozen Hymn"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
+            ["Rimeforged Greaves", "Thin-Ice Leathers", "Snowdrift Leggings"], ["Hoarfrost Band", "Ring of the Long Night"],
+            [("Tear That Never Thawed", Quirk.Unshaken), ("Whisper of the Hymn", Quirk.QuickKick)]),
+    };
+}

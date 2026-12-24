@@ -1,6 +1,6 @@
 @echo off
 rem Starts a fight in Unreal: the first boss, for 5. Close it with Alt+F4.
-rem Another boss or size:  fight.cmd ysolde 10     (bosses: brannoch morvane ysolde gravemaw voltharax)
+rem Another boss or size:  fight.cmd ysolde 10     (for 5: brannoch ashka gorrum nettle ordane lisbeth brothers osric edric halvard, for a raid: morvane ysolde gravemaw voltharax)
 set BOSS=%1
 if "%BOSS%"=="" set BOSS=brannoch
 set SIZE=%2

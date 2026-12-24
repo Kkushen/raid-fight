@@ -63,7 +63,7 @@ public class SpecialTests
     {
         var seen = new HashSet<string>();
         for (int seed = 0; seed < 40; seed++)
-        foreach (string boss in Encounters.All.Select(e => e.Id))
+        foreach (string boss in Encounters.Raids.Select(e => e.Id))
         {
             var f = new Fight(seed, Encounters.Get(boss), Roster.Generate(seed, 20));
             float last = -100f;

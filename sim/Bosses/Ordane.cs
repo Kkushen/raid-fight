@@ -1,5 +1,6 @@
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -40,7 +41,10 @@ public static class Ordane
         [
             new("judgement", "Something new: Judgement", "She flies up and comes down on one raider. That would kill one, but five can share it. Warn them, then stack everybody on the marked raider until she has landed.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(2.85f, 3.27f, 1.24f, 2.86f),
+        Tuning = TunedForFive(2.85f, 3.27f, 1.24f, 2.86f),
+        Drops = new(["Temple Door Shield", "Verdict", "Candle Snuffers", "Bow of the Last Vigil", "Staff of the Empty Hall"], ["Temple Guard's Cuirass", "Pilgrim's Coat", "Choir Robes for One"],
+            ["Kneeler's Greaves", "Processional Leathers", "Vigil Leggings"], ["Halo, Slightly Bent", "Ring of the Closed Door"],
+            [("Feather That Never Fell", Quirk.Fleet), ("Prayer Nobody Answered", Quirk.Unshaken)]),
     };
 
     private static BossAbility Judgement(float first, float every) => new(new("judgement", "Judgement", Holy, 1.2f), first, every)
@@ -63,8 +67,4 @@ public static class Ordane
         Holds = 10f,
         OnFinish = [new Zone("holy_ground", "Holy Ground", Holy, HazardShape.Circle, 7.5f) { Place = Place.OnCaster, Delay = 3f, Lasts = 6f, Damage = 16f, Burn = 6f }],
     };
-
-    internal static readonly Loot.Set Drops = new("ordane", ["Temple Door Shield", "Verdict", "Candle Snuffers", "Bow of the Last Vigil", "Staff of the Empty Hall"], ["Temple Guard's Cuirass", "Pilgrim's Coat", "Choir Robes for One"],
-        ["Kneeler's Greaves", "Processional Leathers", "Vigil Leggings"], ["Halo, Slightly Bent", "Ring of the Closed Door"],
-        [("Feather That Never Fell", Quirk.Fleet), ("Prayer Nobody Answered", Quirk.Unshaken)]);
 }

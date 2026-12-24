@@ -9,7 +9,7 @@ internal static class Sim
     public static readonly int[] Sizes = [5, 10, 20, 40], Balanced = [5, 10, 20]; // raids stop at 20 for now
     public static readonly Personality Sharp = new(0.95f, 0.1f, 0.95f, 0.95f), Sloppy = new(0.1f, 0.95f, 0.1f, 0.2f), Average = new(0.6f, 0.4f, 0.6f, 0.6f);
 
-    public static IEnumerable<object[]> Bosses => Encounters.All.Select(e => new object[] { e.Id });
+    public static IEnumerable<object[]> Bosses => Encounters.Raids.Select(e => new object[] { e.Id });
 
     public static Fight Run(Fight f, Action<Fight>? each = null, float until = 500f)
     {

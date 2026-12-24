@@ -33,8 +33,8 @@ public sealed class Member
     [JsonIgnore] public Role Role => Def.Role;
     /// <summary>From gear and level: 1.05 is 5% more damage, healing and health.</summary>
     [JsonIgnore] public float Power => Loot.Power(Gear) + Prices.PowerPerLevel * (Prices.LevelAt(Xp).Level - 1);
-    [JsonIgnore] public Wearer Wears => Loot.WearerOf(Def.Class, Role);
-    [JsonIgnore] public MainStat Main => Loot.MainOf(Def.Class, Role);
+    [JsonIgnore] public Wearer Wears => Classes.Get(Def.Class).Wears;
+    [JsonIgnore] public MainStat Main => Wears.Main;
     [JsonIgnore] public Stats Stats => Loot.Bonuses(Gear);
     [JsonIgnore] public Trait? Born => RaidFight.Sim.Trait.Get(Trait);
     /// <summary>From gear and from what they were born with.</summary>
@@ -126,7 +126,7 @@ public sealed partial class Guild
     private bool BringUpToDate(Member m)
     {
         RaiderDef now = Array.Find(Roster.Starting, r => r.Id == m.Id) ?? m.Def;
-        ClassDef? cls = Classes.All.Concat(Drafts.All).FirstOrDefault(c => c.Id == now.Class);
+        ClassDef? cls = Classes.All.FirstOrDefault(c => c.Id == now.Class);
         if (cls is null && m.IsOwn) // they never leave, so they learn something else
         {
             cls = Classes.All.First(c => c.Role == now.Role);

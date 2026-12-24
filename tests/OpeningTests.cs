@@ -51,7 +51,7 @@ public class OpeningTests
     [Theory, InlineData(5), InlineData(10), InlineData(20), InlineData(40)]
     public void NobodyWaitsTooClose(int size)
     {
-        foreach (EncounterDef e in FiveBosses.All.Concat(Encounters.All))
+        foreach (EncounterDef e in Encounters.All)
             Assert.False(Sim.Run(new Fight(1, e, Roster.Generate(1, size), waits: true), until: 20f).Engaged, $"{e.Id} at {size}");
     }
 

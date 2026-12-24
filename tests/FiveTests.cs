@@ -29,7 +29,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         for (int seed = 0; seed < 200; seed++)
         {
             Guild g = Guild.FoundFive("Test", seed);
-            List<Item> drops = Win(g, Encounters.Brannoch).Drops;
+            List<Item> drops = Win(g, Brannoch.Boss).Drops;
             Assert.Equal(Loot.DropsFor(5), drops.Count);
             Assert.Equal(drops, g.Unclaimed);
             foreach (Item i in drops)
@@ -53,7 +53,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
             Guild g = Guild.FoundFive("Test", seed);
             for (int win = 1; win <= 60 && full[seed] == 0; win++)
             {
-                Win(g, Encounters.Brannoch);
+                Win(g, Brannoch.Boss);
                 while (g.Unclaimed.Find(i => g.Wanting(i).Count > 0) is Item i) g.Award(i, g.Wanting(i)[0]);
                 int worn = g.Members.Sum(m => m.Gear.Count);
                 if (half[seed] == 0 && worn >= 13) half[seed] = win;
@@ -69,9 +69,9 @@ public unsafe class FiveTests(ITestOutputHelper output)
     public void UpgradesStaySmall()
     {
         float Set(EncounterDef boss) => Loot.Power(Slots.Select(s => new Item("x", "", s, Quality.Rare, Loot.LevelOf(boss), MainStat.Any)));
-        Assert.Equal(1.05f, Set(Encounters.Brannoch), 3);
-        Assert.Equal(1.45f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
-        Assert.Equal(1.30f, Set(Encounters.Morvane), 3);
+        Assert.Equal(1.05f, Set(Brannoch.Boss), 3);
+        Assert.Equal(1.45f, Set(Brannoch.Boss.At(Difficulty.Heroic)), 3);
+        Assert.Equal(1.30f, Set(Morvane.Boss), 3);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         int Wins(float power) => Enumerable.Range(0, 90).AsParallel().Count(seed =>
         {
-            var f = new Fight(seed, Encounters.Brannoch.At(difficulty), Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power }));
+            var f = new Fight(seed, Brannoch.Boss.At(difficulty), Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power }));
             var leader = new Leader(seed);
             while (!f.Over && f.Time < 500f) { f.Step(); leader.Lead(f); }
             return f.Won;
@@ -123,7 +123,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         Guild g = Guild.FoundFive("Test", 3);
         g.Members[0].Gear.Add(new Item("x", "Sword", Slot.Weapon, Quality.Uncommon, 1, MainStat.Strength));
-        for (int i = 0; i < 30; i++) g.Finish(g.Pull(Encounters.Brannoch)); // walks out every time
+        for (int i = 0; i < 30; i++) g.Finish(g.Pull(Brannoch.Boss)); // walks out every time
         output.WriteLine("mood after 30 wipes: " + string.Join(' ', g.Members.Select(m => $"{m.Mood:0.00}")));
         Assert.All(g.Members, m => Assert.InRange(m.Mood, 0.35f, 0.6f));
         Assert.Single(g.Members[0].Gear);
@@ -166,7 +166,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         const int seeds = 300;
         int[] steps = [0, 1, 2, 3];
         int[] wins = steps.Select(level => Enumerable.Range(0, seeds).AsParallel().Count(s =>
-            Sim.Run(new Fight(s, Encounters.Brannoch, Roster.Starting.Select(r => r with { Power = 1f + 0.05f * level }))).Won)).ToArray();
+            Sim.Run(new Fight(s, Brannoch.Boss, Roster.Starting.Select(r => r with { Power = 1f + 0.05f * level }))).Won)).ToArray();
         string line = $"Brannoch without a leader: {string.Join(", ", steps.Select(i => $"{100 * wins[i] / seeds}% at +{5 * i}%"))}";
         output.WriteLine(line);
         Assert.True(wins[3] > wins[0], line);
@@ -195,7 +195,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
             Check();
             if (round % 2 == 1) Assert.True(g.LetGo(g.Members[1]));
             if (g.Party.Count() < Guild.PartySize) g.Pick(g.Members.First(m => !m.InParty), true);
-            Win(g, Encounters.Brannoch);
+            Win(g, Brannoch.Boss);
             Check();
             g = Guild.Load(g.Save());
         }
@@ -221,7 +221,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         Assert.Equal((0.42f, "x"), (back.Find("wurstbrot")!.Mood, Assert.Single(back.Find("wurstbrot")!.Gear).Id));
         Assert.Equal(["y", "z"], back.Unclaimed.Select(i => i.Id).Order());
         Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
-        Sim.Run(back.Pull(Encounters.Brannoch)); // and they can fight
+        Sim.Run(back.Pull(Brannoch.Boss)); // and they can fight
     }
 
     // ---- the same through the bridge, the way Unreal does it -----------------------------------------------

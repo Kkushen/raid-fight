@@ -40,7 +40,7 @@ public sealed partial class Fight
     public bool Over { get; private set; }
     public bool Won { get; private set; }
 
-    public Fight(int seed, IEnumerable<RaiderDef> raid) : this(seed, Encounters.Morvane, raid) { }
+    public Fight(int seed, IEnumerable<RaiderDef> raid) : this(seed, Morvane.Boss, raid) { }
 
     /// <param name="waits">The raid walks in and nothing begins before <see cref="Pull"/>.</param>
     public Fight(int seed, EncounterDef encounter, IEnumerable<RaiderDef> raid, bool waits = false)

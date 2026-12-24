@@ -2,6 +2,7 @@ using System.Numerics;
 
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -44,7 +45,10 @@ public static class Osric
         [
             new("soul_harvest", "Something new: Soul Harvest", "He pulls a soul out of somebody, and it floats to him. If he eats it, he grows and hits harder until the end. Ask for somebody to catch it, or pick one yourself and send them into it.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(3.41f, 4.94f, 1.77f, 4.24f),
+        Tuning = TunedForFive(3.41f, 4.94f, 1.77f, 4.24f),
+        Drops = new(["Shield of the Last Guard", "Bell Clapper", "Lantern Hooks", "Bow of the Long Goodbye", "Staff of the Last Hour"], ["Soulkeeper's Plate", "Coat with Someone in It", "Robes of the Kindly End"],
+            ["Pallbearer's Greaves", "Quiet Leathers", "Procession Leggings"], ["Ring of Everyone He Met", "Band of Borrowed Breath"],
+            [("Lantern, Still Occupied", Quirk.CheatDeath), ("Receipt for One Soul", Quirk.Vampiric)]),
     };
 
     private static BossAbility Harvest(float first, float every) => new(new("soul_harvest", "Soul Harvest", Shadow, 1.6f), first, every)
@@ -61,10 +65,6 @@ public static class Osric
     {
         Target = TargetRule.CurrentTank, Holds = 9f, OnStart = [new Toll("last_toll", "Last Toll", Shadow, 85f, 27f, 230f)], OnFinish = [new HammerFalls()],
     };
-
-    internal static readonly Loot.Set Drops = new("osric", ["Shield of the Last Guard", "Bell Clapper", "Lantern Hooks", "Bow of the Long Goodbye", "Staff of the Last Hour"], ["Soulkeeper's Plate", "Coat with Someone in It", "Robes of the Kindly End"],
-        ["Pallbearer's Greaves", "Quiet Leathers", "Procession Leggings"], ["Ring of Everyone He Met", "Band of Borrowed Breath"],
-        [("Lantern, Still Occupied", Quirk.CheatDeath), ("Receipt for One Soul", Quirk.Vampiric)]);
 }
 
 /// <summary>Pulls a soul out of somebody. It floats to the boss, and anybody else who touches it catches it.</summary>

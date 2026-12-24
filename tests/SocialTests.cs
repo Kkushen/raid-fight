@@ -41,7 +41,7 @@ public class SocialTests(ITestOutputHelper output)
         Parallel.For(0, 24, seed =>
         {
             int mine = 0;
-            Sim.Run(new Fight(seed, boss ?? Encounters.Morvane, change(Roster.Generate(seed, size))), f =>
+            Sim.Run(new Fight(seed, boss ?? Morvane.Boss, change(Roster.Generate(seed, size))), f =>
             {
                 foreach (FightEvent e in f.Events) if (e.Kind == EventKind.Social && e.Text == moment) mine++;
             });
@@ -73,7 +73,7 @@ public class SocialTests(ITestOutputHelper output)
     {
         Assert.True(Count(Social.Race, r => AllBonds(r, -0.8f)) > 0);
         Assert.Equal(0, Count(Social.Race, r => AllBonds(r, 0.8f)));
-        int rivals = Count(Social.Blame, r => AllBonds(r, -0.8f), Encounters.Gravemaw), friends = Count(Social.Blame, r => AllBonds(r, 0.8f), Encounters.Gravemaw);
+        int rivals = Count(Social.Blame, r => AllBonds(r, -0.8f), Gravemaw.Boss), friends = Count(Social.Blame, r => AllBonds(r, 0.8f), Gravemaw.Boss);
         output.WriteLine($"blame: rivals {rivals}, friends {friends}");
         Assert.True(rivals > friends * 2);
     }
@@ -145,7 +145,7 @@ public class SocialTests(ITestOutputHelper output)
         for (int seed = 4; seed < 7; seed++)
         {
             int said = 0;
-            Fight f = Sim.Run(new Fight(seed, Encounters.Morvane, Roster.Generate(seed, size)), x =>
+            Fight f = Sim.Run(new Fight(seed, Morvane.Boss, Roster.Generate(seed, size)), x =>
             {
                 foreach (FightEvent e in x.Events)
                 {

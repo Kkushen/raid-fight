@@ -76,6 +76,8 @@ public sealed record EncounterDef(string Id, string Name, string Title, EnemyDef
     public bool IsLesson { get; init; }
     /// <summary>Whether the usual turning points come up: a tank about to fall, a raid that bleeds, a boss almost down.</summary>
     public bool Asks { get; init; } = true;
+    /// <summary>What it carries.</summary>
+    internal Loot.Set Drops { get; init; } = Loot.Nothing;
     /// <summary>What to explain the first time somebody meets it.</summary>
     public Teaching[] Teaches { get; init; } = [];
     public Difficulty Difficulty { get; init; } = Difficulty.Normal;

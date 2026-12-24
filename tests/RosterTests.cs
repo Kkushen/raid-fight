@@ -48,7 +48,7 @@ public class RosterTests
     [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(7), InlineData(13), InlineData(25), InlineData(33)]
     public void OddSizesWorkToo(int size)
     {
-        Fight f = Sim.Run(new Fight(1, Encounters.Voltharax, Roster.Generate(1, size)));
+        Fight f = Sim.Run(new Fight(1, Voltharax.Boss, Roster.Generate(1, size)));
         Assert.True(f.Over);
     }
 }

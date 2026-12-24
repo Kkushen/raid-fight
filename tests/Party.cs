@@ -40,7 +40,7 @@ public static class Party
         string[] bosses = Stages.All.First(s => s.Number == stage).Bosses.Select(b => b.Id).ToArray();
         var worn = new Dictionary<Slot, Item>();
         while (worn.Count < 4)
-            foreach (Item i in Loot.Drop(Encounters.Get(bosses[rng.Next(bosses.Length)]), [Loot.WearerOf(r.Class, r.Role)], rng))
+            foreach (Item i in Loot.Drop(Encounters.Get(bosses[rng.Next(bosses.Length)]), [Classes.Get(r.Class).Wears], rng))
                 if (i.Slot != Slot.Trinket) worn.TryAdd(i.Slot, i);
         return [.. worn.Values];
     }

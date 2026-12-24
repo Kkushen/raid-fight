@@ -59,7 +59,7 @@ public sealed partial class Guild
         {
             Kills[key] = Kills.GetValueOrDefault(key) + 1;
             Best.Remove(key);
-            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Loot.WearerOf(r.Def.Class, r.Role))], rng, i => Wanting(i).Count > 0);
+            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Classes.Get(r.Def.Class).Wears)], rng, i => Wanting(i).Count > 0);
             Unclaimed.AddRange(drops);
         }
         if (!won && !Kills.ContainsKey(key)) Best[key] = Math.Min(before, left);

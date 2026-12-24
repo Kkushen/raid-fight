@@ -11,15 +11,15 @@ public static class Stages
 {
     public static readonly Stage[] All =
     [
-        new(1, "The Valley Road", 5, [Encounters.Brannoch, Ashka.Boss]),
+        new(1, "The Valley Road", 5, [Brannoch.Boss, Ashka.Boss]),
         new(2, "Quarry and Mire", 5, [Gorrum.Boss, Nettle.Boss]),
         new(3, "The Old Temple", 5, [Ordane.Boss, Lisbeth.Boss]),
         new(4, "The Bell Road", 5, [Brothers.Boss, Osric.Boss]),
         new(5, "The Frozen Lake", 5, [Edric.Boss, Halvard.Boss]),
-        new(6, "The Cinder Gate", 10, [Encounters.Morvane]),
-        new(7, "Coldwater Hall", 10, [Encounters.Ysolde]),
-        new(8, "Hollow Hill", 10, [Encounters.Gravemaw]),
-        new(9, "The Broken Coast", 10, [Encounters.Voltharax]),
+        new(6, "The Cinder Gate", 10, [Morvane.Boss]),
+        new(7, "Coldwater Hall", 10, [Ysolde.Boss]),
+        new(8, "Hollow Hill", 10, [Gravemaw.Boss]),
+        new(9, "The Broken Coast", 10, [Voltharax.Boss]),
     ];
 
     /// <summary>The stage of a boss, 1 to 9, whatever the difficulty.</summary>

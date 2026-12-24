@@ -72,37 +72,8 @@ public static class Loot
     /// and mythic after the raids before them, so there it is what a raider of that time can use, and one more for the last two stages.
     /// </summary>
     public static int LevelOf(EncounterDef boss) =>
-        FiveBosses.IndexOf(boss.Id) < 0 ? Stages.Of(boss) + 3 * (int)boss.Difficulty
+        Encounters.IsRaid(boss) ? Stages.Of(boss) + 3 * (int)boss.Difficulty
         : boss.Difficulty == Difficulty.Normal ? Stages.Of(boss) : 6 + 3 * (int)boss.Difficulty + (Stages.Of(boss) > 3 ? 1 : 0);
-
-    /// <summary>The one main stat a class uses.</summary>
-    public static MainStat MainOf(string classId, Role role) => classId switch
-    {
-        "ranger" or "revenant" => MainStat.Agility,
-        "reaver" or "sunwing" => MainStat.Strength,
-        "frostweaver" => MainStat.Intellect,
-        _ => role switch { Role.Tank => MainStat.Strength, Role.Melee => MainStat.Agility, _ => MainStat.Intellect },
-    };
-
-    public static WeaponKind WeaponOf(string classId, Role role) => (MainOf(classId, role), role) switch
-    {
-        (_, Role.Tank) when classId != "reaver" => WeaponKind.Shield,
-        (MainStat.Strength, _) => WeaponKind.TwoHander,
-        (MainStat.Agility, Role.Ranged) => WeaponKind.Bow,
-        (MainStat.Agility, _) => WeaponKind.Blades,
-        _ => WeaponKind.Staff,
-    };
-
-    public static Wearer WearerOf(string classId, Role role) => new(MainOf(classId, role), WeaponOf(classId, role));
-
-    private static Taste TasteOf(string classId) => classId switch
-    {
-        "dawnguard" => new(0.89f, 0.94f), "warden" => new(1.06f, 0.92f), "painbearer" => new(1.01f, 0.85f),
-        "wildkeeper" => new(0.86f, 1.04f, 37f, 0f, 0.8f), "lightbringer" => new(1f, 1f, -23f, 0.43f, 0.82f), "stormkeeper" => new(1f, 0.78f, 48f, 0.57f, 0.56f), "tidecaller" => new(0.96f, 1.1f, 13f, 0.7f, 1.8f),
-        "shadowblade" => new(1.11f, 0.89f), "nightfang" => new(1.11f, 0.99f), "reaver" => new(1f, 0.81f), "sunwing" => new(1.23f, 0.87f), "frostweaver" => new(1.26f, 0.86f),
-        "ranger" => new(1.09f, 0.95f), "revenant" => new(0.98f, 0.8f), "tinker" => new(0.99f, 0.95f), "pyromancer" => new(1.21f, 0.99f, 26f, 0f, 0.8f), "hexweaver" => new(1f, 1.05f, 20f, 1f, 1.6f),
-        _ => new(1f, 0.9f),
-    };
 
     /// <summary>How much more damage and healing somebody does with this gear than with none, and how much more it takes to kill them. 1.1 is 10% more.</summary>
     public static (float Output, float Survival) Strength(Member m, IEnumerable<Item> gear)
@@ -110,7 +81,7 @@ public static class Loot
         Item[] all = [.. gear];
         Stats s = Bonuses(all) + (m.Born?.Stats ?? default);
         float power = Power(all) + Prices.PowerPerLevel * (Prices.LevelAt(m.Xp).Level - 1);
-        return (power * TasteOf(m.Def.Class).Output(s), power + s.MoreHealth);
+        return (power * Classes.Get(m.Def.Class).Taste.Output(s), power + s.MoreHealth);
     }
 
     /// <summary>What it would change for them to wear this instead of what they have in that place, in percent.</summary>
@@ -137,28 +108,8 @@ public static class Loot
     // ---------------------------------------------------------------------------------------------------
 
     /// <summary>Weapons: shield, two-hander, blades, bow, staff. Upper and lower armour: plate, leather, cloth. In this order.</summary>
-    internal sealed record Set(string Boss, string[] Weapons, string[] Uppers, string[] Lowers, string[] Rings, (string Name, Quirk Boon)[] Trinkets);
-
-    private static readonly Set[] Sets =
-    [
-        new("brannoch", ["Shield of the Broken Gate", "Battering Beam", "Hinge-Iron Blades", "Gatewatch Bow", "Branch from the Broken Gate"], ["Gatekeeper's Breastplate", "Doorman's Leathers", "Vest of Patched Banners"],
-            ["Greaves That Held the Door", "Climber's Breeches", "Leggings of the Long Walk"], ["Door Knocker Ring", "Band of the First Watch"],
-            [("Last Nail of the Gate", Quirk.CheatDeath), ("Brannoch's Lost Voice", Quirk.QuickKick)]),
-        new("morvane", ["Ashen Bulwark", "Gatebreaker", "Torrick's Claws", "Cinderstring", "Smouldering Branch"], ["Gate Warden's Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
-            ["Slagwalker Greaves", "Coalrunner Leathers", "Emberthread Leggings"], ["Cinderwatch Signet", "Ring of Falling Sparks"],
-            [("Still-Warm Cinder", Quirk.Vampiric), ("Ember of Second Chances", Quirk.CheatDeath)]),
-        new("ysolde", ["Frozen Aegis", "Shatterline", "Icicles of the Queen", "Winter's Reach", "Staff of the Frozen Hymn"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
-            ["Rimeforged Greaves", "Thin-Ice Leathers", "Snowdrift Leggings"], ["Hoarfrost Band", "Ring of the Long Night"],
-            [("Tear That Never Thawed", Quirk.Unshaken), ("Whisper of the Hymn", Quirk.QuickKick)]),
-        new("gravemaw", ["Coffin-Lid Shield", "Bonecrusher", "Last Rites", "Sinew Bow", "Femur of Command"], ["Ossuary Plate", "Graverobber's Coat", "Burial Finery"],
-            ["Gravedigger's Greaves", "Quiet-Step Leathers", "Mourner's Skirts"], ["Bone-Button Ring", "Widow's Band"],
-            [("Finger Bone, Still Pointing", Quirk.KillRush), ("Borrowed Heartbeat", Quirk.HealingDefense)]),
-        new("voltharax", ["Stormwall", "Arc Sweeper", "What the Sky Threw", "Thunderhead Bow", "Conductor's Staff"], ["Hollow Sky Hauberk", "Stormchaser Jerkin", "Robes of the Hollow Storm"],
-            ["Thunderhead Greaves", "Updraft Leathers", "Cloudbreak Leggings"], ["Halo of Quiet Thunder", "Static Loop"],
-            [("Bottled Lightning", Quirk.Fleet), ("Eye of the Storm", Quirk.QuickDefense)]),
-    ];
-
-    private static IEnumerable<Set> Every => Sets.Concat(FiveBosses.Drops);
+    internal sealed record Set(string[] Weapons, string[] Uppers, string[] Lowers, string[] Rings, (string Name, Quirk Boon)[] Trinkets);
+    internal static readonly Set Nothing = new([], [], [], [], []);
 
     /// <summary>
     /// Which picture an item needs, such as "brannoch_shield", "ashka_plate_upper", "osric_ring_2" or "brannoch_trinket_1".
@@ -166,13 +117,14 @@ public static class Loot
     /// </summary>
     public static string Look(Item item)
     {
-        foreach (Set s in Every)
+        foreach (EncounterDef boss in Encounters.All)
         {
+            Set s = boss.Drops;
             int i;
-            if (item.Slot == Slot.Weapon && Array.IndexOf(s.Weapons, item.Name) >= 0) return $"{s.Boss}_{LookOf(item)}";
-            if (item.Slot is Slot.Upper or Slot.Lower && Array.IndexOf(item.Slot == Slot.Upper ? s.Uppers : s.Lowers, item.Name) >= 0) return $"{s.Boss}_{LookOf(item)}";
-            if (item.Slot == Slot.Ring && (i = Array.IndexOf(s.Rings, item.Name)) >= 0) return $"{s.Boss}_ring_{i + 1}";
-            if (item.Slot == Slot.Trinket && (i = Array.FindIndex(s.Trinkets, t => t.Name == item.Name)) >= 0) return $"{s.Boss}_trinket_{i + 1}";
+            if (item.Slot == Slot.Weapon && Array.IndexOf(s.Weapons, item.Name) >= 0) return $"{boss.Id}_{LookOf(item)}";
+            if (item.Slot is Slot.Upper or Slot.Lower && Array.IndexOf(item.Slot == Slot.Upper ? s.Uppers : s.Lowers, item.Name) >= 0) return $"{boss.Id}_{LookOf(item)}";
+            if (item.Slot == Slot.Ring && (i = Array.IndexOf(s.Rings, item.Name)) >= 0) return $"{boss.Id}_ring_{i + 1}";
+            if (item.Slot == Slot.Trinket && (i = Array.FindIndex(s.Trinkets, t => t.Name == item.Name)) >= 0) return $"{boss.Id}_trinket_{i + 1}";
         }
         return LookOf(item);
     }
@@ -189,12 +141,12 @@ public static class Loot
     internal static Item Renewed(Item item, Wearer? owner)
     {
         // The first word of a boss's old name is still his id.
-        EncounterDef? from = FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Name == item.From) ?? FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Id == (item.From ?? "").Split(',')[0].ToLowerInvariant());
+        EncounterDef? from = Encounters.All.FirstOrDefault(e => e.Name == item.From) ?? Encounters.All.FirstOrDefault(e => e.Id == (item.From ?? "").Split(',')[0].ToLowerInvariant());
         if (item.Points is null) item = item with { Points = item.Boon != Quirk.None ? item.Level : item.Bonus == Bonus.None ? PointsOf(item.Level) : item.Level, Amount = item.Bonus == Bonus.None ? 0 : PointsOf(item.Level) - item.Level };
         item = item with { From = from?.Name ?? item.From, Name = item.Name switch { "Morvane's Claws" => "Torrick's Claws", "Ashbound Breastplate" => "Gate Warden's Breastplate", _ => item.Name } };
         if (item.Slot != Slot.Weapon || item.Kind != WeaponKind.None) return item;
         WeaponKind kind = owner is Wearer w && w.Main == item.Main ? w.Weapon : item.Main switch { MainStat.Strength => WeaponKind.Shield, MainStat.Agility => WeaponKind.Blades, _ => WeaponKind.Staff };
-        return item with { Kind = kind, Name = Every.FirstOrDefault(s => s.Boss == from?.Id)?.Weapons[(int)kind - 1] ?? item.Name };
+        return item with { Kind = kind, Name = from?.Drops.Weapons[(int)kind - 1] ?? item.Name };
     }
 
     /// <summary>What a full set of this gear is worth.</summary>
@@ -226,7 +178,7 @@ public static class Loot
 
     private static Item Roll(EncounterDef boss, Wearer wearer, Random rng)
     {
-        Set set = Every.First(s => s.Boss == boss.Id);
+        Set set = boss.Drops;
         MainStat main = wearer.Main;
         int level = LevelOf(boss);
         string id = Guid(rng), from = boss.Name;

@@ -84,8 +84,8 @@ public sealed partial class Guild
     {
         Squad s = SquadOf(number);
         if (s.Boss != "") return Encounters.Get(s.Boss);
-        EncounterDef[] known = [.. FiveBosses.All.Where(e => Kills.ContainsKey(KeyOf(e)))];
-        if (known.Length == 0) return FiveBosses.All[0];
+        EncounterDef[] known = [.. Encounters.Five.Where(e => Kills.ContainsKey(KeyOf(e)))];
+        if (known.Length == 0) return Encounters.Five[0];
         double level = GroupOf(number).Select(m => (double)LevelOf(m)).DefaultIfEmpty(1).Average();
         int stage = Math.Max(1, (int)Math.Round(level) - s.Lost / 2);
         EncounterDef[] fit = [.. known.Where(e => Stages.Of(e) <= stage)];

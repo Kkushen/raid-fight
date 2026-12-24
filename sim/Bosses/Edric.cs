@@ -2,6 +2,7 @@ using System.Numerics;
 
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -48,7 +49,10 @@ public static class Edric
         [
             new("planted_blade", "Something new: Planted Blade", "He will drive his sword into the ice, and the ground around it burns. As long as he stands in that circle, almost nothing hurts him. Warn them, then order your tank to drag him out of it, well clear of the edge.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(3.36f, 3.05f, 1.12f, 2.95f),
+        Tuning = TunedForFive(3.36f, 3.05f, 1.12f, 2.95f),
+        Drops = new(["Shield of the Four Hundred", "Sword They Let Him Keep", "Ice-Chipped Blades", "Bow of the Far Shore", "Standard of the Drowned"], ["Cuirass Full of Lake", "Scout's Frozen Coat", "Robes of the Field Chaplain"],
+            ["Marching Greaves", "Leathers of the Rear Guard", "Leggings of Thin Ice"], ["Ring of the Lost Regiment", "Band of the Last Order"],
+            [("Four Hundredth Coin", Quirk.CheatDeath), ("Whistle for Drowned Men", Quirk.KillRush)]),
     };
 
     /// <summary>What the sword gives him while he is near it.</summary>
@@ -72,10 +76,6 @@ public static class Edric
     {
         Holds = 9f, OnFinish = [new HitRaid("Thunderclap", Storm, 21f)],
     };
-
-    internal static readonly Loot.Set Drops = new("edric", ["Shield of the Four Hundred", "Sword They Let Him Keep", "Ice-Chipped Blades", "Bow of the Far Shore", "Standard of the Drowned"], ["Cuirass Full of Lake", "Scout's Frozen Coat", "Robes of the Field Chaplain"],
-        ["Marching Greaves", "Leathers of the Rear Guard", "Leggings of Thin Ice"], ["Ring of the Lost Regiment", "Band of the Last Order"],
-        [("Four Hundredth Coin", Quirk.CheatDeath), ("Whistle for Drowned Men", Quirk.KillRush)]);
 }
 
 public sealed partial class Fight

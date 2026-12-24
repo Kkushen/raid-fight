@@ -1,5 +1,6 @@
 namespace RaidFight.Sim;
 
+using static BossParts;
 using static School;
 
 /// <summary>
@@ -41,7 +42,10 @@ public static class Nettle
         [
             new("spore_seeds", "Something new: Spore Seeds", "Her vines drag everybody into one heap, and two of them carry a seed. When it bursts, everybody close by is hit. Warn them, and as soon as you see the rings, spread them out.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(2.6f, 4.55f, 2f, 4.6f),
+        Tuning = TunedForFive(2.6f, 4.55f, 2f, 4.6f),
+        Drops = new(["Barkwall Shield", "Root That Bit Back", "Reed-Thin Blades", "Willow Recurve", "Staff of Slow Rot"], ["Barkmail Hauberk", "Mudlark's Coat", "Robes of Wet Moss"],
+            ["Stilts of the Mire", "Leech-Proof Leathers", "Fen-Walker Leggings"], ["Ring of Clinging Ivy", "Toadstool Signet"],
+            [("Last Sip of the Brew", Quirk.Vampiric), ("Seed That Never Burst", Quirk.QuickDefense)]),
     };
 
     /// <summary>For everybody who stood too close. The carrier only takes the burst.</summary>
@@ -66,8 +70,4 @@ public static class Nettle
         Holds = 9f,
         OnFinish = [new Zone("bog_leap", "Bog Leap", Nature, HazardShape.Circle, 4.2f) { Delay = 2.8f, Damage = 30f, Lands = true }],
     };
-
-    internal static readonly Loot.Set Drops = new("nettle", ["Barkwall Shield", "Root That Bit Back", "Reed-Thin Blades", "Willow Recurve", "Staff of Slow Rot"], ["Barkmail Hauberk", "Mudlark's Coat", "Robes of Wet Moss"],
-        ["Stilts of the Mire", "Leech-Proof Leathers", "Fen-Walker Leggings"], ["Ring of Clinging Ivy", "Toadstool Signet"],
-        [("Last Sip of the Brew", Quirk.Vampiric), ("Seed That Never Burst", Quirk.QuickDefense)]);
 }

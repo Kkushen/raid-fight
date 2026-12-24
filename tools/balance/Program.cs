@@ -5,7 +5,7 @@ using RaidFight.Sim;
 if (args.Length == 0)
 {
     Console.WriteLine($"{"a second",-14}{"1 target",20}{"3 targets",20}{"5 targets",20}");
-    foreach (ClassDef c in Classes.All.Concat(Drafts.All))
+    foreach (ClassDef c in Classes.All)
     {
         Console.Write($"{c.Name,-14}");
         foreach (int targets in new[] { 1, 3, 5 }) Console.Write($"{Says(Practice.Measure(c.Id, [], targets)),20}");

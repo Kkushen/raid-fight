@@ -238,7 +238,7 @@ public class MechanicTests(ITestOutputHelper output)
         float Mended(bool kick)
         {
             float sum = 0f;
-            for (int seed = 1; seed <= 12; seed++) Sim.Run(new Fight(seed, Encounters.Gravemaw, Sim.Raid(5, new(0f, 0.5f, 0.6f, 0.9f))), f =>
+            for (int seed = 1; seed <= 12; seed++) Sim.Run(new Fight(seed, Gravemaw.Boss, Sim.Raid(5, new(0f, 0.5f, 0.6f, 0.9f))), f =>
             {
                 if (kick) foreach (Enemy e in f.Enemies) if (e is { IsBoss: false, Alive: true, Casting: not null } && f.Time - e.CastStartedAt is > 0.5f and < 0.58f) f.Issue(new Order(Groups.Ranged, OrderKind.Interrupt, TargetId: e.Id));
                 sum += f.Events.Where(e => e.Kind == EventKind.Heal && e.TargetId == "boss").Sum(e => e.Amount);
@@ -251,13 +251,13 @@ public class MechanicTests(ITestOutputHelper output)
     [Fact]
     public void PhasesArriveInOrderAndRageEndsLongFights()
     {
-        foreach (EncounterDef e in Encounters.All)
+        foreach (EncounterDef e in Encounters.Raids)
         {
             Fight f = Sim.Run(new Fight(3, e, Sim.Raid(10, Sim.Sharp)), new Leader(3).Lead);
             if (f.Won) Assert.Equal(e.Phases.Length, f.Phase);
         }
         // A boss nobody can kill still ends the evening.
-        EncounterDef wall = Encounters.Morvane with { Boss = Encounters.Morvane.Boss with { Health = 1e8f } };
+        EncounterDef wall = Morvane.Boss with { Boss = Morvane.Boss.Boss with { Health = 1e8f } };
         Fight long_ = Sim.Run(new Fight(3, wall, Sim.Raid(10, Sim.Sharp)));
         Assert.True(long_.Over && !long_.Won);
         Assert.InRange(long_.Time, 30f, 330f);
@@ -285,7 +285,7 @@ public class MechanicTests(ITestOutputHelper output)
     [Fact]
     public void EveryGroundEffectCanBeDodged()
     {
-        foreach (EncounterDef boss in Encounters.All)
+        foreach (EncounterDef boss in Encounters.Raids)
         foreach (BossAbility ability in boss.Boss.Abilities)
         {
             if (!ability.OnStart.Concat(ability.OnFinish).OfType<Zone>().Any(z => !z.Soak)) continue;

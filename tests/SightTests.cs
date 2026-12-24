@@ -134,7 +134,7 @@ public class SightTests(ITestOutputHelper output)
     public void TheRecapEndsWithWhatKilledThem()
     {
         int fallen = 0;
-        Sim.Run(new Fight(3, Encounters.Morvane, Roster.Generate(3, 10)), f =>
+        Sim.Run(new Fight(3, Morvane.Boss, Roster.Generate(3, 10)), f =>
         {
             foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Death))
             {
@@ -151,7 +151,7 @@ public class SightTests(ITestOutputHelper output)
     public void AvoidableDamageIsPartOfWhatTheyTook()
     {
         float avoidable = 0f;
-        foreach (EncounterDef e in FiveBosses.All)
+        foreach (EncounterDef e in Encounters.Five)
             for (int seed = 0; seed < 8; seed++)
                 Sim.Run(new Fight(seed, e, Roster.Starting), f => Assert.All(f.Raiders, r => Assert.True(r.AvoidableTaken <= r.DamageTaken + 0.01f, $"{e.Id}: {r.AvoidableTaken} of {r.DamageTaken}")))
                     .Raiders.ForEach(r => avoidable += r.AvoidableTaken);
@@ -161,7 +161,7 @@ public class SightTests(ITestOutputHelper output)
     [Fact]
     public void EveryBossHasAStoryAndAPreview()
     {
-        foreach (EncounterDef e in FiveBosses.All.Concat(Encounters.All))
+        foreach (EncounterDef e in Encounters.All)
         {
             Assert.True(e.Story.Length is > 100 and < 230, e.Id); // short enough to be read
             PreviewLine[] lines = Preview.Of(e);

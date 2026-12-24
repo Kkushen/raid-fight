@@ -85,7 +85,7 @@ public class CallTests(ITestOutputHelper output)
         int Heard(LeadSkill? who)
         {
             int calls = 0;
-            var f = new Fight(4, Encounters.Morvane, Roster.Generate(4, 10)) { CoLeader = who };
+            var f = new Fight(4, Morvane.Boss, Roster.Generate(4, 10)) { CoLeader = who };
             Sim.Run(f, x =>
             {
                 foreach (FightEvent e in x.Events.Where(e => e.Kind == EventKind.Called)) { calls++; Assert.Equal("coleader", e.SourceId); }

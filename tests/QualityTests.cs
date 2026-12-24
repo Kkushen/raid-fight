@@ -38,7 +38,7 @@ public class QualityTests(ITestOutputHelper output)
         Assert.Equal((0, 2), (Guild.TierOf(g.Find("wurstbrot")!.Def), Guild.TierOf(g.Find("cruella")!.Def)));
         var done = Enumerable.Range(0, 60).AsParallel().Select(seed =>
         {
-            Fight f = Guild.FoundFive("Us", seed).Begin(Encounters.Brannoch, seed);
+            Fight f = Guild.FoundFive("Us", seed).Begin(Brannoch.Boss, seed);
             var leader = new Leader(seed);
             while (!f.Over && f.Time < 400f) { f.Step(); leader.Lead(f); }
             return (Weak: f.Get("wurstbrot").DamageDone, Star: f.Get("cruella").DamageDone, Best: f.Raiders.Max(r => r.DamageDone));
@@ -81,7 +81,7 @@ public class QualityTests(ITestOutputHelper output)
         for (int n = 0; n < 40; n++)
         {
             string[] waiting = [.. g.Applicants.Where(a => a.Stays > 1).Select(a => a.Id)];
-            EncounterDef easy = Encounters.Brannoch with { Tuning = [.. Encounters.Brannoch.Tuning.Select(t => t with { Health = t.Health * 0.01f })] };
+            EncounterDef easy = Brannoch.Boss with { Tuning = [.. Brannoch.Boss.Tuning.Select(t => t with { Health = t.Health * 0.01f })] };
             if (!g.Finish(Sim.Run(g.Begin(easy, n))).Won) continue;
             Assert.All(waiting, id => Assert.Contains(g.Applicants, a => a.Id == id));
             Assert.Equal(Guild.OnTheBoard, g.Applicants.Count);

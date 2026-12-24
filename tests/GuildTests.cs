@@ -55,7 +55,7 @@ public class GuildTests(ITestOutputHelper output)
     [Fact]
     public void GearWinsFights()
     {
-        int Wins(float power) => Enumerable.Range(0, 60).AsParallel().Count(s => Sim.Run(new Fight(s, Encounters.Brannoch.At(Difficulty.Heroic), Party.AnyFive(10, 5, s).Select(r => r with { Power = power })), new Leader(s).Lead).Won);
+        int Wins(float power) => Enumerable.Range(0, 60).AsParallel().Count(s => Sim.Run(new Fight(s, Brannoch.Boss.At(Difficulty.Heroic), Party.AnyFive(10, 5, s).Select(r => r with { Power = power })), new Leader(s).Lead).Won);
         int naked = Wins(1.9f), geared = Wins(2.5f);
         output.WriteLine($"heroic Brannoch: {naked}/60 with poor gear, {geared}/60 with good");
         Assert.True(geared > naked + 20);
