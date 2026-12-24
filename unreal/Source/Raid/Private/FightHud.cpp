@@ -681,7 +681,7 @@ void AFightHud::DrawTargets()
 			Thin(CX + R * 0.6f, Y + H + 2, W - R * 1.6f - 14, Who.Fuel / 100, Hex(Fuels[FMath::Clamp(Who.Resource, 0, 4)]), 0, 5);
 		}
 		Face(Who.Id, Kind, CX, CY, R, bFoe ? Hurt : Of, false, Who.Alive ? 1 : 0.4f);
-		const FString Name = FRules::Text(Who.Name), Has = Who.Alive ? FString::Printf(TEXT("%.0f / %.0f"), FMath::CeilToFloat(Who.Hp), Who.MaxHp) : FString(TEXT("Dead"));
+		const FString Name = FRules::Text(Who.Name), Has = Who.Alive ? FString::Printf(TEXT("%.0f / %.0f"), FMath::CeilToFloat(Who.Hp), FMath::CeilToFloat(Who.MaxHp)) : FString(TEXT("Dead"));
 		const float Room = X + W - In - 26 - Wide(Has, 11);
 		Say(Name, In, CY - 14, Fit(Name, 14, Room - 8), FLinearColor::White);
 		Say(Has, X + W - 26, CY - 11, 11, White, 1);

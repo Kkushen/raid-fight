@@ -40,6 +40,7 @@ public sealed partial class Guild
         }
         foreach (Member m in Members) m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, m.Wears))];
         Unclaimed = [.. Unclaimed.Select(i => Loot.Renewed(i, null))];
+        Shelf = [.. Shelf.Select(i => Loot.Renewed(i, null))];
         MeetTheFive();
         if (Version < 2) OpenTown();
         Version = Newest;
