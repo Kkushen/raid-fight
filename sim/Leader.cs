@@ -9,6 +9,7 @@ namespace RaidFight.Sim;
 public sealed class Leader(int seed)
 {
     private const double Attention = 0.8;
+    private const float SparesFrom = 0.6f; // calls that would make it hotter than this stay unsaid, to leave room for orders
 
     private readonly Random _rng = new(seed * 31 + 7);
     private readonly List<(float At, Action<Fight> Do)> _plans = new();
@@ -35,7 +36,7 @@ public sealed class Leader(int seed)
         }
         WatchTanks(f);
         WatchHarm(f);
-        _calls.Watch(f, f.Call);
+        _calls.Watch(f, kind => f.Rage + f.PriceNow(kind) > SparesFrom || f.Call(kind)); // better to say nothing than to overheat
         if (f.Offer is { Id: "last_toll" } && !_answering)
         {
             _answering = true;

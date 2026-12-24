@@ -57,7 +57,7 @@ public sealed partial class Fight
     /// <summary>Everyone gets a fresh reaction roll: awareness helps, stress and low spirits hurt, nobody is perfect.</summary>
     private float Reaction(Raider r) =>
         (Habits.NoticesAfter(r.Def.Personality) * Spread() + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
-        * (0.85f + 0.3f * Rage) * (Time < r.CarefulUntil ? 0.6f : 1f); // those who only follow orders think less for themselves
+        * (1f + Temper.SlowerBy * Hot(Loudest)) * (Time < r.CarefulUntil ? 0.6f : 1f); // and nobody thinks well while being shouted at
 
     private void NoticeZones(Raider r)
     {

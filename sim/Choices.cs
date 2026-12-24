@@ -44,11 +44,10 @@ public sealed partial class Fight
         _offerEndsAt = Time + ChoiceLasts;
     }
 
-    /// <summary>A choice shouts over any cooldown.</summary>
+    /// <summary>What was chosen costs the player no rage.</summary>
     private void Shout(OrderKind kind, string who = Groups.Everyone, string? target = null)
     {
-        _orderReadyAt[(int)kind] = 0f;
-        Issue(new Order(who, kind, TargetId: target));
+        Issue(new Order(who, kind, TargetId: target), null);
     }
 
     private int _releaseAt = -1; // the phase in which specials that were held go off
@@ -57,7 +56,7 @@ public sealed partial class Fight
     {
         if (_phase != _releaseAt) return;
         _releaseAt = -1;
-        Issue(new Order(Groups.Everyone, OrderKind.Save));
+        Issue(new Order(Groups.Everyone, OrderKind.Save), null);
         Shout(OrderKind.Special);
     }
 
@@ -72,7 +71,7 @@ public sealed partial class Fight
     private void SendAt(params string[] groups)
     {
         Enemy? first = Enemies.Where(e => !e.IsBoss && e.Alive && !e.Def.Twin).MaxBy(e => e.Def.Abilities.Length);
-        if (first is not null) foreach (string group in groups) Issue(new Order(group, OrderKind.Focus, TargetId: first.Id));
+        if (first is not null) foreach (string group in groups) Issue(new Order(group, OrderKind.Focus, TargetId: first.Id), null);
     }
 
     private Choice? FindChoice()
@@ -140,7 +139,7 @@ public sealed partial class Fight
         if (New("phase") && phase > 0f && boss - phase is > 0f and < 0.05f) return new("phase", $"At {phase * 100f:0}% he changes", "Your big abilities: now, or into the harder part?",
         [
             new("Use them now", "A push that shortens this part.", f => { f.Shout(OrderKind.Special); f.Shout(OrderKind.Hype); }),
-            new("Hold them", "Everybody waits, and they all go off the moment he changes.", f => { f.Issue(new Order(Groups.Everyone, OrderKind.Save, new(1, 0))); f._releaseAt = f._phase + 1; }),
+            new("Hold them", "Everybody waits, and they all go off the moment he changes.", f => { f.Issue(new Order(Groups.Everyone, OrderKind.Save, new(1, 0)), null); f._releaseAt = f._phase + 1; }),
         ]);
         return null;
 

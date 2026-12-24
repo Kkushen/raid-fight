@@ -13,7 +13,7 @@ extern "C" {
 // PullRadius: whoever comes this close to the boss before the pull starts the fight. BurstArmed: Bloodlust was ordered before the
 // pull and starts with it; ordering it again takes that back. It works once: afterwards BurstAt is beyond any fight.
 // Teaches is 0 for a guild that has beaten this boss before: the same fight, but it should not stop to explain anything.
-typedef struct RfState { float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; int32_t NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed, Teaches; } RfState;
+typedef struct RfState { float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; int32_t NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed, Teaches; float SilentUntil, CoLeaderRage; } RfState;
 
 // Harm: stacks of the worst thing on a raider. CanStop: the cast can be interrupted. The ...At times say when that is ready again.
 // Kind is the class of a raider or the kind of enemy. Role: 0 tank, 1 healer, 2 melee, 3 ranged, 100 boss, 101 add.
@@ -87,6 +87,8 @@ typedef int32_t (*rf_choice_t)(int32_t Fight, RfChoice* Into);
 typedef int32_t (*rf_choose_t)(int32_t Fight, int32_t Option);
 typedef int32_t (*rf_pull_t)(int32_t Fight);
 typedef int32_t (*rf_rage_t)(int32_t Fight, float Rage);
+// The price in rage of each call and then of each order, in the order of the enums.
+typedef int32_t (*rf_prices_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_ready_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_text_t)(int32_t Number, char* Into, int32_t Room);
 typedef int32_t (*rf_error_t)(char* Into, int32_t Room);
