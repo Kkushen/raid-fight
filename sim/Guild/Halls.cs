@@ -39,7 +39,7 @@ public sealed partial class Guild
         Gold -= next.Price;
         Home++;
         FillRaid();
-        Tell(NewsKind.Good, $"The guild moves into a {next.Name}. There is room for {next.Room} raiders, for raids of {next.RaidSize}, and for {next.Groups} parties at once.");
+        Tell(NewsKind.Good, $"The guild moves into a {next.Name}. There is room for {next.Room} raiders, for raids of {next.RaidSize}, and for {next.Groups} groups at once.");
         if (_host is not null) World.Tell(NewsKind.Race, $"{Name} moved into a {next.Name}.");
         return true;
     }
