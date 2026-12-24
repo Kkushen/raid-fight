@@ -24,6 +24,7 @@
 #define HEX(Name) TEXT("/Game/ParagonMorigesh/FX/Particles/Morigesh/Abilities/" Name)
 #define DRUM(Name) TEXT("/Game/ParagonNarbash/FX/Particles/Abilities/" Name)
 #define DRAGON TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_Fireball_Projectile")
+#define REAPER(Name) TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/" Name)
 #define ANGEL(Name) TEXT("/Game/ParagonMuriel/FX/Particles/Abilities/" Name)
 #define SHAFT TEXT("/Game/ParagonSparrow/FX/Meshes/Heroes/Sparrow/Abilities/SM_Sparrow_Arrow")
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
@@ -32,7 +33,7 @@
 const TArray<FSpellArt>& AllArt()
 {
 	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Dawn(1, 0.80f, 0.42f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1), Rust(1, 0.16f, 0.04f), Steel(0.55f, 0.75f, 1);
-	static const FLinearColor Volt(0.28f, 0.60f, 1), Rose(1, 0.42f, 0.30f), Water(0.08f, 0.42f, 1), Hex(0.62f, 0.02f, 0.42f);
+	static const FLinearColor Volt(0.28f, 0.60f, 1), Rose(1, 0.42f, 0.30f), Water(0.08f, 0.42f, 1), Hex(0.62f, 0.02f, 0.42f), Souls(0.12f, 1, 0.42f);
 	static const TArray<FSpellArt> All = {
 		// the tank. A shell always means: protected
 		{ .Spell = TEXT("sunstrike"), .Colour = Gold, .Hit = GOLD_HIT },
@@ -176,6 +177,14 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("bog_leap"), .Colour = Venom, .Ground = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .GroundSize = 2.6f },
 		{ .Spell = TEXT("mire_takes"), .Colour = Venom, .Self = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .SelfSize = 2.4f, .Rune = 3.2f, .bStays = true },
 		{ .Spell = TEXT("phase:nettle"), .Colour = Venom, .Self = ZINX("Ultimate/FX/P_Zinx_Ultimate_Shield_LateActivate"), .SelfSize = 2 },
+		{ .Spell = TEXT("ghost_hand"), .Colour = Souls, .Hit = REAPER("SoulSiphon/FX/P_SiphonImpact"), .Self = REAPER("SoulSiphon/FX/P_GhostHand"), .SelfSize = 3, .Rune = 14 },
+		{ .Spell = TEXT("soul_harvest"), .Colour = Souls, .Self = REAPER("SoulSiphon/FX/P_SiphonImpact"), .SelfSize = 1.4f },
+		{ .Spell = TEXT("soulless"), .Colour = Souls, .Rune = 1.1f, .Strength = 0.6f, .bLasts = true },
+		{ .Spell = TEXT("soul_back"), .Colour = Souls, .Missile = EMissile::Orb, .Size = 1.2f, .Hit = REAPER("SoulSiphon/FX/P_SiphonImpact") },
+		{ .Spell = TEXT("soul_eaten"), .Colour = Souls, .Self = REAPER("SoulStackPassive/FX/P_SoulStageEmbersBurst"), .SelfSize = 2, .Rune = 6 },
+		{ .Spell = TEXT("fed"), .Colour = Souls, .Rune = 2.6f, .Strength = 0.7f, .bLasts = true },
+		{ .Spell = TEXT("last_toll"), .Colour = Souls, .Self = REAPER("Subjugate/FX/P_Sevarog_Subjugate_Blast"), .SelfSize = 2.6f, .Rune = 20 },
+		{ .Spell = TEXT("phase:osric"), .Colour = Souls, .Self = REAPER("Ultimate/FX/P_UltActivate"), .SelfSize = 1.5f },
 		{ .Spell = TEXT("halo"), .Colour = Gold, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_Flare"), .SelfSize = 2, .Rune = 24 },
 		{ .Spell = TEXT("judgement"), .Colour = Gold, .Ground = ANGEL("Ultimate/FX/P_FortuneReverse_GroundImpact"), .GroundSize = 1.4f, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_TakeOffDust"), .SelfSize = 1.6f, .bAloft = true },
 		{ .Spell = TEXT("judged"), .Colour = Gold, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_Incoming"), .Rune = 1.6f, .bLasts = true },

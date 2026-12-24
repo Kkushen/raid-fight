@@ -78,7 +78,8 @@ void ARaidCommander::Teach()
 {
 	static TSet<FName> Learned; // once an evening is enough
 	const FRules& Rules = *Director->Rules();
-	const bool bTeaches = Rules.State.Teaches && !Director->bLead && !Rules.State.Over;
+	static const bool bMute = FParse::Param(FCommandLine::Get(), TEXT("FightMute")); // for pictures
+	const bool bTeaches = !bMute && Rules.State.Teaches && !Director->bLead && !Rules.State.Over;
 	if (!bTeaches) Card.Reset();
 	else if (!Card)
 	{

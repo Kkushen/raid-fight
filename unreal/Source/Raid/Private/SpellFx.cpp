@@ -342,6 +342,25 @@ void USpellFx::Rope(const AFighter* By, const AFighter* To, float Seconds, const
 	}
 }
 
+void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour)
+{
+	FSpellRope* One = Ropes.FindByPredicate([&](const FSpellRope& R) { return R.Soul == Id; });
+	if (!One)
+	{
+		Rope(nullptr, Owner, 1, Colour);
+		One = &Ropes.Last();
+		One->Soul = Id;
+		One->Light = Take(Ball, OrbPaint, Colour);
+		if (One->Light.Paint) One->Light.Paint->SetScalarParameterValue(TEXT("Power"), 2.2f);
+		if (UParticleSystem* Mist = Find(TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulSiphon/FX/P_SoulSwirls")))
+			One->Mist = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Mist, FTransform(Where), false, EPSCPoolMethod::ManualRelease);
+	}
+	One->Spot = Where + FVector(0, 0, 14 * FMath::Sin(Clock * 2.6));
+	One->Takes = One->Age + 0.3f; // it fades once nobody asks for it any more
+	if (One->Light.Mesh) { One->Light.Mesh->SetWorldLocation(One->Spot); One->Light.Mesh->SetWorldScale3D(FVector(0.42 + 0.05 * FMath::Sin(Clock * 7))); }
+	if (One->Mist) One->Mist->SetWorldLocation(One->Spot);
+}
+
 void USpellFx::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
@@ -414,8 +433,15 @@ void USpellFx::Tick(float Seconds)
 		One.Age += Seconds;
 		const AFighter* By = One.By.Get();
 		const AFighter* To = One.To.Get();
-		if (!By || !To || One.Age > One.Takes) { for (FSpellGlow& Link : One.Links) Give(Link); Ropes.RemoveAtSwap(i); continue; }
-		const FVector From = By->Hand(), Way = To->Chest() - FVector(0, 0, 25) - From;
+		if ((!By && !One.Soul) || !To || One.Age > One.Takes)
+		{
+			for (FSpellGlow& Link : One.Links) Give(Link);
+			Give(One.Light);
+			if (One.Mist) { One.Mist->DeactivateSystem(); One.Mist->ReleaseToPool(); }
+			Ropes.RemoveAtSwap(i);
+			continue;
+		}
+		const FVector From = One.Soul ? One.Spot : By->Hand(), Way = To->Chest() - FVector(0, 0, 25) - From;
 		const FVector Side = FVector::CrossProduct(Way.GetSafeNormal(), FVector::UpVector);
 		const float Reach = FMath::Min(1.f, One.Age / 0.12f), Thin = FMath::Clamp((One.Takes - One.Age) / 0.25f, 0.f, 1.f);
 		const int32 Half = One.Links.Num() / 2;

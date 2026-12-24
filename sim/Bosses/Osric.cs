@@ -5,7 +5,7 @@ namespace RaidFight.Sim;
 using static School;
 
 /// <summary>
-/// The eighth boss is the last for five. He pulls souls out of people, and somebody has to step in the way before he
+/// One of the last for five. He pulls souls out of people, and somebody has to step in the way before he
 /// eats them, because each one makes him stronger. Near the end he lifts his hammer, and the player says who takes it.
 /// </summary>
 public static class Osric

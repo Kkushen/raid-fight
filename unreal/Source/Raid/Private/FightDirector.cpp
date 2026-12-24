@@ -21,7 +21,7 @@ namespace
 	constexpr float Metre = 100;
 
 	/** How large a boss stands next to the raid. Whoever is slim and fights with a blade must not hide the arena. */
-	float SizeOf(const FString& Boss) { return Boss == TEXT("ordane") ? 1.9f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
+	float SizeOf(const FString& Boss) { return Boss == TEXT("ordane") ? 1.9f : Boss == TEXT("osric") ? 1.3f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
 
 	/** The floor speaks one language: red and purple are bad, whatever they are made of. Green is where to stand. */
 	FLinearColor Danger(int32 School)
@@ -284,6 +284,7 @@ void AFightDirector::Step(bool bQuiet)
 		}
 		if (Kind == EHappening::Death && Source) Source->Fall();
 		if (Kind == EHappening::Raised && Target) Target->Rise();
+		if (Kind == EHappening::AuraApplied && Target && FRules::Text(Event.Text) == TEXT("fed")) Target->Swell(1 + 0.07f * Event.Amount);
 		if (bQuiet) continue;
 		OnHappening.Broadcast(Event);
 		const FName Spell(*FRules::Text(Event.Text));
@@ -341,6 +342,11 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source && Target && Fx) Fx->Shoot(Spell, Event.School, Source, Target, Event.Duration);
 				break;
 			case EHappening::SpellHit: if (Source && Target && Fx && !Flown.Contains(Spell)) Fx->Land(Spell, Event.School, Source, Target); break;
+			case EHappening::Soaked:
+				if (Spell != TEXT("soul_harvest") || !Source || !Fx) break;
+				if (Event.Amount > 0) { if (Target) Fx->Shoot(TEXT("soul_back"), Event.School, Source, Target, 0.5f); }
+				else Fx->Cast(TEXT("soul_eaten"), Source);
+				break;
 			case EHappening::HazardImpact:
 				if (const FName Lands(*(TEXT("land:") + Spell.ToString())); Source && Source->Wears().Moves.Contains(Lands)) { Source->Soar(false); Source->Act(Lands); }
 				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && !(Zone->Soak && Zone->Shape == 3)) // the safe place is not what blows up
@@ -507,6 +513,11 @@ void AFightDirector::MarkZones()
 			}
 		}
 		Mark->bSeen = true;
+		if (FRules::Text(Zone.Spell) == TEXT("soul_harvest") && !Zone.Impacted)
+		{
+			if (!Mark->Owner) if (const RfAura* Mine = Fight->Auras.FindByPredicate([](const RfAura& A) { return FRules::Text(A.Id) == TEXT("soulless"); })) Mark->Owner = Mine->Unit;
+			if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) if (const AFighter* Whose = Find(Mark->Owner)) Fx->Soul(Zone.Id + 1, FVector(Zone.X * Metre, Zone.Y * Metre, 135), Whose, FLinearColor(0.12f, 1, 0.42f));
+		}
 		const bool bLine = Zone.Shape == 3; // it runs from its place on, the paint from the middle to both sides
 		const float Reach = FMath::Max(bLine ? Zone.Radius / 2 : Zone.Radius, 0.5f);
 		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX));

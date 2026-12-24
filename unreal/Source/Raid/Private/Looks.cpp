@@ -102,6 +102,10 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Rampage") }, { TEXT("Stone"), TEXT("Skins/Tier2/Elemental/Meshes/Rampage_Elemental") } },
 				TEXT("Idle"), TEXT("Jog_Biped_Fwd"), TEXT("Ability_GroundSmash_Loop"), nullptr, TEXT("Ability_GroundSmash_End"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("Attack_Melee_A"), TEXT("Attack_Biped_Melee_B"), TEXT("Attack_Melee_C"), TEXT("Attack_Biped_Melee_A"), TEXT("Attack_Melee_B"), TEXT("Attack_Biped_Melee_C") }, 600 },
+			{ TEXT("Sevarog"), {
+					{ TEXT("Plain"), TEXT("Meshes/Sevarog") }, { TEXT("Chronos"), TEXT("Skins/Tier_1/Sevarog_Chronos/Meshes/SevarogChronos") }, { TEXT("Bloodred"), TEXT("Skins/Tier_1/Sevarog_Red/Meshes/SevarogBloodred") } },
+				TEXT("Idle"), TEXT("Run_Fwd"), TEXT("Ultimate_Targeting_Loop"), nullptr, TEXT("Subjugation"), TEXT("Hitreact_Front"), TEXT("Death_front"),
+				{ TEXT("Swing1_Slow"), TEXT("Swing2_Slow"), TEXT("Swing3_Slow") }, 600 },
 			{ TEXT("Muriel"), {
 					{ TEXT("Plain"), TEXT("Meshes/Muriel_GDC") }, { TEXT("Black"), TEXT("Skins/Tier_1/Muriel_Black/Meshes/MurielBlack") },
 					{ TEXT("Amethyst"), TEXT("Skins/Tier_1/Muriel_Amethyst/Meshes/MurielAmethyst") }, { TEXT("Sepia"), TEXT("Skins/Tier_1/Muriel_sepia/Meshes/MurielSepia") } },
@@ -198,7 +202,7 @@ namespace
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
 			{ TEXT("nettle"), { TEXT("Zinx/BattleQueen") } },
-			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
+			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("osric"), { TEXT("Sevarog/Plain") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;

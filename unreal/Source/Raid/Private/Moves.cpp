@@ -183,6 +183,12 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("leap:bog_leap"), { { C("Ability_RMB"), 0.24f, 1.0f } } },
 			{ C("kicked"), { { C("Stun_Loop"), 0.14f, 1.3f, 1 } } },
 			{ C("phase"), { { C("Ability_Ultimate"), 0.20f, 0, 0.9f } } } } },
+		{ C("Sevarog"), {
+			{ C("swing"), { { C("Swing1_Slow"), 0.45f, 0, 1.1f }, { C("Swing2_Slow"), 0.45f, 0, 1.1f }, { C("Swing3_Slow"), 0.45f, 0, 1.1f } } },
+			{ C("ghost_hand"), { { C("Subjugation"), 0.42f } }, C("Subjugation"), 0, 0.28f },
+			{ C("soul_harvest"), { { C("Soul_Siphon"), 0.25f } }, C("Soul_Siphon_Targeting_Loop") },
+			{ C("last_toll"), { { C("Ultimate_Swing_120fps"), 0.62f } }, C("Ultimate_Targeting_Loop") },
+			{ C("phase"), { { C("SelectScreen_Start"), 0.20f, 2.6f, 1.2f } } } } },
 		{ C("Muriel"), {
 			{ C("halo"), { { C("ConsecratedGround_Cast"), 0.20f } }, C("Ultimate_Prepare"), 0, 3.2f },
 			{ C("judgement"), {}, C("Ultimate_Prepare"), 0, 1.7f },

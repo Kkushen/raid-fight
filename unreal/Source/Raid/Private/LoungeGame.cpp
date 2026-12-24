@@ -38,8 +38,8 @@ namespace
 		{ { { -400, 200 }, { -170, 330 } }, { { -1, -0.8f }, { 1, -0.3f } } } };
 }
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[11] = {
-	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("halvard"), 5 },
+const ALoungeGame::FGoal ALoungeGame::Bosses[12] = {
+	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("osric"), 5 }, { TEXT("halvard"), 5 },
 	{ TEXT("morvane"), 20 }, { TEXT("ysolde"), 20 }, { TEXT("gravemaw"), 20 }, { TEXT("voltharax"), 20 }, { TEXT("dummy"), 1 } };
 
 FString ALoungeGame::Called(int32 Which)
@@ -420,8 +420,10 @@ void ALoungeHud::DrawWar()
 		else Iron(PX, Y + 2, LW, Tall - 9, 6, EIron::Dull, bOver ? Brass : FLinearColor::Transparent, Shown);
 		FString First, Second;
 		Halves(ALoungeGame::Called(i), First, Second);
-		Head(First, PX + 48 + 2 * R, Middle - (Second.IsEmpty() ? 10 : 23), 24, Faded(bOn || bOver ? FLinearColor::White : White, Shown));
-		if (!Second.IsEmpty()) Head(Second, PX + 48 + 2 * R, Middle + 5, 15, Faded(Brass, Shown));
+		const bool bThin = Tall < 66; // many bosses: both halves of the name side by side
+		const int32 Size = bThin ? 22 : 24;
+		Head(First, PX + 48 + 2 * R, Middle - (Second.IsEmpty() || bThin ? 9 : 23), Size, Faded(bOn || bOver ? FLinearColor::White : White, Shown));
+		if (!Second.IsEmpty()) Head(Second, bThin ? PX + 250 : PX + 48 + 2 * R, Middle + (bThin ? -6 : 5), 15, Faded(Brass, Shown));
 		if (i < 9) KeyBox(PX + LW - 40, Middle - 14, FString::FromInt(i + 1), Faded(Brass, Shown));
 		if (ALoungeGame::Bosses[i].Size < 2) continue;
 		const bool bRaid = ALoungeGame::Bosses[i].Size > 5;

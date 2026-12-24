@@ -95,6 +95,10 @@ struct FSpellRope
 	UPROPERTY(Transient) TArray<FSpellGlow> Links;
 	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> By;
 	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> To;
+	UPROPERTY(Transient) FSpellGlow Light;                          // of a soul, which is no fighter
+	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Mist;
+	FVector Spot = FVector::ZeroVector;
+	int32 Soul = 0;
 	float Age = 0, Takes = 1;
 };
 
@@ -137,6 +141,8 @@ public:
 	void Charges(const AFighter* On, int32 Count, const FLinearColor& Colour);
 	/** Vines that grab somebody. */
 	void Rope(const AFighter* By, const AFighter* To, float Seconds, const FLinearColor& Colour);
+	/** A soul outside its body, held to it by a thread. Call it every frame for as long as it floats. */
+	void Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour);
 	/** Somebody leaves: everything around them goes too. */
 	void Forget(const AFighter* Who);
 	void Hit(int32 School, const FVector& Where, float Size = 1);

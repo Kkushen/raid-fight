@@ -90,6 +90,8 @@ public:
 	/** Off the ground for a moment. */
 	void Hop(float Seconds, float High);
 	/** Rises into the air and stays there, or comes down fast. */
+	/** So many times as large as they came. */
+	void Swell(float Times) { SwellTo = Times; }
 	void Soar(bool bUp) { bSoars = bUp; }
 	/** They stay up there after the cast, until they leap. */
 	bool Waits(FName Spell) const { return Look.Moves.Contains(FName(TEXT("wait:") + Spell.ToString())); }
@@ -129,6 +131,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<class UBladeTrail>> Trails;
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;
+	float Swelled = 1, SwellTo = 1;
 	float Sunk = 0, Soared = 0, Dive = 0;
 	bool bSoars = false;
 	float WingsLeft = 0, Wings = 0;

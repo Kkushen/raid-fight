@@ -88,6 +88,7 @@ void AFighter::Show(float Between, float Seconds)
 		Turn = FMath::RInterpTo(Turn, Want, Seconds, GlanceLeft > 0 ? 24 : 11);
 	}
 	GlanceLeft -= Seconds;
+	if (const float Large = FMath::FInterpConstantTo(Swelled, SwellTo, Seconds, 0.08f); Large != Swelled) { SetActorScale3D(GetActorScale3D() * (Large / Swelled)); Swelled = Large; }
 	float Up = 0;
 	if (bHops)
 	{
