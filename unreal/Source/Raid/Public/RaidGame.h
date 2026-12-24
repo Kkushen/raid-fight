@@ -19,6 +19,8 @@ public:
 	AFightCamera();
 	virtual void Tick(float Seconds) override;
 	void Turn(const FVector2D& Degrees);
+	/** Moves over the ground, as if the mouse held on to it. */
+	void Drag(const FVector2D& Pixels, float High);
 
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;

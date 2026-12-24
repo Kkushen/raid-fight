@@ -185,6 +185,14 @@ void ARaidCommander::Buttons(float Seconds)
 		else Select(Hovered, bAdd);
 	}
 
+	if (WasInputKeyJustPressed(EKeys::MiddleMouseButton)) DragFrom = Mouse;
+	if (IsInputKeyDown(EKeys::MiddleMouseButton))
+	{
+		int32 W = 0, H = 0;
+		GetViewportSize(W, H);
+		if (AFightCamera* Eye = Cast<AFightCamera>(GetPawn())) Eye->Drag(Mouse - DragFrom, H);
+		DragFrom = Mouse;
+	}
 	if (WasInputKeyJustPressed(EKeys::RightMouseButton)) { TurnFrom = TurnStart = Mouse; bTurning = false; }
 	if (IsInputKeyDown(EKeys::RightMouseButton))
 	{
@@ -195,7 +203,7 @@ void ARaidCommander::Buttons(float Seconds)
 	if (WasInputKeyJustReleased(EKeys::RightMouseButton))
 	{
 		if (!bTurning && Placing != EButton::None) Placing = EButton::None;
-		else if (!bTurning && (Under == EButton::None || Hovered)) SendThem();
+		else if (!bTurning && (Under == EButton::None || Hovered)) { if (const int32 Foe = UnitAt(Mouse, true); Foe && Under == EButton::None) Hovered = Foe; SendThem(); }
 		bTurning = false;
 	}
 
@@ -481,18 +489,20 @@ void ARaidCommander::SelectBox(bool bAdd)
 	}
 }
 
-int32 ARaidCommander::UnitAt(const FVector2D& Pixel) const
+int32 ARaidCommander::UnitAt(const FVector2D& Pixel, bool bFoes) const
 {
 	// Distance to the line from feet to head on the screen. Raiders win against the big boss behind them.
 	int32 Best = 0;
 	double Nearest = 1;
 	for (const RfUnit& U : Director->Rules()->Units)
 	{
-		const AFighter* Who = U.Alive ? Director->Find(U.Id) : nullptr;
+		const AFighter* Who = U.Alive && (!bFoes || U.Role > RoleBoss) ? Director->Find(U.Id) : nullptr;
 		FVector2D Feet, Head;
 		if (!Who || !ProjectWorldLocationToScreen(Who->GetActorLocation(), Feet) || !ProjectWorldLocationToScreen(Who->GetActorLocation() + FVector(0, 0, Who->Height()), Head)) continue;
 		const double Tall = FMath::Max(20.0, FVector2D::Distance(Feet, Head));
-		const double Away = FVector2D::Distance(FMath::ClosestPointOnSegment2D(Pixel, Feet, Head), Pixel) / (Tall * 0.32) * (U.Role < RoleBoss ? 0.6 : 1);
+		// small helpers are hard to hit, so around them there is more room than there is of them
+		const double Room = U.Role > RoleBoss ? FMath::Max(Tall * 0.55, 48.0) : Tall * 0.32;
+		const double Away = FVector2D::Distance(FMath::ClosestPointOnSegment2D(Pixel, Feet, Head), Pixel) / Room * (U.Role < RoleBoss ? 0.6 : 1);
 		if (Away < Nearest) { Nearest = Away; Best = U.Id; }
 	}
 	return Best;

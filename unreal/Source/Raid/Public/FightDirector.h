@@ -32,6 +32,19 @@ struct FZoneMark
 	float Leaves = 0;                                       // seconds it stays in his hand
 	FVector From = FVector::ZeroVector;
 	bool bSeen = false;
+	bool bLay = false;                                      // the rock had landed
+};
+
+/** A piece of a broken rock. */
+USTRUCT()
+struct FCrumb
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> Rock;
+	FVector Speed = FVector::ZeroVector;
+	FRotator Spin = FRotator::ZeroRotator;
+	float Size = 40, Age = 0;
 };
 
 /**
@@ -102,6 +115,9 @@ private:
 	void Step(bool bQuiet);
 	void PlaceAll(bool bSnap);
 	void MarkZones();
+	void MarkPull();                       // how close anybody may come before it begins
+	void Break(const AStaticMeshActor& Rock);
+	void Crumble();
 	void FindPortal();
 	void ShowThreat(float Seconds);
 	void ShowEntrance(float Seconds);
@@ -111,6 +127,8 @@ private:
 	TSharedPtr<FRules> Fight;
 	UPROPERTY(Transient) TMap<int32, TObjectPtr<AFighter>> Fighters;
 	UPROPERTY(Transient) TMap<int32, FZoneMark> Zones;
+	UPROPERTY(Transient) TArray<FCrumb> Crumbs;
+	UPROPERTY(Transient) TObjectPtr<ADecalActor> PullRing;
 	UPROPERTY(Transient) TMap<FName, FFighterLook> Looks;
 	TMap<int32, int32> Outfits; // of the guild, by unit
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ZonePaint;

@@ -19,6 +19,20 @@
 namespace
 {
 	constexpr float Metre = 100;
+
+	/** How large a boss stands next to the raid. Whoever is slim and fights with a blade must not hide the arena. */
+	float SizeOf(const FString& Boss) { return Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
+
+	/** The floor speaks one language: red and purple are bad, whatever they are made of. Green is where to stand. */
+	FLinearColor Danger(int32 School)
+	{
+		switch (School)
+		{
+			case 2: case 4: case 5: case 6: case 7: return FLinearColor(0.62f, 0.04f, 0.75f); // cold, poison, shadow, storm, arcane
+			default: return FLinearColor(1.0f, 0.07f, 0.02f);
+		}
+	}
+	const FLinearColor Safe(0.15f, 1.0f, 0.25f);
 }
 
 FLinearColor AFightDirector::ColourOf(int32 School)
@@ -100,7 +114,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 {
 	const RfUnit& Unit = Fight->Units[Index];
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
-	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? 2.3f : Unit.Role > RoleBoss ? 0.7f : 1;
+	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? SizeOf(FRules::Text(Unit.Kind)) : Unit.Role > RoleBoss ? 0.7f : 1;
 	int32 Same = 0; // the first of a class wears its own look, the next one another
 	for (int32 i = 0; i < Index; i++) if (Fight->Units[i].Kind == Unit.Kind) Same++;
 	if (const int32* Own = Outfits.Find(Unit.Id)) Same = *Own; // people of the guild keep theirs
@@ -371,12 +385,69 @@ void AFightDirector::HoldRock(float Now)
 	InHand->SetActorLocationAndRotation(At, FRotator(20, Him->Heading(), 10));
 }
 
+void AFightDirector::MarkPull()
+{
+	const AFighter* Him = Find(BossId);
+	const bool bShows = Him && Arrived() && Fight->State.PulledAt < 0 && Fight->State.PullRadius > 0 && !bDummies;
+	if (!bShows) { if (PullRing) { PullRing->Destroy(); PullRing = nullptr; } return; }
+	if (!PullRing)
+	{
+		PullRing = GetWorld()->SpawnActor<ADecalActor>();
+		UMaterialInstanceDynamic* Red = UMaterialInstanceDynamic::Create(ZonePaint, PullRing);
+		Red->SetVectorParameterValue(TEXT("Colour"), Danger(0));
+		Red->SetScalarParameterValue(TEXT("Metres"), Fight->State.PullRadius);
+		Red->SetScalarParameterValue(TEXT("Fill"), -1); // nothing is coming, it only says how far
+		PullRing->GetDecal()->SetDecalMaterial(Red);
+		PullRing->GetDecal()->DecalSize = FVector(120, Fight->State.PullRadius * Metre, Fight->State.PullRadius * Metre);
+	}
+	const FVector At = Him->GetActorLocation();
+	PullRing->SetActorLocationAndRotation(FVector(At.X, At.Y, 0), FRotator(-90, 0, 0));
+}
+
+void AFightDirector::Break(const AStaticMeshActor& Rock)
+{
+	const FVector Middle = Rock.GetComponentsBoundingBox().GetCenter();
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Arrive(TEXT("rock_throw"), 0, Middle, FVector(Middle.X, Middle.Y, 5));
+	for (int32 i = 0; i < 9; i++)
+	{
+		const FVector Way = FRotator(FMath::FRandRange(15.f, 60.f), i * 40 + FMath::FRandRange(-15.f, 15.f), 0).Vector();
+		FCrumb& One = Crumbs.AddDefaulted_GetRef();
+		One.Size = FMath::FRandRange(28.f, 62.f);
+		One.Rock = NewRock(Middle + Way * 70, One.Size);
+		One.Speed = Way * FMath::FRandRange(260.f, 520.f);
+		One.Spin = FRotator(FMath::FRandRange(-260.f, 260.f), FMath::FRandRange(-260.f, 260.f), 0);
+	}
+}
+
+void AFightDirector::Crumble()
+{
+	const float Seconds = FMath::Min(0.05f, GetWorld()->GetDeltaSeconds());
+	for (int32 i = Crumbs.Num() - 1; i >= 0; i--)
+	{
+		FCrumb& One = Crumbs[i];
+		One.Age += Seconds;
+		if (One.Age > 2.2f || !One.Rock) { if (One.Rock) One.Rock->Destroy(); Crumbs.RemoveAtSwap(i); continue; }
+		One.Speed.Z -= 1300 * Seconds;
+		FVector At = One.Rock->GetActorLocation() + One.Speed * Seconds;
+		if (At.Z < One.Size * 0.4f && One.Speed.Z < 0) // it hops once or twice and lies still
+		{
+			At.Z = One.Size * 0.4f;
+			One.Speed *= FVector(0.45, 0.45, -0.3);
+			One.Spin *= 0.4f;
+		}
+		One.Rock->SetActorLocationAndRotation(At, One.Rock->GetActorRotation() + One.Spin * Seconds);
+		One.Rock->SetActorScale3D(FVector(Wide(One.Size * FMath::Clamp((2.2f - One.Age) / 0.7f, 0.01f, 1.f))));
+	}
+}
+
 void AFightDirector::MarkZones()
 {
 	if (!ZonePaint) return;
 	for (TPair<int32, FZoneMark>& Pair : Zones) Pair.Value.bSeen = false;
 	const float Now = Fight->State.Time + Waiting;
 	HoldRock(Now);
+	MarkPull();
+	Crumble();
 	for (const RfZone& Zone : Fight->Zones)
 	{
 		FZoneMark* Mark = Zones.Find(Zone.Id);
@@ -386,7 +457,7 @@ void AFightDirector::MarkZones()
 			Mark->Decal = GetWorld()->SpawnActor<ADecalActor>();
 			Mark->Paint = UMaterialInstanceDynamic::Create(ZonePaint, this);
 			Mark->Decal->GetDecal()->SetDecalMaterial(Mark->Paint);
-			Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Soak && Zone.Shape == 3 ? FLinearColor(0.15f, 1.0f, 0.25f) : Zone.Soak ? FLinearColor(0.2f, 0.7f, 1.0f) : ColourOf(Zone.School));
+			Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Soak ? Safe : Danger(Zone.School));
 			Mark->Paint->SetScalarParameterValue(TEXT("Shape"), Zone.Shape);
 			const AFighter* Him = Find(BossId);
 			if (Boulder && Him && FRules::Text(Zone.Spell) == TEXT("rock_throw"))
@@ -400,7 +471,7 @@ void AFightDirector::MarkZones()
 				Mark->Floor = GetWorld()->SpawnActor<ADecalActor>();
 				Mark->Floor->SetActorLocationAndRotation(FVector::ZeroVector, FRotator(-90, 0, 0)); // it comes turned already
 				UMaterialInstanceDynamic* Red = UMaterialInstanceDynamic::Create(ZonePaint, Mark->Floor);
-				Red->SetVectorParameterValue(TEXT("Colour"), FLinearColor(1, 0.12f, 0.03f));
+				Red->SetVectorParameterValue(TEXT("Colour"), Danger(0));
 				const float All = Fight->State.ArenaRadius;
 				Red->SetScalarParameterValue(TEXT("Metres"), All);
 				Mark->Floor->GetDecal()->SetDecalMaterial(Red);
@@ -445,6 +516,7 @@ void AFightDirector::MarkZones()
 			Mark->Rock->SetActorScale3D(FVector(Wide(Size)));
 			Mark->Rock->SetActorLocationAndRotation(At, FRotator((1 - Part) * 540, Zone.Id * 77, 0));
 			Mark->Decal->SetActorHiddenInGame(Zone.Impacted != 0);
+			Mark->bLay = Zone.Impacted != 0;
 		}
 		else if (Mark->Rock)
 		{
@@ -457,5 +529,5 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
 	}
 	for (auto It = Zones.CreateIterator(); It; ++It)
-		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) It->Value.Rock->Destroy(); if (It->Value.Floor) It->Value.Floor->Destroy(); It.RemoveCurrent(); }
+		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) { if (It->Value.bLay) Break(*It->Value.Rock); It->Value.Rock->Destroy(); } if (It->Value.Floor) It->Value.Floor->Destroy(); It.RemoveCurrent(); }
 }

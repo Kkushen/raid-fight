@@ -31,6 +31,15 @@ void AFightCamera::Turn(const FVector2D& By)
 	Pitch = FMath::Clamp(Pitch - By.Y, -80.f, -8.f);
 }
 
+void AFightCamera::Drag(const FVector2D& Pixels, float High)
+{
+	// how many centimetres of ground a pixel covers in the middle of the picture
+	const float Each = 2 * Distance * FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView / 2)) / FMath::Max(1.f, High * 16 / 9);
+	const FVector Ahead = FRotator(0, Yaw, 0).Vector(), Right = FRotator(0, Yaw + 90, 0).Vector();
+	Shift += (Ahead * Pixels.Y / FMath::Max(0.35f, FMath::Sin(FMath::DegreesToRadians(-Pitch))) - Right * Pixels.X) * Each;
+	Shift = Shift.GetClampedToMaxSize2D(3500);
+}
+
 void AFightCamera::Tick(float Seconds)
 {
 	Super::Tick(Seconds);

@@ -118,7 +118,7 @@ private:
 	void SlowDown();
 	void Keep();       // what goes on without the player
 	void Teach();
-	int32 UnitAt(const FVector2D& Pixel) const;
+	int32 UnitAt(const FVector2D& Pixel, bool bFoes = false) const; // bFoes: only helpers and what else the boss brings
 	FVector Ground(const FVector2D& Pixel) const;
 	FVector Sideways() const;       // to the right as the player sees it
 	void ShowMark(const FVector& Where, float Size, const FLinearColor& Colour, float Strength);
@@ -129,7 +129,7 @@ private:
 	struct FSpot { FVector Where; float Age; FLinearColor Colour; };
 	TArray<FSpot> Spots;            // where people were sent, fading
 
-	FVector2D TurnFrom = FVector2D::ZeroVector, TurnStart = FVector2D::ZeroVector;
+	FVector2D DragFrom = FVector2D::ZeroVector, TurnFrom = FVector2D::ZeroVector, TurnStart = FVector2D::ZeroVector;
 	float Sure = 0;
 	float Speed = 1;                // of the whole game, slow while there is something to decide
 	bool bTurning = false, bWasPaused = false;
