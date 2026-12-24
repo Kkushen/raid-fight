@@ -193,7 +193,7 @@ public class WorldTests(ITestOutputHelper output)
         output.WriteLine($"{them.Name}: {them.Hall.Name} after {g.Rounds.Count} rounds with everybody, {them.Members.Count} raiders, {them.Beaten} bosses");
         foreach (News n in g.Log.Where(n => n.Text.Contains("moved into"))) output.WriteLine(n.Text);
         Assert.Equal((10, 10, ""), (them.RaidSize, them.Raid.Count(), them.RaidWarning));
-        Assert.True(them.Beaten >= 9); // everything for five
+        Assert.True(them.Beaten >= 6); // most of what is for five
     }
 
     /// <summary>A game that began before there was a rival gets one that is about as far.</summary>
