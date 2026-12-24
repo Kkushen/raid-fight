@@ -109,8 +109,8 @@ int32 ALoungeHud::DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X,
 
 void ALoungeHud::DrawPiece(const RfItem& Item, float X, float Y)
 {
-	Treasure(Item, X - 60, Y - 60, 120, 120, 104);
-	Frame(X - 60, Y - 60, 120, 120, 2, QualityColour(Item.Quality));
+	Iron(X - 60, Y - 60, 120, 120, 8, EIron::Hollow, QualityColour(Item.Quality));
+	Treasure(Item, X - 56, Y - 56, 112, 112, 100);
 }
 
 void ALoungeHud::Reseat(int32 Which, bool bParty, int32 Instead)
@@ -139,20 +139,19 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 {
 	if (!Who) // a free place
 	{
-		Fill(X, Y, Size, Size, Faded(Plate, 0.5f * Shown));
-		Frame(X, Y, Size, Size, 1, Faded(Hair, 0.5f * Shown));
+		Iron(X, Y, Size, Size, 8, EIron::Hollow, FLinearColor::Transparent, 0.7f * Shown);
 		return;
 	}
 	const bool bOn = Player->Opened == What || (Player->Opened == EPlace::Roster && What == EPlace::Raider);
 	const bool bOver = Spot(X, Y, Size, Size + 34, [this, What] { if (Player->Opened != What) Player->Open(What); Sacking = 0; });
 	const bool bNew = (int32)What >= (int32)EPlace::Recruit;
 	const FString Name = FRules::Text(Who->Name);
-	Lift(X, Y, Size, Size, TEXT("raider"), bNew ? 100 + (int32)What - (int32)EPlace::Recruit : (int32)What - (int32)EPlace::Raider, [this, Id = Who->Id, Class = ClassOf(*Who)](float MX, float MY) { Painting(Id, Class, MX - 55, MY - 55, 110); Frame(MX - 55, MY - 55, 110, 110, 2, Glint); });
-	Painting(Who->Id, ClassOf(*Who), X, Y, Size, Shown * (bOn || bOver ? 1 : 0.8f));
-	Fade(X, Y + Size - 66, Size, 66, Faded(Night, 0.95f * Shown));
+	Lift(X, Y, Size, Size, TEXT("raider"), bNew ? 100 + (int32)What - (int32)EPlace::Recruit : (int32)What - (int32)EPlace::Raider, [this, Id = Who->Id, Class = ClassOf(*Who)](float MX, float MY) { Iron(MX - 58, MY - 58, 116, 116, 8, EIron::Hollow, Glint); Painting(Id, Class, MX - 54, MY - 54, 108); });
+	Iron(X, Y, Size, Size, 8, EIron::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
+	Painting(Who->Id, ClassOf(*Who), X + 5, Y + 5, Size - 10, Shown * (bOn || bOver ? 1 : 0.8f));
+	Fade(X + 5, Y + Size - 71, Size - 10, 66, Faded(Night, 0.95f * Shown));
 	Crest(TEXT("class/") + ClassOf(*Who), X + 24, Y + Size - 24, 18, false, Shown);
 	Say(Name, X + 46, Y + Size - 36, Fit(Name, 13, Size - 52), Faded(White, Shown));
-	Frame(X, Y, Size, Size, bOn ? 3 : 1.5f, Faded(bOn ? FLinearColor::White : bOver ? Brass : Hair, Shown));
 	Fill(X, Y + Size + 6, Size * FMath::Clamp(Who->Mood, 0.f, 1.f), 3, Faded(MoodColour(Who->Mood), Shown));
 	Say(FString::Printf(TEXT("Level %d"), Who->Level), X, Y + Size + 14, 11, Faded(White, Shown), 0, false);
 	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, 11, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
@@ -261,7 +260,7 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 		Game->Changed();
 	});
 	Press(In + Room - Aside, Y, Aside, H, bSure ? TEXT("Sure?") : TEXT("Dismiss"), bAside);
-	if (bSure) Frame(In + Room - Aside, Y, Aside, H, 3, Faded(Worse, Shown));
+	if (bSure) Iron(In + Room - Aside, Y, Aside, H, 8, EIron::Rim, Worse, Shown);
 }
 
 void ALoungeHud::DrawCharacter(const RfMember& Who, bool bRecruit, float In, float Room)
@@ -274,10 +273,9 @@ void ALoungeHud::DrawCharacter(const RfMember& Who, bool bRecruit, float In, flo
 	{
 		const RfItem* Has = Game->Worn.IsValidIndex(Index) ? Game->Worn[Index].FindByPredicate([Slot](const RfItem& One) { return One.Slot == Slot; }) : nullptr;
 		const float X = In + Slot * (Room - Size) / 4, Y = 382;
-		Fill(X, Y, Size, Size, Faded(Plate, Shown));
-		if (Has) Treasure(*Has, X, Y, Size, Size, Size * 0.86f);
+		Iron(X, Y, Size, Size, 7, EIron::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent, Shown);
+		if (Has) Treasure(*Has, X + 4, Y + 4, Size - 8, Size - 8, Size * 0.82f);
 		else Symbol(FString::Printf(TEXT("slot/%d"), Slot), X + Size / 2, Y + Size / 2, Size * 0.5f, Faded(White, 0.12f * Shown));
-		Frame(X, Y, Size, Size, 1.5f, Faded(Has ? QualityColour(Has->Quality) : Hair, Shown));
 		if (Has) ItemStats(*Has, X + Size / 2, Y + Size + 10);
 		if (Has && Over(X, Y, Size, Size)) Tip(FRules::Text(Has->Name), Has->Text ? FGuild::Says(*Has) + TEXT(". ") + FRules::Text(Has->Text) : FGuild::Says(*Has), X + Size / 2 - 170, Y + Size + 40);
 	}
@@ -315,8 +313,7 @@ void ALoungeHud::DrawStat(const RfStat& Stat, const FString& Drawn, float X, flo
 	if (bDrill)
 	{
 		if (bCan) Spot(X + W - Buy, Y - 3, Buy, 32, Do);
-		Fill(X + W - Buy, Y - 3, Buy, 32, Faded(Brass, (bBuys && bCan ? 0.35f : 0.1f) * Shown));
-		Frame(X + W - Buy, Y - 3, Buy, 32, 1, Faded(bBuys && bCan ? Glint : Bronze, Shown * (bCan ? 1 : 0.4f)));
+		Iron(X + W - Buy, Y - 3, Buy, 32, 5, bCan ? EIron::Button : EIron::Dull, bBuys && bCan ? Glint : FLinearColor::Transparent, Shown);
 		Coins(Stat.DrillPrice, X + W - Buy / 2, Y + 3, 11, Faded(Glint, Shown * (bCan ? 1 : 0.4f)), 0.5f);
 	}
 	if (bBuys) Tip(Name, FRules::Text(Stat.AfterDrill), X + W - 340, Y + 44);
@@ -417,7 +414,7 @@ void ALoungeHud::DrawMerchant()
 		const bool bOver = Spot(X, Y, W, 350, [this, i] { Game->Look(i); });
 		ItemCard(Shelf[i], X, Y, W, 308, i == Game->Wanted);
 		Lift(X, Y, W, 308, TEXT("ware"), i, [this, Of = Shelf[i]](float MX, float MY) { DrawPiece(Of, MX, MY); });
-		if (bOver && i != Game->Wanted) Card(X, Y, W, 308, 22, Faded(Brass, Shown), 2);
+		if (bOver && i != Game->Wanted) Iron(X, Y, W, 308, 12, EIron::Rim, Glint, Shown);
 		Price(Shelf[i].Price, false, X, Y, W, 308);
 	}
 	if (Shelf.IsEmpty()) Say(TEXT("Sold out"), PX + LW / 2, 320, 16, Faded(Grey, Shown), 0.5f);
@@ -430,10 +427,10 @@ void ALoungeHud::DrawMerchant()
 		const float X = PX + i * (Small + Gap), Y = 622, Tall = 250;
 		const bool bOver = Spot(X, Y, Small, Tall + 42, [this, Place] { Game->Look(Place); }), bOn = Place == Game->Wanted;
 		const FString Name = FRules::Text(Offer.Name);
-		Card(X, Y, Small, Tall, 22, Faded(Hex(TEXT("101214")), Shown));
-		Mist(X, Y, Small, Tall - 54, Brass, Shown * 0.8f);
+		Iron(X, Y, Small, Tall, 12, bOn ? EIron::Chosen : EIron::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
+		Iron(X + 9, Y + 9, Small - 18, Tall - 60, 5, EIron::Hollow, FLinearColor::Transparent, Shown);
+		Mist(X + 12, Y + 12, Small - 24, Tall - 66, Brass, Shown * 0.8f);
 		Relic(TEXT("offer/") + FRules::Text(Offer.Id), X + Small / 2, Y + (Tall - 54) / 2, 150, Shown * (Offer.Bought ? 0.45f : 1));
-		Card(X, Y, Small, Tall, 22, Faded(bOn ? Glint : bOver ? Brass : Bronze, Shown), bOn ? 3 : 1.5f);
 		Say(Name, X + Small / 2, Y + Tall - 40, Fit(Name, 13, Small - 14), Faded(White, Shown), 0.5f);
 		Price(Offer.Price, Offer.Bought != 0, X, Y, Small, Tall);
 	}
@@ -448,10 +445,9 @@ void ALoungeHud::DrawMerchant()
 	const FLinearColor Colour = Item ? QualityColour(Item->Quality) : Brass;
 	const int32 Costs = Item ? Item->Price : Offer->Price;
 	const float Big = 300;
-	Fill(Middle - Big / 2, 160, Big, Big, Faded(Plate, Shown));
-	if (Item) Treasure(*Item, Middle - Big / 2, 160, Big, Big, Big * 0.86f);
-	else { Mist(Middle - Big / 2, 160, Big, Big, Brass, Shown * 0.8f); Relic(TEXT("offer/") + Id, Middle, 160 + Big / 2, Big * 0.8f, Shown); }
-	Frame(Middle - Big / 2, 160, Big, Big, 2, Faded(Colour, Shown));
+	Iron(Middle - Big / 2, 160, Big, Big, 14, EIron::Hollow, Colour, Shown);
+	if (Item) Treasure(*Item, Middle - Big / 2 + 5, 165, Big - 10, Big - 10, Big * 0.84f);
+	else { Mist(Middle - Big / 2 + 5, 165, Big - 10, Big - 10, Brass, Shown * 0.8f); Relic(TEXT("offer/") + Id, Middle, 160 + Big / 2, Big * 0.8f, Shown); }
 	const float Long = HeadWide(Name, 32), Size = Long > Room ? 32 * Room / Long : 32;
 	Head(Name, Middle, 500, Size, Faded(FLinearColor::White, Shown), 0.5f);
 	const FString Text = Item ? FGuild::Says(*Item) + (Item->Text ? TEXT(". ") + FRules::Text(Item->Text) : FString()) : FRules::Text(Offer->Text);
@@ -493,11 +489,10 @@ void ALoungeHud::DrawQuests()
 		const float X = First + i * (W + Gap), Middle = X + W / 2;
 		const FString Name = FRules::Text(Quest.Name), Id = FRules::Text(Quest.Id);
 		const FString Drawn = Name.StartsWith(TEXT("A song")) ? FString(TEXT("quest/a_song")) : TEXT("quest/") + Filed(Name);
-		Card(X, Y, W, H, 34, Faded(Hex(TEXT("121315")), Shown));
-		Mist(X, Y, W, 330, Hex(TEXT("a5763a")), Shown);
+		Iron(X, Y, W, H, 26, EIron::Page, FLinearColor::Transparent, Shown);
+		Iron(X + 26, Y + 26, W - 52, 306, 10, EIron::Hollow, FLinearColor::Transparent, Shown);
+		Mist(X + 30, Y + 30, W - 60, 298, Hex(TEXT("a5763a")), Shown);
 		Relic(Drawn, Middle, Y + 168, 230, Shown, TEXT("quest/bring_back_news"));
-		Fill(X, Y + 330, W, 2, Faded(Brass, Shown));
-		Card(X, Y, W, H, 34, Faded(Bronze, Shown), 1.5f);
 		const float Long = HeadWide(Name, 28), Size = Long > W - 50 ? 28 * (W - 50) / Long : 28;
 		Head(Name, Middle, Y + 366, Size, Faded(FLinearColor::White, Shown), 0.5f);
 		const FString Text = FRules::Text(Quest.Text);
