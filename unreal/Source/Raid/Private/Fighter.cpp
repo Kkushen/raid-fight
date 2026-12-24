@@ -94,7 +94,7 @@ void AFighter::Show(float Between, float Seconds)
 		HopTook += Seconds;
 		Up = FMath::Sin(FMath::Min(1.f, HopTook / HopLasts) * PI) * HopHigh;
 	}
-	Soared = bSoars && !bDown ? FMath::FInterpTo(Soared, 330.f, Seconds, 3.5f) : FMath::FInterpConstantTo(Soared, 0.f, Seconds, 1900);
+	Soared = bSoars && !bDown ? FMath::FInterpTo(Soared, GetActorScale3D().X > 1.5f ? 130.f : 330.f, Seconds, 3.5f) : FMath::FInterpConstantTo(Soared, 0.f, Seconds, bHops && Dive > 0 ? Dive : 1900);
 	Up += Soared;
 	WingsLeft = bDown ? 0 : WingsLeft - Seconds;
 	if (const float Open = FMath::FInterpConstantTo(Wings, WingsLeft > 0 ? 1.f : 0.f, Seconds, 4); Open != Wings)
@@ -129,6 +129,7 @@ void AFighter::Freeze(bool bStiff) { Body->bPauseAnims = bStiff; Body->bNoSkelet
 
 void AFighter::Swing()
 {
+	bSoars = false;
 	UFighterAnim* A = Anim();
 	if (A && !bDown && !bCasting && Look.Moves.Contains(TEXT("swing"))) { if (HopTook >= HopLasts) Act(TEXT("swing")); return; }
 	if (!A || bDown || bCasting || Look.Swings.IsEmpty()) return;
@@ -181,7 +182,8 @@ void AFighter::EndCast(FName Spell, bool bReleased)
 	A->SetHowl(false);
 	const FFighterMove* Move = Look.Moves.Find(Spell);
 	if (!Look.Idle && Move && !Move->Charge) { if (!bReleased) A->SetLow(false); return; } // stays low until the jump
-	if (!bReleased || (Move && Move->Blows.IsEmpty())) A->StopAction();
+	if (const FFighterMove* Waits = bReleased ? Look.Moves.Find(FName(TEXT("wait:") + Spell.ToString())) : nullptr; Waits && Waits->Charge) A->PlayAction(Waits->Charge, Waits->To > 0 ? (Waits->To - Waits->From) / 6 : 1, Waits->To <= 0, true, Waits->From, Waits->To);
+	else if (!bReleased || (Move && Move->Blows.IsEmpty())) A->StopAction();
 	else if (!Act(Spell)) { if (Look.Release) A->PlayAction(Look.Release, 1.2f); else A->StopAction(); }
 }
 
@@ -189,7 +191,9 @@ void AFighter::Hop(float Seconds, float High) { HopTook = 0; HopLasts = Seconds;
 
 void AFighter::Pounce(FName Spell, float Seconds)
 {
-	Hop(Seconds, FMath::Max(130.f, Tall * 0.9f));
+	Dive = Soared / FMath::Max(0.1f, Seconds); // whoever is up there already only has to come down
+	Hop(Seconds, bSoars ? 0 : FMath::Max(130.f, Tall * 0.9f));
+	bSoars = false;
 	UFighterAnim* A = Anim();
 	const FFighterMove* Move = Look.Moves.Find(FName(TEXT("leap:") + Spell.ToString())); // the jump may be another clip than the cast before it
 	if (!Move) Move = Look.Moves.Find(Spell);
@@ -226,6 +230,7 @@ void AFighter::Fall()
 	Sunk = 0;
 	if (USpellFx* Fx = Look.bSinks ? GetWorld()->GetSubsystem<USpellFx>() : nullptr) { Fx->Cast(TEXT("mire_takes"), this); Fx->Begin(TEXT("mire_takes"), this, 6); }
 	if (Look.Death) { A->PlayAction(Look.Death, 1, false, true); return; }
+	if (const FFighterMove* Kneels = Look.Moves.Find(TEXT("fall")); Kneels && Kneels->Blows.Num()) { A->PlayAction(Kneels->Blows[0], Kneels->Rates[0], false, true, Kneels->Hits[0], Kneels->Untils[0]); return; }
 	A->Fade(1, 0, 1.4f);
 	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Cast(Look.Vanish, this);
 }

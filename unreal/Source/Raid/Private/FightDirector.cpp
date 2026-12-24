@@ -21,7 +21,7 @@ namespace
 	constexpr float Metre = 100;
 
 	/** How large a boss stands next to the raid. Whoever is slim and fights with a blade must not hide the arena. */
-	float SizeOf(const FString& Boss) { return Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
+	float SizeOf(const FString& Boss) { return Boss == TEXT("ordane") ? 1.9f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
 
 	/** The floor speaks one language: red and purple are bad, whatever they are made of. Green is where to stand. */
 	FLinearColor Danger(int32 School)
@@ -295,7 +295,7 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source && Fx && Source->Wears().Moves.Contains(TEXT("shot"))) Fx->Flash(TEXT("shot"), Source, FRotator(0, Source->Heading(), 0));
 				break;
 			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); } break;
-			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
+			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); if (!Source->Waits(Spell)) Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
 			case EHappening::CastCancelled: if (Source) { Source->EndCast(Spell, false); Source->Soar(false); if (Fx) Fx->Scatter(Source); } break;
 			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) { Target->EndCast(Spell, false); Target->Act(TEXT("kicked")); } break;
 			case EHappening::Taunt: if (Source) Source->Act(TEXT("taunt")); break;
@@ -342,6 +342,7 @@ void AFightDirector::Step(bool bQuiet)
 				break;
 			case EHappening::SpellHit: if (Source && Target && Fx && !Flown.Contains(Spell)) Fx->Land(Spell, Event.School, Source, Target); break;
 			case EHappening::HazardImpact:
+				if (const FName Lands(*(TEXT("land:") + Spell.ToString())); Source && Source->Wears().Moves.Contains(Lands)) { Source->Soar(false); Source->Act(Lands); }
 				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && !(Zone->Soak && Zone->Shape == 3)) // the safe place is not what blows up
 					if (const FName What(*FRules::Text(Zone->Spell)); ArtOf(What) && ArtOf(What)->Ground) Fx->Arrive(What, Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 100), FVector(Zone->X * Metre, Zone->Y * Metre, 0));
 					else Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Zone->Radius / 5, 0.6f, 2.f));

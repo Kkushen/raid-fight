@@ -183,6 +183,15 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("leap:bog_leap"), { { C("Ability_RMB"), 0.24f, 1.0f } } },
 			{ C("kicked"), { { C("Stun_Loop"), 0.14f, 1.3f, 1 } } },
 			{ C("phase"), { { C("Ability_Ultimate"), 0.20f, 0, 0.9f } } } } },
+		{ C("Muriel"), {
+			{ C("halo"), { { C("ConsecratedGround_Cast"), 0.20f } }, C("Ultimate_Prepare"), 0, 3.2f },
+			{ C("judgement"), {}, C("Ultimate_Prepare"), 0, 1.7f },
+			{ C("wait:judgement"), {}, C("Ultimate_Prepare"), 1.7f, 4.0f },
+			{ C("leap:judgement"), { { C("Ultimate_Start"), 0.5f, 1.2f } } },
+			{ C("land:judgement"), { { C("Ultimate_Land"), 0.14f, 0, 1.2f } } },
+			{ C("holy_ground"), { { C("ConsecratedGround_Cast"), 0.20f, 0, 0.8f } }, C("ConsecratedGround_Prepare") },
+			{ C("phase"), { { C("Emote_Master_ShowOffWings_T3"), 0.20f, 2.6f, 1.2f } } },
+			{ C("fall"), { { C("Ultimate_Land"), 0.0f, 0.6f, 0.6f } } } } },
 		{ C("Grux"), {
 			{ C("great_roar"), {}, C("Ultimate_Roar") },
 			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },

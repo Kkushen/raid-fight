@@ -91,6 +91,8 @@ public:
 	void Hop(float Seconds, float High);
 	/** Rises into the air and stays there, or comes down fast. */
 	void Soar(bool bUp) { bSoars = bUp; }
+	/** They stay up there after the cast, until they leap. */
+	bool Waits(FName Spell) const { return Look.Moves.Contains(FName(TEXT("wait:") + Spell.ToString())); }
 	/** Wings of light, for those who have them. */
 	void Unfold(float Seconds) { WingsLeft = FMath::Max(WingsLeft, Seconds); }
 	/** An enemy jumps at somebody, with the clip for that spell. */
@@ -127,7 +129,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<class UBladeTrail>> Trails;
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;
-	float Sunk = 0, Soared = 0;
+	float Sunk = 0, Soared = 0, Dive = 0;
 	bool bSoars = false;
 	float WingsLeft = 0, Wings = 0;
 	float TrailLeft = 0, HopTook = 0, HopLasts = 0, HopHigh = 0;

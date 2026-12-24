@@ -24,6 +24,7 @@
 #define HEX(Name) TEXT("/Game/ParagonMorigesh/FX/Particles/Morigesh/Abilities/" Name)
 #define DRUM(Name) TEXT("/Game/ParagonNarbash/FX/Particles/Abilities/" Name)
 #define DRAGON TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_Fireball_Projectile")
+#define ANGEL(Name) TEXT("/Game/ParagonMuriel/FX/Particles/Abilities/" Name)
 #define SHAFT TEXT("/Game/ParagonSparrow/FX/Meshes/Heroes/Sparrow/Abilities/SM_Sparrow_Arrow")
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
 #define LEAVES FEY("Nettles/FX/P_Fey_Nettles_HitWorld_Plants")
@@ -175,6 +176,11 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("bog_leap"), .Colour = Venom, .Ground = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .GroundSize = 2.6f },
 		{ .Spell = TEXT("mire_takes"), .Colour = Venom, .Self = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .SelfSize = 2.4f, .Rune = 3.2f, .bStays = true },
 		{ .Spell = TEXT("phase:nettle"), .Colour = Venom, .Self = ZINX("Ultimate/FX/P_Zinx_Ultimate_Shield_LateActivate"), .SelfSize = 2 },
+		{ .Spell = TEXT("halo"), .Colour = Gold, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_Flare"), .SelfSize = 2, .Rune = 24 },
+		{ .Spell = TEXT("judgement"), .Colour = Gold, .Ground = ANGEL("Ultimate/FX/P_FortuneReverse_GroundImpact"), .GroundSize = 1.4f, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_TakeOffDust"), .SelfSize = 1.6f, .bAloft = true },
+		{ .Spell = TEXT("judged"), .Colour = Gold, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_Incoming"), .Rune = 1.6f, .bLasts = true },
+		{ .Spell = TEXT("holy_ground"), .Colour = Gold, .Self = ANGEL("ConsGround/FX/P_ConsGround_Cast"), .SelfSize = 2 },
+		{ .Spell = TEXT("phase:ordane"), .Colour = Gold, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_Flare"), .SelfSize = 1.6f },
 		// what talents add
 		{ .Spell = TEXT("battle_cry"), .Colour = Steel, .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("follow_me"), .Colour = Steel, .Rune = 0.9f, .Strength = 0.5f, .bLasts = true },

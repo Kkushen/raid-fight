@@ -175,8 +175,8 @@ public class WorldTests(ITestOutputHelper output)
     [Fact]
     public void OnlyBossesWithAFigureCount()
     {
-        Assert.Equal(["brannoch", "ashka", "gorrum", "nettle", "halvard", "morvane", "ysolde", "gravemaw", "voltharax"], Guild.Ladder.Select(e => e.Id).Distinct());
-        Assert.Equal(27, Guild.Ladder.Length);
+        Assert.Equal(["brannoch", "ashka", "gorrum", "nettle", "ordane", "halvard", "morvane", "ysolde", "gravemaw", "voltharax"], Guild.Ladder.Select(e => e.Id).Distinct());
+        Assert.Equal(30, Guild.Ladder.Length);
         Guild g = New(2);
         for (int n = 0; n < 20; n++) Win(g);
         Assert.All(g.Rounds, r => Assert.Contains(Guild.Ladder, e => e.Id == r.Boss));

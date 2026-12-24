@@ -102,6 +102,11 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Rampage") }, { TEXT("Stone"), TEXT("Skins/Tier2/Elemental/Meshes/Rampage_Elemental") } },
 				TEXT("Idle"), TEXT("Jog_Biped_Fwd"), TEXT("Ability_GroundSmash_Loop"), nullptr, TEXT("Ability_GroundSmash_End"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("Attack_Melee_A"), TEXT("Attack_Biped_Melee_B"), TEXT("Attack_Melee_C"), TEXT("Attack_Biped_Melee_A"), TEXT("Attack_Melee_B"), TEXT("Attack_Biped_Melee_C") }, 600 },
+			{ TEXT("Muriel"), {
+					{ TEXT("Plain"), TEXT("Meshes/Muriel_GDC") }, { TEXT("Black"), TEXT("Skins/Tier_1/Muriel_Black/Meshes/MurielBlack") },
+					{ TEXT("Amethyst"), TEXT("Skins/Tier_1/Muriel_Amethyst/Meshes/MurielAmethyst") }, { TEXT("Sepia"), TEXT("Skins/Tier_1/Muriel_sepia/Meshes/MurielSepia") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("ConsecratedGround_Cast"), TEXT("HitReact_Front"), nullptr,
+				{ TEXT("Primary_Fire_A_Slow_V1"), TEXT("Primary_Fire_B_Slow_V1") }, 600, nullptr, false, FLinearColor(0, 0, 0, 0) },
 			{ TEXT("Zinx"), {
 					{ TEXT("Plain"), TEXT("Meshes/Zinx") }, { TEXT("BattleQueen"), TEXT("Skins/BattleQueen/Meshes/Zinx_BattleQueen") } },
 				TEXT("Idle_Combat"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("Ability_Stun"), TEXT("HitReact_Fwd"), TEXT("Death_Front"),
@@ -193,7 +198,7 @@ namespace
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
 			{ TEXT("nettle"), { TEXT("Zinx/BattleQueen") } },
-			{ TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
+			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;
