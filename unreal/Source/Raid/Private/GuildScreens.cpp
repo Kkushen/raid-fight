@@ -54,15 +54,15 @@ void ALoungeGame::Study(const RfLeader& Of)
 
 const RfRung* ALoungeGame::RungOf(int32 Which, int32 In) const
 {
-	return Ladder.FindByPredicate([&](const RfRung& One) { return One.Difficulty == In && FRules::Text(One.Boss) == Bosses[Which].Id; });
+	return Ladder.FindByPredicate([&](const RfRung& One) { return One.Difficulty == In && FRules::Text(One.Boss) == Bosses()[Which].Id; });
 }
 
 FString ALoungeGame::Closed() const
 {
-	if (Bosses[Boss].Size < 2) return FString();
+	if (Bosses()[Boss].Size < 2) return FString();
 	const RfRung* Rung = RungOf(Boss, Difficulty);
 	if (Rung && Rung->Locked) return FRules::Text(Rung->Locked);
-	return (Bosses[Boss].Size > 5 ? Town.InRaid : Town.InParty) ? FString() : FString(TEXT("Nobody comes along."));
+	return (Bosses()[Boss].Size > 5 ? Town.InRaid : Town.InParty) ? FString() : FString(TEXT("Nobody comes along."));
 }
 
 const RfMember* ALoungeGame::Who(EPlace What) const

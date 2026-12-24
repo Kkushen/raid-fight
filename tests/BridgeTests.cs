@@ -125,10 +125,13 @@ public unsafe class BridgeTests
         Assert.Equal([.. Enum.GetNames<CallKind>(), "Count"], Regex.Match(code, @"enum class ECall : int32 \{(.*?)\}").Groups[1].Value.Split(',').Select(n => n.Trim()));
     }
 
-    private static string Source(params string[] path)
+    internal static string Source(params string[] path) => File.ReadAllText(Find(path));
+
+    /// <summary>The place of a file of this repository.</summary>
+    internal static string Find(params string[] path)
     {
         string dir = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(dir, "bridge"))) dir = Path.GetDirectoryName(dir)!;
-        return File.ReadAllText(Path.Combine([dir, .. path]));
+        return Path.Combine([dir, .. path]);
     }
 }

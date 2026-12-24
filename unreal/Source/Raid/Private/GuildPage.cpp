@@ -141,7 +141,7 @@ void ALoungeHud::DrawGuild()
 
 	// ---- who has beaten what. Ours above theirs, and whoever was first is lit ----
 	TArray<int32> Ids;
-	for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(ALoungeGame::Bosses); i++) if (const RfRung* One = Game->RungOf(i, 0)) Ids.Add(One->Boss);
+	for (int32 i = 0; i < ALoungeGame::Bosses().Num(); i++) if (const RfRung* One = Game->RungOf(i, 0)) Ids.Add(One->Boss);
 	const int32 Lines = FMath::DivideAndRoundUp(FMath::Max(1, Ids.Num()), 2);
 	const float Tall = FMath::Min(48.f, 336.f / Lines), Half = (Room - 36) / 2;
 	for (int32 i = 0; i < Ids.Num(); i++)

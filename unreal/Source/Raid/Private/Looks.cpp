@@ -1,6 +1,7 @@
 #include "Looks.h"
 
 #include "Animation/AnimSequenceBase.h"
+#include "BossLooks.h"
 #include "ChaosCloth/ChaosClothConfig.h"
 #include "ClothingAsset.h"
 #include "PhysicsEngine/PhysicsAsset.h"
@@ -11,6 +12,7 @@
 #include "Particles/ParticleEmitter.h"
 #include "Particles/ParticleLODLevel.h"
 #include "Particles/ParticleSystem.h"
+#include "Rules.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLooks, Log, All);
 
@@ -180,7 +182,7 @@ namespace
 		return All;
 	}
 
-	/** The first is how the class looks. The others are for a second and third raider of it. */
+	/** The first is how the class looks. The others are for a second and third raider of it. Bosses are in BossLooks.cpp. */
 	const TMap<FString, TArray<const TCHAR*>>& Cast()
 	{
 		static const TMap<FString, TArray<const TCHAR*>> All = {
@@ -202,13 +204,6 @@ namespace
 			{ TEXT("frostweaver"), { TEXT("Aurora/Plain"), TEXT("Aurora/GlacialEmpress"), TEXT("Aurora/MoonCrystal"), TEXT("Aurora/FrozenHearth") } },
 			{ TEXT("hexweaver"), { TEXT("Morigesh/Plain"), TEXT("Morigesh/DarkHeart"), TEXT("Morigesh/NorthernMystic"), TEXT("Morigesh/Antlers") } },
 			{ TEXT("dummy"), { TEXT("Dummy") } },
-			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
-			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
-			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
-			{ TEXT("nettle"), { TEXT("Zinx/BattleQueen") } },
-			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("osric"), { TEXT("Sevarog/Plain") } }, { TEXT("lisbeth"), { TEXT("Phase/Plain") } }, { TEXT("dorn"), { TEXT("Grux/Chestplate") } }, { TEXT("krag"), { TEXT("Grux/Warchief") } }, { TEXT("brothers"), { TEXT("Grux/Chestplate") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
-			{ TEXT("edric"), { TEXT("Kwang/Frostwalker") } }, { TEXT("drowned"), { TEXT("Kwang/Albino") } },
-			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;
 	}
@@ -227,7 +222,8 @@ namespace
 FName CastFor(const FString& Kind, int32 Role, int32 Pick)
 {
 	if (const TArray<const TCHAR*>* Parts = Cast().Find(Kind)) return (*Parts)[Pick % Parts->Num()];
-	if (Role >= 100) return TEXT("Grux/Plain");
+	if (const FBossSheet* Sheet = BossSheet(Kind)) return Sheet->Look;
+	if (Role >= RoleBoss) return TEXT("Grux/Plain");
 	if (Role == 0 || Role == 2) return TEXT("Greystone/Plain");
 	static const TCHAR* Casters[] = { TEXT("Gideon/Plain"), TEXT("Gideon/Mephisto"), TEXT("Gideon/Undertow"), TEXT("Gideon/Tough"), TEXT("Gideon/Inquisitor") };
 	return Casters[Pick % UE_ARRAY_COUNT(Casters)];
@@ -300,11 +296,8 @@ TArray<FSoftObjectPath> LookFiles(FName Part, bool bFace)
 
 TArray<FName> PartsOf(const FString& Boss)
 {
-	static const TMap<FString, TArray<const TCHAR*>> Helpers = {
-		{ TEXT("ashka"), { TEXT("pup") } }, { TEXT("brothers"), { TEXT("krag"), TEXT("dorn") } }, { TEXT("edric"), { TEXT("drowned") } }, { TEXT("halvard"), { TEXT("coffin") } },
-		{ TEXT("morvane"), { TEXT("cinderling") } }, { TEXT("gravemaw"), { TEXT("boneling"), TEXT("gravecaller") } } };
-	TArray<FName> All = { CastFor(Boss, 100, 0) };
-	if (const TArray<const TCHAR*>* Known = Helpers.Find(Boss)) for (const TCHAR* One : *Known) All.AddUnique(CastFor(One, 100, 0));
+	TArray<FName> All = { CastFor(Boss, RoleBoss, 0) };
+	if (const FBossSheet* Sheet = BossSheet(Boss)) for (const TCHAR* One : Sheet->Helpers) All.AddUnique(CastFor(One, RoleAdd, 0));
 	return All;
 }
 
@@ -394,7 +387,7 @@ TArray<FName> RaiderLooks()
 	TArray<FName> All;
 	for (const auto& One : Cast())
 	{
-		if (One.Key == TEXT("dummy")) break; // from here on nobody is on our side
+		if (One.Key == TEXT("dummy")) continue; // not on our side
 		for (const TCHAR* Part : One.Value) All.AddUnique(Part);
 	}
 	return All;
