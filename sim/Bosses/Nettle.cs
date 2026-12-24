@@ -40,7 +40,7 @@ public static class Nettle
         [
             new("spore_seeds", "Something new: Spore Seeds", "Her vines drag everybody into one heap, and two of them carry a seed. When it bursts, everybody close by is hit. Warn them, and as soon as you see the rings, spread them out.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(2.27f, 4.55f, 1.89f, 4.54f),
+        Tuning = ForFive.Tuned(2.6f, 4.55f, 2f, 4.6f),
     };
 
     /// <summary>For everybody who stood too close. The carrier only takes the burst.</summary>
@@ -51,7 +51,7 @@ public static class Nettle
         Holds = 10f,
         OnFinish = [new Vines("Vines", Nature, 6f), new Zone("spore_seeds", "Spore Seeds", Nature, HazardShape.Circle, 4.2f)
         {
-            Place = Place.Carried, Count = new(2, 4, 6, 10), Delay = 5.5f, Damage = 20f, Mark = new("spore_seed", "Spore Seed", Nature, 5f) { Harmful = true }, Leaves = Rot,
+            Place = Place.Carried, Count = new(2, 4, 6, 10), Delay = 5.5f, Damage = 16f, Mark = new("spore_seed", "Spore Seed", Nature, 5f) { Harmful = true }, Leaves = Rot,
         }],
     };
 

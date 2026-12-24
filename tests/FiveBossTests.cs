@@ -74,6 +74,31 @@ public class FiveBossTests(ITestOutputHelper output)
         Assert.True(without.Wins <= all.Wins - 10 && without.Down > all.Down + 0.3f);
     }
 
+    /// <summary>A hit may kill from full health, but not somebody who was warned and did what the briefing says. Rage is another matter.</summary>
+    [Fact]
+    public void TheRightCallKeepsThemStanding()
+    {
+        foreach (EncounterDef boss in FiveBosses.All)
+        {
+            string[] taught = [.. boss.Teaches.Select(t => boss.Boss.Abilities.First(a => a.Spell.Id == t.SpellId).Spell.Name)];
+            int felled = Enumerable.Range(0, 100).AsParallel().Sum(seed =>
+            {
+                Fight fight = Pupil.Start(boss.Id, seed);
+                Dictionary<string, float> before = fight.Raiders.ToDictionary(r => r.Id, r => r.HpFraction);
+                int n = 0;
+                Sim.Run(fight, Then(Pupil.Leads(), f =>
+                {
+                    if (f.Time < boss.EnrageAt)
+                        n += f.Raiders.Count(r => !r.Alive && before[r.Id] > 0.85f && f.Events.Exists(e => e.Kind == EventKind.Damage && e.TargetId == r.Id && taught.Contains(e.Text)));
+                    foreach (Raider r in f.Raiders) before[r.Id] = r.HpFraction;
+                }));
+                return n;
+            });
+            output.WriteLine($"{boss.Id}: {felled} fell from good health in 100 fights");
+            Assert.True(felled <= 5, $"{boss.Id}: {felled}");
+        }
+    }
+
     // ---- Ashka --------------------------------------------------------------------------------------
 
     [Fact]
