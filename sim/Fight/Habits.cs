@@ -52,6 +52,9 @@ public static class Habits
 
     /// <summary>How long they stay in one place when nothing makes them move, in seconds.</summary>
     public static float StandsStill(Personality p) => 8f * StandsFactor(p);
+
+    /// <summary>The same for those who fight up close: how long until they shuffle about. Only bad feet do.</summary>
+    public static float ShufflesEvery(Personality p) => 1.5f * StandsStill(p);
     internal static float StandsFactor(Personality p) => (1f + Excels(p.Footwork)) / (1f + 5f * Lacks(p.Footwork));
 
     /// <summary>The needless steps get longer too, in metres.</summary>

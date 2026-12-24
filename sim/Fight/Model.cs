@@ -181,7 +181,7 @@ public sealed class Raider : Unit
     public float NextActionAt { get; set; }
     internal Random Dice { get; init; } = Random.Shared; // for their own slips, so that these change nobody else's luck
     internal bool Slips { get; set; }            // will press the wrong button next
-    internal float DriftsUntil { get; set; }     // steps away from the enemy for no reason
+    internal float DriftsUntil { get; set; }     // shuffles along the enemy for no reason
     public string? FocusId { get; set; }
     public float DamageDone { get; set; }
     public float HealingDone { get; set; }
