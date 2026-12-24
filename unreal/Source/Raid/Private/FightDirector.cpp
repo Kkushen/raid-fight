@@ -229,7 +229,8 @@ AFighter* AFightDirector::Bring(int32 Index)
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
 	const float Scale = bDummies ? 1 : SizeOf(Unit);
 	Fighter->Dress(LookFor(Wears(Index)), Scale);
-	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 5; // with few people, every frame of theirs counts
+	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 10; // it leaves out poses, and a blow is over in a few of them
+	Fighter->bRaider = Unit.Role < RoleBoss;
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
 	Fighter->Snap();
 	Fighters.Add(Unit.Id, Fighter);
@@ -570,7 +571,7 @@ void AFightDirector::HoldBlade(float Now)
 	AFighter* Him = Find(BossId);
 	if (!Him || Him->Wears().Weapon.IsNone()) return;
 	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
-	constexpr float Strikes = 0.14f, Flies = 0.32f, Size = 2, Lift = 0.6f;
+	constexpr float Strikes = AFighter::WindUp, Flies = 0.32f, Size = 2, Lift = 0.6f;
 	const RfZone* Zone = Fight->Zones.FindByPredicate([](const RfZone& Z) { return FRules::Text(Z.Spell) == TEXT("planted_blade"); });
 	const bool bStands = Zone && Now > Zone->SpawnedAt + Strikes;
 	if (bStands && !Blade)
