@@ -149,6 +149,8 @@ void USpellFx::Arrive(FName Spell, int32 School, const FVector& Chest, const FVe
 	Burst(Art->Ground, Feet + FVector(0, 0, 5), Art->GroundSize);
 }
 
+void USpellFx::Leave(FName Spell, const FVector& Where) { if (const FSpellArt* Art = ArtOf(Spell)) Burst(Art->Self, Where, Art->SelfSize); }
+
 void USpellFx::Gather(FName Spell, const AFighter* By, float Seconds)
 {
 	const FSpellArt* Art = ArtOf(Spell);
@@ -366,7 +368,7 @@ void USpellFx::Ray(int32 Id, const FVector& From, const FVector& To, const FLine
 	}
 }
 
-void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour)
+void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour, bool bMist)
 {
 	FSpellRope* One = Ropes.FindByPredicate([&](const FSpellRope& R) { return R.Soul == Id; });
 	if (!One)
@@ -376,12 +378,12 @@ void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const
 		One->Soul = Id;
 		One->Light = Take(Ball, OrbPaint, Colour);
 		if (One->Light.Paint) One->Light.Paint->SetScalarParameterValue(TEXT("Power"), 2.2f);
-		if (UParticleSystem* Mist = Find(TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulSiphon/FX/P_SoulSwirls")))
+		if (UParticleSystem* Mist = !bMist ? nullptr : Find(TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulSiphon/FX/P_SoulSwirls")))
 			One->Mist = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Mist, FTransform(Where), false, EPSCPoolMethod::ManualRelease);
 	}
 	One->Spot = Where + FVector(0, 0, 14 * FMath::Sin(Clock * 2.6));
 	One->Takes = One->Age + 0.3f; // it fades once nobody asks for it any more
-	if (One->Light.Mesh) { One->Light.Mesh->SetWorldLocation(One->Spot); One->Light.Mesh->SetWorldScale3D(FVector(0.42 + 0.05 * FMath::Sin(Clock * 7))); }
+	if (One->Light.Mesh) { One->Light.Mesh->SetWorldLocation(One->Spot); One->Light.Mesh->SetWorldScale3D(FVector((One->Mist ? 0.42 : 0.26) + 0.05 * FMath::Sin(Clock * 7))); }
 	if (One->Mist) One->Mist->SetWorldLocation(One->Spot);
 }
 

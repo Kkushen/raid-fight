@@ -3,7 +3,11 @@
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Animation/AnimSequenceBase.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Engine/SkeletalMesh.h"
 #include "Misc/App.h"
 #include "Engine/DecalActor.h"
 #include "Engine/StaticMesh.h"
@@ -22,7 +26,7 @@ namespace
 	constexpr float Metre = 100;
 
 	/** How large a boss stands next to the raid. Whoever is slim and fights with a blade must not hide the arena. */
-	float SizeOf(const FString& Boss) { return Boss == TEXT("dorn") || Boss == TEXT("krag") ? 1.6f : Boss == TEXT("ordane") || Boss == TEXT("lisbeth") ? 1.9f : Boss == TEXT("osric") ? 1.3f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
+	float SizeOf(const FString& Boss) { return Boss == TEXT("dorn") || Boss == TEXT("krag") ? 1.6f : Boss == TEXT("ordane") || Boss == TEXT("lisbeth") ? 1.9f : Boss == TEXT("osric") ? 1.3f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") || Boss == TEXT("edric") ? 1.7f : 2.3f; }
 
 	/** The floor speaks one language: red and purple are bad, whatever they are made of. Green is where to stand. */
 	FLinearColor Danger(int32 School)
@@ -199,7 +203,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 {
 	const RfUnit& Unit = Fight->Units[Index];
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
-	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? SizeOf(FRules::Text(Unit.Kind)) : FRules::Text(Unit.Kind) == TEXT("krag") ? SizeOf(TEXT("krag")) : Unit.Role > RoleBoss ? 0.7f : 1;
+	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? SizeOf(FRules::Text(Unit.Kind)) : FRules::Text(Unit.Kind) == TEXT("krag") ? SizeOf(TEXT("krag")) : FRules::Text(Unit.Kind) == TEXT("drowned") ? 0.75f : Unit.Role > RoleBoss ? 0.7f : 1;
 	int32 Same = 0; // the first of a class wears its own look, the next one another
 	for (int32 i = 0; i < Index; i++) if (Fight->Units[i].Kind == Unit.Kind) Same++;
 	if (const int32* Own = Outfits.Find(Unit.Id)) Same = *Own; // people of the guild keep theirs
@@ -357,7 +361,12 @@ void AFightDirector::Step(bool bQuiet)
 	}
 	if ((bLead || bQuiet) && Fight->Choice.Options.Num()) Fight->Choose(-1); // scripts do not ponder
 	if (bLead && !Fight->Engaged() && Now() > 9 && Fight->State.PullAt < 0) Fight->Pull();
-	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id)) Bring(i)->Appear();
+	for (int32 i = 0; i < Fight->Units.Num(); i++) if (!Fighters.Contains(Fight->Units[i].Id))
+	{
+		AFighter* New = Bring(i);
+		New->Appear();
+		if (New->Wears().bClimbs) Dig(New->GetActorLocation());
+	}
 	PlaceAll(false);
 	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
 	for (const RfEvent& Event : Fight->Events)
@@ -389,7 +398,13 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source && Fx && Source->Wears().Moves.Contains(TEXT("shot"))) Fx->Flash(TEXT("shot"), Source, FRotator(0, Source->Heading(), 0));
 				break;
 			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); if (Fx && Target && Spell == TEXT("grasp")) Fx->Rope(Source, Target, Event.Duration, FLinearColor(0.20f, 0.95f, 0.90f)); } break;
-			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); if (!Source->Waits(Spell)) Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
+			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); if (!Source->Waits(Spell)) Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } }
+				if (Fx && Source && Spell == TEXT("thunderclap")) // out of the sky, on everybody
+				{
+					Quake = FMath::Max(Quake, 0.6f);
+					for (const RfUnit& U : Fight->Units) if (const AFighter* Struck = U.Role < RoleBoss && U.Alive ? Find(U.Id) : nullptr) Fx->Arrive(Spell, Event.School, Struck->Chest(), Struck->GetActorLocation());
+				}
+				break;
 			case EHappening::CastCancelled: if (Source) { if (Fx) Fx->Unrope(Source); Source->EndCast(Spell, false); Source->Soar(false); if (Fx) Fx->Scatter(Source); } break;
 			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) { if (Fx) Fx->Unrope(Target); Target->EndCast(Spell, false); Target->Act(TEXT("kicked")); } break;
 			case EHappening::Taunt: if (Source) Source->Act(TEXT("taunt")); break;
@@ -400,6 +415,7 @@ void AFightDirector::Step(bool bQuiet)
 				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Fx) Fx->Begin(*(TEXT("defence:") + FRules::Text(Who->Kind)), Source, Event.Duration);
 				break;
 			case EHappening::HazardSpawn:
+				if (Spell == TEXT("soul_harvest")) SoulOf.Add(Event.Zone, Event.Target);
 				if (Spell == TEXT("sweeping_light"))
 					if (AFighter* Her = Find(BossId))
 						if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; })) { Her->StartCast(TEXT("shines"), 10, Event.School); Running.Add(BossId, Zone->ExpiresAt); }
@@ -439,7 +455,9 @@ void AFightDirector::Step(bool bQuiet)
 			case EHappening::AuraRemoved:
 				if (Spell == TEXT("dazed") && Target) Target->EndCast(Spell, false);
 				if (Spell == TEXT("frozen")) { Frozen.Remove(Event.Target); if (Target) Target->Freeze(false); }
-				if (Target && Fx) Fx->End(Spell, Target); break;
+				if (Target && Fx) Fx->End(Spell, Target);
+				if (Target && Fx && Spell == TEXT("blade_ward") && !Target->IsDown()) { Fx->Cast(TEXT("ward_breaks"), Target); Quake = FMath::Max(Quake, 0.4f); }
+				break;
 			case EHappening::Launch:
 				if (Spell == TEXT("four_shots") && Source && Target) // he looks at whoever he shoots
 				{
@@ -523,6 +541,87 @@ void AFightDirector::HoldRock(float Now)
 	InHand->SetActorLocationAndRotation(At, FRotator(20, Him->Heading(), 10));
 }
 
+void AFightDirector::HoldBlade(float Now)
+{
+	AFighter* Him = Find(BossId);
+	if (!Him || Him->Wears().Weapon.IsNone()) return;
+	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
+	constexpr float Strikes = 0.14f, Flies = 0.32f, Size = 2, Lift = 0.6f;
+	const RfZone* Zone = Fight->Zones.FindByPredicate([](const RfZone& Z) { return FRules::Text(Z.Spell) == TEXT("planted_blade"); });
+	const bool bStands = Zone && Now > Zone->SpawnedAt + Strikes;
+	if (bStands && !Blade)
+	{
+		USkeletalMesh* Shape = Him->Wears().Mesh;
+		UAnimSequenceBase* Clip = LoadObject<UAnimSequenceBase>(nullptr, TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart.LevelStart"));
+		if (!Shape || !Clip) return;
+		Blade = GetWorld()->SpawnActor<ASkeletalMeshActor>();
+		USkeletalMeshComponent* Body = Blade->GetSkeletalMeshComponent();
+		Body->SetMobility(EComponentMobility::Movable);
+		Body->bDisableMorphTarget = true;
+		Body->SetSkeletalMesh(Shape);
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Body->SetReceivesDecals(false);
+		for (int32 i = 0; i < Shape->GetMaterials().Num(); i++) // nothing of him but the sword
+			if (Shape->GetMaterials()[i].MaterialSlotName != Him->Wears().Weapon) for (int32 Lod = 0; Lod < Body->GetNumLODs(); Lod++) Body->ShowMaterialSection(i, i, false, Lod);
+		Body->PlayAnimation(Clip, false);
+		Body->SetPosition(0.6f, false);
+		Body->SetPlayRate(0);
+		Body->TickAnimation(0, false);
+		Body->RefreshBoneTransforms();
+		Blade->SetActorScale3D(FVector(Size));
+		BladeOff = Body->GetSocketLocation(TEXT("FX_weapon_tip")) - Blade->GetActorLocation();
+		BladeOff.Z = 0;
+		BladeAt = FVector(Zone->X, Zone->Y, 0) * Metre;
+		if (FVector::Dist2D(BladeAt, Him->GetActorLocation()) < 90) BladeAt += FRotator(0, Him->Heading(), 0).Vector() * 110; // in front of him, not through him
+		Blade->SetActorLocation(BladeAt - BladeOff + FVector(0, 0, Lift * Size * Metre));
+		BladeBack = -1;
+		Him->Disarm(true);
+		Quake = FMath::Max(Quake, 0.4f);
+		if (Fx) Fx->Leave(TEXT("blade_lands"), BladeAt + FVector(0, 0, 10));
+	}
+	if (!Blade) return;
+	const FVector Hilt = Blade->GetSkeletalMeshComponent()->GetSocketLocation(TEXT("FX_weapon_base"));
+	if (Fx && !Him->IsDown() && Fight->Auras.ContainsByPredicate([&](const RfAura& A) { return A.Unit == BossId && FRules::Text(A.Id) == TEXT("blade_ward"); }))
+		Fx->Soul(-7, Hilt, Him, FLinearColor(0.12f, 0.5f, 1), false);
+	if (bStands || Him->IsDown()) return; // who dies without it leaves it there
+	if (BladeBack < 0) { BladeBack = 0; Him->Act(TEXT("blade_return")); }
+	BladeBack += FMath::Min(0.05f, GetWorld()->GetDeltaSeconds());
+	const float Part = FMath::Clamp(BladeBack / Flies, 0.f, 1.f);
+	FVector At = FMath::Lerp(BladeAt + FVector(0, 0, Lift * Size * Metre), Him->Hand(), (double)Part);
+	At.Z += FMath::Sin(Part * PI) * 160;
+	Blade->SetActorLocation(At - BladeOff * (1 - Part));
+	if (Part < 1) return;
+	Him->Disarm(false);
+	Blade->Destroy();
+	Blade = nullptr;
+}
+
+void AFightDirector::Dig(const FVector& Where)
+{
+	UMaterialInterface* Water = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Hole.M_Hole"));
+	if (!Water) return;
+	FHole& One = Holes.AddDefaulted_GetRef();
+	One.Decal = GetWorld()->SpawnActor<ADecalActor>(FVector(Where.X, Where.Y, 0), FRotator(-90, 0, 0));
+	One.Paint = UMaterialInstanceDynamic::Create(Water, this);
+	One.Paint->SetScalarParameterValue(TEXT("Turn"), FMath::FRandRange(0.f, 6.f));
+	One.Paint->SetScalarParameterValue(TEXT("Open"), 0);
+	One.Decal->GetDecal()->SetDecalMaterial(One.Paint);
+	One.Decal->GetDecal()->DecalSize = FVector(120, 170, 170);
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Leave(TEXT("out_of_the_ice"), FVector(Where.X, Where.Y, 20));
+}
+
+void AFightDirector::CloseHoles()
+{
+	const float Seconds = FMath::Min(0.05f, GetWorld()->GetDeltaSeconds());
+	for (int32 i = Holes.Num() - 1; i >= 0; i--)
+	{
+		FHole& One = Holes[i];
+		One.Age += Seconds;
+		if (One.Age > 9) { if (One.Decal) One.Decal->Destroy(); Holes.RemoveAt(i); continue; } // it freezes over again
+		One.Paint->SetScalarParameterValue(TEXT("Open"), FMath::Min(FMath::InterpEaseOut(0.f, 1.f, FMath::Min(1.f, One.Age / 0.25f), 2.f), FMath::Min(1.f, (9 - One.Age) / 3)));
+	}
+}
+
 void AFightDirector::MarkPull()
 {
 	const AFighter* Him = Find(BossId);
@@ -584,6 +683,8 @@ void AFightDirector::MarkZones()
 	for (TPair<int32, FZoneMark>& Pair : Zones) Pair.Value.bSeen = false;
 	const float Now = Fight->State.Time + Waiting;
 	HoldRock(Now);
+	HoldBlade(Now);
+	CloseHoles();
 	for (auto It = Running.CreateIterator(); It; ++It) if (Now >= It->Value) { if (AFighter* Who = Find(It->Key)) Who->EndCast(TEXT("charges"), false); It.RemoveCurrent(); }
 	MarkPull();
 	Crumble();
@@ -659,7 +760,7 @@ void AFightDirector::MarkZones()
 		else if (Mark->Sweep) { Mark->Sweep->Destroy(); Mark->Sweep = nullptr; }
 		if (FRules::Text(Zone.Spell) == TEXT("soul_harvest") && !Zone.Impacted)
 		{
-			if (!Mark->Owner) if (const RfAura* Mine = Fight->Auras.FindByPredicate([](const RfAura& A) { return FRules::Text(A.Id) == TEXT("soulless"); })) Mark->Owner = Mine->Unit;
+			if (!Mark->Owner) Mark->Owner = SoulOf.FindRef(Zone.Id);
 			if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) if (const AFighter* Whose = Find(Mark->Owner)) Fx->Soul(Zone.Id + 1, FVector(Zone.X * Metre, Zone.Y * Metre, 135), Whose, FLinearColor(0.12f, 1, 0.42f));
 		}
 		const bool bLine = Zone.Shape == 3; // it runs from its place on, the paint from the middle to both sides

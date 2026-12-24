@@ -207,6 +207,7 @@ namespace
 			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
 			{ TEXT("nettle"), { TEXT("Zinx/BattleQueen") } },
 			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("osric"), { TEXT("Sevarog/Plain") } }, { TEXT("lisbeth"), { TEXT("Phase/Plain") } }, { TEXT("dorn"), { TEXT("Grux/Chestplate") } }, { TEXT("krag"), { TEXT("Grux/Warchief") } }, { TEXT("brothers"), { TEXT("Grux/Chestplate") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
+			{ TEXT("edric"), { TEXT("Kwang/Frostwalker") } }, { TEXT("drowned"), { TEXT("Kwang/Albino") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;
@@ -334,6 +335,13 @@ FFighterLook LoadLook(FName Part, bool bFace)
 	if (Look.Mesh && SkinName == TEXT("BattleQueen")) MendCape(Look.Mesh);
 	if (Name == TEXT("Phase")) { Look.Stuff = Load<UMaterialInterface>(TEXT("/Game/Raid/M_Ghost")); Look.Hovers = 24; }
 	Look.bSinks = SkinName == TEXT("BattleQueen"); // her clip for dying ends before she lies on the ground
+	Look.bClimbs = SkinName == TEXT("Albino");     // the drowned, out of the ice
+	if (SkinName == TEXT("Frostwalker") && !bFace)
+	{
+		Look.Weapon = TEXT("M16_Weapon");
+		Look.BareIdle = Move(TEXT("Ability_Q_SwordInWorld_Pose"));
+		Look.BareRun = Move(TEXT("Jog_Fwd_noWep"));
+	}
 	CalmCloth(Look.Mesh, Name == TEXT("Kallari") ? TEXT("/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kallari_Physics") : Name == TEXT("Sparrow") ? TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Skins/Tough/Meshes/ToughPhysicsAsset") : nullptr, Name == TEXT("Kallari") ? 8 : 1.5f); // she fights bent over, so hers has to fall harder
 	if (bFace)
 	{

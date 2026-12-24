@@ -131,6 +131,11 @@ void AFighter::Show(float Between, float Seconds)
 		Wings = Open;
 		Body->SetScalarParameterValueOnMaterials(TEXT("WingAlpha"), Wings);
 	}
+	if (constexpr float Takes = 1.25f; Look.bClimbs && Climbed < Takes)
+	{
+		Climbed += Seconds;
+		Up -= (1 - FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp(Climbed / Takes, 0.f, 1.f), 2.2f)) * Tall * 1.15f;
+	}
 	if (bDown && Look.bSinks)
 	{
 		Sunk += Seconds;
@@ -145,7 +150,7 @@ void AFighter::Show(float Between, float Seconds)
 			One->Follow(Body, Look.Blades[i], Look.Blades[i + 1], Look.Trail);
 			Trails.Add(One);
 		}
-	for (UBladeTrail* One : Trails) One->Move(Seconds, TrailLeft > 0);
+	for (UBladeTrail* One : Trails) One->Move(Seconds, TrailLeft > 0 && !bBare);
 	if (UFighterAnim* A = Anim())
 	{
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
@@ -171,7 +176,7 @@ void AFighter::Swing()
 bool AFighter::Act(FName Spell)
 {
 	UFighterAnim* A = Anim();
-	const FFighterMove* Move = Look.Moves.Find(Spell);
+	const FFighterMove* Move = Look.Moves.Find(Mine(Spell));
 	if (!A || bDown || !Move || Move->Blows.IsEmpty()) return false;
 	const int32 i = NextBlow.FindOrAdd(Spell)++ % Move->Blows.Num();
 	constexpr float WindUp = 0.14f; // the rules say now, so only the end of the swing back is shown
@@ -192,7 +197,7 @@ void AFighter::StartCast(FName Spell, float Seconds, int32 School)
 		if (!ArtOf(Spell)) Glow = Fx->Glow(School, Body, Look.HandBone); // a raider has a light of their own spell
 		if (Glow && Look.bWeaves) OtherGlow = Fx->Glow(School, Body, TEXT("hand_l"));
 	}
-	const FFighterMove* Move = Look.Moves.Find(Spell);
+	const FFighterMove* Move = Look.Moves.Find(Mine(Spell));
 	if (!Look.Idle && Move && !Move->Charge) { A->StopAction(); A->SetLow(true); return; }
 	UAnimSequenceBase* Clip = Move && Move->Charge ? Move->Charge : Look.Cast;
 	if (!Clip) return;
@@ -209,7 +214,7 @@ void AFighter::EndCast(FName Spell, bool bReleased)
 	StopGlow();
 	if (!A || bDown) return;
 	A->SetHowl(false);
-	const FFighterMove* Move = Look.Moves.Find(Spell);
+	const FFighterMove* Move = Look.Moves.Find(Mine(Spell));
 	if (!Look.Idle && Move && !Move->Charge) { if (!bReleased) A->SetLow(false); return; } // stays low until the jump
 	if (const FFighterMove* Waits = bReleased ? Look.Moves.Find(FName(TEXT("wait:") + Spell.ToString())) : nullptr; Waits && Waits->Charge) A->PlayAction(Waits->Charge, Waits->To > 0 ? (Waits->To - Waits->From) / 6 : 1, Waits->To <= 0, true, Waits->From, Waits->To);
 	else if (!bReleased || (Move && Move->Blows.IsEmpty())) A->StopAction();
@@ -231,7 +236,28 @@ void AFighter::Pounce(FName Spell, float Seconds)
 	A->PlayAction(Move->Blows[0], (Move->Untils[0] - Move->Hits[0]) / FMath::Max(0.1f, Seconds), false, false, Move->Hits[0], Move->Untils[0]);
 }
 
-void AFighter::Appear() { if (UFighterAnim* A = Anim(); A && !Look.Vanish.IsNone()) A->Fade(0, 1, 0.8f); }
+void AFighter::Appear()
+{
+	if (Look.bClimbs) { Climbed = 0; Act(TEXT("climb")); }
+	if (UFighterAnim* A = Anim(); A && !Look.Vanish.IsNone()) A->Fade(0, 1, 0.8f);
+}
+
+FName AFighter::Mine(FName Spell) const
+{
+	if (!bBare) return Spell;
+	const FName Without(*(Spell.ToString() + TEXT("_bare")));
+	return Look.Moves.Contains(Without) ? Without : Spell;
+}
+
+void AFighter::Disarm(bool bGone)
+{
+	if (bBare == bGone || Look.Weapon.IsNone() || !Look.Mesh) return;
+	bBare = bGone;
+	const TArray<FSkeletalMaterial>& Parts = Look.Mesh->GetMaterials();
+	for (int32 i = 0; i < Parts.Num(); i++)
+		if (Parts[i].MaterialSlotName == Look.Weapon) for (int32 Lod = 0; Lod < Body->GetNumLODs(); Lod++) Body->ShowMaterialSection(i, i, !bBare, Lod);
+	if (UFighterAnim* A = Anim()) A->SetGround(bBare && Look.BareIdle ? Look.BareIdle : Look.Idle, bBare && Look.BareRun ? Look.BareRun : Look.Run, Look.Spine, 0);
+}
 
 
 void AFighter::Hurt()

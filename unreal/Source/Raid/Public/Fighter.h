@@ -49,6 +49,10 @@ struct FFighterLook
 	FLinearColor Trail = FLinearColor(0, 0, 0, 0); // the light their blades leave behind
 	TArray<FName> Blades;  // sockets, two for each weapon: hilt and tip
 	bool bSinks = false;   // the ground takes them when they die
+	bool bClimbs = false;  // out of a hole in the ground, that is how they come
+	FName Weapon;          // the part of the mesh that can be missing from their hands
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> BareIdle; // and how they stand and run then
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> BareRun;
 	FName Vanish;          // the effect of somebody who has no clip for dying and fades away instead
 	FName Launcher;        // where missiles leave, if not from the hand
 	FName Spine = TEXT("spine_01"), HandBone = TEXT("hand_r");
@@ -100,6 +104,9 @@ public:
 	void Unfold(float Seconds) { WingsLeft = FMath::Max(WingsLeft, Seconds); }
 	/** An enemy jumps at somebody, with the clip for that spell. */
 	void Pounce(FName Spell, float Seconds);
+	/** Without their weapon, which is somewhere else. Moves called "x_bare" take the place of "x". */
+	void Disarm(bool bGone);
+	bool IsBare() const { return bBare; }
 	/** Comes out of nowhere, if they are that kind. */
 	void Appear();
 	void Hurt();
@@ -122,6 +129,9 @@ public:
 
 private:
 	void Haunt();
+	FName Mine(FName Spell) const;
+	bool bBare = false;
+	float Climbed = 10; // seconds since they came out of the ground
 	float Hovering = 0;
 	UPROPERTY(Transient) FFighterLook Look;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Thing; // for a look with a Block

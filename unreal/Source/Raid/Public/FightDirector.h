@@ -7,6 +7,7 @@
 #include "FightDirector.generated.h"
 
 class ADecalActor;
+class ASkeletalMeshActor;
 class AStaticMeshActor;
 class UStaticMesh;
 class FRules;
@@ -35,6 +36,17 @@ struct FZoneMark
 	FVector From = FVector::ZeroVector;
 	bool bSeen = false;
 	bool bLay = false;                                      // the rock had landed
+};
+
+/** Where somebody climbed out of the ice. */
+USTRUCT()
+struct FHole
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) TObjectPtr<ADecalActor> Decal;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Paint;
+	float Age = 0;
 };
 
 /** A piece of a broken rock. */
@@ -155,6 +167,15 @@ private:
 	/** The scale at which it is this wide, from the middle to the side in cm. */
 	double Wide(float Size) const;
 	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> InHand;
+	/** The sword of Edric: in the ice for as long as its circle is there, then it flies back to him. */
+	void HoldBlade(float Now);
+	UPROPERTY(Transient) TObjectPtr<ASkeletalMeshActor> Blade;
+	FVector BladeAt = FVector::ZeroVector, BladeOff = FVector::ZeroVector;
+	float BladeBack = -1; // seconds it has been on its way back
+	void Dig(const FVector& Where);
+	void CloseHoles();
+	UPROPERTY(Transient) TArray<FHole> Holes;
+	TMap<int32, int32> SoulOf; // by zone
 	FString BossName_;
 	int32 Grade = 0;            // how difficult
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Boulder;

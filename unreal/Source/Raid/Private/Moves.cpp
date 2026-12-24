@@ -118,7 +118,12 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("defence"), { { C("RMB_Hover_Loop"), 0.4f, 2.4f, 1 } } } } },
 		{ C("Kwang"), {
 			{ C("storm_cut"), { { C("PrimaryAttack_A_Slow"), 0.18f }, { C("PrimaryAttack_B_Slow"), 0.18f }, { C("PrimaryAttack_C_Slow"), 0.18f }, { C("PrimaryAttack_D_Slow"), 0.18f } } },
-			{ C("planted_blade"), { { C("Ability_R"), 0.45f, 1.5f, 1.2f } } },
+			{ C("planted_blade"), { { C("Ability_R"), 0.45f, 1.5f, 1.2f } }, C("Ability_R_Intro"), 0, 1.5f }, // the boss takes his time, the raider does it at once
+			{ C("the_drowned"), {}, C("Emote_RallyUp"), 3.2f, 7.6f },
+			{ C("thunderclap"), { { C("Ability_RMB"), 0.48f, 1.5f, 1.1f } }, C("Ability_RMB"), 0, 0.34f },
+			{ C("thunderclap_bare"), { { C("Ability_RMB_NoSword"), 0.25f, 0, 0.8f } }, C("Ability_RMB_NoSword"), 0, 0.2f },
+			{ C("climb"), { { C("Jump_Recovery"), 0.14f, 0, 0.7f } } },
+			{ C("phase"), { { C("Emote_SwordPoint_M1"), 3.0f, 5.2f, 1.2f } } },
 			{ C("blade_return"), { { C("Ability_Q_Catch"), 0.42f } } },
 			{ C("storm_shield"), { { C("Cast"), 0.08f } } },
 			{ C("eye_of_the_storm"), {}, C("Ability_RMB"), 0.35f, 1.15f },

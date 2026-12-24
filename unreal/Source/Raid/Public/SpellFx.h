@@ -154,12 +154,14 @@ public:
 	/** Vines that grab somebody. */
 	void Rope(const AFighter* By, const AFighter* To, float Seconds, const FLinearColor& Colour);
 	/** A soul outside its body, held to it by a thread. Call it every frame for as long as it floats. */
-	void Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour);
+	void Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour, bool bMist = true);
 	/** A beam of light. Call it every frame for as long as it is there. */
 	void Ray(int32 Id, const FVector& From, const FVector& To, const FLinearColor& Colour, float Thick);
 	void Unrope(const AFighter* By);
 	/** Somebody leaves: everything around them goes too. */
 	void Forget(const AFighter* Who);
+	/** What a spell leaves around whoever casts it, at a place where nobody stands. */
+	void Leave(FName Spell, const FVector& Where);
 	void Hit(int32 School, const FVector& Where, float Size = 1);
 	void Blast(int32 School, const FVector& Where, float Size = 1);
 	void Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet);
