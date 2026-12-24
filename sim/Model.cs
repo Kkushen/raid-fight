@@ -222,6 +222,7 @@ public sealed class Raider : Unit
     internal Vector2 HomeOffset { get; set; }  // the same with a little sway
     internal float SlotAngle { get; set; }     // melee: around the target, from its back
     internal float SlotDepth { get; set; }
+    internal bool Astray { get; set; }         // something moved them: they make the best of where they are, instead of going back
     internal float NextStrafeAt { get; set; }
     internal Vector2 SearchSpot { get; set; }  // healers: where they look for somebody out of reach
     internal float SearchUntil { get; set; }

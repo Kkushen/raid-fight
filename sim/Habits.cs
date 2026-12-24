@@ -9,6 +9,9 @@ public static class Habits
     /// <summary>From when danger shows until they start to run.</summary>
     public static float NoticesAfter(Personality p) => 0.25f + (1f - p.Awareness) * 2.1f;
 
+    /// <summary>How much room they like around them when they have ended up somewhere, in metres. The nervous want more.</summary>
+    public static float KeepsAway(Personality p) => 1.4f + (1f - p.Composure) * 1.6f;
+
     /// <summary>From an order until they follow it, before stress and rage.</summary>
     public static float FollowsAfter(Personality p) => 0.55f + (1f - p.Discipline) * 1.3f;
 

@@ -186,7 +186,7 @@ public static class Encounters
             new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.1f, 1.24f, 0.6f, 0.74f), new(3.41f, 1.64f, 2.16f, 0.68f), new(8.01f, 1.81f, 1.94f, 1.5f), new(15.22f, 1.81f, 1.94f, 1.5f)],
+        Tuning = [new(2.1f, 1.15f, 0.6f, 0.74f), new(3.41f, 1.52f, 2.16f, 0.68f), new(8.01f, 1.58f, 1.94f, 1.5f), new(15.22f, 1.58f, 1.94f, 1.5f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------

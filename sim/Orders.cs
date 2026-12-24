@@ -274,6 +274,7 @@ public sealed partial class Fight
         {
             r.HomeOffset = r.HomeSlot = r.Pos - Anchor; // they stay where you put them
             r.Placed = true;
+            r.Astray = false;
         }
         else if (Engaged && Vector2.DistanceSquared(r.Pos, Boss.Pos) > MeleeReach(Boss) * MeleeReach(Boss))
         {
