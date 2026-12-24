@@ -56,6 +56,7 @@ struct FFighterLook
 	float RunSpeed = 600;  // cm/s at which the feet match the ground
 	float Scale = 1;
 	bool bStiff = false;   // no loose cloth
+	float Hovers = 0;      // cm above the ground, always
 	float Yaw = -90;       // turns the mesh to look along +X
 };
 
@@ -120,6 +121,8 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<USkeletalMeshComponent> Body;
 
 private:
+	void Haunt();
+	float Hovering = 0;
 	UPROPERTY(Transient) FFighterLook Look;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Thing; // for a look with a Block
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Glow;

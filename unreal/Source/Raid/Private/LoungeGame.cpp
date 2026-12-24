@@ -38,8 +38,10 @@ namespace
 		{ { { -400, 200 }, { -170, 330 } }, { { -1, -0.8f }, { 1, -0.3f } } } };
 }
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[13] = {
-	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("brothers"), 5 }, { TEXT("osric"), 5 }, { TEXT("halvard"), 5 },
+namespace { int32 LastBoss = 0, LastDifficulty = 0; } // chosen on the war table, for the next evening
+
+const ALoungeGame::FGoal ALoungeGame::Bosses[14] = {
+	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("lisbeth"), 5 }, { TEXT("brothers"), 5 }, { TEXT("osric"), 5 }, { TEXT("halvard"), 5 },
 	{ TEXT("morvane"), 20 }, { TEXT("ysolde"), 20 }, { TEXT("gravemaw"), 20 }, { TEXT("voltharax"), 20 }, { TEXT("dummy"), 1 } };
 
 FString ALoungeGame::Called(int32 Which)
@@ -81,6 +83,8 @@ void ALoungeGame::BeginPlay()
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
 
+	Boss = LastBoss;
+	Difficulty = LastDifficulty;
 	Reread();
 	Gather();
 }
@@ -191,6 +195,8 @@ void ALoungeGame::SetOut()
 {
 	if (bLeaving || !Closed().IsEmpty()) return;
 	bLeaving = true;
+	LastBoss = Boss;
+	LastDifficulty = Difficulty;
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->PlayerCameraManager->StartCameraFade(0, 1, 0.7f, FLinearColor::Black, false, true);
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
@@ -233,6 +239,12 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		else Opened = EPlace::Nothing;
 	}
 	if (WasInputKeyJustReleased(EKeys::LeftMouseButton)) Hud->LetGo(Mouse);
+	if (WasInputKeyJustPressed(EKeys::RightMouseButton)) Hud->Quick(Mouse);
+	if (Opened == EPlace::Roster || (int32)Opened >= (int32)EPlace::Raider)
+	{
+		if (WasInputKeyJustPressed(EKeys::Right)) Hud->Turn(1);
+		if (WasInputKeyJustPressed(EKeys::Left)) Hud->Turn(-1);
+	}
 	for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
 	if (WasInputKeyJustPressed(EKeys::Tab)) bTraining = !bTraining;
@@ -243,6 +255,8 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	}
 	if (Opened == EPlace::War)
 	{
+		const int32 Step = (WasInputKeyJustPressed(EKeys::Down) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::Up) ? 1 : 0), All = UE_ARRAY_COUNT(ALoungeGame::Bosses);
+		if (Step) { Game->Boss = (Game->Boss + Step + All) % All; Game->Leading = 0; }
 		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
 		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), UE_ARRAY_COUNT(ALoungeGame::Bosses)); i++) if (WasInputKeyJustPressed(Numbers[i])) { Game->Boss = i; Game->Leading = 0; }
@@ -315,6 +329,26 @@ void ALoungeHud::DrawChest()
 
 	// ---- what is in it ----
 	Section(TEXT("Loot"), PX, 118, LW);
+	if (Game->Spare.Num()) // all that nobody has a use for, with a second click to be sure
+	{
+		int32 Worth = 0;
+		for (const int32 i : Game->Spare) Worth += Chest[i].Price;
+		constexpr float SW1 = 250;
+		const float X = PX + LW - SW1 - (Game->LastAbove() ? 120 : 0);
+		const bool bOver = Spot(X, 108, SW1, 36, [this]
+		{
+			if (!bClearing) { bClearing = true; return; }
+			bClearing = false;
+			TArray<FString> Ids;
+			for (const int32 i : Game->Spare) Ids.Add(FRules::Text(Game->Chest[i].Id));
+			for (const FString& Id : Ids) FGuild::Sell(Id);
+			TakerOf = 0;
+			Game->Reread();
+		});
+		if (!Over(X, 108, SW1, 36)) bClearing = false;
+		Priced(X, 108, SW1, 36, bClearing ? FString(TEXT("Really sell")) : FString::Printf(TEXT("Sell %d unused"), Game->Spare.Num()), Worth, bOver);
+		if (bClearing) Iron(X, 108, SW1, 36, 6, EIron::Rim, Worse, Shown);
+	}
 	constexpr float Gap = 18, Tall = 268;
 	const float W = (LW - (ALoungeGame::ChestAcross - 1) * Gap) / ALoungeGame::ChestAcross;
 	const int32 Rows = Game->LastAbove() / ALoungeGame::ChestAcross + 1;
@@ -494,6 +528,7 @@ void ALoungeHud::DrawWar()
 	{
 		TArray<const RfOffer*> Packed;
 		for (const RfOffer& Offer : Game->Offers) if (Offer.Bought) Packed.Add(&Offer);
+		DrawParty(Goal.Size > 5, In, 798, Room - Packed.Num() * 46 - 12);
 		for (int32 i = 0; i < Packed.Num(); i++)
 			if (!Picture(TEXT("Items/") + Filed(FRules::Text(Packed[i]->Name)), In + Room - 41 - i * 46, 785, 38, 38, Shown)) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + Room - 22 - i * 46, 804, 38, Shown);
 		const int32 Warning = Goal.Size > 5 ? Game->Town.RaidWarning : Game->Town.Warning;
@@ -504,10 +539,25 @@ void ALoungeHud::DrawWar()
 	KeyBox(In + Room - 74, Y + H / 2 - 12, TEXT("Enter"), Faded(Brass, Shown));
 }
 
+void ALoungeHud::DrawParty(bool bAll, float X, float Y, float W)
+{
+	TArray<int32> Along;
+	for (int32 i = 0; i < Game->Members.Num(); i++) if (bAll ? Game->Members[i].InRaid : Game->Members[i].InParty) Along.Add(i);
+	const float Step = FMath::Min(52.f, W / FMath::Max(1, Along.Num())), R = FMath::Min(24.f, Step * 0.48f);
+	for (int32 n = 0; n < Along.Num(); n++)
+	{
+		const RfMember& One = Game->Members[Along[n]];
+		const float Middle = X + R + n * Step;
+		const bool bOver = Spot(Middle - Step / 2, Y - 26, Step, 52, [this, bAll, i = Along[n]] { Player->bRaid = bAll; Player->Open((EPlace)((int32)EPlace::Raider + i)); });
+		Face(One.Id, ClassOf(One), Middle, Y, R, bOver ? Glint : ClassColour(ClassOf(One)), false, Shown);
+		if (bOver) Tip(FRules::Text(One.Name), FString::Printf(TEXT("%ls, level %d, gear +%d"), *Pretty(ClassOf(One)), One.Level, One.Power), Middle - 170, Y - 130);
+	}
+}
+
 void ALoungeHud::DrawBriefing(float X, float Y, float W)
 {
 	Y = FMath::Max(436.f, Tell(FRules::Text(Brief.Story), X, Y, W - 330, 12, Faded(White, Shown)) + 14); // next to the one it is about
-	const float Tall = FMath::Min(92.f, (806 - Y) / FMath::Max(1, BossMoves.Num()));
+	const float Tall = FMath::Min(92.f, (768 - Y) / FMath::Max(1, BossMoves.Num()));
 	for (const RfMove& Move : BossMoves)
 	{
 		const FString Name = FRules::Text(Move.Name);

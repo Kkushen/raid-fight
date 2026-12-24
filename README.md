@@ -18,6 +18,7 @@ The older Godot version is still here and starts with `play.cmd`.
 | T, M | Whoever holds the boss turns him away, or drags him to where you click next |
 | G, H | Hold your ground whatever happens, back to your spots |
 | 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
+| In the lounge: arrow keys, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench, and hands loot to whoever gains most |
 | Rage meter | Every call and order heats it up, big ones more, and it cools when you are quiet. A perfectly timed call costs half, a useless one double. Hot: slower raiders, and some ignore you. Full: you are silent for 5 seconds |
 | Click a special on the right | That raider uses it as soon as possible. With somebody else selected, protective ones go to them |
 | J, K | Everybody uses their special now; everybody saves it for your call, or stops saving |

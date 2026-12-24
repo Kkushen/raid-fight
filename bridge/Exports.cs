@@ -26,7 +26,7 @@ public struct RfUnit
 public struct RfZone
 {
     public int Id, Spell, Shape, School, Impacted, Soak, SoakNeeded, SoakInside, Gaps;
-    public float X, Y, DirX, DirY, Radius, InnerRadius, HalfAngle, HalfWidth, SpawnedAt, ImpactAt, ExpiresAt;
+    public float X, Y, DirX, DirY, Radius, InnerRadius, HalfAngle, HalfWidth, SpawnedAt, ImpactAt, ExpiresAt, Turns;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -261,7 +261,7 @@ public static unsafe partial class Exports
                 {
                     Id = h.Id, Spell = Number(h.SpellId), Shape = (int)h.Shape, School = (int)h.School, Impacted = h.Impacted ? 1 : 0, Soak = h.Soak ? 1 : 0,
                     SoakNeeded = h.SoakNeeded, SoakInside = h.SoakersInside, Gaps = h.Gaps, X = h.Center.X, Y = h.Center.Y, DirX = h.Direction.X, DirY = h.Direction.Y,
-                    Radius = h.Radius, InnerRadius = h.InnerRadius, HalfAngle = h.HalfAngle, HalfWidth = h.HalfWidth, SpawnedAt = h.SpawnedAt, ImpactAt = h.ImpactAt, ExpiresAt = h.ExpiresAt,
+                    Radius = h.Radius, InnerRadius = h.InnerRadius, HalfAngle = h.HalfAngle, HalfWidth = h.HalfWidth, SpawnedAt = h.SpawnedAt, ImpactAt = h.ImpactAt, ExpiresAt = h.ExpiresAt, Turns = h.TurnRate,
                 };
             }
             return n;

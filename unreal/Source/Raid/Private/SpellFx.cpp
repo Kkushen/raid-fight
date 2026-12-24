@@ -342,6 +342,30 @@ void USpellFx::Rope(const AFighter* By, const AFighter* To, float Seconds, const
 	}
 }
 
+void USpellFx::Unrope(const AFighter* By) { for (FSpellRope& One : Ropes) if (By && One.By == By) One.Takes = FMath::Min(One.Takes, One.Age + 0.12f); }
+
+void USpellFx::Ray(int32 Id, const FVector& From, const FVector& To, const FLinearColor& Colour, float Thick)
+{
+	FSpellRay* One = Rays.FindByPredicate([&](const FSpellRay& R) { return R.Id == Id; });
+	if (!One)
+	{
+		One = &Rays.AddDefaulted_GetRef();
+		One->Id = Id;
+		One->Core = Take(Tube, OrbPaint, FLinearColor::White);
+		One->Halo = Take(Tube, OrbPaint, Colour);
+		if (One->Core.Paint) One->Core.Paint->SetScalarParameterValue(TEXT("Power"), 2.5f);
+		if (One->Halo.Paint) One->Halo.Paint->SetScalarParameterValue(TEXT("Power"), 0.7f);
+	}
+	One->Left = 0.12f;
+	for (FSpellGlow* Glow : { &One->Core, &One->Halo })
+	{
+		if (!Glow->Mesh) continue;
+		const float Wide = Thick * (Glow == &One->Core ? 0.35f : 1) * (1 + 0.12f * FMath::Sin(Clock * 21));
+		Glow->Mesh->SetWorldLocationAndRotation((From + To) / 2, FRotationMatrix::MakeFromZ(To - From).ToQuat());
+		Glow->Mesh->SetWorldScale3D(FVector(Wide, Wide, FVector::Dist(From, To) / 100));
+	}
+}
+
 void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour)
 {
 	FSpellRope* One = Ropes.FindByPredicate([&](const FSpellRope& R) { return R.Soul == Id; });
@@ -427,6 +451,8 @@ void USpellFx::Tick(float Seconds)
 			Stay.RunePaint->SetScalarParameterValue(TEXT("Fade"), Fade * (Art ? Art->Strength : 1));
 		}
 	}
+	for (int32 i = Rays.Num() - 1; i >= 0; i--)
+		if ((Rays[i].Left -= Seconds) < 0) { Give(Rays[i].Core); Give(Rays[i].Halo); Rays.RemoveAtSwap(i); }
 	for (int32 i = Ropes.Num() - 1; i >= 0; i--)
 	{
 		FSpellRope& One = Ropes[i];
