@@ -142,7 +142,9 @@ public sealed partial class Guild
     {
         var g = new Guild { Name = name, Seed = seed, Weekly = false, Version = Newest, Gold = Prices.Start };
         g.MeetTheFive();
+        g.FillThePool();
         g.OpenTown();
+        g.MeetTheRival();
         g.Tell(NewsKind.Info, $"{name} is founded. Five raiders and an empty chest.");
         return g;
     }
@@ -161,19 +163,26 @@ public sealed partial class Guild
             RebuildBonds();
             return;
         }
-        ClassDef[] classes = [.. Classes.All, .. Drafts.All];
         Members = [];
         foreach (Member m in before)
         {
-            RaiderDef now = Array.Find(Roster.Starting, r => r.Id == m.Id) ?? m.Def;
-            if (Array.Find(classes, c => c.Id == now.Class) is not ClassDef cls) { Unclaimed.AddRange(m.Gear); continue; }
-            string[] known = [.. cls.Tree.Take(OpenRows(m)).SelectMany(row => row).Select(t => t.Id)];
-            m.Def = now with { Role = cls.Role, Personality = m.Def.Personality, Bonds = m.Def.Bonds, Talents = [.. m.Def.Talents.Where(known.Contains)] };
-            DropForgottenRanks(m);
+            if (!BringUpToDate(m)) { Unclaimed.AddRange(m.Gear); continue; }
             Unclaimed.AddRange(m.Gear.Where(i => !i.Suits(m.Wears)));
             m.Gear.RemoveAll(i => !i.Suits(m.Wears));
             Members.Add(m);
         }
+    }
+
+    /// <summary>What their class can do today. False if it is gone.</summary>
+    private bool BringUpToDate(Member m)
+    {
+        RaiderDef now = Array.Find(Roster.Starting, r => r.Id == m.Id) ?? m.Def;
+        if (Classes.All.Concat(Drafts.All).FirstOrDefault(c => c.Id == now.Class) is not ClassDef cls) return false;
+        string[] known = [.. cls.Tree.Take(OpenRows(m, cls)).SelectMany(row => row).Select(t => t.Id)];
+        m.Def = now with { Role = cls.Role, Personality = m.Def.Personality, Bonds = m.Def.Bonds, Talents = [.. m.Def.Talents.Where(known.Contains)] };
+        LearnTheGiven(m);
+        DropForgottenRanks(m);
+        return true;
     }
 
     private static Member Hire(RaiderDef d) => new() { Def = d, Mood = Math.Clamp(d.Morale + 0.05f, 0.3f, 0.9f), Wage = WageFor(d) };
@@ -253,6 +262,7 @@ public sealed partial class Guild
     {
         if (row >= OpenRows(m)) return;
         TalentDef[] options = Classes.Get(m.Def.Class).Tree[row];
+        if (options.Length == 1 && !Weekly) return; // nothing to choose: they know it anyway
         List<string> kept = m.Def.Talents.Where(t => options.All(o => o.Id != t)).ToList();
         if (!m.Def.Talents.Contains(talent)) kept.Add(talent);
         m.Def = m.Def with { Talents = kept };
@@ -292,7 +302,7 @@ public sealed partial class Guild
     public static Guild Load(string json)
     {
         Guild g = JsonSerializer.Deserialize(json, GuildJson.Default.Guild) ?? throw new InvalidDataException("Empty save.");
-        if (!g.Weekly) g.Renew();
+        if (!g.Weekly) g.RenewTheWorld();
         return g;
     }
 }

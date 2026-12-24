@@ -25,19 +25,6 @@ public unsafe class TownTests(ITestOutputHelper output)
         return f;
     }
 
-    /// <summary>Spends everything the way a sensible player might.</summary>
-    private static void Tend(Guild g)
-    {
-        while (g.Unclaimed.Find(i => g.Wanting(i).Count > 0) is Item i) g.Award(i, g.Wanting(i)[0]);
-        while (g.Shelf.Where(i => Prices.ForItem(i) <= g.Gold && g.Wanting(i).Count > 0).MaxBy(i => g.Wanting(i)[0].Gain(i)) is Item buy && g.Buy(buy.Id)) g.Award(buy, g.Wanting(buy)[0]);
-        foreach (Member m in g.Members)
-        {
-            for (int row = 0; row < 3; row++)
-                if (!Classes.Get(m.Def.Class).Tree[row].Any(t => m.Def.Talents.Contains(t.Id))) g.Learn(m, row, Classes.Get(m.Def.Class).Tree[row][0].Id);
-            foreach (SpellDef s in Guild.Kit(m).Reverse()) while (g.Train(m, s.Id)) { }
-        }
-    }
-
     // ---- items ------------------------------------------------------------------------------------------
 
     [Fact]
@@ -203,7 +190,7 @@ public unsafe class TownTests(ITestOutputHelper output)
                 EncounterDef boss = n < 15 ? Encounters.Brannoch : FiveBosses.All[1];
                 foreach (Quest q in g.Quests) { since.TryAdd(q.Id, n); Assert.True(n >= 15 || q.Boss is "" or "brannoch"); Assert.NotEmpty(q.Name + q.Text); }
                 foreach (Quest q in g.Finish(Play(g, boss, seed * 100 + n)).Quests) { took[(int)q.Kind] += n + 1 - since[q.Id]; done[(int)q.Kind]++; }
-                Tend(g);
+                Manager.Tend(g);
             }
         }
         foreach (QuestKind k in Enum.GetValues<QuestKind>()) output.WriteLine($"{k}: done {done[(int)k]} times, after {(float)took[(int)k] / Math.Max(1, done[(int)k]):0.0} fights");
@@ -266,8 +253,9 @@ public unsafe class TownTests(ITestOutputHelper output)
         Fight f = g.Begin(Encounters.Brannoch, 1);
         Assert.Contains(f.Raiders, r => r.Id == late.Id);
         Assert.DoesNotContain(f.Raiders, r => r.Id == tank.Id);
+        int knew = late.Xp;
         Win(g);
-        Assert.Equal((10, 5), (late.Xp, tank.Xp)); // the bench learns by watching
+        Assert.Equal((10, 5), (late.Xp - knew, tank.Xp)); // the bench learns by watching
         Guild back = Guild.Load(g.Save());
         Assert.Equal(g.Save(), back.Save());
         Assert.Equal(6, back.Members.Count);
@@ -368,7 +356,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         (int fee, int share) = (who.Fee, who.Share);
         Assert.False(g.TeachLeader("lead_stopwatch")); // too early
         g.Gold = 1000;
-        for (int i = 0; i < Prices.MostDrills; i++) Assert.True(g.DrillLeader(i % 2 == 0 ? "attention" : "late"));
+        for (int i = 0; i < Prices.MostDrills; i++) Assert.True(g.DrillLeader(new[] { "attention", "late", "off", "cool" }.First(who.CanDrill)));
         Assert.False(g.DrillLeader("attention") || g.DrillLeader("nonsense"));
         Assert.Equal(1000 - Enumerable.Range(0, Prices.MostDrills).Sum(Prices.ForDrill), g.Gold);
         for (int i = 0; i < 25; i++) Win(g);
@@ -445,7 +433,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         g.Unclaimed.Add(new Item("b", "Splintered Crossbar", Slot.Weapon, Quality.Uncommon, 1, MainStat.Strength) { From = Encounters.Brannoch.Name });
         (g.Version, g.Gold, g.Quests, g.Shelf, g.Applicants) = (0, 0, [], [], []);
         Guild back = Guild.Load(g.Save());
-        Assert.Equal((Prices.Start, 3, 3, 3), (back.Gold, back.Quests.Count, back.Shelf.Count, back.Applicants.Count));
+        Assert.Equal((Prices.Start, 3, 3, 5), (back.Gold, back.Quests.Count, back.Shelf.Count, back.Applicants.Count));
         Assert.Equal(("Gatewatch Bow", "Shield of the Broken Gate"), (back.Find("yolofant")!.Gear[0].Name, back.Unclaimed[0].Name));
         Assert.All(back.Members, m => Assert.Equal((3, 1), (Guild.LevelOf(m), m.Def.Talents.Count))); // four wins open the first row
         Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
@@ -478,7 +466,7 @@ public unsafe class TownTests(ITestOutputHelper output)
                 PullReport r = g.Finish(Play(g, FiveBosses.All[next], i * 1000 + n));
                 earned[i] += r.Gold + r.Quests.Sum(q => q.Gold) + r.Sold;
                 if (r.Won && next < FiveBosses.All.Length - 1) next++;
-                Tend(g);
+                Manager.Tend(g);
                 (gold[i, n], level[i, n], gear[i, n], step[i, n]) = (g.Gold, (float)g.Members.Average(m => Guild.LevelOf(m)), (float)g.Members.Average(m => m.Power), next);
             }
         });
@@ -540,7 +528,7 @@ public unsafe class TownTests(ITestOutputHelper output)
                 var q = stackalloc RfQuest[4]; var o = stackalloc RfOffer[8]; var i = stackalloc RfItem[8]; var m = stackalloc RfMember[12]; var s = stackalloc RfStat[16]; var k = stackalloc RfSkill[12]; var p = stackalloc RfPick[8];
                 Assert.Equal((0, 500, 5, 1, 0), (town(&t), t.Gold, t.InParty, t.CanSwap, t.Warning));
                 Assert.Equal(0, report(&r, q, 4));
-                Assert.Equal((3, 4, 3, 3), (quests(q, 4), shop(o, 8), shelf(i, 8), recruits(m, 12)));
+                Assert.Equal((3, 4, 3, 5), (quests(q, 4), shop(o, 8), shelf(i, 8), recruits(m, 12)));
                 fixed (byte* quest = C(Say(q[0].Id))) Assert.Equal((1, 0), (swap(quest), 0));
                 fixed (byte* who = C(Say(m[0].Id)))
                 {
@@ -585,6 +573,23 @@ public unsafe class TownTests(ITestOutputHelper output)
                 }
                 town(&t);
                 Assert.InRange(t.BestCall, 3f, 6f);
+                delegate* unmanaged[Cdecl]<RfPool*, int> pool = &Exports.GuildPool;
+                delegate* unmanaged[Cdecl]<int, int> seek = &Exports.GuildSeek;
+                delegate* unmanaged[Cdecl]<RfRival*, int> rival = &Exports.GuildRival;
+                delegate* unmanaged[Cdecl]<RfMember*, int, int> theirs = &Exports.GuildRivalMembers;
+                delegate* unmanaged[Cdecl]<RfRung*, int, int> ladder = &Exports.GuildLadder;
+                delegate* unmanaged[Cdecl]<RfRound*, int, int> rounds = &Exports.GuildRounds;
+                delegate* unmanaged[Cdecl]<RfNews*, int, int> news = &Exports.GuildNews;
+                RfPool free; RfRival them; var rungs = stackalloc RfRung[27]; var fought = stackalloc RfRound[4]; var told = stackalloc RfNews[4];
+                Assert.Equal((0, -1, 1, 0, -1, 0), (pool(&free), free.Seeks, seek(1), seek(1), seek(9), pool(&free)));
+                Assert.True(free.Seeks == 1 && free.Free > 100 && free.Free == free.Tanks + free.Healers + free.Melee + free.Ranged);
+                Assert.Equal((0, 27, 0, 5, 27, 0), (rival(&them), them.Bosses, them.OurBosses, theirs(m, 12), ladder(rungs, 27), rounds(fought, 4)));
+                fixed (byte* other = C(Say(m[0].Id))) Assert.True(stats(other, s, 16) >= 8 && hire(other) == -1); // looking is free
+                delegate* unmanaged[Cdecl]<byte*, int, int, int, int> fight = &Exports.GuildFight;
+                delegate* unmanaged[Cdecl]<int, RfItem*, int, int> finish = &Exports.GuildFinish;
+                fixed (byte* brannoch = C("brannoch")) Assert.Equal(0, finish(fight(brannoch, 0, 1, 0), i, 8));
+                Assert.Equal((1, "Brannoch, Gatebreaker"), (rounds(fought, 4), Say(fought[0].Name)));
+                Assert.True(ladder(rungs, 27) == 27 && rungs[0].TheirWins == fought[0].Won && rungs[0].First == 2 * fought[0].Won && news(told, 4) >= 2);
                 Assert.Equal(1, open(path)); // all of it was saved
                 Assert.Equal(6, members(m, 12));
                 Assert.Equal(1, m[3].Points);
