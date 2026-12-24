@@ -90,6 +90,8 @@ public:
 	TArray<RfPick> Talents;
 	TArray<RfItem> Chest;       // best first
 	TArray<RfGain> Gains;       // of the picked item, for each member
+	TMap<int32, TArray<int32>> Finer; // by the id of a member, for every slot: what in the chest would be the most better, or INDEX_NONE
+	TArray<int32> Spare;        // what in the chest is better for nobody
 	int32 Picked = 0, Above0 = 0; // in the chest, and the first one shown
 	FString Thanks;             // what the last one to get something said
 	int32 Difficulty = 0;
@@ -161,6 +163,10 @@ class RAID_API ALoungeHud : public APaintedHud
 
 public:
 	virtual void DrawHUD() override;
+	/** The usual thing for what the mouse is on, without a detour: a raider changes sides, and a piece goes to whoever gains most. */
+	void Quick(const FVector2D& Pixel);
+	/** The next raider on the roster, or the one before. */
+	void Turn(int32 By);
 	/** Whether the mouse is on a screen instead of in the room. */
 	bool Covers(const FVector2D& Pixel) const { return bFull || Pixel.Y < 80 * Unit; }
 
@@ -206,6 +212,8 @@ private:
 	void DrawChest();
 	void DrawEmpty(const FString& Symbol, const FString& Text);
 	void DrawNames();
+	/** Whoever comes along to this boss. Click one to see them. */
+	void DrawParty(bool bAll, float X, float Y, float W);
 	FString Named(int32 Member) const;
 
 	UPROPERTY(Transient) TObjectPtr<ALoungeGame> Game;
@@ -216,5 +224,6 @@ private:
 	int32 BriefOf = INDEX_NONE; // the boss these belong to
 	RfBoss Brief{};
 	TArray<RfMove> BossMoves;
+	bool bClearing = false;     // the rest is sold with one more click
 	int32 Sacking = 0;          // who is dismissed with one more click
 };

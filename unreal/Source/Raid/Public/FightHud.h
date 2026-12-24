@@ -133,6 +133,10 @@ private:
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards
+	/** Hands out or sells one of the drops, right where it fell. */
+	void DrawHandout(int32 Which, float X, float Y, float W, float H);
+	TMap<int32, FString> Dealt;     // who got which of the drops, or nobody: sold
+	TMap<int32, TPair<int32, int32>> Fits; // the member who gains most from each, and how much
 	TArray<FFall> Falls;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	FString SecondName;             // of whoever leads next to the player
