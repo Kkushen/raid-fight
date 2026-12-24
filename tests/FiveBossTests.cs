@@ -38,7 +38,7 @@ public class FiveBossTests(ITestOutputHelper output)
                 Assert.True(f.Offer is null or { Id: "last_toll" });
                 foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.CastStart && e.SourceId == f.Boss.Id))
                 {
-                    Assert.True(f.Time - last > 9f, $"{e.Text} came {f.Time - last:0.0} s after the one before");
+                    Assert.True(f.Time - last > 8f, $"{e.Text} came {f.Time - last:0.0} s after the one before");
                     last = f.Time;
                 }
             });

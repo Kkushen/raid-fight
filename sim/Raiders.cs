@@ -20,7 +20,7 @@ public sealed partial class Fight
         if (r.Moving) r.StillSince = Time;
         if (Time < r.KnockedUntil + Dt * 0.5f)
         {
-            r.Moving = true;
+            r.Moving = r.Astray = true;
             r.Pos = ClampToArena(r.Pos + r.KnockVelocity * Dt);
             return;
         }
@@ -31,9 +31,10 @@ public sealed partial class Fight
         StepSpecial(r);
         SaveThemselves(r);
         NoticeZones(r);
-        if (IsDragged(r)) return;
+        if (IsDragged(r)) { r.Astray = true; return; }
         if (WalkTheCircle(r) || AvoidDanger(r) || FollowOrder(r) || DoDuty(r) || HoldFormation(r) || LookForTheHurt(r))
         {
+            r.Astray = true;
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, PickEnemy(r), onTheRun: true);
             return;
         }
@@ -119,17 +120,7 @@ public sealed partial class Fight
 
         if (!MoveToward(r, r.Escape!.Value, SpeedOf(r))) return true;
         r.Escape = null;
-        Settle(r);
         return false;
-    }
-
-    /// <summary>Whoever dodged stays there if the place is any good, instead of running back. Unless the player gave them theirs.</summary>
-    private void Settle(Raider r)
-    {
-        if (r.UpClose || r.Placed) return;
-        float far = Vector2.Distance(r.Pos, Boss.Pos);
-        if (far < Boss.Reach + 5f || far > 17f || Crowding(r, r.Pos, 2.2f) > 0) return;
-        r.HomeOffset = r.HomeSlot = r.Pos - Anchor;
     }
 
     /// <summary>Those who can jump do, unless the way out is only a step.</summary>
@@ -529,7 +520,8 @@ public sealed partial class Fight
     {
         Enemy target = PickEnemy(r);
         bool settled = r.Duty is not null || Time < r.FormationUntil || Time < r.HoldUntil || Time < r.TangledUntil;
-        if (!settled && TakePosition(r, target))
+        if (settled) r.Astray = true;
+        else if (TakePosition(r, target))
         {
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, target, onTheRun: true);
             return;
@@ -684,12 +676,65 @@ public sealed partial class Fight
         return spots;
     }
 
+    /// <summary>
+    /// After a soak, a dodge, a push or an order nobody walks back across the room. Their place is now about where they are:
+    /// close enough to do their work, and a little apart from the others, as much as each of them likes.
+    /// </summary>
+    private void SettleHere(Raider r, Enemy target)
+    {
+        r.Astray = false;
+        if (r.UpClose)
+        {
+            if (target.Target == r) return;
+            Vector2 back = target.IsBoss ? (r.Role == Role.Tank ? target.Facing : -target.Facing) : Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing);
+            r.SlotAngle = FreeAngle(r, target, AngleBetween(back, Geometry.DirectionOr(r.Pos - target.Pos, back)), back);
+            return;
+        }
+        float room = Habits.KeepsAway(r.Def.Personality);
+        Vector2 apart = Vector2.Zero;
+        foreach (Raider o in Raiders)
+        {
+            if (o == r || !o.Alive) continue;
+            Vector2 d = r.Pos - o.Pos;
+            float near = d.Length();
+            if (near < room) apart += Geometry.DirectionOr(d, Around[r.Index * 7 % Around.Length]) * (room - near) * 0.6f;
+        }
+        if (apart.LengthSquared() > MostApart * MostApart) apart = Vector2.Normalize(apart) * MostApart;
+        Vector2 spot = r.Pos + apart, fromBoss = spot - Boss.Pos;
+        float far = fromBoss.Length(), wanted = Math.Clamp(far, Boss.Reach + 3f, r.Role == Role.Healer ? HealRange - 4f : ShotRange - 1f);
+        if (far != wanted) spot = Boss.Pos + Geometry.DirectionOr(fromBoss, Boss.Facing) * wanted;
+        r.HomeOffset = r.HomeSlot = ClampToArena(spot) - Anchor;
+        r.NextStrafeAt = Time + 5f + Roll() * 6f;
+    }
+
+    private const float MostApart = 2.2f;
+
+    /// <summary>The nearest place around it that is not in front of its mouth and not taken. Angles count from its back.</summary>
+    private float FreeAngle(Raider r, Enemy target, float angle, Vector2 back)
+    {
+        float widest = target.IsBoss && r.Role != Role.Tank ? 2.1f : MathF.PI;
+        angle = Math.Clamp(angle, -widest, widest);
+        float step = 1.2f / target.Reach;
+        for (int i = 0; i < 12; i++)
+        {
+            float next = angle + Fan(i, step);
+            if (MathF.Abs(next) > widest) continue;
+            bool taken = false;
+            Vector2 spot = target.Pos + Geometry.Rotate(back, next) * (target.Reach - 0.4f + r.SlotDepth);
+            foreach (Raider o in Raiders) if (o != r && o.Alive && o.UpClose && Vector2.DistanceSquared(o.Pos, spot) < 0.8f) taken = true;
+            if (!taken) return next;
+        }
+        return angle;
+    }
+
     /// <summary>True while walking to where this raider wants to stand.</summary>
     private bool TakePosition(Raider r, Enemy target)
     {
         Vector2 spot;
         float slack;
         bool inReach = true;
+        if (r.UpClose && !target.IsBoss) r.Astray = true; // and back to the boss by the shortest way
+        else if (r.Astray) SettleHere(r, target);
         if (r.UpClose)
         {
             float distance = target.Reach - 0.4f + r.SlotDepth;
@@ -699,6 +744,12 @@ public sealed partial class Fight
             slack = target.IsBoss && target.Target == r && _turned ? 0.5f : 1.6f;
             float reach = MeleeReach(target), tooClose = MathF.Max(0f, distance - 1.1f), distSq = Vector2.DistanceSquared(r.Pos, target.Pos);
             inReach = distSq <= reach * reach && distSq >= tooClose * tooClose;
+            Vector2 side = r.Pos - target.Pos;
+            if (inReach && !r.Moving && target.IsBoss && target.Target != r && MathF.Abs(AngleBetween(target.Facing, side)) > 0.9f)
+            {
+                r.SlotAngle = AngleBetween(r.Role == Role.Tank ? target.Facing : -target.Facing, side); // he turned, they need not
+                return false;
+            }
         }
         else
         {
@@ -706,7 +757,7 @@ public sealed partial class Fight
             {
                 // Real players never stand perfectly still. They shuffle about their place between casts.
                 r.NextStrafeAt = Time + 5f + Roll() * 6f;
-                float sway = Tier == 0 ? 2.6f : 1.2f;
+                float sway = 0.6f + 1.6f * (1f - r.Def.Personality.Composure);
                 r.HomeOffset = r.HomeSlot + new Vector2(Roll() - 0.5f, Roll() - 0.5f) * sway;
             }
             spot = ClampToArena(Anchor + r.HomeOffset);
@@ -714,6 +765,7 @@ public sealed partial class Fight
             if (!target.IsBoss && Vector2.DistanceSquared(spot, target.Pos) > 23f * 23f)
             {
                 spot = target.Pos + Geometry.DirectionOr(r.Pos - target.Pos, target.Facing) * 22f;
+                r.Astray = true;
             }
             if (r.Role == Role.Ranged) spot = WhereToAimFrom(spot, target);
             spot = ClampToArena(BesideRocks(spot));
