@@ -472,6 +472,42 @@ public class FiveBossTests(ITestOutputHelper output)
         Assert.True(falls > 10 && everybody == (answer == -1 ? falls : 0) , $"{falls} falls, {everybody} on everybody");
     }
 
+    // ---- Edric --------------------------------------------------------------------------------------
+
+    /// <summary>He is held a step outside the burning circle, looking away from it, so the places behind him are on fire.</summary>
+    [Fact]
+    public void MeleeGoToHisSideWhenItBurnsBehindHim()
+    {
+        float held = 0f, idle = 0f;
+        for (int seed = 0; seed < 30; seed++)
+        {
+            Fight f = Pupil.Start("edric", seed);
+            Action<Fight> leads = Pupil.Leads(forgets: "planted_blade");
+            var sent = new HashSet<int>();
+            float still = 0f;
+            Vector2 last = f.Boss.Pos;
+            Sim.Run(f, g =>
+            {
+                leads(g);
+                Hazard? blade = g.Hazards.Find(h => h.SpellId == "planted_blade");
+                if (blade is not null && g.Time > blade.SpawnedAt + 1.5f && sent.Add(blade.Id))
+                    g.Issue(new Order(Groups.Everyone, OrderKind.DragBoss, blade.Center + Geometry.DirectionOr(g.ClearOf(blade) - blade.Center, Vector2.UnitY) * (blade.Radius + g.Boss.Reach + 0.8f)));
+                still = Vector2.Distance(g.Boss.Pos, last) < 0.02f ? still + Fight.Dt : 0f;
+                last = g.Boss.Pos;
+                Vector2 back = g.Boss.Pos - g.Boss.Facing * (g.Boss.Reach - 0.4f);
+                if (blade is null || still < 3f || blade.Contains(g.Boss.Pos) || !blade.Contains(back)) return; // he stands, and they had time to come
+                foreach (Raider r in g.Raiders.Where(r => r.Alive && r.Role == Role.Melee))
+                {
+                    held += Fight.Dt;
+                    if (g.Enemies.Where(e => e.Alive).All(e => Vector2.Distance(r.Pos, e.Pos) > e.Reach + 1.3f)) idle += Fight.Dt;
+                }
+            });
+        }
+        output.WriteLine($"melee out of reach for {idle:0} of {held:0} seconds");
+        Assert.True(held > 60f);
+        Assert.True(idle < held * 0.15f, $"{idle:0} of {held:0} seconds");
+    }
+
     // ---- Halvard ------------------------------------------------------------------------------------
 
     /// <summary>How many of those named last live through the last shot. Before: when they are told, in seconds before it.</summary>

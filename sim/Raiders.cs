@@ -148,14 +148,16 @@ public sealed partial class Fight
     {
         Vector2 way = spot - r.Pos;
         float dist = way.Length();
-        if (dist > tolerance && r.Def.Personality.Awareness > 0.3f && IsBurning(r, r.Pos + way * MathF.Min(1f, 1.2f / dist)))
+        if (dist > tolerance && r.Def.Personality.Awareness > 0.3f && Burning(r, r.Pos + way * MathF.Min(1f, 1.2f / dist)) is Hazard fire)
         {
             way *= 1.2f / dist;
-            float side = r.Index % 2 == 0 ? 1f : -1f;
-            foreach (float turn in Detours)
+            // Around a circle by the shorter side, and by that side all the way.
+            bool round = fire.Shape == HazardShape.Circle;
+            float side = round ? (AngleBetween(r.Pos - fire.Center, spot - fire.Center) > 0f ? -1f : 1f) : r.Index % 2 == 0 ? 1f : -1f;
+            foreach (float turn in round ? AroundCircles : Detours)
             {
                 Vector2 around = r.Pos + Geometry.Rotate(way, turn * side);
-                if (IsBurning(r, around)) continue;
+                if (Burning(r, around) is not null) continue;
                 MoveToward(r, around, SpeedOf(r), 0.01f);
                 return false;
             }
@@ -168,15 +170,15 @@ public sealed partial class Fight
         return MoveToward(r, spot, SpeedOf(r), tolerance);
     }
 
-    private static readonly float[] Detours = [0.7f, -0.7f, 1.4f, -1.4f];
+    private static readonly float[] Detours = [0.7f, -0.7f, 1.4f, -1.4f], AroundCircles = [0.7f, 1.4f, 1.75f, -0.7f, -1.4f, -1.75f];
 
-    private bool IsBurning(Raider r, Vector2 spot)
+    private Hazard? Burning(Raider r, Vector2 spot)
     {
         foreach (Hazard h in Hazards)
         {
-            if (Fears(r, h) && (h.Impacted || h.ImpactAt - Time < 0.6f) && h.Contains(spot, 0.3f) && !h.Contains(r.Pos, 0.3f)) return true;
+            if (Fears(r, h) && (h.Impacted || h.ImpactAt - Time < 0.6f) && h.Contains(spot, 0.3f) && !h.Contains(r.Pos, 0.3f)) return h;
         }
-        return false;
+        return null;
     }
 
     private float SpeedOf(Raider r) => RunSpeed * Habits.Pace(r.Def.Personality) * r.SpeedMod * r.Gains.Speed * (r.Has(Quirk.Fleet) ? 1.3f : 1f);
@@ -699,7 +701,7 @@ public sealed partial class Fight
         if (r.UpClose)
         {
             if (target.Target == r) return;
-            Vector2 back = target.IsBoss ? (r.Role == Role.Tank ? target.Facing : -target.Facing) : Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing);
+            Vector2 back = BackOf(r, target);
             r.SlotAngle = FreeAngle(r, target, AngleBetween(back, Geometry.DirectionOr(r.Pos - target.Pos, back)), back);
             return;
         }
@@ -722,20 +724,20 @@ public sealed partial class Fight
 
     private const float MostApart = 2.2f;
 
-    /// <summary>The nearest place around it that is not in front of its mouth and not taken. Angles count from its back.</summary>
-    private float FreeAngle(Raider r, Enemy target, float angle, Vector2 back)
+    /// <summary>The nearest place around it that is not in front of its mouth and not taken, and safe if asked for. Angles count from its back.</summary>
+    private float FreeAngle(Raider r, Enemy target, float angle, Vector2 back, bool safe = false)
     {
         float widest = target.IsBoss && r.Role != Role.Tank ? 2.1f : MathF.PI;
         angle = Math.Clamp(angle, -widest, widest);
         float step = 1.2f / target.Reach;
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < (safe ? 24 : 12); i++)
         {
             float next = angle + Fan(i, step);
             if (MathF.Abs(next) > widest) continue;
             bool taken = false;
             Vector2 spot = target.Pos + Geometry.Rotate(back, next) * (target.Reach - 0.4f + r.SlotDepth);
             foreach (Raider o in Raiders) if (o != r && o.Alive && o.UpClose && Vector2.DistanceSquared(o.Pos, spot) < 0.8f) taken = true;
-            if (!taken) return next;
+            if (!taken && !(safe && SpotIsDangerous(r, spot))) return next;
         }
         return angle;
     }
@@ -788,9 +790,22 @@ public sealed partial class Fight
 
         float off = Vector2.DistanceSquared(r.Pos, spot);
         if (inReach && off <= (r.Moving ? 0.09f : slack * slack)) return false;
-        if (SpotIsDangerous(r, spot)) return false; // do what they can from here
+        if (SpotIsDangerous(r, spot))
+        {
+            // Do what they can from here. Whoever cannot reach it from here takes a place at its side instead.
+            if (inReach || !r.UpClose || target.Target == r) return false;
+            Vector2 back = BackOf(r, target);
+            float angle = FreeAngle(r, target, AngleBetween(back, Geometry.DirectionOr(r.Pos - target.Pos, back)), back, safe: true);
+            spot = target.Pos + Geometry.Rotate(back, angle) * (target.Reach - 0.4f + r.SlotDepth);
+            if (SpotIsDangerous(r, spot)) return false;
+            r.SlotAngle = angle;
+        }
         return !Walk(r, spot, 0.3f);
     }
+
+    /// <summary>Where the places around an enemy are counted from.</summary>
+    private Vector2 BackOf(Raider r, Enemy target) =>
+        !target.IsBoss ? Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing) : r.Role == Role.Tank ? target.Facing : -target.Facing;
 
     /// <summary>Those with bad feet lose their place at the enemy now and then, and step out of reach.</summary>
     private bool Drifts(Raider r, Enemy target)
