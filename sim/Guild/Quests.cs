@@ -19,6 +19,7 @@ public sealed record Quest(string Id, QuestKind Kind, int Goal, int Gold)
     public string Who { get; init; } = "";        // raider id
     public string About { get; init; } = "";      // name of the boss or the raider, for the text
     public int Done { get; init; }                // so far, for those that count
+    public int Least { get; init; }               // the stage from which fights count, for quests that are not about one boss
 
     [System.Text.Json.Serialization.JsonIgnore] public bool Counts => Kind is QuestKind.Wins or QuestKind.Kicks;
 
@@ -35,20 +36,22 @@ public sealed record Quest(string Id, QuestKind Kind, int Goal, int Gold)
 
     [System.Text.Json.Serialization.JsonIgnore] public string Text => Kind switch
     {
-        QuestKind.Wins => Goal == 1 ? "Win a fight." : $"Win {Goal} fights.",
+        QuestKind.Wins => $"Win {(Goal == 1 ? "a fight" : $"{Goal} fights")}{Where}.",
         QuestKind.Flawless => $"Beat {About} without anybody falling.",
         QuestKind.Swift => $"Beat {About} in {Goal / 60}:{Goal % 60:00} or less.",
-        QuestKind.Kicks => $"Interrupt {Goal} casts.",
+        QuestKind.Kicks => $"Interrupt {Goal} casts{Where}.",
         QuestKind.Tidy => $"Beat {About}. Nobody may lose more than {Goal}% of their health to things they could have avoided.",
-        QuestKind.Star => $"Win a fight in which {About} deals the most damage.",
+        QuestKind.Star => $"Win a fight{Where} in which {About} deals the most damage.",
         _ => $"Bring {About} down to {Goal}% health.",
     };
+
+    private string Where => Least > 1 ? $" at stage {Least} or above" : "";
 
     /// <summary>The quest after this fight, and whether that finished it.</summary>
     internal (Quest Now, bool Finished) After(Fight f)
     {
-        bool here = Boss == "" || (f.Encounter.Id == Boss && f.Encounter.Difficulty >= Difficulty), won = here && f.Won;
-        int done = Done + (Kind == QuestKind.Kicks ? f.Raiders.Sum(r => r.Kicks) : Kind == QuestKind.Wins && won ? 1 : 0);
+        bool here = Boss == "" ? Loot.LevelOf(f.Encounter) >= Least : (f.Encounter.Id == Boss && f.Encounter.Difficulty >= Difficulty), won = here && f.Won;
+        int done = Done + (Kind == QuestKind.Kicks && here ? f.Raiders.Sum(r => r.Kicks) : Kind == QuestKind.Wins && won ? 1 : 0);
         bool finished = Kind switch
         {
             QuestKind.Wins or QuestKind.Kicks => done >= Goal,
@@ -99,7 +102,7 @@ public sealed partial class Guild
         float reach = unbeaten is null ? 0f : Best.GetValueOrDefault(KeyOf(unbeaten), 1f);
         var kinds = new List<QuestKind> { QuestKind.Wins, QuestKind.Flawless, QuestKind.Tidy };
         if (stars.Length > 1) kinds.Add(QuestKind.Star);
-        if (met.Any(CanBeKicked)) kinds.Add(QuestKind.Kicks);
+        if (met.Any(e => Loot.LevelOf(e) >= Reached && CanBeKicked(e))) kinds.Add(QuestKind.Kicks);
         if (Fastest.ContainsKey(KeyOf(boss))) kinds.Add(QuestKind.Swift);
         if (reach > 0.2f) kinds.Add(QuestKind.Reach);
         if (IsRaid(boss)) kinds.Remove(QuestKind.Flawless); // too many to look after
@@ -119,7 +122,7 @@ public sealed partial class Guild
         };
         return new Quest($"quest{rng.NextInt64():x}", kind, goal, Prices.ForQuest(kind, Loot.LevelOf(any ? met[^1] : boss)))
         {
-            Boss = any ? "" : boss.Id, Difficulty = any ? Difficulty.Normal : boss.Difficulty, Who = star?.Id ?? "", About = star?.Name ?? (any ? "" : Short(boss)),
+            Boss = any ? "" : boss.Id, Difficulty = any ? Difficulty.Normal : boss.Difficulty, Who = star?.Id ?? "", Least = any ? Reached : 0, About = star?.Name ?? (any ? "" : Short(boss)),
         };
     }
 
@@ -140,7 +143,7 @@ public sealed partial class Guild
         return true;
     }
 
-    /// <summary>Pays for what this fight finished and hangs up new ones.</summary>
+    /// <summary>Pays for what this fight finished.</summary>
     private List<Quest> CheckQuests(Fight fight)
     {
         var finished = new List<Quest>();
@@ -155,8 +158,6 @@ public sealed partial class Guild
             Gold += q.Gold;
             Tell(NewsKind.Good, $"\"{q.Name}\" is done: {q.Gold} gold.");
         }
-        Swapped = false;
-        FillTheBoard();
         return finished;
     }
 }

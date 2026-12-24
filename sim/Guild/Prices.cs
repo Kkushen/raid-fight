@@ -6,13 +6,19 @@ public static class Prices
     // ---- coming in ------------------------------------------------------------------------------------
 
     public const int Start = 40;
-    public const float FirstKill = 2f;            // times the usual gold
-    public static int ForWinning(int lootLevel) => 10 + 10 * lootLevel;
+    public static int ForWinning(int stage) => 10 + 10 * stage;
+
+    /// <summary>For the guild that beats a boss before the other one does, on top of the usual gold. The second gets nothing.</summary>
+    public static int Bounty(int stage) => 20 + 10 * stage;
+
+    /// <summary>How much a fight is still worth to somebody who is so many stages further: all of it at their own stage, half one below, then nothing.</summary>
+    public static float Worth(int ahead) => ahead <= 0 ? 1f : ahead == 1 ? 0.5f : 0f;
+
     public static int ForMany(int raiders) => Math.Max(1, raiders / Guild.PartySize); // ten raiders earn twice as much as five
     public static int ForSelling(Item i) => 5 * i.Level + (i.Bonus != Bonus.None || i.Boon != Quirk.None ? 5 : 0);
 
     /// <summary>What a quest pays, by how much work it is and which boss it is about.</summary>
-    public static int ForQuest(QuestKind kind, int lootLevel) => 5 * (int)MathF.Round((1f + 0.5f * (lootLevel - 1)) * kind switch
+    public static int ForQuest(QuestKind kind, int stage) => 5 * (int)MathF.Round((1f + 0.5f * (stage - 1)) * kind switch
     {
         QuestKind.Kicks or QuestKind.Star => 4f,
         QuestKind.Wins or QuestKind.Reach => 5f,
@@ -41,18 +47,24 @@ public static class Prices
     /// <summary>The level from which each row of a talent tree is open.</summary>
     public static int[] RowsOpenAt(int rows) => rows <= 3 ? ThreeRowsOpenAt : SixRowsOpenAt;
 
-    public static int XpForWinning(int lootLevel) => 8 + 2 * lootLevel;
-    public static int XpForLosing(float bossHealthLeft) => (int)MathF.Round(4f * (1f - bossHealthLeft));
+    /// <summary>What a level is worth, in points of the main stat: as much as six items of level one.</summary>
+    public const float PowerPerLevel = 0.06f;
 
-    /// <summary>From this level to the next.</summary>
-    public static int XpNeeded(int level) => 5 + 5 * level;
+    /// <summary>From one level to the next. A win at one's own stage is half of it.</summary>
+    public const int XpNeeded = 20, XpForWinning = 10, XpForLosing = 3;
 
-    public static (int Level, int Into) LevelAt(int xp)
+    /// <summary>What somebody of this level learns from a fight. Losing teaches a little, more so if it was close.</summary>
+    public static float XpFor(int level, int stage, bool won, float bossHealthLeft) => Worth(level - stage) * (won ? XpForWinning : XpForLosing * (1f - bossHealthLeft));
+
+    public static (int Level, int Into) LevelAt(int xp) => xp >= XpAt(MostLevels) ? (MostLevels, xp - XpAt(MostLevels)) : (1 + xp / XpNeeded, xp % XpNeeded);
+
+    public static int XpAt(int level) => XpNeeded * (level - 1);
+
+    /// <summary>The same progress for a save from when every level took longer than the one before.</summary>
+    internal static int FromOldXp(int xp)
     {
         int level = 1;
-        while (level < MostLevels && xp >= XpNeeded(level)) xp -= XpNeeded(level++);
-        return (level, xp);
+        while (level < MostLevels && xp >= 5 + 5 * level) xp -= 5 + 5 * level++;
+        return XpAt(level) + (level == MostLevels ? 0 : xp * XpNeeded / (5 + 5 * level));
     }
-
-    public static int XpAt(int level) => Enumerable.Range(1, level - 1).Sum(XpNeeded);
 }

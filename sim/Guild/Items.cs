@@ -46,9 +46,8 @@ public static class Loot
     private const float BonusChance = 0.5f;       // weapons and armour; rings always have a bonus, trinkets never
     private const int WorthOfBoon = 4;            // against power, which counts 2 a level. Only for judging who gains most
 
-    /// <summary>What one item from this boss gives. The first four steps of a new guild are 1, 2, 3 and 4.</summary>
-    public static int LevelOf(EncounterDef boss) =>
-        FiveBosses.IndexOf(boss.Id) is int step and >= 0 ? 1 + step / 2 + (int)boss.Difficulty : 3 + Array.FindIndex(Encounters.All, e => e.Id == boss.Id) + 3 * (int)boss.Difficulty;
+    /// <summary>What one item from this boss gives: as much as its stage. Heroic counts as three stages more, which is about how much harder it is.</summary>
+    public static int LevelOf(EncounterDef boss) => Stages.Of(boss) + 3 * (int)boss.Difficulty;
 
     /// <summary>2% on the first items, 6% on the very last.</summary>
     private static int BonusOf(int level) => 2 + level / 3;
@@ -159,13 +158,13 @@ public static class Loot
     }
 
     /// <summary>
-    /// Two items for five raiders, more for bigger raids and harder kills. Never the same item twice from one kill.
+    /// Three items for five raiders, five for ten and nine for twenty. Never the same item twice from one kill.
     /// Weapons and armour come as often as there are raiders who use them. With wanted, only items that pass it: a guild that
     /// already has everything may get less.
     /// </summary>
     public static List<Item> Drop(EncounterDef boss, IReadOnlyList<Wearer> raid, Random rng, Func<Item, bool>? wanted = null)
     {
-        int count = Math.Max(2, (int)MathF.Round(raid.Count / 5f * 1.6f)) + (raid.Count > 5 && boss.Difficulty > Difficulty.Normal ? 1 : 0);
+        int count = Math.Max(2, (int)MathF.Round(1f + raid.Count * 0.4f)) + (raid.Count > 5 && boss.Difficulty > Difficulty.Normal ? 1 : 0);
         var drops = new List<Item>();
         for (int tries = 0; drops.Count < count && tries < 60 + count * 8; tries++)
         {

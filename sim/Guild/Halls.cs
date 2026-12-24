@@ -2,8 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace RaidFight.Sim;
 
-/// <summary>Where the guild lives. Room is how many raiders fit in, RaidSize how many of them go on a raid (0: none yet).</summary>
-public sealed record Hall(string Name, int Room, int RaidSize, int Price);
+/// <summary>Where the guild lives. Room is how many raiders fit in, RaidSize how many of them go on a raid (0: none yet), Groups how many parties of five go out at once.</summary>
+public sealed record Hall(string Name, int Room, int RaidSize, int Groups, int Price);
 
 /// <summary>
 /// How a small guild becomes a big one. Everybody starts with a party of five, and moves twice. Whoever has room for a raid can fight the
@@ -11,9 +11,9 @@ public sealed record Hall(string Name, int Room, int RaidSize, int Price);
 /// </summary>
 public sealed partial class Guild
 {
-    public static readonly Hall[] Halls = [new("Back Room", 10, 0, 0), new("Longhouse", 16, 10, 120), new("Great Hall", 28, 20, 300)];
+    public static readonly Hall[] Halls = [new("Back Room", 10, 0, 1, 0), new("Longhouse", 16, 10, 3, 120), new("Great Hall", 28, 20, 5, 300)];
 
-    private const int BossesForTheFirst = 4, RaidBossesForTheSecond = 2;
+    private const int BossesForTheFirst = 4, RaidBossesForTheSecond = 4;
 
     /// <summary>Which of the <see cref="Halls"/> they live in.</summary>
     public int Home { get; set; }
@@ -39,7 +39,7 @@ public sealed partial class Guild
         Gold -= next.Price;
         Home++;
         FillRaid();
-        Tell(NewsKind.Good, $"The guild moves into a {next.Name}. There is room for {next.Room} raiders, and for raids of {next.RaidSize}.");
+        Tell(NewsKind.Good, $"The guild moves into a {next.Name}. There is room for {next.Room} raiders, for raids of {next.RaidSize}, and for {next.Groups} parties at once.");
         if (_host is not null) World.Tell(NewsKind.Race, $"{Name} moved into a {next.Name}.");
         return true;
     }
@@ -50,7 +50,7 @@ public sealed partial class Guild
 
     /// <summary>Why this boss cannot be fought yet, or empty.</summary>
     public string Locked(EncounterDef boss) =>
-        !IsRaid(boss) ? "" : RaidSize == 0 ? "Raids need a Longhouse." : boss.Difficulty > Difficulty.Normal && RaidSize < 20 ? "Heroic and mythic raids need a Great Hall." : "";
+        IsRaid(boss) && RaidSize == 0 ? "Raids need a Longhouse." : boss.Difficulty > Difficulty.Normal && RaidSize < 20 ? "Heroic and mythic fights need a Great Hall." : "";
 
     /// <summary>Those who fight this boss: the party, or the raid.</summary>
     public IEnumerable<Member> Lineup(EncounterDef boss) => IsRaid(boss) ? Raid : Party;

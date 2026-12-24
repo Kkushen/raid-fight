@@ -7,7 +7,7 @@ namespace RaidFight.Bridge;
 // The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid; }
+public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; }
@@ -155,6 +155,7 @@ public static unsafe partial class Exports
     private static Member Who(byte* id) => Ours.Find(Read(id)) ?? throw new ArgumentException($"Nobody called \"{Read(id)}\" is in the guild.");
     private static Item InChest(byte* id) => Ours.Unclaimed.Find(i => i.Id == Read(id)) ?? throw new ArgumentException($"There is no item \"{Read(id)}\" in the chest.");
     private static Item InChestOrShelf(byte* id) => Ours.Shelf.Find(i => i.Id == Read(id)) ?? InChest(id);
+    private static int Percent(Member m) => (int)MathF.Round((m.Power - 1f) * 100f);
     private static int Percent(IEnumerable<Item> gear) => (int)MathF.Round((Loot.Power(gear) - 1f) * 100f);
 
     private static int Fill(IEnumerable<Member> members, RfMember* into, int room)
@@ -167,10 +168,10 @@ public static unsafe partial class Exports
             (int level, int xp) = Prices.LevelAt(m.Xp);
             into[n++] = new RfMember
             {
-                Id = Number(m.Id), Name = Number(m.Name), Class = Number(m.Def.Class), Role = (int)m.Role, Main = (int)m.Main, Power = Percent(m.Gear),
+                Id = Number(m.Id), Name = Number(m.Name), Class = Number(m.Def.Class), Role = (int)m.Role, Main = (int)m.Main, Power = Percent(m),
                 Crit = s.Crit, Toughness = s.Toughness, Spirit = s.Spirit, Kills = m.Kills, Deaths = m.Deaths, Mood = m.Mood,
-                Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded(level), Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
-                InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Fee = Prices.ForHiring(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
+                Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded, Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
+                InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Group = m.InParty ? 1 : m.Group, Fee = Prices.ForHiring(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
             };
         }
         return n;
