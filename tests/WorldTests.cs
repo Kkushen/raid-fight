@@ -128,10 +128,10 @@ public class WorldTests(ITestOutputHelper output)
     {
         Guild g = New(9);
         g.Gold = 10000;
-        Assert.Equal((10, 0, "Beat 5 bosses first.", false), (g.MostRaiders, g.RaidSize, g.HallNeeds, g.Grow()));
+        Assert.Equal((10, 0, "Beat 4 bosses first.", false), (g.MostRaiders, g.RaidSize, g.HallNeeds, g.Grow()));
         Assert.Equal("Raids need a Longhouse.", g.Locked(Encounters.Morvane));
         Assert.Throws<InvalidOperationException>(() => g.Begin(Encounters.Morvane, 1));
-        foreach (EncounterDef e in Guild.Ladder.Take(5)) g.Kills[Guild.KeyOf(e)] = 1;
+        foreach (EncounterDef e in Guild.Ladder.Take(4)) g.Kills[Guild.KeyOf(e)] = 1;
         g.Gold = 119;
         Assert.False(g.Grow());
         g.Gold = 120;
@@ -171,14 +171,26 @@ public class WorldTests(ITestOutputHelper output)
         Assert.Equal(g.Save(), Guild.Load(g.Save()).Save());
     }
 
+    /// <summary>What the player cannot fight, the rival does not either.</summary>
+    [Fact]
+    public void OnlyBossesWithAFigureCount()
+    {
+        Assert.Equal(["brannoch", "ashka", "gorrum", "nettle", "halvard", "morvane", "ysolde", "gravemaw", "voltharax"], Guild.Ladder.Select(e => e.Id).Distinct());
+        Assert.Equal(27, Guild.Ladder.Length);
+        Guild g = New(2);
+        for (int n = 0; n < 20; n++) Win(g);
+        Assert.All(g.Rounds, r => Assert.Contains(Guild.Ladder, e => e.Id == r.Boss));
+        Assert.All(g.Quests.Concat(g.Rival!.Quests).Where(q => q.Boss != ""), q => Assert.Contains(Guild.Ladder, e => e.Id == q.Boss));
+    }
+
     [Fact]
     public void TheRivalGrowsToo()
     {
         Guild g = New(5);
         Guild them = g.Rival!;
         for (int n = 1; n <= 60 && them.RaidSize < 20; n++) Win(g);
-        for (int n = 0; n < 12; n++) Win(g);
-        output.WriteLine($"{them.Name}: {them.Hall.Name} after {g.Rounds.Count} rounds, {them.Members.Count} raiders, {them.Beaten} bosses");
+        for (int n = 0; n < 40 && them.RaidWarning != ""; n++) Win(g); // recruits cost gold, too
+        output.WriteLine($"{them.Name}: {them.Hall.Name} after {g.Rounds.Count} rounds with everybody, {them.Members.Count} raiders, {them.Beaten} bosses");
         foreach (News n in g.Log.Where(n => n.Text.Contains("moved into"))) output.WriteLine(n.Text);
         Assert.Equal((20, 20, ""), (them.RaidSize, them.Raid.Count(), them.RaidWarning));
         Assert.Contains(g.Rounds, r => r.Won && Array.Exists(Encounters.All, e => e.Id == r.Boss));
