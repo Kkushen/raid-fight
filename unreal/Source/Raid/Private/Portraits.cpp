@@ -53,14 +53,20 @@ namespace
 		return FColor(Mix(Is.X, 14, Class.R), Mix(Is.Y, 15, Class.G), Mix(Is.Z, 18, Class.B));
 	}
 
-	const FName Skull(TEXT("head"));
+	/** The bone of the head. Of a rider and their beast it is the rider's. */
+	FName SkullOf(const AFighter& Who)
+	{
+		static const FName Head(TEXT("head")), Rider(TEXT("Goblin_head"));
+		return Who.Body->GetBoneIndex(Rider) != INDEX_NONE ? Rider : Head;
+	}
+
 	constexpr int32 Seats = 4, MostTries = 10;
 
 	/** Every picture taken since the game started, by the look. An empty one is of somebody who has no body. */
 	TMap<FName, TArray<FColor>>& Shots() { static TMap<FName, TArray<FColor>> All; return All; }
 
 	/** A picture once taken is kept on this computer, so nobody has to sit for it again. Count up when the studio or a look changes. */
-	constexpr int32 Studio = 1;
+	constexpr int32 Studio = 2;
 
 	FString FileOf(FName Key) { return FPaths::ProjectSavedDir() / TEXT("Faces") / FString::Printf(TEXT("%ls %d.face"), *Key.ToString().Replace(TEXT("/"), TEXT(" ")), Studio); }
 
@@ -81,6 +87,7 @@ namespace
 	FVector Gaze(const AFighter& Who)
 	{
 		const FVector Ahead = FRotator(0, Who.Heading(), 0).Vector();
+		const FName Skull = SkullOf(Who);
 		const USkeletalMesh* Mesh = Who.Body->GetSkeletalMeshAsset();
 		int32 Bone = Mesh ? Mesh->GetRefSkeleton().FindBoneIndex(Skull) : INDEX_NONE;
 		if (Bone == INDEX_NONE) return Ahead;
@@ -245,6 +252,7 @@ void APaintedHud::Pose(AFighter& Who, FSitter& Sitter, bool bBoss)
 
 	// from a little beside the face. If a weapon or an arm is in front of it, from the other side, then from further around
 	const float Sides[] = { 24, -24, 42, -42, 8 };
+	const FName Skull = SkullOf(Who);
 	const FVector Nape = Who.Body->DoesSocketExist(Skull) ? Who.Body->GetSocketLocation(Skull) : Who.GetActorLocation() + FVector(0, 0, Who.Height() * 0.9f), Way = Gaze(Who);
 	const float Side = Sitter.Side = Sides[Sitter.Tries++ % UE_ARRAY_COUNT(Sides)], Round = Way.Rotation().Yaw + Side;
 	const FVector At = bBoss ? FMath::Lerp(Nape, Who.Body->Bounds.Origin, 0.2) : Nape;
