@@ -327,7 +327,11 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		if (WasInputKeyJustPressed(EKeys::Right)) Hud->Turn(1);
 		if (WasInputKeyJustPressed(EKeys::Left)) Hud->Turn(-1);
 	}
-	for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
+	static bool bOffered = false; // once, before the first fight of a new guild
+	if (!bOffered && Game->Town.CanMakeOwn && Game->Rounds.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Own);
+	bOffered = true;
+	if (Types()) Type(Game->Newcomer.Name);
+	else for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
 	if (WasInputKeyJustPressed(EKeys::Tab)) bTraining = !bTraining;
 	if (Opened == EPlace::Loot)
@@ -396,10 +400,10 @@ void ALoungeHud::DrawNav()
 		const int32 Left = Game->Loot.Chest.Num();
 		if (i == (int32)EPlace::Loot && !Left && !bOn) continue; // nothing to hand out
 		const FString Name = i == (int32)EPlace::Loot && Left ? FString::Printf(TEXT("Loot %d"), Left) : FString(Thing.Name);
-		X = NavTab(X, Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i] { Player->Open((EPlace)i); });
+		X = NavTab(X, Player->Types() ? FString() : Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i] { Player->Open((EPlace)i); });
 		if (i == (int32)EPlace::Roster && Game->Members.ContainsByPredicate([](const RfMember& One) { return One.Undecided > 0; })) Diamond(X - 18, 28, 6, Glint); // somebody has points to spend
 	}
-	X = NavTab(Across - 40, TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
+	X = NavTab(Across - 40, Player->Types() ? TEXT("") : TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
 	if (bFull) X = NavTab(X, TEXT("Esc"), TEXT("Close"), false, [this] { Player->Opened = EPlace::Nothing; }, true);
 	Coins(Game->Town.Gold, X - 16, 16, 18, Glint, 1);
 	Shown = Was;
@@ -820,6 +824,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Quests) DrawQuests();
 	else if (On == EPlace::Merchant) DrawMerchant();
 	else if (On == EPlace::Guild) DrawGuild();
+	else if (On == EPlace::Own) DrawOwn();
 	DrawNames();
 	DrawNav();
 	DrawLoad();

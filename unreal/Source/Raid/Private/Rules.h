@@ -205,6 +205,12 @@ struct FGuild
 	static TArray<RfNews> News();
 	static bool Hire(const FString& Recruit);
 	static bool Dismiss(const FString& Member);
+	/** The raider the player makes. Points are for the five habits, in the order of OwnStats. */
+	static TArray<RfTalent> OwnTraits(const FString& Class);
+	static TArray<RfStat> OwnStats(const FString& Class, const TArray<int32>& Points);
+	/** Why nobody can have this name and look, or empty. */
+	static FString OwnProblem(const FString& Name, const FString& Class, int32 Outfit);
+	static bool MakeOwn(const FString& Name, const FString& Class, const FString& Trait, int32 Outfit, const TArray<int32>& Points);
 	/** The hired ones first, whoever leads next to the player at the top, then those for hire. */
 	static TArray<RfLeader> Leaders();
 	static bool HireLeader(const FString& Leader);

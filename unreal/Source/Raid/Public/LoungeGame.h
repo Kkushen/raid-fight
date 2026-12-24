@@ -6,6 +6,7 @@
 #include "MeasuredGame.h"
 #include "PaintedHud.h"
 #include "GuildRules.h"
+#include "PracticeRules.h"
 #include "Handout.h"
 #include "RaidRules.h"
 #include "LoungeGame.generated.h"
@@ -15,8 +16,8 @@ class UCameraComponent;
 class UPointLightComponent;
 class UPrimitiveComponent;
 
-/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Raider counts through Members, Recruit through Recruits. */
-enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Guild, Things, Raider = 100, Recruit = 200 };
+/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Own is the page where the player makes a raider. Raider counts through Members, Recruit through Recruits. */
+enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Guild, Things, Own = 90, Raider = 100, Recruit = 200 };
 
 /** A thing in the room that opens a screen. The level marks its parts with a tag. */
 struct FThing
@@ -26,6 +27,32 @@ struct FThing
 	FKey Key;
 	FBox Room = FBox(ForceInit);
 	TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
+};
+
+/** The raider the player is making, as far as they are. In OwnRaider.cpp. */
+struct FNewcomer
+{
+	static constexpr int32 All = 8, Most = 4, Longest = 12; // points, points on one habit, letters
+	FString Name;
+	int32 Class = 0;            // one of Classes
+	int32 Look = 0;
+	int32 Trait = 0;            // RfTalent.Id
+	TArray<int32> Points;       // on each of Habits
+
+	TArray<RfClass> Classes;    // by their role
+	TArray<RfTalent> Traits;    // that suit this class
+	TArray<RfStat> Habits;
+	FString Problem;            // with the name or the look, or empty
+
+	/** Call before anything else here, and after every change. */
+	void Read(const TArray<RfMember>& Members);
+	int32 Left() const;
+	FString Id() const;         // of the class
+	/** Nobody looks the same twice. */
+	bool Taken(int32 Which, const TArray<RfMember>& Members) const;
+	void Become(int32 Which, const TArray<RfMember>& Members);
+	/** Spends points on a habit, or takes them back. */
+	void Spend(int32 Habit, int32 By);
 };
 
 /** The guild's own room between raids: the raid hangs around, and the furniture opens the screens. Start it with lounge.cmd. */
@@ -98,6 +125,7 @@ public:
 	TArray<RfSkill> Skills;
 	TArray<RfPick> Talents;
 	FHandout Loot;
+	FNewcomer Newcomer;
 	int32 Difficulty = 0;
 
 	TArray<FThing> Things;
@@ -136,6 +164,9 @@ class RAID_API ALoungePlayer : public AHandPlayer
 public:
 	virtual void PlayerTick(float Seconds) override;
 	void Open(EPlace What);
+	virtual bool Types() const override { return Opened == EPlace::Own; }
+	/** Puts what was typed in this frame into the name. */
+	void Type(FString& Name) const;
 
 	EPlace Hovered = EPlace::Nothing, Opened = EPlace::Nothing;
 	float Since = 0;            // seconds the open screen has been there
@@ -194,6 +225,10 @@ private:
 	void DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do);
 	void DrawMerchant();
 	void DrawQuests();
+	/** The page where the player makes a raider of their own. In OwnRaider.cpp. */
+	void DrawOwn();
+	/** The sign of that raider. */
+	void Crown(float X, float Y, float R);
 	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */
 	void Reseat(int32 Which, bool bParty, int32 Instead = INDEX_NONE);
 	/** To the party the page is about, or to the raid. */
