@@ -413,6 +413,7 @@ void AFightHud::DrawEnd()
 		EndedAt = Clock;
 		bBooked = Director->IsGuild() && FGuild::Report(Report, Finished);
 		if (bBooked) After = FGuild::Members();
+		if (bBooked) Others = FGuild::Others();
 		bNext = bBooked && Rules->State.Won && ALoungeGame::NextOf(Director->Whom(), Director->Hardness()) != INDEX_NONE;
 		const TArray<RfRound> Rounds = bBooked ? FGuild::Rounds() : TArray<RfRound>();
 		if (Rounds.Num() && Rounds.Last().Won) // what the other guild did in the same time
@@ -465,8 +466,10 @@ void AFightHud::DrawEnd()
 			Symbol(TEXT("key/xp"), Middle - XpWide / 2 + 20, Y + 22, 42, Brass);
 			Say(Xp, Middle - XpWide / 2 + 52, Y, Size, FLinearColor::White);
 		}
-		if (Report.Shared) Say(FString::Printf(TEXT("%d for your co-leader"), Report.Shared), Middle, Y + 50, 12, Grey, 0.5f, false);
-		Y += Report.Shared ? 88 : 76;
+		FString Of = Report.Bounty ? FString::Printf(TEXT("%d of it for the first kill"), Report.Bounty) : FString();
+		if (Report.Shared) Of += FString::Printf(TEXT("%ls%d for your co-leader"), Of.IsEmpty() ? TEXT("") : TEXT(", "), Report.Shared);
+		if (!Of.IsEmpty()) Say(Of, Middle, Y + 50, 12, Report.Bounty ? Brass : Grey, 0.5f, false);
+		Y += Of.IsEmpty() ? 76 : 88;
 	}
 	if (Drops.Num() && Age > 0.4f)
 	{
@@ -495,6 +498,30 @@ void AFightHud::DrawEnd()
 			Coins(Finished[i].Gold, X + W - 20, Y + 15, 14, Faded(Glint, Lit), 1);
 		}
 		Y += 56 + 34;
+	}
+	if (Others.Num()) // what the other groups did
+	{
+		constexpr float H = 44;
+		const float Lit = In(1), W = FMath::Min(300.f, (FMath::Min(Across - 920, 1000.f) + 12) / Others.Num() - 12); // between the meter and the fallen
+		for (int32 i = 0; i < Others.Num(); i++)
+		{
+			const RfOther& One = Others[i];
+			FString First, Second;
+			Halves(FRules::Text(One.Name), First, Second);
+			const float X = Middle - (Others.Num() * (W + 12) - 12) / 2 + i * (W + 12), Line1 = Y + 11;
+			Iron(X, Y, W, H, 7, EIron::Dull, FLinearColor::Transparent, Lit);
+			Diamond(X + 24, Y + H / 2, 15, Faded(One.Won ? Brass : Hurt, Lit), 2);
+			Say(FString::FromInt(One.Group), X + 24, Line1, 12, Faded(FLinearColor::White, Lit), 0.5f);
+			float Right = X + W - 12;
+			if (One.Won)
+			{
+				if (One.Gold) Right -= Coins(One.Gold, Right, Line1, 12, Faded(Glint, Lit), 1) + 10;
+				if (One.Items) { Say(FString::FromInt(One.Items), Right, Line1, 12, Faded(White, Lit), 1); Symbol(TEXT("key/chest"), Right - 22, Y + H / 2, 20, Faded(White, Lit)); Right -= 40; }
+			}
+			else { const FString Has = FString::Printf(TEXT("%.0f%%"), FMath::CeilToFloat(100 * One.Left)); Say(Has, Right, Line1, 12, Faded(Hurt, Lit), 1); Right -= Wide(Has, 12) + 10; }
+			Say(First, X + 46, Line1, Fit(First, 12, Right - X - 48), Faded(One.Won ? FLinearColor::White : Grey, Lit));
+		}
+		Y += H + 20;
 	}
 	TArray<FString> Risen;
 	if (bBooked && Report.LevelUps) FRules::Text(Report.LevelUps).ParseIntoArray(Risen, TEXT(","));

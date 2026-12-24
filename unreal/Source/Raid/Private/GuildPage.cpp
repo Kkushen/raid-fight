@@ -15,21 +15,21 @@ namespace
 void ALoungeHud::DrawHall(float X, float Y, float W)
 {
 	const RfTown& Town = Game->Town;
-	auto Card = [&](float Left, float Wide1, const FString& Name, int32 Which, int32 Room, int32 Raid, bool bHere)
+	auto Card = [&](float Left, float Wide1, const FString& Name, int32 Which, int32 Room, int32 Raid, int32 Parties, bool bHere)
 	{
 		Iron(Left, Y, Wide1, 196, 12, bHere ? EIron::Chosen : EIron::Dull, FLinearColor::Transparent, Shown);
 		Symbol(FString::Printf(TEXT("hall/%d"), Which), Left + 78, Y + 78, 96, Faded(bHere ? Glint : Grey, Shown));
 		Head(Name, Left + 146, Y + 30, 26, Faded(bHere ? FLinearColor::White : White, Shown));
 		Symbol(TEXT("key/roster"), Left + 158, Y + 84, 24, Faded(Grey, Shown));
-		Say(FString::Printf(TEXT("%d raiders"), Room), Left + 182, Y + 73, 14, Faded(White, Shown), 0, false);
+		Say(Parties > 1 ? FString::Printf(TEXT("%d raiders, %d groups"), Room, Parties) : FString::Printf(TEXT("%d raiders"), Room), Left + 182, Y + 73, 14, Faded(White, Shown), 0, false);
 		Symbol(TEXT("key/Table"), Left + 158, Y + 114, 24, Faded(Grey, Shown));
 		Say(Raid ? FString::Printf(TEXT("Raids of %d"), Raid) : FString(TEXT("No raids yet")), Left + 182, Y + 103, 14, Faded(Raid ? White : Grey, Shown), 0, false);
 	};
-	if (!Town.NextHall) { Card(X, W, FRules::Text(Town.HallName), Town.Hall, Town.MostRaiders, Town.RaidSize, true); return; }
+	if (!Town.NextHall) { Card(X, W, FRules::Text(Town.HallName), Town.Hall, Town.MostRaiders, Town.RaidSize, Town.Groups, true); return; }
 	const float Half = (W - 40) / 2, Next = X + W - Half;
-	Card(X, Half, FRules::Text(Town.HallName), Town.Hall, Town.MostRaiders, Town.RaidSize, true);
+	Card(X, Half, FRules::Text(Town.HallName), Town.Hall, Town.MostRaiders, Town.RaidSize, Town.Groups, true);
 	Shape({ FVector2D(X + W / 2 - 7, Y + 86), FVector2D(X + W / 2 + 7, Y + 98), FVector2D(X + W / 2 - 7, Y + 110) }, Faded(Brass, Shown));
-	Card(Next, Half, FRules::Text(Town.NextHall), Town.Hall + 1, Town.NextRoom, Town.NextRaid, false);
+	Card(Next, Half, FRules::Text(Town.NextHall), Town.Hall + 1, Town.NextRoom, Town.NextRaid, Town.NextGroups, false);
 	const bool bCan = !Town.NextNeeds && Town.Gold >= Town.NextPrice;
 	if (Town.NextNeeds)
 	{

@@ -191,16 +191,27 @@ struct FGuild
 	static TArray<RfNews> News();
 	static bool Hire(const FString& Recruit);
 	static bool Dismiss(const FString& Member);
-	/** Whoever leads next to the player comes first, then those for hire. */
+	/** The hired ones first, whoever leads next to the player at the top, then those for hire. */
 	static TArray<RfLeader> Leaders();
 	static bool HireLeader(const FString& Leader);
-	static bool TakeLeader(bool bComes);
 	/** These two work for whoever could be hired as well. */
 	static TArray<RfStat> LeaderStats(const FString& Leader);
 	static TArray<RfPick> LeaderTalents(const FString& Leader);
-	/** And these two are for the hired one. */
-	static bool DrillLeader(const FString& Habit);
-	static bool TeachLeader(const FString& Talent);
+	/** And these are for hired ones. Group 1 is the player's and the raid, 0 none. */
+	static bool DrillLeader(const FString& Leader, const FString& Habit);
+	static bool TeachLeader(const FString& Leader, const FString& Talent);
+	static bool LeadGroup(const FString& Leader, int32 Group);
+	static bool DismissLeader(const FString& Leader);
+	/** The parties that go out at the same time. The first is the player's. */
+	static TArray<RfGroup> Groups();
+	/** Into a party, or with 0 into none. */
+	static bool Assign(const FString& Member, int32 Group);
+	/** The best five for a party, or with 0 for all of them and the raid. */
+	static bool Fill(int32 Group);
+	/** Sends another party to a boss, or without one lets them choose. */
+	static bool Send(int32 Group, const FString& Boss);
+	/** How the other parties did in the last fight. */
+	static TArray<RfOther> Others();
 	/** "+1 Strength, +2% crit" */
 	static FString Says(const RfItem& Item);
 	static const TCHAR* Slot(int32 Slot);
