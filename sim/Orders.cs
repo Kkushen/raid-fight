@@ -202,7 +202,7 @@ public sealed partial class Fight
                 r.Duty = null;
                 r.FormationUntil = 0f;
                 HoldFrom(Groups.IsGroup(p.Order.RaiderId) ? p.Spot : p.Order.Point);
-                return (true, Moment.Moving);
+                return Burns(r, _tankAt!.Value) ? (false, Moment.InTheFire) : (true, Moment.Moving);
 
             case OrderKind.Move:
                 GoTo(r, Groups.IsGroup(p.Order.RaiderId) ? p.Spot : ClampToArena(p.Order.Point));
@@ -218,6 +218,7 @@ public sealed partial class Fight
                 r.OrderedSpot = null;
                 r.Escape = null;
                 r.Duty = null;
+                if (Burns(r, p.Spot)) return (false, Moment.InTheFire);
                 return (true, p.Order.Kind == OrderKind.Spread ? Moment.Spreading : Moment.Stacking);
 
             case OrderKind.Interrupt:

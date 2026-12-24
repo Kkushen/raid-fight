@@ -48,7 +48,7 @@ public static class Edric
         [
             new("planted_blade", "Something new: Planted Blade", "He will drive his sword into the ice, and the ground around it burns. As long as he stands in that circle, almost nothing hurts him. Warn them, then order your tank to drag him out of it, well clear of the edge.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(3.21f, 3.05f, 1.12f, 2.95f),
+        Tuning = ForFive.Tuned(3.36f, 3.05f, 1.12f, 2.95f),
     };
 
     /// <summary>What the sword gives him while he is near it.</summary>
@@ -103,6 +103,16 @@ public sealed partial class Fight
             if (spot.LengthSquared() <= room * room) return spot;
         }
         return blade.Center - way * far;
+    }
+
+    /// <summary>Sent clear of the sword, they may stop short, but not so short that it still helps him: anybody can see the edge.</summary>
+    private Vector2 OutOfShelter(Vector2 meant, Vector2 spot)
+    {
+        const float edge = 3f; // he is not held to the metre
+        if (Shelter() is not Hazard blade || Vector2.Distance(meant, blade.Center) < blade.Radius + edge || Vector2.Distance(spot, blade.Center) >= blade.Radius + edge) return spot;
+        float room = ArenaRadius - Boss.Reach - 2f;
+        Vector2 near = blade.Center + Geometry.DirectionOr(spot - blade.Center, meant - blade.Center) * (blade.Radius + edge);
+        return near.LengthSquared() <= room * room ? near : blade.Center + Vector2.Normalize(meant - blade.Center) * (blade.Radius + edge);
     }
 
     private void StepShelter()

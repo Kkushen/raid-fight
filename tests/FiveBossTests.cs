@@ -508,6 +508,68 @@ public class FiveBossTests(ITestOutputHelper output)
         Assert.True(idle < held * 0.15f, $"{idle:0} of {held:0} seconds");
     }
 
+    /// <summary>Whoever drags him as told has him out of the shelter, however sloppily they do it.</summary>
+    [Fact]
+    public void ADragOutOfTheCircleNeverStopsInsideIt()
+    {
+        int told = 0, still = 0;
+        for (int seed = 0; seed < 60; seed++)
+        {
+            Fight f = Pupil.Start("edric", seed);
+            var leader = new Leader(seed);
+            float at = -1f;
+            Hazard? blade = null;
+            Sim.Run(f, g =>
+            {
+                leader.Lead(g);
+                if (g.Hazards.Find(h => h.SpellId == "planted_blade") is Hazard now && now != blade) (blade, at) = (now, -1f);
+                if (g.Events.Exists(e => e.Kind == EventKind.OrderFollowed && e.Text == "DragBoss")) at = g.Time;
+                if (blade is null || at < 0f || g.Time < at + 7f || !g.Hazards.Contains(blade)) return;
+                told++;
+                if (g.Boss.FindAura("blade_ward") is not null) still++;
+                at = -1f;
+            });
+        }
+        output.WriteLine($"sheltered 7 seconds after the order: {still} of {told}");
+        Assert.True(told > 60 && still <= told * 0.04f, $"{still} of {told}");
+    }
+
+    [Theory]
+    [InlineData(OrderKind.DragBoss), InlineData(OrderKind.Move)]
+    public void NobodySaysTheyComeWhenItBurnsThere(OrderKind kind)
+    {
+        int honest = 0, asked = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            Fight f = Pupil.Start("edric", seed);
+            Hazard? blade = null;
+            float at = 0f;
+            string? tank = null;
+            Sim.Run(f, g =>
+            {
+                Hazard? now = g.Hazards.Find(h => h.SpellId == "planted_blade");
+                if (blade is null && now is not null) (blade, at) = (now, 0f);
+                if (blade is null || now != blade) return;
+                if (at == 0f && g.Time > blade.SpawnedAt + 0.5f) { g.Issue(new Order(Groups.Everyone, OrderKind.DragBoss, g.ClearOf(blade))); at = 1f; }
+                if (at == 1f && g.Time > blade.SpawnedAt + 9f && !blade.Contains(g.Boss.Pos) && g.Boss.TargetId is string holds)
+                {
+                    tank = holds;
+                    asked++;
+                    at = 2f;
+                    g.Issue(new Order(kind == OrderKind.Move ? holds : Groups.Everyone, kind, blade.Center));
+                }
+                if (at == 2f && g.Events.Find(e => e.Kind == EventKind.Callout && e.SourceId == tank) is { Text: not null } said)
+                {
+                    at = 3f;
+                    if (Callouts.IsAbout(Moment.InTheFire, said.Text)) honest++;
+                    else output.WriteLine($"{seed}: {said.Text}");
+                }
+            });
+        }
+        output.WriteLine($"{kind}: {honest} of {asked}");
+        Assert.True(asked >= 10 && honest >= asked - 2, $"{honest} of {asked}");
+    }
+
     // ---- Halvard ------------------------------------------------------------------------------------
 
     /// <summary>How many of those named last live through the last shot. Before: when they are told, in seconds before it.</summary>
