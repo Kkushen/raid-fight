@@ -26,7 +26,7 @@ public static class Manager
 
     // ---- the small guild ------------------------------------------------------------------------------
 
-    private const int GivesUpAfter = 3, Spare = 2, KeepsGold = 40;
+    private const int GivesUpAfter = 3, TriesAnywayAfter = 8, Spare = 2, KeepsGold = 40;
 
     /// <summary>One round for a guild that nobody plays: a fight, led by its raid leader, and everything that comes after it.</summary>
     public static PullReport PlayRound(Guild g)
@@ -48,7 +48,7 @@ public static class Manager
         if (beaten.Length == 0) return (next!, false);
         // Of the best they can beat, the one they know least.
         EncounterDef again = beaten.Where(e => Loot.LevelOf(e) == beaten.Max(Loot.LevelOf)).MinBy(e => g.Kills[Guild.KeyOf(e)])!;
-        return next is null || g.Stuck >= GivesUpAfter || (!Ready(g, next) && StillPays(g, again)) ? (again, true) : (next, false);
+        return next is null || g.Stuck >= GivesUpAfter || (!Ready(g, next) && g.Rested < TriesAnywayAfter && StillPays(g, again)) ? (again, true) : (next, false);
     }
 
     /// <summary>A stage wants its level, and most of the gear from the one before.</summary>
@@ -77,14 +77,34 @@ public static class Manager
             if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.LeadersForHire.Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
         if (complete && g.Gold >= Prices.ForDrill(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
             foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= Prices.ForDrill(m.Drills) + KeepsGold && g.Drill(m, "rotation")) break;
+        Rethink(g, rng);
     }
+
+    /// <summary>What failed twice does not work a third time: somebody from the bench gets a chance, more of them the longer it goes on, and always for the same job.</summary>
+    private static void Rethink(Guild g, Random rng)
+    {
+        if (g.Lost < 2 || Array.Find(Guild.Ladder, e => !g.Kills.ContainsKey(Guild.KeyOf(e)) && g.Locked(e) == "") is not EncounterDef next) return;
+        bool raid = Guild.IsRaid(next);
+        for (int n = Math.Min(raid ? 4 : 2, g.Lost / 2); n > 0; n--)
+        {
+            Member[] line = [.. g.Lineup(next)], bench = [.. g.Members.Except(line)];
+            if (bench.Length == 0) return;
+            Member comes = bench[rng.Next(bench.Length)];
+            Member[] same = [.. line.Where(m => Same(m.Role, comes.Role) && Guild.Value(comes) > Guild.Value(m) * 0.85f)];
+            if (same.Length == 0) continue;
+            Member goes = same[rng.Next(same.Length)];
+            if (raid) { g.PickForRaid(goes, false); g.PickForRaid(comes, true); }
+            else { int from = comes.Group; g.Assign(goes, 0); g.Assign(comes, 1); g.Assign(goes, from); } // and takes their place, if they had one
+        }
+    }
+
+    private static bool Same(Role a, Role b) => a == b || (a is Role.Melee or Role.Ranged && b is Role.Melee or Role.Ranged);
 
     private static int Wants(Guild g) => g.RaidSize == 0 ? 8 : Math.Max(g.RaidSize + Spare, g.Groups * Guild.PartySize);
 
     /// <summary>Fills the guild first, with whatever job is short of people. After that only somebody clearly better than the worst they take along for the same job.</summary>
     private static void Recruit(Guild g)
     {
-        static bool Same(Role a, Role b) => a == b || (a is Role.Melee or Role.Ranged && b is Role.Melee or Role.Ranged);
         while (true)
         {
             bool full = g.Members.Count >= Wants(g);
