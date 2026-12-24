@@ -7,6 +7,7 @@
 /**
  * A game that can be looked at from the command line: -FightShot=file.png -FightWait=4 takes a picture after four
  * seconds, with -FightFilm=8 -FightEvery=0.2 eight of them. -FightBench=20 measures for twenty seconds. Both write to the log and close the game.
+ * -RaidClock writes down every wait a player can feel, from the start on and through every loading screen, next to the keys a script presses.
  */
 UCLASS(Abstract)
 class RAID_API AMeasuredGame : public AGameModeBase
@@ -28,6 +29,7 @@ protected:
 
 private:
 	void Report();
+	void Clock();
 
 	TArray<float> Frames, GameTimes, DrawTimes, GpuTimes;
 	FString Shot;

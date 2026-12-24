@@ -22,9 +22,26 @@ AMeasuredGame::AMeasuredGame()
 	FParse::Value(Line, TEXT("-FightEvery="), Every);
 }
 
+void AMeasuredGame::Clock()
+{
+	static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("RaidClock"));
+	if (!bOn) return;
+	static double Last = 0;       // of the last picture, also in the level before this one
+	static FString Where;
+	static int32 Smooth = 0;
+	const double Now = FPlatformTime::Seconds(), Took = (Now - (Last > 0 ? Last : GStartTime)) * 1000;
+	const FString Here = GetWorld()->GetMapName();
+	if (Here != Where) { UE_LOGF(LogRaid, Display, "CLOCK %.0f ms until the first picture of %ls", Took, *Here); }
+	else if (Took > 25) { UE_LOGF(LogRaid, Display, "CLOCK %.0f ms after %d smooth frames (game %.0f, render %.0f, gpu %.0f): %ls", Took, Smooth, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), *Doing()); }
+	Smooth = Took > 25 ? 0 : Smooth + 1;
+	Where = Here;
+	Last = Now;
+}
+
 void AMeasuredGame::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
+	Clock();
 	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
 	if (Film > 0 && bRolls && Lived >= Wait + Filmed * Every)
 	{

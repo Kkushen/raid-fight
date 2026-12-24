@@ -43,6 +43,8 @@ void AHandPlayer::RunTry(float Seconds)
 	while (Tries.Num() && Lived >= Tries[0].At)
 	{
 		FString What = Tries[0].What, X, Y;
+		static const bool bClock = FParse::Param(FCommandLine::Get(), TEXT("RaidClock"));
+		if (bClock) UE_LOG(LogTemp, Display, TEXT("LogRaid CLOCK key %s"), *What);
 		Tries.RemoveAt(0);
 		if (What.RemoveFromStart(TEXT("To@")))
 		{
