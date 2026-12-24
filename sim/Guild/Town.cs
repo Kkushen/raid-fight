@@ -102,6 +102,7 @@ public sealed partial class Guild
     {
         (Personality p, Personality q) = (a.Personality, b.Personality);
         float apart = MathF.Max(MathF.Max(MathF.Abs(p.Awareness - q.Awareness), MathF.Abs(p.Discipline - q.Discipline)), MathF.Max(MathF.Abs(p.Greed - q.Greed), MathF.Abs(p.Composure - q.Composure)));
+        apart = MathF.Max(apart, MathF.Max(MathF.Abs(p.Rotation - q.Rotation), MathF.Abs(p.Footwork - q.Footwork)));
         return a.Temper == b.Temper ? apart * 0.5f : apart;
     }
 
@@ -207,14 +208,15 @@ public sealed partial class Guild
         }
     }
 
-    /// <summary>Pays for a drill that makes somebody play better: awareness, composure or discipline.</summary>
+    /// <summary>Pays for a drill that makes somebody play better: rotation, footwork, awareness, composure or discipline.</summary>
     public bool Drill(Member m, string habit)
     {
         int price = Prices.ForDrill(m.Drills);
         if (!CanDrill(m, habit) || Gold < price) return false;
         Personality p = m.Def.Personality;
         static float Up(float v) => MathF.Min(Prices.DrillsUpTo, v + Prices.DrillGives);
-        m.Def = m.Def with { Personality = habit switch { "awareness" => p with { Awareness = Up(p.Awareness) }, "composure" => p with { Composure = Up(p.Composure) }, _ => p with { Discipline = Up(p.Discipline) } } };
+        m.Def = m.Def with { Personality = habit switch { "awareness" => p with { Awareness = Up(p.Awareness) }, "composure" => p with { Composure = Up(p.Composure) },
+            "rotation" => p with { Rotation = Up(p.Rotation) }, "footwork" => p with { Footwork = Up(p.Footwork) }, _ => p with { Discipline = Up(p.Discipline) } } };
         m.Drills++;
         Gold -= price;
         return true;
@@ -223,7 +225,7 @@ public sealed partial class Guild
     public static bool CanDrill(Member m, string habit)
     {
         Personality p = m.Def.Personality;
-        float now = habit switch { "awareness" => p.Awareness, "composure" => p.Composure, "discipline" => p.Discipline, _ => 1f };
+        float now = habit switch { "awareness" => p.Awareness, "composure" => p.Composure, "discipline" => p.Discipline, "rotation" => p.Rotation, "footwork" => p.Footwork, _ => 1f };
         return m.Drills < Prices.MostDrills && now < Prices.DrillsUpTo - 0.001f;
     }
 
@@ -343,7 +345,8 @@ public sealed partial class Guild
     /// <summary>What one fight brings home, whichever party had it.</summary>
     private PullReport Settle(Fight fight, int group)
     {
-        float worth = Worth(fight.Encounter);
+        // The other parties live from repeating what is known, so for them it does not run dry. That is what a large guild is good for.
+        float worth = group > 1 ? Prices.Worth(Reached - Loot.LevelOf(fight.Encounter)) : Worth(fight.Encounter);
         PullReport report = Book(fight);
         int stage = Loot.LevelOf(report.Boss), gold = 0, shared = 0, bounty = 0;
         CoLead? led = fight.CoLeader is null ? null : LeaderOf(group);

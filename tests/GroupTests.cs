@@ -53,12 +53,12 @@ public unsafe class GroupTests(ITestOutputHelper output)
     public void OldBossesStopPaying()
     {
         Guild g = New();
-        Assert.Equal((20, 30), g.Pays(First));
+        Assert.Equal((10, 20), g.Pays(First));
         PullReport first = Win(g, First);
-        Assert.Equal((50, 30), (first.Gold, first.Bounty));
-        Assert.Equal((20, 0), g.Pays(First));
+        Assert.Equal((30, 20), (first.Gold, first.Bounty));
+        Assert.Equal((10, 0), g.Pays(First));
         Win(g, FiveBosses.All[2]);
-        Assert.Equal((10, 0), (Win(g, First).Gold, g.Pays(First).Bounty));
+        Assert.Equal((5, 0), (Win(g, First).Gold, g.Pays(First).Bounty));
         Win(g, FiveBosses.All[4]);
         Assert.Equal((0, 0), g.Pays(First));
         Assert.Equal((0, 0), (Win(g, First).Gold, Win(g, First).Bounty));
@@ -72,12 +72,12 @@ public unsafe class GroupTests(ITestOutputHelper output)
     {
         Guild g = New();
         int[] gold = [.. Enumerable.Range(0, 14).Select(_ => Win(g, First)).Select(r => r.Gold - r.Bounty)];
-        Assert.Equal([20, 20, 20, 20, 20, 20, 10, 10, 10, 10, 10, 10, 0, 0], gold);
+        Assert.Equal([10, 10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5, 0, 0], gold);
         Quest wins = g.Quests.Find(q => q.Kind == QuestKind.Wins) ?? new Quest("w", QuestKind.Wins, 3, 25);
         g.Quests = [wins];
         Win(g, First);
         Assert.Equal(wins.Done, g.Quests.Find(q => q.Id == wins.Id)!.Done);
-        Assert.Equal(20, g.Pays(FiveBosses.All[1]).Gold); // the next one does
+        Assert.Equal(10, g.Pays(FiveBosses.All[1]).Gold); // the next one does
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public unsafe class GroupTests(ITestOutputHelper output)
         Assert.False(g.WeWereFirst[Guild.KeyOf(First)]);
         Assert.Contains(g.Log, n => n.Text.Contains("before you, and got"));
         PullReport late = Win(g, First);
-        Assert.Equal((true, 0, 20), (late.FirstKill, late.Bounty, late.Gold));
+        Assert.Equal((true, 0, 10), (late.FirstKill, late.Bounty, late.Gold));
         Assert.Equal(Prices.Bounty(5), Win(g, Last).Bounty);
         Assert.True(g.WeWereFirst[Guild.KeyOf(Last)]);
     }
@@ -209,7 +209,7 @@ public unsafe class GroupTests(ITestOutputHelper output)
             Assert.Equal((1, 1, 1), (assign(who, 0), fill(2), fill(0)));
             Assert.Equal((1, 1, 0), (hire(leader), lead(leader, 3), lead(leader, 3)));
             Assert.True(groups(gs, 5) == 3 && gs[2].Leader != 0 && gs[1].Leader == 0);
-            Assert.True(ladder(rungs, 40) > 0 && rungs[0] is { Stage: 1, Pays: 100, Gold: 20, Bounty: 30 });
+            Assert.True(ladder(rungs, 40) > 0 && rungs[0] is { Stage: 1, Pays: 100, Gold: 10, Bounty: 20 });
             Assert.True(finish(fight(boss, 0, 1, 0), items, 16) >= 0);
             Assert.Equal((2, 2, 3), (others(os, 5), os[0].Group, os[1].Group));
             Assert.True(os[1].Leader != 0 && os[0].Boss != 0);

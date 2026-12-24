@@ -46,9 +46,17 @@ public sealed partial class Fight
         float castTime = spell.CastTime / r.HasteMod;
         r.CastIndex = kitIndex;
         r.KitReadyAt[kitIndex] = Time + spell.Cooldown;
+        Personality p = r.Def.Personality;
+        float gap = 0f;
+        if (p.Rotation < Personality.Usual)
+        {
+            r.Slips = r.Dice.NextSingle() < Habits.WrongSpell(p);
+            gap = 2f * Habits.ExtraGap(p) * r.Dice.NextSingle();
+            if (kitIndex != r.Special) r.KitReadyAt[kitIndex] += spell.Cooldown * 2f * Habits.ForgetsCooldown(p) * r.Dice.NextSingle();
+        }
         // Personality shows in the pause between actions: rivals hurry, the disheartened dawdle.
-        float pause = Roll() * 0.25f * (r.Racing ? 0.4f : 1f) + MathF.Max(0f, 0.5f - r.Morale) * 0.35f;
-        r.NextActionAt = Time + (spell.Quick ? 0.4f : MathF.Max(r.Class.Pace / r.HasteMod, castTime) + pause);
+        float pause = gap + Roll() * 0.25f * Habits.GapFactor(p) * (r.Racing ? 0.4f : 1f) + MathF.Max(0f, 0.5f - r.Morale) * 0.35f;
+        r.NextActionAt = Time + (spell.Quick ? 0.4f : MathF.Max(MathF.Max(r.Class.Pace / r.HasteMod, castTime) * (1f - Habits.Overlaps(p)), castTime) + pause);
 
         BeginCast(r, spell, target, castTime);
         if (spell.Channel)

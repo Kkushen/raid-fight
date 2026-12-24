@@ -48,9 +48,11 @@ public sealed partial class Guild
 
     public static bool IsRaid(EncounterDef boss) => FiveBosses.IndexOf(boss.Id) < 0;
 
+    public const int SmallestRaid = 10;
+
     /// <summary>Why this boss cannot be fought yet, or empty.</summary>
     public string Locked(EncounterDef boss) =>
-        IsRaid(boss) && RaidSize == 0 ? "Raids need a Longhouse." : boss.Difficulty > Difficulty.Normal && RaidSize < 20 ? "Heroic and mythic fights need a Great Hall." : "";
+        IsRaid(boss) && RaidSize == 0 ? "Raids need a Longhouse." : IsRaid(boss) && Raid.Count() < SmallestRaid ? $"A raid takes {SmallestRaid} people, and you have {Raid.Count()}." : boss.Difficulty > Difficulty.Normal && RaidSize < 20 ? "Heroic and mythic fights need a Great Hall." : "";
 
     /// <summary>Those who fight this boss: the party, or the raid.</summary>
     public IEnumerable<Member> Lineup(EncounterDef boss) => IsRaid(boss) ? Raid : Party;

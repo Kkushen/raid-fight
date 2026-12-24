@@ -65,7 +65,7 @@ public sealed partial class Guild
     }
 
     /// <summary>How much somebody brings to a fight: gear and level, and how well they play.</summary>
-    internal static float Value(Member m) => m.Power * (0.75f + 0.35f * Rating(m.Def));
+    internal static float Value(Member m) => m.Power * (0.5f + 0.8f * Rating(m.Def));
 
     /// <summary>Tells another party where to go. Null: they choose. Only bosses made for five.</summary>
     public bool Send(int number, EncounterDef? boss)

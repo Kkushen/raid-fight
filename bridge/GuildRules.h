@@ -17,8 +17,11 @@ extern "C" {
 // Trait is the name of the one thing that sets them apart from others of their class, and TraitText what it does.
 // InRaid 1: comes along to raids. That is separate from the party, which fights the bosses made for five.
 // Group is the party they are in: 1 the player's (the same as InParty), 2 or more another one, 0 none. See RfGroup.
+// Tier is how good a player they are, whatever they wear: 0 weak, 1 solid, 2 a star. TierName is the word for it. Rotation is how well they play their
+// class and Footwork how well they move, both 0 to 100, and 60 is usual. The lines "rotation" and "footwork" of rf_guild_stats say what that means.
+// Stays, for recruits: they are gone from the board after so many wins.
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays; } RfMember;
 
 // Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 stamina, 3 spirit, 4 haste, and Amount how much.
 // The level of an item says how many points it has, and Power and Amount are how they are split.
@@ -164,7 +167,7 @@ typedef struct RfPool { int32_t Free, Tanks, Healers, Melee, Ranged, Seeks; } Rf
 typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; float OurLevel, TheirLevel; int32_t Hall, RaidSize; } RfRival;
 // One boss in one difficulty (0 normal, 1 heroic, 2 mythic), in the order of the ladder. Best is the smallest share of health it was left with: 0 beaten,
 // 1 never tried. First: 1 we beat it first, 2 they did, 0 nobody has. IsRaid 1: the raid fights it, not the party. Locked says why it cannot be fought
-// yet, such as "Raids need a Longhouse.", or is 0.
+// yet, such as "Raids need a Longhouse." or "A raid takes 10 people, and you have 8.", or is 0.
 // Stage is the level a party should have for it, with most of the gear from the stage before, and also the Power of its items. Pays: how many percent of
 // the gold a win still brings: 100, 50 one stage below what the guild has Reached or after six wins, and 0 below that or after twelve.
 // Without gold, quests that are not about one boss do not count either. Experience goes by the level of each raider: all of it at their level or above, half

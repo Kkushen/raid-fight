@@ -39,6 +39,12 @@ public static class Sheet
         if (cls.Resource == Resource.Mana)
             lines.Add(new("spirit", "Spirit", s.Spirit.ToString(), "One point is one more mana a minute.", $"{Skills.Num((cls.ComesBack + s.ManaPerSecond) * 60f)} mana come back every minute, out of 100.", false));
 
+        lines.Add(Habit(m, "rotation", "Rotation", p => p.Rotation, "How well they play their class: the right spell, no gaps, and cooldowns used at once.",
+            p => (Habits.WrongSpell(p) > 0.02f ? $"Presses the wrong spell {MathF.Round(100f * Habits.WrongSpell(p))}% of the time, leaves cooldowns lying {MathF.Round(100f * Habits.ForgetsCooldown(p))}% longer, and loses" : "Always picks the right spell, and loses")
+                + $" about {S(MathF.Max(0f, Habits.Gap(p)))} between two spells." + (Habits.Overlaps(p) > 0.005f ? $" Has the next one ready {MathF.Round(100f * Habits.Overlaps(p))}% sooner." : "")));
+        lines.Add(Habit(m, "footwork", "Footwork", p => p.Footwork, "How well they move. Bad feet mean more running, fewer spells, and more hits taken.",
+            p => $"Runs at {MathF.Round(100f * Habits.Pace(p))}% speed, and moves without need every {S(Habits.StandsStill(p))}."
+                + (Habits.RunsTooFar(p) > 0.2f ? $" Runs up to {Skills.Num(2f * Habits.RunsTooFar(p))} m too far, and needs {S(Habits.FindsFeet(p))} to get back to work." : "")));
         lines.Add(Habit(m, "awareness", "Awareness", p => p.Awareness, "How soon they see danger, stray casts and adds, and how late a call still helps them.",
             p => $"Starts to run about {S(Habits.NoticesAfter(p))} after danger shows. Wants a call about {S(Habits.BestCall(p))} ahead, and {S(Habits.CallWindow(p).Latest)} is nearly too late."));
         lines.Add(Habit(m, "discipline", "Discipline", p => p.Discipline, "How fast and exactly they do what you say, how long they remember it, and whether they soak for the others.",
@@ -60,7 +66,7 @@ public static class Sheet
         var line = new StatLine(id, name, $"{MathF.Round(of(p) * 100f)}", means, now(p), true);
         if (!Guild.CanDrill(m, id)) return line;
         float up = MathF.Min(Prices.DrillsUpTo, of(p) + Prices.DrillGives);
-        Personality after = id switch { "awareness" => p with { Awareness = up }, "composure" => p with { Composure = up }, _ => p with { Discipline = up } };
+        Personality after = id switch { "awareness" => p with { Awareness = up }, "composure" => p with { Composure = up }, "rotation" => p with { Rotation = up }, "footwork" => p with { Footwork = up }, _ => p with { Discipline = up } };
         return line with { DrillPrice = Prices.ForDrill(m.Drills), AfterDrill = now(after) };
     }
 }

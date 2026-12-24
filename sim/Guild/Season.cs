@@ -97,11 +97,13 @@ public sealed partial class Guild
         return new PullReport(boss, won, first, left, fight.Time, drops, gold);
     }
 
-    /// <summary>People get better at raiding by raiding, the young ones fastest. Mistakes teach awareness.</summary>
+    /// <summary>People get better at raiding by raiding, the young ones fastest. Mistakes teach awareness. But nobody outgrows their talent
+    /// by much, or after a year they would all be the same: rotation and footwork stay what they are unless somebody pays for a drill.</summary>
     private static void Practise(Member m, bool won, float hurt, Random rng)
     {
         Personality p = m.Def.Personality;
-        float Grow(float v, float by) => Math.Min(0.97f, v + 0.6f * by * (1f - v) * (0.5f + rng.NextSingle()));
+        float most = Math.Min(0.97f, (p.Rotation + p.Footwork) / 2f + 0.2f);
+        float Grow(float v, float by) => v >= most ? v : Math.Min(most, v + 0.6f * by * (1f - v) * (0.5f + rng.NextSingle()));
         m.Def = m.Def with
         {
             Personality = p with { Awareness = Grow(p.Awareness, 0.008f + 0.008f * Math.Min(1f, hurt)), Discipline = Grow(p.Discipline, 0.006f), Composure = Grow(p.Composure, won ? 0.012f : 0.003f) },

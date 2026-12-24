@@ -57,7 +57,7 @@ public sealed partial class Fight
 
     /// <summary>Everyone gets a fresh reaction roll: awareness helps, stress and low spirits hurt, nobody is perfect.</summary>
     private float Reaction(Raider r) =>
-        (Habits.NoticesAfter(r.Def.Personality) * Spread() + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
+        (Habits.NoticesAfter(r.Def.Personality) * Habits.GetsGoing(r.Def.Personality) * Spread() + r.Stress * 0.5f + MathF.Max(0f, 0.5f - r.Morale) * 0.6f)
         * (1f + Temper.SlowerBy * Hot(Loudest)) * (Time < r.CarefulUntil ? 0.6f : 1f); // and nobody thinks well while being shouted at
 
     private void NoticeZones(Raider r)
@@ -109,7 +109,7 @@ public sealed partial class Fight
             if (threat is null || Time < r.NextEscapeAt || WantsToFinishCast(r, threat, soonest)) return false;
 
             r.NextEscapeAt = Time + 0.25f;
-            Vector2 spot = PickEscape(r);
+            Vector2 spot = Overshoot(r, PickEscape(r));
             if (spot == r.Pos) return false; // nowhere better: carry on and hope
             r.Escape = spot;
             r.OrderedSpot = null;
@@ -179,7 +179,7 @@ public sealed partial class Fight
         return false;
     }
 
-    private float SpeedOf(Raider r) => RunSpeed * r.SpeedMod * r.Gains.Speed * (r.Has(Quirk.Fleet) ? 1.3f : 1f);
+    private float SpeedOf(Raider r) => RunSpeed * Habits.Pace(r.Def.Personality) * r.SpeedMod * r.Gains.Speed * (r.Has(Quirk.Fleet) ? 1.3f : 1f);
 
     private bool WantsToFinishCast(Raider r, Hazard threat, float arrives)
     {
@@ -188,6 +188,7 @@ public sealed partial class Fight
         float greed = MathF.Min(1f, r.Def.Personality.Greed + (r.Racing ? 0.25f : 0f));
         float timeNeeded = threat.WayOut(r.Pos) / SpeedOf(r);
         float margin = 0.7f - greed * (1f - 0.4f * Prepared(r, CallKind.Dodge)); // told to move, even the greedy think twice
+        margin = MathF.Max(MathF.Min(margin, 0.1f), margin - Habits.LeavesLater(r.Def.Personality));
         bool greedy = r.CastEndsAt + timeNeeded + margin < arrives;
         if (greedy && greed > 0.7f && Roll() < 0.02f) Say(r, Moment.Greedy);
         return greedy;
@@ -216,6 +217,15 @@ public sealed partial class Fight
             }
         }
         return best;
+    }
+
+    /// <summary>Bad feet carry them further than they had to go, if there is room.</summary>
+    private Vector2 Overshoot(Raider r, Vector2 spot)
+    {
+        float more = Habits.RunsTooFar(r.Def.Personality), score = 0f;
+        if (more <= 0f || spot == r.Pos) return spot;
+        Vector2 further = ClampToArena(spot + Vector2.Normalize(spot - r.Pos) * more * 2f * r.Dice.NextSingle());
+        return IsClear(r, further, ref score) && score == 0f ? further : spot;
     }
 
     private static readonly Vector2[] Around = MakeCompass();
@@ -528,10 +538,11 @@ public sealed partial class Fight
             if (r.Moving && Time >= r.NextActionAt) PressKit(r, target, onTheRun: true);
             return;
         }
+        if (r.Moving) r.NextActionAt = MathF.Max(r.NextActionAt, Time + Habits.FindsFeet(r.Def.Personality));
         r.Moving = false;
         if (Time < r.NextActionAt) return;
         Face(r, target.Pos);
-        if (!PressKit(r, target, onTheRun: false)) r.NextActionAt = Time + 0.15f;
+        if (!PressKit(r, target, onTheRun: false)) r.NextActionAt = MathF.Max(r.NextActionAt, Time + 0.15f);
     }
 
     private Enemy PickEnemy(Raider r)
@@ -737,6 +748,7 @@ public sealed partial class Fight
         bool inReach = true;
         if (r.UpClose && !target.IsBoss) r.Astray = true; // and back to the boss by the shortest way
         else if (r.Astray) SettleHere(r, target);
+        if (Drifts(r, target)) return true;
         if (r.UpClose)
         {
             float distance = target.Reach - 0.4f + r.SlotDepth;
@@ -758,8 +770,9 @@ public sealed partial class Fight
             if (Time >= r.NextStrafeAt)
             {
                 // Real players never stand perfectly still. They shuffle about their place between casts.
-                r.NextStrafeAt = Time + 5f + Roll() * 6f;
-                float sway = 0.6f + 1.6f * (1f - r.Def.Personality.Composure);
+                Personality p = r.Def.Personality;
+                r.NextStrafeAt = Time + (5f + Roll() * 6f) * Habits.StandsFactor(p);
+                float sway = 0.6f + 1.6f * (1f - p.Composure) + Habits.ExtraSway(p);
                 r.HomeOffset = r.HomeSlot + new Vector2(Roll() - 0.5f, Roll() - 0.5f) * sway;
             }
             spot = ClampToArena(Anchor + r.HomeOffset);
@@ -777,6 +790,22 @@ public sealed partial class Fight
         if (inReach && off <= (r.Moving ? 0.09f : slack * slack)) return false;
         if (SpotIsDangerous(r, spot)) return false; // do what they can from here
         return !Walk(r, spot, 0.3f);
+    }
+
+    /// <summary>Those with bad feet lose their place at the enemy now and then, and step out of reach.</summary>
+    private bool Drifts(Raider r, Enemy target)
+    {
+        Personality p = r.Def.Personality;
+        if (p.Footwork >= Personality.Usual || !r.UpClose || target.Target == r) return false;
+        if (Time >= r.NextStrafeAt)
+        {
+            r.NextStrafeAt = Time + Habits.StandsStill(p) * (0.6f + 0.8f * r.Dice.NextSingle());
+            r.DriftsUntil = Time + 0.15f + 0.15f * Habits.ExtraSway(p);
+        }
+        if (Time >= r.DriftsUntil) return false;
+        Vector2 away = Geometry.DirectionOr(r.Pos - target.Pos, -target.Facing);
+        Vector2 spot = ClampToArena(target.Pos + away * (MeleeReach(target) + 2.5f));
+        return !SpotIsDangerous(r, spot) && !Walk(r, spot, 0.3f);
     }
 
     /// <summary>In front of it, so it faces the raid. When it has strayed, on the far side of its place, to drag it back.</summary>
@@ -826,6 +855,7 @@ public sealed partial class Fight
     {
         if (r.Role == Role.Healer) Triage(r);
         IReadOnlyList<SpellDef> kit = r.Kit;
+        bool slipped = false;
         float kept = 0f; // for a spell that waits for the big hit
         for (int i = 0; i < kit.Count; i++)
         {
@@ -837,10 +867,12 @@ public sealed partial class Fight
             bool affordable = CanPay(r, spell) && (spell.Cost <= 0f || r.Fuel >= CostOf(r, spell) + kept);
             if (!affordable && !spell.Patient) continue;
             if (WhoFor(r, spell, enemy) is not Unit target) continue;
+            if (r.Slips) { r.Slips = false; slipped = true; continue; }
             if (!affordable) return false;
             CastSpell(r, i, target);
             return true;
         }
+        if (slipped) r.NextActionAt = Time + 0.6f; // there was only one right thing to do, and it takes them a moment to see it
         return false;
     }
 
