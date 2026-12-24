@@ -437,6 +437,8 @@ void AFightHud::DrawEnd()
 	if (!Meanwhile.IsEmpty()) Say(Meanwhile, Middle, 238, 12, Faded(Grey, In(0.8f)), 0.5f, false);
 
 	float Y = 270;
+	const bool bLow = Drops.Num() > 3; // much loot takes the whole width, so who did what goes below it, on both sides of the rest
+	const float Room = bLow ? Across - 960 : Across - 80;
 	if (bBooked)
 	{
 		// ---- what it paid, counted up ----
@@ -494,7 +496,7 @@ void AFightHud::DrawEnd()
 	}
 	if (Finished.Num())
 	{
-		const float Lit = In(0.8f), W = FMath::Min(470.f, (Across - 120) / Finished.Num() - 20);
+		const float Lit = In(0.8f), W = FMath::Min(470.f, (Room - 40) / Finished.Num() - 20);
 		for (int32 i = 0; i < Finished.Num(); i++)
 		{
 			const FString Name = FRules::Text(Finished[i].Name);
@@ -535,7 +537,7 @@ void AFightHud::DrawEnd()
 	if (bBooked && Report.LevelUps) FRules::Text(Report.LevelUps).ParseIntoArray(Risen, TEXT(","));
 	if (Risen.Num())
 	{
-		const float Lit = In(1.2f), R = FMath::Clamp((950 - Y - 60) / 2, 34.f, 58.f), Step = FMath::Min(190.f, (Across - 80) / Risen.Num());
+		const float Lit = In(1.2f), Step = FMath::Min(190.f, Room / Risen.Num()), R = FMath::Min(FMath::Clamp((950 - Y - 60) / 2, 34.f, 58.f), Step / 2 - 4);
 		for (int32 i = 0; i < Risen.Num(); i++)
 			if (const RfMember* Who = After.FindByPredicate([&](const RfMember& One) { return FRules::Text(One.Id) == Risen[i]; }))
 			{
@@ -551,9 +553,10 @@ void AFightHud::DrawEnd()
 	{
 		// how it went: who did how much on the left, who fell to what on the right
 		const float W = FMath::Min(400.f, (Across - 860) / 2 - 60);
-		DrawMeter(40, 276, W, 10);
-		float Down = 276;
-		for (int32 i = 0; i < Falls.Num() && Down < 780; i++) Down = DrawFall(Falls[i], Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
+		const float Top = bLow ? 690 : 276;
+		DrawMeter(40, Top, W, 10);
+		float Down = Top;
+		for (int32 i = 0; i < Falls.Num() && Down < (bLow ? 880 : 780); i++) Down = DrawFall(Falls[i], Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
 	}
 	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Next, TEXT("N"), TEXT("Next boss") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
 	const int32 Many = bNext ? 3 : 2;
