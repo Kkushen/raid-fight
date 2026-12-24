@@ -46,6 +46,8 @@ trait/awareness awareness
 trait/greed two-coins
 trait/composure meditation
 trait/discipline checked-shield
+trait/rotation clockwise-rotation
+trait/footwork run
 key/chest open-treasure-chest
 key/roster three-friends
 key/board scroll-unfurled
@@ -56,6 +58,7 @@ key/dead death-skull
 key/one_target archery-target
 key/five_targets minions
 key/talent beveled-star
+key/star round-star
 call/0 dodging
 call/1 shield
 call/2 interdiction

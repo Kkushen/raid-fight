@@ -119,6 +119,16 @@ void ALoungeHud::Turn(int32 By)
 	Sacking = 0;
 }
 
+void ALoungeHud::Stars(int32 Tier, float X, float Y, float R)
+{
+	for (int32 n = 0; n <= FMath::Clamp(Tier, 0, 2); n++)
+	{
+		const float At = X + n * 2 * R;
+		Symbol(TEXT("key/star"), At + 1, Y + 1.5f, 2.3f * R, Faded(Night, Shown));
+		Symbol(TEXT("key/star"), At, Y, 2.3f * R, Faded(Tier == 2 ? Glint : Tier == 1 ? White : Brass, Shown));
+	}
+}
+
 void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, float Size)
 {
 	if (!Who) // a free place
@@ -143,6 +153,7 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	Say(FString::Printf(TEXT("%ls %d"), bNew && Size < 100 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Size + 14, Letters, Faded(White, Shown), 0, false);
 	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
 	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
+	Stars(Who->Tier, X + 17 * Small, Y + 17 * Small, 9 * Small);
 	if (Who->Undecided && !bNew) { const float In = 16 * Small; Shine(X + Size - In, Y + In, 26 * Small, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - In, Y + In, 12 * Small, Faded(Night, Shown)); Diamond(X + Size - In, Y + In, 9 * Small, Faded(Glint, Shown)); }
 }
 
@@ -326,7 +337,13 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	Head(Name, Text, 162, 38, Faded(FLinearColor::White, Shown), 0, false);
 	Say(Class, Text + 1, 200, 14, Faded(Of, Shown), 0, false);
 	Say(FRules::Text(Who.Temper), Text + 16 + Wide(Class, 14), 200, 14, Faded(Grey, Shown), 0, false);
-	if (!bRecruit)
+	Stars(Who.Tier, Text + HeadWide(Name, 38, false) + 26, 180, 13);
+	if (bRecruit)
+	{
+		const FString Gone = Who.Stays == 1 ? FString(TEXT("Gone after a win")) : FString::Printf(TEXT("Gone after %d wins"), Who.Stays);
+		if (Who.Stays) Say(Gone, In + Room, 200, 13, Faded(Grey, Shown), 1, false);
+	}
+	else
 	{
 		Say(FString::FromInt(Who.Deaths), In + Room, 156, 13, Faded(White, Shown), 1); Symbol(TEXT("key/dead"), In + Room - 40, 168, 20, Faded(Grey, Shown));
 		Say(FString::FromInt(Who.Kills), In + Room - 66, 156, 13, Faded(White, Shown), 1); Symbol(TEXT("role/2"), In + Room - 106, 168, 20, Faded(Grey, Shown));
@@ -415,12 +432,14 @@ void ALoungeHud::DrawCharacter(const RfMember& Who, bool bRecruit, float In, flo
 	const float Half = Room / 2 - 20;
 	Section(TEXT("Stats"), In, 548, Half);
 	Section(TEXT("Habits"), In + Room - Half, 548, Half);
-	int32 Rows[2] = {};
+	int32 Rows[2] = {}, Lines = 0;
+	for (const RfStat& Stat : Game->Stats) Lines += Stat.Habit ? 1 : 0;
+	const float Down = FMath::Min(67.f, 346.f / FMath::Max(1, Lines));
 	for (const RfStat& Stat : Game->Stats)
 	{
 		const FString Key = FRules::Text(Stat.Id);
 		const int32 Side = Stat.Habit ? 1 : 0;
-		const float X = Side ? In + Room - Half : In, Y = 604 + Rows[Side]++ * 67;
+		const float X = Side ? In + Room - Half : In, Y = 604 + Rows[Side]++ * Down;
 		const FString Drawn = Side ? (Key == TEXT("mood") ? FString(TEXT("habit/mood")) : TEXT("trait/") + Key) : Key == TEXT("crit") || Key == TEXT("stamina") || Key == TEXT("haste") || Key == TEXT("spirit") ? TEXT("stat/") + Key : FString::Printf(TEXT("stat/main/%d"), Who.Main);
 		const FLinearColor Bar = Key == TEXT("greed") ? Hurt : Key == TEXT("mood") ? MoodColour(Who.Mood) : White;
 		TFunction<void()> Drill;

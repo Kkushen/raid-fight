@@ -177,6 +177,8 @@ private:
 	void Page();
 	void DrawNav();
 	void DrawRoster();
+	/** How good a player somebody is: one star for the weak, three for the best. X is the middle of the first. */
+	void Stars(int32 Tier, float X, float Y, float R);
 	/** One of the raiders in the list, or a free place. */
 	void DrawRaider(const RfMember* Who, EPlace What, float X, float Y, float Size);
 	void DrawSheet(const RfMember& Who, bool bRecruit);
