@@ -428,7 +428,7 @@ public sealed partial class Fight
     /// <summary>What a hit leaves behind on somebody who makes use of being hit.</summary>
     private static void TakeNote(Raider r, float amount)
     {
-        if (r.Class.HitGives > 0f && amount > 0f) r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + r.Class.HitGives);
+        if (r.Class.HitGives > 0f && amount > 0f) r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + r.Class.HitGives + r.Gains.Rage);
         foreach (Aura a in r.Auras)
             if (a.Def.Stores > 0f) a.Stored = MathF.Min(a.Def.Stores, a.Stored + amount * (1f / a.Def.DamageTaken - 1f));
     }
@@ -604,7 +604,7 @@ public sealed partial class Fight
             }
             shield += a.AbsorbLeft;
         }
-        (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power, taken * unit.Toughness, healing * unit.Power);
+        (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power * unit.Gains.Damage, taken * unit.Toughness, healing * unit.Power * unit.Gains.Healing);
         (unit.HasteMod, unit.SpeedMod, unit.Shield) = (haste, speed, shield);
         (unit.FesterMod, unit.Drink) = (fester, drink);
         (unit.Marked, unit.Bonded, unit.Stunned, unit.Firm) = (marked, bonded, stunned, firm);

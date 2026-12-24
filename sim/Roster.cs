@@ -8,23 +8,23 @@ public static class Roster
     [
         new("varedan", "Varedan", "dawnguard", Role.Tank, 150f, new(0.75f, 0.3f, 0.85f, 0.9f))
         {
-            Temper = "Rock", Talents = ["dawnguard_answer", "dawnguard_braced", "dawnguard_warm"], Bonds = [new("mythmaster", 0.7f), new("wurstbrot", 0.4f)],
+            Temper = "Rock", Talents = ["dawnguard_oath", "dawnguard_answer", "dawnguard_edge", "dawnguard_braced", "dawnguard_thick", "dawnguard_warm"], Bonds = [new("mythmaster", 0.7f), new("wurstbrot", 0.4f)],
         },
         new("mythmaster", "Mythmaster", "wildkeeper", Role.Healer, 100f, new(0.8f, 0.35f, 0.6f, 0.8f))
         {
-            Temper = "Perfectionist", Talents = ["wildkeeper_germinate", "wildkeeper_swiftmend", "wildkeeper_roots"], Bonds = [new("cruella", -0.4f)],
+            Temper = "Perfectionist", Talents = ["wildkeeper_green", "wildkeeper_germinate", "wildkeeper_sap", "wildkeeper_swiftmend", "wildkeeper_buds", "wildkeeper_roots"], Bonds = [new("cruella", -0.4f)],
         },
         new("wurstbrot", "Wurstbrot", "shadowblade", Role.Melee, 90f, new(0.4f, 0.65f, 0.7f, 0.45f))
         {
-            Temper = "Brawler", Talents = ["shadowblade_deep", "shadowblade_smoke", "shadowblade_marked"], Bonds = [new("yolofant", 0.8f)],
+            Temper = "Brawler", Talents = ["shadowblade_keen", "shadowblade_deep", "shadowblade_stab", "shadowblade_smoke", "shadowblade_cold", "shadowblade_marked"], Bonds = [new("yolofant", 0.8f)],
         },
         new("cruella", "Cruella", "pyromancer", Role.Ranged, 100f, new(0.7f, 0.95f, 0.55f, 0.35f))
         {
-            Temper = "Diva", Talents = ["pyromancer_fourth", "pyromancer_steps", "pyromancer_long"], Bonds = [new("yolofant", -0.7f)],
+            Temper = "Diva", Talents = ["pyromancer_heat", "pyromancer_fourth", "pyromancer_hands", "pyromancer_steps", "pyromancer_fuel", "pyromancer_long"], Bonds = [new("yolofant", -0.7f)],
         },
         new("yolofant", "Yolofant", "ranger", Role.Ranged, 90f, new(0.5f, 0.5f, 0.2f, 0.7f))
         {
-            Temper = "Nervous wreck", Talents = ["ranger_steady", "ranger_dressing", "ranger_mark"],
+            Temper = "Nervous wreck", Talents = ["ranger_aim", "ranger_steady", "ranger_arrows", "ranger_jump", "ranger_eye", "ranger_mark"],
         },
     ];
 
