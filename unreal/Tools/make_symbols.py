@@ -722,6 +722,9 @@ cold_blood cold-heart
 cold_edge ice-bolt
 thin_ice melting-ice-cube
 deep_frost frozen-orb
+second_breath heart-beats
+whirling_axe magic-axe
+rooted_blade sword-altar
 grace liberty-wing
 heavy_mace flanged-mace
 wings_for_all feathered-wing
