@@ -30,7 +30,7 @@ def M(k):
     MADE[k]=S[k](); return MADE[k]
 # plate, second metal, trim, leather, cloth, handle, energy, what grows on it, white fur
 T=dict(old=('iron','iron','iron','leather','cwhite','wood','8f8a80','rivet'),brannoch=('iron','bronze','bronze','leather','cbrown','wood','ff9a3c','rivet'),morvane=('ember','iron','gold','darkleather','csoot','darkwood','ff5a14','shard'),ysolde=('blued','steel','steel','whitehide','cblue','darkwood','3f9cff','ice'),gravemaw=('bone','iron','iron','hide','cwhite','bone','9fe060','spike'),
-voltharax=('stormy','steel','gold','darkleather','cpurple','darkwood','6f7cff','bolt'),ashka=('iron','steel','bone','hide','cblack','darkwood','6f8cff','fur'),gorrum=('stone','slate','iron','leather','cwhite','wood','ffb040','rock'),halvard=('blued','iron','gold','hide','cice','darkwood','55c0ff','ice'),
+voltharax=('stormy','steel','gold','darkleather','cpurple','darkwood','6f7cff','bolt'),ashka=('iron','steel','bone','hide','cblack','darkwood','6f8cff','fur'),gorrum=('stone','slate','iron','leather','cwhite','wood','ffb040','rock'),halvard=('blued','iron','gold','hide','cice','darkwood','55c0ff','ice'),edric=('iron','blued','bronze','darkleather','cblue','darkwood','6fd8e0','ice'),
 ordane=('gold','steel','pearl','leather','cgold','wood','ffd060','ray'),osric=('soulful','iron','gold','darkleather','cghost','darkwood','30f0b0','wisp'),brothers=('red','bronze','iron','leather','cred','wood','ff3c30','horn'),nettle=('wood','moss','leaf','darkleather','cgreen','darkwood','90f030','thorn'),lisbeth=('verdigris','bronze','pearl','darkleather','cteal','darkwood','38e0e0','shell'))
 T.update({k:T['old'][:6]+(e,'rivet') for k,e in dict(stew='ff9430',potions='ff3828',salts='c890ff',ale='ffc040').items()}) # what the merchant sells for one fight
 def th(b): return dict(zip(('A','B','trim','lea','clo','han','e','grow'),T[b]))
@@ -142,7 +142,7 @@ def pole(t,z0,z1,r,grip=(-1.6,-.6),m=None):
     lathe([(0,-.28),(r*1.1,-.2),(r*1.5,-.05),(r*1.2,.05)],M(t['trim']),24,at=(0,0,z0))
 def twohander(b,kind,rnd):
     t=th(b); Z=1.15; A,B,tr=t['A'],t['B'],t['trim']
-    if kind not in('fist','jaw','club','arm','anchor'): pole(t,-2.15,1.75,.10)
+    if kind not in('fist','jaw','club','arm','anchor','sword'): pole(t,-2.15,1.75,.10)
     if kind=='axe':
         for s in(-1,1):
             k=1 if s>0 else .72; h=[(.08,.42),(.42,.36),(.86,.86),(1.02,.4),(1.06,0),(1.02,-.46),(.82,-.98),(.42,-.32),(.08,-.42)]; o=[(s*x*k,z*k+Z) for x,z in h]; plate(o,M(A),.13,at=(0,-.07,0),bevel=.06); plate([(s*(x*k*.72+.03),z*k*.62+Z) for x,z in h],M(tr),.2,at=(0,-.10,0),bevel=.03); 
@@ -186,6 +186,13 @@ def twohander(b,kind,rnd):
             r=rnd.uniform(.08,.14); tube(spline([(math.cos(k*1.3)*.1,math.sin(k*1.3)*.1,-2.1),(math.cos(k*1.3+1.5)*.13,math.sin(k*1.3+1.5)*.13,-.8),(math.cos(k*1.3+3)*.24,math.sin(k*1.3+3)*.24,.5),(math.cos(k*1.3+4.2)*.42,math.sin(k*1.3+4.2)*.3,1.2),(math.cos(k*1.3+5)*.25,math.sin(k*1.3+5)*.25,1.9)],60),lambda q,r=r:r*(.7+1.2*q)*(1 if q<.9 else 1-(q-.9)*7),M('wood' if k%2 else 'darkwood'),12,ridge=.12,ridges=4,twist=2)
         for i in range(11): a=rnd.uniform(0,2*pi); z=rnd.uniform(.5,1.7); grow(t,(math.cos(a)*.42,math.sin(a)*.4,z),(math.cos(a),math.sin(a),.5),.42,rnd,i)
         gem((0,-.42,1.1),.2,G(t),.6,6); wrap(-1.8,-.9,.24,'leather',n=12); band((0,0,-.85),(0,0,1),.27,'moss')
+    if kind=='sword':
+        o=[(-.27,-.85),(.27,-.85),(.25,.9),(.21,1.95),(0,2.45),(-.21,1.95),(-.25,.9)]; plate(o,M('steel'),.13,at=(0,-.065,0),bevel=.06); plate([(-.06,-.8),(.06,-.8),(.045,1.3),(0,1.55),(-.045,1.3)],M(B),.16,at=(0,-.08,0),bevel=.01)
+        g=spline([(-.82,-.02,-.72),(-.5,0,-.98),(0,0,-.95),(.5,0,-.98),(.82,-.02,-.72)],40); tube(g,lambda q:.07+.07*math.sin(q*pi),M(tr),14); [ball(g[i],.12,M(tr)) for i in(0,-1)]; boss((0,-.14,-.95),.15,t,sides=6)
+        tube([(0,0,-2.0),(0,0,-.95)],.11,M(t['han']),14); wrap(-1.92,-1.08,.125,t['lea'],n=13,flat=1); band((0,0,-1.5),(0,0,1),.15,tr,.04,1); lathe([(0,-.24),(.14,-.22),(.24,-.04),(.2,.1),(.1,.16)],M(tr),8,at=(0,0,-2.06))
+        # the lake has kept some of it
+        for i in range(11): z=rnd.uniform(-.75,.35); s=1 if i%2 else -1; crystal((s*rnd.uniform(.05,.24),-.08,z),(s*rnd.uniform(.5,1),-.5,rnd.uniform(-.3,.9)),rnd.uniform(.22,.5),rnd.uniform(.07,.12),M('ice:'+t['e']),6,i,.6)
+        r=spline([(-.2,-.2,-.9),(-.42,-.3,-1.3),(-.3,-.3,-1.75),(-.5,-.25,-2.2)],24); tube(r,.05,M('cblue'),8,.35)
     if kind=='anchor':
         pole(t,-1.0,1.75,.11,(-.5,.5),'iron'); tube([(math.cos(a)*.3,0,2.05+math.sin(a)*.3) for a in [2*pi*i/40 for i in range(40)]],.075,M('bronze'),12,close=True); tube([(-.62,0,1.35),(.62,0,1.35)],.1,M('wood'),12)
         q=spline([(-1.35,0,-.55),(-1.05,0,-1.25),(0,0,-1.7),(1.05,0,-1.25),(1.35,0,-.55)],60); tube(q,lambda u:.13+.1*math.sin(u*pi),M('verdigris'),14)
@@ -262,6 +269,18 @@ def staff(b,kind,rnd):
         lathe([(.1,.4),(.3,.6),(.52,.95),(.56,1.15),(.48,1.15),(.3,.8)],M(g),32); 
         for k in range(7): a=2*pi*k/7; d=V((math.cos(a),math.sin(a),0)); crystal(d*.5+V((0,0,1.1)),d*.35+V((0,0,1)),.75 if k%2 else .55,.09,M(g) if k%2 else M('ice:'+t['e']),4,k,.8)
         crystal((0,0,.9),(0,0,1),1.25,.25,M('ice:'+t['e']) if t['grow']=='ice' else G(t),6,3,.5); [gem((math.cos(a)*.55,math.sin(a)*.55,1.02),.08,G(t),.6,6) for a in(-1.2,-1.9)]
+    if hd=='standard': # what is left of the flag
+        tube([(-.12,0,1.75),(1.5,0,1.75)],.055,M(g),12); [ball((x,0,1.75),.09,M(g)) for x in(-.12,1.5)]; tube([(0,0,.5),(0,0,2.0)],.085,M(t['han']),14); crystal((0,0,1.98),(0,0,1),.62,.13,M('steel'),4,3,.9,.45); band((0,0,1.98),(0,0,1),.12,g,.05,1)
+        n=26; ends=[-.55-.22*math.sin(i*.9)-rnd.uniform(0,.32)+(.75*max(0,(i/n-.72)/.28)) for i in range(n+1)]; v=[]; f=[]; m=18
+        for i in range(n+1):
+            x=.1+1.32*i/n
+            for j in range(m+1): q=j/m; z=1.70+(ends[i]-1.70)*q; v.append(V((x+.05*q*math.sin(3*q+i*.2),-.02-.15*q*math.sin(i*.55+2.2*q),z)))
+        for i in range(n):
+            for j in range(m): f.append((i*(m+1)+j,(i+1)*(m+1)+j,(i+1)*(m+1)+j+1,i*(m+1)+j+1))
+        o=obj('flag',v,f,M(t['clo'])); q=o.modifiers.new('s','SOLIDIFY'); q.thickness=.03
+        sign=M('cwhite'); [tube([(.76+s*.34,-.24,.62),(.76-s*.30,-.27,1.36)],.045,sign,8,.5) for s in(-1,1)]; [tube([(.76+s*.32,-.25,.86),(.76+s*.14,-.25,.70)],.04,sign,8,.5) for s in(-1,1)] # two swords
+        for i in range(9): x=.15+1.25*i/8; crystal((x,-.02,1.70),(rnd.uniform(-.1,.1),-.1,-1),rnd.uniform(.16,.42),.05,M('ice:'+t['e']),6,i,.8)
+        for i in range(5): a=2*pi*i/5; crystal((math.cos(a)*.1,math.sin(a)*.1,.45),(math.cos(a),math.sin(a),.8),rnd.uniform(.25,.45),.08,M('ice:'+t['e']),6,i,.6)
     if hd=='lantern':
         tube(spline([(0,0,.5),(0,0,1.6),(.2,0,2.05),(.62,0,2.05),(.78,0,1.75)],40),lambda q:.09*(1-q*.4),M(t['B']),12); o=(.78,0,1.1); lathe([(.03,.62),(.12,.55),(.36,.36),(.38,.28),(.05,.3)],M(g),6,at=o); lathe([(0,-.42),(.34,-.4),(.38,-.3),(.3,-.24),(0,-.26)],M(g),6,at=o); [tube([(o[0]+.3*math.cos(a),.3*math.sin(a),o[2]-.3),(o[0]+.3*math.cos(a),.3*math.sin(a),o[2]+.32)],.028,M(t['B']),8) for a in [k*pi/3 for k in range(6)]]; ball((o[0],0,o[2]),.21,G(t),(1,1,1.2))
     if hd=='skull':
@@ -431,8 +450,8 @@ def lower(b,kind,rnd):
     boots(t,b,kind); lit(t,(7,0,0),4.75,(0,-1.8,.2),12,-.32,-.22)
 # ------------------------------------------------------------------ rings
 def ringy(b,i,kind,rnd,name=''):
-    t=th(b); m={'brannoch':'iron','morvane':'gold','ysolde':'steel','gravemaw':'bone','voltharax':'steel','ashka':'iron','gorrum':'gold' ,'halvard':'blued','ordane':'gold','osric':'iron','brothers':'bronze','nettle':'darkwood','lisbeth':'pearl','old':'iron'}[b]; g='gold' if m!='gold' else 'steel'
-    if i and m!='bone': m={'brannoch':'steel','morvane':'iron','ysolde':'blued','voltharax':'gold','ashka':'leather','gorrum':'gold','halvard':'steel','ordane':'steel','osric':'gold','brothers':'gold','nettle':'moss','lisbeth':'bronze'}[b]
+    t=th(b); m={'brannoch':'iron','morvane':'gold','ysolde':'steel','gravemaw':'bone','voltharax':'steel','ashka':'iron','gorrum':'gold' ,'halvard':'blued','edric':'iron','ordane':'gold','osric':'iron','brothers':'bronze','nettle':'darkwood','lisbeth':'pearl','old':'iron'}[b]; g='gold' if m!='gold' else 'steel'
+    if i and m!='bone': m={'brannoch':'steel','morvane':'iron','ysolde':'blued','voltharax':'gold','ashka':'leather','gorrum':'gold','halvard':'steel','edric':'blued','ordane':'steel','osric':'gold','brothers':'gold','nettle':'moss','lisbeth':'bronze'}[b]
     P=[V((math.cos(a)*1.05,0,math.sin(a)*1.05)) for a in [2*pi*k/96 for k in range(96)]]; r=.2
     if b=='nettle' : [tube([p*(1+.07*math.cos(k*.4+j*2.1))+V((0,.13*math.sin(k*.4+j*2.1),0)) for k,p in enumerate(P[:94])]+[P[0]*(1+.07*math.cos(j*2.1))+V((0,.13*math.sin(j*2.1),0))],.11,M('darkwood' if j else 'wood'),10,ridge=.1,ridges=3,twist=9) for j in range(3)]
     else: tube(P,r,M(m),24 if kind!='nut' else 6,1.55,close=True)
@@ -517,6 +536,20 @@ def trinket(b,name,rnd):
         lathe([(0,-1.0),(.55,-.98),(.95,-.55),(1.2,-.02),(1.28,0),(1.24,.08),(1.1,.05),(.8,-.45),(0,-.7)],M('stone'),40,wave=.02,waves=7); [tube(ring,.05,M('gold'),10,close=True) for ring in([(math.cos(a)*1.22,math.sin(a)*1.22,-.05) for a in [2*pi*k/60 for k in range(60)]],)]
         for i in range(16): a=rnd.uniform(0,2*pi); r=rnd.uniform(0,.75); crystal((math.cos(a)*r,math.sin(a)*r,-.25),(rnd.uniform(-.6,.6),rnd.uniform(-.6,.3),1),rnd.uniform(.4,.75),rnd.uniform(.18,.3),M(rnd.choice(('stone','gold','slate'))) if i%3 else G(t),6,i,.35)
         tube(spline([(.5,-.2,-.1),(.9,-.4,.7),(1.25,-.5,1.35)],20),.055,M('wood'),10); ball((1.28,-.5,1.4),.12,M('wood')); turn=(20,0,-14); cz=.15
+    elif name=='Four Hundredth Coin': # a hole through it, on a cord
+        lathe([(0,-.12),(1.18,-.12),(1.28,-.16),(1.38,-.1),(1.38,.1),(1.28,.16),(1.18,.12),(0,.12)],M('bronze'),96,'Y'); lathe([(0,-.135),(1.16,-.135),(1.16,-.10),(0,-.10)],M('gold'),96,'Y'); [ball((math.cos(a)*1.27,-.15,math.sin(a)*1.27),.045,M('bronze'),n=12) for a in [2*pi*k/36 for k in range(36)]]
+        lathe([(0,.0),(.10,0),(.17,.04),(.2,.0)],M('iron'),24,'Y',at=(0,-.14,.93)); ball((0,-.15,.93),.11,M('darkleather'),(1,.4,1))
+        for s in(-1,1): o=plate([(-.075,-.72),(.075,-.72),(.075,.42),(0,.62),(-.075,.42)],M('iron'),.09,at=(0,-.22,-.10),bevel=.03); o.rotation_euler=(0,s*math.radians(38),0); q=tube([(-.2,-.27,-.42),(.2,-.27,-.42)],.055,M('iron'),8); q.rotation_euler=(0,s*math.radians(38),0); q.location=(0,0,-.10)
+        [tube(spline([(s*.06,-.2,1.0),(s*.18,-.1,1.45),(s*.55,.1,1.75),(s*1.15,.2,2.25)],24),.05,M('leather'),8,ridge=.2,ridges=3,twist=12) for s in(-1,1)]
+        for i,a in enumerate((3.5,3.9,4.25,5.6,5.95)): crystal((math.cos(a)*1.25,-.05,math.sin(a)*1.25),(math.cos(a),-.35,math.sin(a)+.5),rnd.uniform(.4,.75),.15,M('ice:'+t['e']),6,i,.6)
+        turn=(8,0,-24); cz=.15; w=4.6
+    elif name=='Whistle for Drowned Men':
+        lathe([(0,-.42),(.78,-.42),(.86,-.36),(.86,.36),(.78,.42),(0,.42)],M('steel'),72,'Y',at=(.45,0,-.35)); [tube([(.45+math.cos(a)*.80,y,-.35+math.sin(a)*.80) for a in [2*pi*k/72 for k in range(72)]],.05,M('bronze'),10,close=True) for y in(-.42,.42)]
+        plate([(-1.75,.42),(.45,.52),(.45,.0),(-1.75,.02)],M('steel'),.74,at=(0,-.37,0),bevel=.06); plate([(-1.82,.47),(-1.42,.49),(-1.42,-.03),(-1.82,-.03)],M('bronze'),.86,at=(0,-.43,0),bevel=.05); plate([(-.62,.60),(-.18,.60),(-.36,.30),(-.62,.30)],M('sole'),.62,at=(0,-.31,0),bevel=.01) # where the air comes out
+        lathe([(0,-.05),(.42,-.05),(.5,.0),(.42,.02)],M('blued'),48,'Y',at=(.45,-.43,-.35)); boss((.45,-.46,-.35),.2,t,sides=6); tube([(1.52+math.cos(a)*.24,0,-.2+math.sin(a)*.24) for a in [2*pi*k/30 for k in range(30)]],.055,M('bronze'),10,close=True)
+        tube(spline([(1.62,-.03,-.4),(1.75,-.1,-.95),(1.1,-.3,-1.5),(.2,-.2,-1.45),(-.6,0,-1.1),(-1.3,.1,-1.45)],50),.055,M('leather'),8,ridge=.2,ridges=3,twist=16)
+        for i in range(7): x=-1.3+.24*i; crystal((x,-.2,.04),(rnd.uniform(-.12,.12),-.1,-1),rnd.uniform(.25,.6),.08,M('ice:'+t['e']),6,i,.8)
+        turn=(14,0,-28); w=4.6
     elif name=='The Fifth Bullet':
         lathe([(0,-1.5),(.5,-1.5),(.55,-1.42),(.55,-1.32),(.46,-1.25),(.5,-1.18),(.5,.35),(.46,.5)],M('gold'),48); lathe([(.45,.4),(.47,.7),(.40,1.15),(.22,1.6),(.0,1.85)],M('steel'),48); [band((0,0,z),(0,0,1),.53,'iron',.04,1) for z in(.3,-.2,-.9)]; g=mat('rune',rgb('c8f0ff'),0,.4,None,None,0,4,rgb('40b0ff'),3); [tube(P,.035,g,8) for P in([(-.16,-.5,.12),(-.16,-.5,-.72)],[(.16,-.5,.12),(.16,-.5,-.72)],[(-.16,-.5,-.3),(.16,-.5,-.3)])]; [crystal((math.cos(a)*.45,math.sin(a)*.45,-1.2+rnd.uniform(0,.8)),(math.cos(a),math.sin(a),.6),rnd.uniform(.3,.7),.1,M('ice:'+t['e']),6,k) for k,a in enumerate([j*.7 for j in range(9)]) if not 4.2<a%6.28<5.2]; turn=(6,34,-14)
     elif name=='Frozen Heartbeat': heart(M('ice:'+t['e']),1.2,(0,-.1,-.1),.55); ball((0,-.25,.05),.32,mat('core',rgb('ff5060'),0,.2,None,None,0,3,rgb('ff2038'),2.2),(1,.6,1)); [crystal((s*rnd.uniform(.3,1.1),rnd.uniform(-.3,.1),z),(s,-.3,rnd.uniform(-.2,1)),rnd.uniform(.4,.8),.13,M('ice:'+t['e']),6,i) for i,(s,z) in enumerate((s,z) for s in(-1,1) for z in(-.6,-.1,.35,.8,.95))]; tube([(-1.3,-.2,.3),(-.6,-.68,.36),(0,-.76,.34),(.6,-.68,.36),(1.3,-.2,.3)],.07,M('gold'),8,.6); tube([(0,-.76,.34),(0,-.62,-.5),(0,-.3,-1.25)],.07,M('gold'),8,.6); boss((0,-.74,.34),.14,t)
@@ -568,6 +601,7 @@ SETS=[("brannoch",["Shield of the Broken Gate|heater|wood|planks","Battering Bea
 ("ashka",["Shield of the Old Alpha|round|darkwood|planks","Alpha's Jawbone|jaw","Milk Teeth|tooth","Howling Bow|horn","Moonlit Antler|horn"],["Packleader's Hauberk","Shed Winter Fur","Howler's Mantle"],["Wolfhide Greaves","Long-Chase Leathers","Leggings of the Quiet Den"],["Ring of the Runt|claw","Band Cut from a Collar|band"],["Paw Print in Amber","First Howl"]),
 ("gorrum",["Slab That Held|slab|stone|crackslab","Unfinished Statue's Arm|arm","Chipped Obsidian|shardblade","Quarry Longbow|long","Dowsing Branch|claw"],["Slate Breastplate","Quarryman's Jerkin","Dust-White Robes"],["Rubble Greaves","Sure-Foot Leathers","Leggings of the Deep Vein"],["Ring He Could Not Chew|stack","Band of Fool's Gold|band"],["Pebble That Said No","Gorrum's Second Breakfast"]),
 ("halvard",["Door of the Frozen Hall|tower|blued|door","Crown Splitter|axe","Icicles That Never Fell|icicle","Bow of the Silent Hunt|recurve","Sceptre of the Long Night|crown"],["Breastplate of the Frozen Court","Coat of the King's Hunter","Robes of First Snow"],["Glacier Greaves","Leathers of the Silent Hunt","Leggings of Black Ice"],["Ring with Your Name on It|crystal","Signet of the Last Guest|signet"],["The Fifth Bullet","Frozen Heartbeat"]),
+("edric",["Shield of the Four Hundred|heater|blued|plates","Sword They Let Him Keep|sword","Ice-Chipped Blades|saw","Bow of the Far Shore|long","Standard of the Drowned|standard"],["Cuirass Full of Lake","Scout's Frozen Coat","Robes of the Field Chaplain"],["Marching Greaves","Leathers of the Rear Guard","Leggings of Thin Ice"],["Ring of the Lost Regiment|signet","Band of the Last Order|band"],["Four Hundredth Coin","Whistle for Drowned Men"]),
 ("ordane",["Temple Door Shield|round|gold|rays","Verdict|gavel","Candle Snuffers|snuff","Bow of the Last Vigil|recurve","Staff of the Empty Hall|orbring"],["Temple Guard's Cuirass","Pilgrim's Coat","Choir Robes for One"],["Kneeler's Greaves","Processional Leathers","Vigil Leggings"],["Halo, Slightly Bent|halo","Ring of the Closed Door|signet"],["Feather That Never Fell","Prayer Nobody Answered"]),
 ("osric",["Shield of the Last Guard|kite|soulful|rings","Bell Clapper|bell","Lantern Hooks|hook","Bow of the Long Goodbye|horn","Staff of the Last Hour|hourglass"],["Soulkeeper's Plate","Coat with Someone in It","Robes of the Kindly End"],["Pallbearer's Greaves","Quiet Leathers","Procession Leggings"],["Ring of Everyone He Met|skull","Band of Borrowed Breath|band"],["Lantern, Still Occupied","Receipt for One Soul"]),
 ("brothers",["Warchief's Wall|heater|red|plates","Older Brother's Fist|fist","Younger Brother's Knives|knife","Horn-Tipped Bow|horn","Staff of the Bad News|skull"],["Warchief's Red Plate","Hide of the Third Brother","Smoke-Cured Robes"],["Hoof-Dented Greaves","Stampede Leathers","Leggings for Standing Behind Someone"],["Ring They Fought Over|double","Band of the Other One|band"],["Tooth, Lent by Dorn","Letter About Brannoch"]),
