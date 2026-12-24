@@ -317,27 +317,17 @@ void APracticeHud::DrawTalents()
 {
 	constexpr float W = 340;
 	const float X = Across - W - 40;
-	Sheet(X, 104, W, 436);
+	Sheet(X, 104, W, 512);
 	Section(TEXT("Talents"), X + 20, 124, W - 40);
-	int32 Side = 0;
-	for (int32 i = 0; i < Game->Talents.Num(); i++)
-	{
-		const RfTalent& Talent = Game->Talents[i];
-		Side = i && Talent.Row == Game->Talents[i - 1].Row ? Side + 1 : 0;
-		const float At = X + W * (0.25f + 0.5f * Side), Y = 210 + Talent.Row * 116;
-		const FString Name = FRules::Text(Talent.Name);
-		const bool bOn = Game->IsChosen(Talent), bOver = Spot(At - W / 4, Y - 40, W / 2, 104, [this, Talent] { Game->Choose(Talent); });
-		Gem(At, Y, 38, Name, bOver ? Brass : Bronze, bOn, bOn || bOver ? 1 : 0.8f);
-		if (!Side) Diamond(X + W / 2, Y, 5, Bronze);
-		Say(Name, At, Y + 42, Fit(Name, 11, W / 2 - 8), bOn ? Glint : White, 0.5f);
-		if (bOver) Tip(Name, FRules::Text(Talent.Text), X - 356, Y - 40);
-	}
+	TArray<FTwig> Twigs;
+	for (const RfTalent& Talent : Game->Talents) Twigs.Add({ FRules::Text(Talent.Name), FRules::Text(Talent.Text), Talent.Row, Game->IsChosen(Talent), true, 0, [this, Talent] { Game->Choose(Talent); } });
+	Tree(Twigs, X + 10, 172, W - 20, 438, X);
 }
 
 void APracticeHud::DrawDone()
 {
 	constexpr float W = 340, H = 300;
-	const float X = Across - W - 40, Y = 556;
+	const float X = Across - W - 40, Y = 632;
 	float Damage = 0, Healing = 0;
 	for (const APracticeGame::FDone& D : Game->Done) (D.bHeal ? Healing : Damage) += D.Amount;
 	const float Gone = Game->Began < 0 ? 0 : FMath::Max(1.f, Game->Now() - Game->Began);
@@ -509,28 +499,31 @@ void APracticeHud::DrawTable()
 	const float TalentTop = Top + 586;
 	Section(TEXT("Talents"), In, TalentTop, Room);
 	auto Worth = [&](const RfMeasured& M) { return bHeals ? M.Healing : M.Damage; };
+	TMap<int32, int32> Count;
+	for (const RfTalent& Talent : Game->Talents) Count.FindOrAdd(Talent.Row)++;
+	const float Deep = FMath::Min(80.f, 270.f / FMath::Max(1, Count.Num()) - 6), Radius = FMath::Min(30.f, Deep / 2 - 1);
 	int32 Side = 0;
 	for (int32 i = 0; i < Game->Talents.Num() && i < Game->With.Num(); i++)
 	{
 		const RfTalent& Talent = Game->Talents[i];
 		Side = i && Talent.Row == Game->Talents[i - 1].Row ? Side + 1 : 0;
-		const float Half = Room / 2 - 10, TX = In + Side * (Half + 20), Y = TalentTop + 50 + Talent.Row * 90;
+		const float Half = (Room - 12 * (Count[Talent.Row] - 1)) / Count[Talent.Row], TX = In + Side * (Half + 12), Y = TalentTop + 50 + Talent.Row * (Deep + 6), SX = TX + 2 * Radius + 20;
 		const FString Name = FRules::Text(Talent.Name);
-		const bool bOn = Game->IsChosen(Talent), bOver = Spot(TX, Y, Half, 80, [this, Talent] { Game->Choose(Talent); });
-		Fill(TX, Y, Half, 80, Faded(FLinearColor::White, bOver ? 0.07f : 0.03f));
-		Frame(TX, Y, Half, 80, 1, bOn ? Glint : bOver ? Bronze : Faded(Hair, 0.5f));
-		Gem(TX + 42, Y + 40, 30, Name, bOver ? Brass : Bronze, bOn);
-		Say(Name, TX + 88, Y + 12, Fit(Name, 13, Half - 100), bOn ? Glint : White);
+		const bool bOn = Game->IsChosen(Talent), bOver = Spot(TX, Y, Half, Deep, [this, Talent] { Game->Choose(Talent); });
+		Fill(TX, Y, Half, Deep, Faded(FLinearColor::White, bOver ? 0.07f : 0.03f));
+		Frame(TX, Y, Half, Deep, 1, bOn ? Glint : bOver ? Bronze : Faded(Hair, 0.5f));
+		Gem(TX + Radius + 8, Y + Deep / 2, Radius, Name, bOver ? Brass : Bronze, bOn);
+		Say(Name, SX, Y + Deep * 0.5f - 18, Fit(Name, 12, Half - 2 * Radius - 26), bOn ? Glint : White);
 		if (bOver) Tip(Name, FRules::Text(Talent.Text), TX - 352, Y);
-		if (!Game->With[i].bKnown || !Game->Worth[Game->Hero].bKnown) { Dots(TX + 94, Y + 56); continue; }
+		if (!Game->With[i].bKnown || !Game->Worth[Game->Hero].bKnown) { Dots(SX + 6, Y + Deep * 0.5f + 12); continue; }
 		auto Change = [&](const RfMeasured& Now, const RfMeasured& Before, float At, const TCHAR* What)
 		{
 			const float By = (Worth(Now) / FMath::Max(0.1f, Worth(Before)) - 1) * 100;
 			const bool bSame = FMath::Abs(By) < 1;
-			Symbol(What, At + 8, Y + 55, 16, Grey);
-			Say(bSame ? FString(TEXT("0%")) : FString::Printf(TEXT("%+.0f%%"), By), At + 22, Y + 44, 13, bSame ? Grey : By > 0 ? Better : Worse);
+			Symbol(What, At + 8, Y + Deep * 0.5f + 11, 15, Grey);
+			Say(bSame ? FString(TEXT("0%")) : FString::Printf(TEXT("%+.0f%%"), By), At + 20, Y + Deep * 0.5f + 1, 12, bSame ? Grey : By > 0 ? Better : Worse);
 		};
-		Change(Game->With[i].One, Game->Worth[Game->Hero].One, TX + 88, TEXT("key/one_target"));
-		Change(Game->With[i].Many, Game->Worth[Game->Hero].Many, TX + 88 + (Half - 100) / 2, TEXT("key/five_targets"));
+		Change(Game->With[i].One, Game->Worth[Game->Hero].One, SX, TEXT("key/one_target"));
+		Change(Game->With[i].Many, Game->Worth[Game->Hero].Many, SX + FMath::Min(90.f, (Half - 2 * Radius - 20) / 2), TEXT("key/five_targets"));
 	}
 }

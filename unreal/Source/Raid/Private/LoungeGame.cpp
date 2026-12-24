@@ -597,7 +597,7 @@ void ALoungeHud::DrawLeader(const RfLeader& Who)
 	Section(TEXT("Talents"), In + Room - Half, 386, Half);
 	TFunction<void(const FString&)> Learn;
 	if (Who.Hired) Learn = [this](const FString& Talent) { if (FGuild::TeachLeader(Talent)) Game->Reread(); };
-	DrawTalents(In + Room - Half, 434, Half, 158, Learn);
+	DrawTalents(In + Room - Half, 438, Half, 480, Learn);
 
 	constexpr float Y = 958, H = 60;
 	if (Who.Hired)
