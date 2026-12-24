@@ -9,11 +9,14 @@ struct RAID_API FOptions
 	int32 Picture = 100; // how many of the pixels the world is drawn with, in percent. The interface is always sharp
 	int32 Frames = 60;   // a second at most, 0 for no limit
 	int32 Pace = 100;    // of the fight, in percent
-	bool bFew = false;   // only the basic buttons
+	int32 Buttons = -1;  // 0 more of them with every stage, 1 only the basics, 2 all of them. -1 until Settle
+	bool bPilot = false; // the autopilot can be switched on in a fight. For trying things out, because in the game that is what a co-leader is for
 	bool bCurve = true;  // how well a call would work, drawn on every timer
 
 	/** Loaded and applied the first time. */
 	static FOptions& Get();
 	void Apply() const;
 	void Save() const;
+	/** The first time: a guild that has beaten a stage keeps every button, and a new one gets them step by step. */
+	void Settle(int32 Reached);
 };

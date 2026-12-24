@@ -71,6 +71,8 @@ public:
 	float Price(ECall Kind) const { return PriceAt((int32)Kind); }
 	float Price(EOrder Kind) const { return PriceAt((int32)ECall::Count + (int32)Kind); }
 	/** The player has overheated and cannot say anything. */
+	/** Whether an enemy is casting something that can be interrupted. */
+	bool CanStop() const { return Units.ContainsByPredicate([](const RfUnit& U) { return U.Role >= RoleBoss && U.Alive && U.Casting && U.CanStop; }); }
 	bool IsSilent() const { return State.SilentUntil > State.Time; }
 	static constexpr float HotFrom = 0.6f; // from here on the raid minds
 	static constexpr float OneRaider = 0.35f; // of the price, for each raider an order is meant for
@@ -185,6 +187,8 @@ struct FGuild
 	static TArray<RfMember> RivalMembers();
 	/** Every boss in every difficulty. */
 	static TArray<RfRung> Ladder();
+	/** The highest stage of a boss the guild has beaten, or 0. */
+	static int32 Beaten();
 	/** Oldest first. */
 	static TArray<RfRound> Rounds();
 	/** Newest first. */

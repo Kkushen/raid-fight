@@ -18,7 +18,9 @@ FOptions& FOptions::Get()
 	GConfig->GetInt(Section, TEXT("Picture"), The.Picture, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Frames"), The.Frames, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Pace"), The.Pace, GGameUserSettingsIni);
-	GConfig->GetBool(Section, TEXT("Few"), The.bFew, GGameUserSettingsIni);
+	GConfig->GetInt(Section, TEXT("Buttons"), The.Buttons, GGameUserSettingsIni);
+	if (bool bFew = false; The.Buttons < 0 && GConfig->GetBool(Section, TEXT("Few"), bFew, GGameUserSettingsIni) && bFew) The.Buttons = 1; // from an older version
+	GConfig->GetBool(Section, TEXT("Pilot"), The.bPilot, GGameUserSettingsIni);
 	GConfig->GetBool(Section, TEXT("Curve"), The.bCurve, GGameUserSettingsIni);
 	// for measuring and pictures
 	const TCHAR* Line = FCommandLine::Get();
@@ -42,13 +44,21 @@ void FOptions::Apply() const
 	if (GEngine) GEngine->SetMaxFPS(Frames);
 }
 
+void FOptions::Settle(int32 Reached)
+{
+	if (Buttons >= 0) return;
+	Buttons = Reached > 0 ? 2 : 0;
+	Save();
+}
+
 void FOptions::Save() const
 {
 	GConfig->SetInt(Section, TEXT("Quality"), Quality, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Picture"), Picture, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Frames"), Frames, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Pace"), Pace, GGameUserSettingsIni);
-	GConfig->SetBool(Section, TEXT("Few"), bFew, GGameUserSettingsIni);
+	if (Buttons >= 0) GConfig->SetInt(Section, TEXT("Buttons"), Buttons, GGameUserSettingsIni);
+	GConfig->SetBool(Section, TEXT("Pilot"), bPilot, GGameUserSettingsIni);
 	GConfig->SetBool(Section, TEXT("Curve"), bCurve, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

@@ -330,6 +330,12 @@ RfRival FGuild::Rival()
 }
 TArray<RfMember> FGuild::RivalMembers() { return List<RfMember>([](RfMember* Into, int32 Room) { return Library().GuildRivalMembers(Into, Room); }); }
 TArray<RfRung> FGuild::Ladder() { return List<RfRung>([](RfRung* Into, int32 Room) { return Library().GuildLadder(Into, Room); }); }
+int32 FGuild::Beaten()
+{
+	int32 Most = 0;
+	for (const RfRung& One : Ladder()) if (One.OurWins) Most = FMath::Max(Most, One.Stage);
+	return Most;
+}
 TArray<RfRound> FGuild::Rounds() { return List<RfRound>([](RfRound* Into, int32 Room) { return Library().GuildRounds(Into, Room); }); }
 TArray<RfNews> FGuild::News() { return List<RfNews>([](RfNews* Into, int32 Room) { return Library().GuildNews(Into, Room); }); }
 bool FGuild::Hire(const FString& Recruit) { return Done(Library().GuildHire(TCHAR_TO_UTF8(*Recruit))); }

@@ -74,6 +74,8 @@ public:
 	void Press(EButton What);
 	/** Whether this button is there at all. The first boss brings them in one by one, and the settings can hide the finer ones. */
 	bool Knows(EButton What) const;
+	/** Whether it is there for the first time, because this stage has not been beaten yet. */
+	bool IsNew(EButton What) const;
 	virtual void ShowOptions(bool bShow) override;
 	/** Rings under people. Call it once everybody has moved. */
 	void ShowMarks(float Seconds);
@@ -116,6 +118,8 @@ private:
 	void OrderSpecial(int32 Index);
 	void OrderRaise(int32 Id);       // 0: whoever is needed most
 	void SlowDown();
+	/** What this boss needs and how far the guild is, once for every fight. */
+	void Remember();
 	void Keep();       // what goes on without the player
 	void Teach();
 	int32 UnitAt(const FVector2D& Pixel, bool bFoes = false) const; // bFoes: only helpers and what else the boss brings
@@ -126,6 +130,10 @@ private:
 	UPROPERTY(Transient) TArray<FGroundMark> Marks;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> MarkPaint;
 	int32 MarksUsed = 0;
+	bool bPilot = false;            // the autopilot was switched on by hand
+	const AFightDirector* RememberedFor = nullptr;
+	int32 Reached = 100, Stage = 100; // the highest stage the guild has beaten, and the one the buttons are for
+	TSet<int32> Needed;             // the calls this boss asks for
 	struct FSpot { FVector Where; float Age; FLinearColor Colour; };
 	TArray<FSpot> Spots;            // where people were sent, fading
 

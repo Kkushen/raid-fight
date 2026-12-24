@@ -14,6 +14,7 @@
 #include "LoungeParts.h"
 #include "Looks.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Options.h"
 #include "Rules.h"
 #include "TimerManager.h"
 
@@ -84,6 +85,7 @@ void ALoungeGame::BeginPlay()
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
 
+	FOptions::Get().Settle(FGuild::Beaten());
 	Boss = LastBoss;
 	Difficulty = LastDifficulty;
 	Reread();
