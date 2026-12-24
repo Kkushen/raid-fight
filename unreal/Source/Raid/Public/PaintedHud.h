@@ -78,7 +78,7 @@ protected:
 	/** The size, or a smaller one if the text would not fit into the room. */
 	int32 Fit(const FString& Text, int32 Size, float Room) const;
 	/** Text on as many lines as it needs. Answers where the next one would be. */
-	float Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour);
+	float Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour, float Align = 0);
 
 	// ---- the style ----
 

@@ -674,8 +674,7 @@ void ALoungeHud::DrawQuests()
 		const float Long = HeadWide(Name, 28), Size = Long > W - 50 ? 28 * (W - 50) / Long : 28;
 		Head(Name, Middle, Y + 366, Size, Faded(FLinearColor::White, Shown), 0.5f);
 		const FString Text = FRules::Text(Quest.Text);
-		if (Wide(Text, 15) < W - 60) Say(Text, Middle, Y + 412, 15, Faded(White, Shown), 0.5f, false);
-		else Tell(Text, X + 32, Y + 412, W - 64, 15, Faded(White, Shown));
+		Tell(Text, Middle, Y + 412, W - 60, 15, Faded(White, Shown), 0.5f);
 		if (Quest.Counts)
 		{
 			const float Bar1 = FMath::Min(46.f, (W - 80) / FMath::Max(1, Quest.Goal));

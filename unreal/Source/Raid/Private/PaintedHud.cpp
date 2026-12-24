@@ -1,5 +1,6 @@
 #include "PaintedHud.h"
 
+#include "ShaderCompiler.h"
 #include "Async/ParallelFor.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
@@ -178,6 +179,16 @@ void APaintedHud::Measure()
 	Across = Canvas->SizeX / Unit;
 }
 
+/** Outside of a packed game the paint of things is only made ready when somebody first looks at them. */
+static bool AllThere()
+{
+#if WITH_EDITOR
+	return !GShaderCompilingManager || !GShaderCompilingManager->IsCompiling();
+#else
+	return true;
+#endif
+}
+
 void APaintedHud::PostRender()
 {
 	Super::PostRender();
@@ -185,6 +196,7 @@ void APaintedHud::PostRender()
 	constexpr int32 Rough = 4; // the first frames of a level take long, so nobody should watch them
 	if (Leaving > 0) Veil += FApp::GetDeltaTime() / Leaving;
 	else if (Fresh < Rough) Fresh++;
+	else if (Veil >= 1 && !AllThere() && GetWorld()->GetRealTimeSeconds() < 3) {} // stone without its paint is grey
 	else Veil -= FMath::Min(FApp::GetDeltaTime(), 1 / 30.0) / 0.22;
 	Veil = FMath::Clamp(Veil, 0.f, 1.f);
 	if (Veil <= 0) return;
@@ -258,7 +270,7 @@ int32 APaintedHud::Fit(const FString& Text, int32 Size, float Room) const
 	return Size;
 }
 
-float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour)
+float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour, float Align)
 {
 	TArray<FString> Words;
 	Text.ParseIntoArray(Words, TEXT(" "));
@@ -267,11 +279,11 @@ float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32
 	{
 		const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
 		if (Wide(Longer, Size) <= Room) { Line = Longer; continue; }
-		Say(Line, X, Y, Size, Colour, 0, false);
+		Say(Line, X, Y, Size, Colour, Align, false);
 		Y += Size * 1.95f;
 		Line = Word;
 	}
-	Say(Line, X, Y, Size, Colour, 0, false);
+	Say(Line, X, Y, Size, Colour, Align, false);
 	return Y + Size * 1.95f;
 }
 
