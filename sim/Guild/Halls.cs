@@ -20,7 +20,7 @@ public sealed partial class Guild
 
     [JsonIgnore] public Hall Hall => Halls[Home];
     [JsonIgnore] public Hall? NextHall => Home + 1 < Halls.Length ? Halls[Home + 1] : null;
-    [JsonIgnore] public int MostRaiders => Hall.Room;
+    [JsonIgnore] public int MostRaiders => Hall.Room + (Own is null ? 0 : 1); // their own takes nobody's place
     [JsonIgnore] public int RaidSize => Hall.RaidSize;
     [JsonIgnore] public IEnumerable<Member> Raid => Members.Where(m => m.InRaid);
 

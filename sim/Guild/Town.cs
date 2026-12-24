@@ -143,10 +143,10 @@ public sealed partial class Guild
         return true;
     }
 
-    /// <summary>Lets somebody go for good. They take their gear along. Never below five.</summary>
+    /// <summary>Lets somebody go for good. They take their gear along. Never below five, and never the player's own.</summary>
     public bool LetGo(Member m)
     {
-        if (Members.Count <= PartySize || !Members.Contains(m)) return false;
+        if (m.IsOwn || Members.Count <= PartySize || !Members.Contains(m)) return false;
         Settled();
         Dismiss(m);
         m.Def = m.Def with { Bonds = [] };
