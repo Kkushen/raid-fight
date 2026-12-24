@@ -40,6 +40,23 @@ void AFightCamera::Drag(const FVector2D& Pixels, float High)
 	Shift = Shift.GetClampedToMaxSize2D(3500);
 }
 
+FVector AFightCamera::Lean(const FVector& From, const FVector& Place) const
+{
+	constexpr float Aside = 0.4f, Below = 0.42f; // of half the screen: further out are the panels and the buttons
+	const FRotator Look(Pitch, Yaw, 0);
+	const FVector Way = Look.Vector(), Right = FRotator(0, Yaw + 90, 0).Vector(), Ahead = FRotator(0, Yaw, 0).Vector(), Up = FRotationMatrix(Look).GetUnitAxis(EAxis::Z);
+	const float Far = Distance / Zoom * LeanZoom, Wide = FMath::Tan(FMath::DegreesToRadians(Camera->FieldOfView / 2)), Tall = Wide * 9 / 16;
+	FVector By = FVector::ZeroVector;
+	for (int32 i = 0; i < 3; i++) // looking further down changes how far away he is, so once is not enough
+	{
+		const FVector Is = Place - From - By;
+		const float Depth = FMath::Max(200.0, Far + (Is | Way)), X = (Is | Right) / (Depth * Wide), Y = (Is | Up) / (Depth * Tall);
+		By += Right * (X - FMath::Clamp(X, -Aside, Aside)) * Depth * Wide;
+		By += Ahead * FMath::Min(0.f, Y + Below) * Depth * Tall / FMath::Max(0.35f, FMath::Sin(FMath::DegreesToRadians(-Pitch)));
+	}
+	return By.GetClampedToMaxSize2D(1500);
+}
+
 void AFightCamera::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
@@ -63,8 +80,15 @@ void AFightCamera::Tick(float Seconds)
 	float Reach = 0;
 	const FVector Middle = Director->Middle(&Reach);
 	// far enough to see everyone, without breathing along with every step
-	const float WantDistance = Fixed > 0 ? Fixed * Zoom : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : Director->Arrived() ? 1.4f : 2.1f); // wide while they walk in
-	const FVector Want = Star ? Star->GetActorLocation() + FVector(0, 0, 100) : Middle + FVector(0, 0, 110);
+	float WantDistance = Fixed > 0 ? Fixed * Zoom : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : Director->Arrived() ? 1.4f : 2.1f); // wide while they walk in
+	FVector Want = Star ? Star->GetActorLocation() + FVector(0, 0, 100) : Middle + FVector(0, 0, 110);
+	if (Shift.IsZero()) LeanZoom = Zoom;
+	if (const AFighter* Boss = Director->Boss(); Boss && !Star && !Boss->IsDown() && Director->Rules()->Engaged())
+	{
+		const FVector Aside = Lean(Want, Boss->GetActorLocation());
+		Want += Aside;
+		if (Fixed <= 0) WantDistance += Aside.Size2D() * 1.2f * Zoom; // and a step back, for those on the other side
+	}
 	if (Star) bSettled = false;
 	Focus = bSettled ? FMath::VInterpTo(Focus, Want, Seconds, 2.2f) : Want;
 	Distance = bSettled ? FMath::FInterpTo(Distance, WantDistance, Seconds, 2.5f) : WantDistance;

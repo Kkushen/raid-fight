@@ -31,7 +31,11 @@ public:
 	float Distance = 1500, Zoom = 1, Fixed = 0, Pitch = -32, Yaw = 25;
 
 private:
+	/** How far to look aside so that this place is not behind the panels at the edges of the screen. */
+	FVector Lean(const FVector& From, const FVector& Place) const;
+
 	FVector Focus = FVector::ZeroVector, Shift = FVector::ZeroVector;
+	float LeanZoom = 1; // stays as it was while the player has moved the view
 	bool bSettled = false;
 };
 
