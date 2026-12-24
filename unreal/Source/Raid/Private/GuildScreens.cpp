@@ -429,8 +429,11 @@ void ALoungeHud::DrawMerchant()
 		const FString Name = FRules::Text(Offer.Name);
 		Iron(X, Y, Small, Tall, 12, bOn ? EIron::Chosen : EIron::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
 		Iron(X + 9, Y + 9, Small - 18, Tall - 60, 5, EIron::Hollow, FLinearColor::Transparent, Shown);
-		Mist(X + 12, Y + 12, Small - 24, Tall - 66, Brass, Shown * 0.8f);
-		Relic(TEXT("offer/") + FRules::Text(Offer.Id), X + Small / 2, Y + (Tall - 54) / 2, 150, Shown * (Offer.Bought ? 0.45f : 1));
+		if (!Picture(TEXT("Items/") + Filed(Name), X + 12, Y + 12, Small - 24, Tall - 66, Shown * (Offer.Bought ? 0.45f : 1)))
+		{
+			Mist(X + 12, Y + 12, Small - 24, Tall - 66, Brass, Shown * 0.8f);
+			Relic(TEXT("offer/") + FRules::Text(Offer.Id), X + Small / 2, Y + (Tall - 54) / 2, 150, Shown * (Offer.Bought ? 0.45f : 1));
+		}
 		Say(Name, X + Small / 2, Y + Tall - 40, Fit(Name, 13, Small - 14), Faded(White, Shown), 0.5f);
 		Price(Offer.Price, Offer.Bought != 0, X, Y, Small, Tall);
 	}
@@ -447,7 +450,7 @@ void ALoungeHud::DrawMerchant()
 	const float Big = 300;
 	Iron(Middle - Big / 2, 160, Big, Big, 14, EIron::Hollow, Colour, Shown);
 	if (Item) Treasure(*Item, Middle - Big / 2 + 5, 165, Big - 10, Big - 10, Big * 0.84f);
-	else { Mist(Middle - Big / 2 + 5, 165, Big - 10, Big - 10, Brass, Shown * 0.8f); Relic(TEXT("offer/") + Id, Middle, 160 + Big / 2, Big * 0.8f, Shown); }
+	else if (!Picture(TEXT("Items/") + Filed(Name), Middle - Big / 2 + 5, 165, Big - 10, Big - 10, Shown)) { Mist(Middle - Big / 2 + 5, 165, Big - 10, Big - 10, Brass, Shown * 0.8f); Relic(TEXT("offer/") + Id, Middle, 160 + Big / 2, Big * 0.8f, Shown); }
 	const float Long = HeadWide(Name, 32), Size = Long > Room ? 32 * Room / Long : 32;
 	Head(Name, Middle, 500, Size, Faded(FLinearColor::White, Shown), 0.5f);
 	const FString Text = Item ? FGuild::Says(*Item) + (Item->Text ? TEXT(". ") + FRules::Text(Item->Text) : FString()) : FRules::Text(Offer->Text);
