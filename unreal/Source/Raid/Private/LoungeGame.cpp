@@ -230,6 +230,17 @@ void ALoungeGame::TakeLineUp()
 	Changed();
 }
 
+TArray<int32> ALoungeGame::LastSupplies() const
+{
+	TArray<int32> Which;
+	FString Kept;
+	TArray<FString> Then;
+	if (Offers.ContainsByPredicate([](const RfOffer& Offer) { return Offer.Bought != 0; }) || !GConfig->GetString(LineUpPart, TEXT("Supplies"), Kept, GGameUserSettingsIni)) return Which;
+	Kept.ParseIntoArray(Then, TEXT(" "));
+	for (int32 i = 0; i < Offers.Num(); i++) if (Then.Contains(FRules::Text(Offers[i].Id))) Which.Add(i);
+	return Which;
+}
+
 void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 {
 	LastBoss = Which;
@@ -238,6 +249,9 @@ void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 	TArray<FString> Along;
 	for (const RfMember& One : FGuild::Members()) if (Bosses[Which].Size > 5 ? One.InRaid : One.InParty) Along.Add(FRules::Text(One.Id));
 	GConfig->SetString(LineUpPart, Bosses[Which].Id, *FString::Join(Along, TEXT(" ")), GGameUserSettingsIni);
+	TArray<FString> Packed;
+	for (const RfOffer& Offer : FGuild::Offers()) if (Offer.Bought) Packed.Add(FRules::Text(Offer.Id));
+	if (Packed.Num()) GConfig->SetString(LineUpPart, TEXT("Supplies"), *FString::Join(Packed, TEXT(" ")), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Which].Id, Bosses[Which].Size > 5 ? Now.RaidSize : Now.PartySize, In));
 }
@@ -588,9 +602,29 @@ void ALoungeHud::DrawWar()
 	{
 		TArray<const RfOffer*> Packed;
 		for (const RfOffer& Offer : Game->Offers) if (Offer.Bought) Packed.Add(&Offer);
-		const float Free = Packed.IsEmpty() ? Room : Room - Packed.Num() * 46 - 12;
 		constexpr float LineW = 170;
 		const bool bOther = !Game->LineUp().IsEmpty(); // somebody else came along the last time
+		const TArray<int32> Again = bOther && Goal.Size > 5 ? TArray<int32>() : Game->LastSupplies(); // a whole raid needs the room
+		const float AgainW = Again.Num() * 40 + 84;
+		const float Free = Again.Num() ? Room - AgainW - 12 : Packed.IsEmpty() ? Room : Room - Packed.Num() * 46 - 12;
+		if (Again.Num()) // the same supplies as last time, all at once
+		{
+			int32 Costs = 0;
+			for (const int32 i : Again) Costs += Game->Offers[i].Price;
+			const bool bPays = Costs <= Game->Town.Gold;
+			const float X = In + Room - AgainW;
+			const bool bBuys = Spot(X, 776, AgainW, 44, [this, Again, bPays]
+			{
+				if (!bPays) return;
+				for (const int32 i : Again) FGuild::Buy(FRules::Text(Game->Offers[i].Id));
+				Game->Reread();
+			}) && bPays;
+			Press(X, 776, AgainW, 44, FString(), bBuys, bPays);
+			for (int32 n = 0; n < Again.Num(); n++)
+				if (!Picture(TEXT("Items/") + Filed(FRules::Text(Game->Offers[Again[n]].Name)), X + 8 + n * 40, 781, 34, 34, Shown * (bPays ? 1 : 0.4f))) Relic(TEXT("offer/") + FRules::Text(Game->Offers[Again[n]].Id), X + 25 + n * 40, 798, 34, Shown * (bPays ? 1 : 0.4f));
+			Coins(Costs, X + AgainW - 14, 789, 13, Faded(bPays ? Glint : Worse, Shown), 1);
+			if (Over(X, 776, AgainW, 44)) Tip(TEXT("Same supplies again"), FString(), X + AgainW - 340, 700);
+		}
 		DrawParty(Goal.Size > 5, In, 798, bOther ? Free - LineW - 12 : Free);
 		if (bOther)
 		{

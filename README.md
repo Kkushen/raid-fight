@@ -20,6 +20,7 @@ The older Godot version is still here and starts with `play.cmd`.
 | 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
 | In the lounge: arrow keys, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench, and hands loot to whoever gains most |
 | War table: Last line-up | Brings back whoever you last took to this boss, if others are chosen now |
+| War table: supplies with a price | Buys what you packed for the last fight once more |
 | After a win: N | On to the next boss, without going home first |
 | Before the pull: right click, Usual spots | Everybody keeps the place you gave them, and goes there again the next time you meet this boss. Usual spots forgets it |
 | Rage meter | Every call and order heats it up, big ones more, and it cools when you are quiet. A perfectly timed call costs half, a useless one double. Hot: slower raiders, and some ignore you. Full: you are silent for 5 seconds |

@@ -75,6 +75,8 @@ public:
 	/** Whom you last took to the chosen boss. Empty if they are the ones who come now, or if one of them has left the guild. */
 	TArray<FString> LineUp() const;
 	void TakeLineUp();
+	/** What was packed for the last fight that had supplies, by its place in Offers. Empty once something is packed. */
+	TArray<int32> LastSupplies() const;
 
 	RfTown Town{};
 	RfPool Pool{};
