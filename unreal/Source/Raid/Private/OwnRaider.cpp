@@ -1,5 +1,6 @@
 #include "LoungeGame.h"
 
+#include "InputKeyEventArgs.h"
 #include "Looks.h"
 #include "LoungeParts.h"
 
@@ -58,21 +59,26 @@ void FNewcomer::Spend(int32 Habit, int32 By)
 	if (Points.IsValidIndex(Habit)) Points[Habit] = FMath::Clamp(Points[Habit] + FMath::Min(By, Left()), 0, Most);
 }
 
-void ALoungePlayer::Type(FString& Name) const
+bool ALoungePlayer::InputKey(const FInputKeyEventArgs& Args)
 {
-	if (WasInputKeyJustPressed(EKeys::BackSpace)) Name = Name.LeftChop(1);
+	// Remembered as they come: letters like oe only become a key of the engine when somebody presses them for the first time.
+	if (Types() && !bOptions && (Args.Event == IE_Pressed || Args.Event == IE_Repeat)) Typed.Add(Args.Key);
+	return Super::InputKey(Args);
+}
+
+void ALoungePlayer::Type(FString& Name)
+{
 	const bool bLarge = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
-	static TArray<FKey> Every;
-	if (Every.IsEmpty()) EKeys::GetAllKeys(Every);
-	for (const FKey& Key : Every)
+	for (const FKey& Key : Typed)
 	{
-		if (Name.Len() >= FNewcomer::Longest) return;
-		if (!Key.IsDigital() || !WasInputKeyJustPressed(Key)) continue;
+		if (Key == EKeys::BackSpace) { Name = Name.LeftChop(1); continue; }
+		if (Name.Len() >= FNewcomer::Longest) continue;
 		// the key says which letter it is on this keyboard
 		const FString Is = Key == EKeys::Hyphen ? FString(TEXT("-")) : Key == EKeys::Apostrophe ? FString(TEXT("'")) : Key.GetDisplayName().ToString();
 		if (Is.Len() != 1 || !(FChar::IsAlpha(Is[0]) || Is[0] >= 0xC0 || Is[0] == TEXT('-') || Is[0] == TEXT('\''))) continue;
 		Name += Name.IsEmpty() || bLarge ? Is.ToUpper() : Is.ToLower();
 	}
+	Typed.Reset();
 }
 
 // ---- the page ----

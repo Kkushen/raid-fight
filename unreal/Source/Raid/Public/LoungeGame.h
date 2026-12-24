@@ -166,12 +166,16 @@ public:
 	void Open(EPlace What);
 	virtual bool Types() const override { return Opened == EPlace::Own; }
 	/** Puts what was typed in this frame into the name. */
-	void Type(FString& Name) const;
+	void Type(FString& Name);
+	virtual bool InputKey(const FInputKeyEventArgs& Args) override;
 
 	EPlace Hovered = EPlace::Nothing, Opened = EPlace::Nothing;
 	float Since = 0;            // seconds the open screen has been there
 	bool bTraining = false;     // the second page of a raider
 	int32 Page = 1;             // of the roster: the party with this number, or 0 for the raid
+
+private:
+	TArray<FKey> Typed;         // since the last frame, while a text is open
 };
 
 /** Looks down into the room and leans a little with the mouse. */

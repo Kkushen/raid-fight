@@ -53,7 +53,12 @@ void AHandPlayer::RunTry(float Seconds)
 		else if (What == TEXT("Quit")) ConsoleCommand(TEXT("quit"));
 		else if (What.RemoveFromStart(TEXT("+"))) Send(FKey(*What), IE_Pressed);
 		else if (What.RemoveFromStart(TEXT("-"))) Send(FKey(*What), IE_Released);
-		else { Send(FKey(*What), IE_Pressed); Held.Add(FKey(*What)); }
+		else
+		{
+			const FKey Key = What.Len() == 1 && What[0] > 127 ? FInputKeyManager::Get().GetKeyFromCodes(0, What[0]) : FKey(*What); // as the engine does for letters it has no name for
+			Send(Key, IE_Pressed);
+			Held.Add(Key);
+		}
 		break; // one a frame, as fingers would
 	}
 }
