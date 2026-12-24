@@ -9,19 +9,6 @@ def noise(seed,oct=5):
     for o in range(oct):
         n=3*2**o; g=Image.fromarray((r.random((n,n+1))*255).astype('uint8')).resize((W,H),Image.BICUBIC); a+=np.asarray(g,np.float32)/255/2**o
     return (a-a.min())/(a.max()-a.min())
-def engrave(kind,seed):
-    S=2; im=Image.new('L',(W*S,H*S),0); d=ImageDraw.Draw(im); cx,cy=W*S//2,H*S//2; rnd=random.Random(seed)
-    def ring(r,w=2): d.ellipse([cx-r,cy-r,cx+r,cy+r],outline=255,width=w*S)
-    R=[270,250,196]; [ring(r*S,w) for r,w in zip(R,(2,1,1))]
-    n={'ice':6,'wood':8,'moon':12,'fang':5,'blood':3,'rot':7}[kind]
-    P=[(cx+math.cos(2*math.pi*i/n-math.pi/2)*250*S,cy+math.sin(2*math.pi*i/n-math.pi/2)*250*S) for i in range(n)]
-    k=2 if n>4 else 1
-    for i in range(n): d.line([P[i],P[(i+k)%n]],fill=200,width=S)
-    for i in range(72):
-        a=2*math.pi*i/72; q=270 if i%3 else 282; d.line([(cx+math.cos(a)*258*S,cy+math.sin(a)*258*S),(cx+math.cos(a)*q*S*.985,cy+math.sin(a)*q*S*.985)],fill=170,width=S)
-    for i in range(n): # small runes between the rings
-        a=2*math.pi*(i+.5)/n; x,y=cx+math.cos(a)*223*S,cy+math.sin(a)*223*S; pts=[(x+rnd.uniform(-13,13)*S,y+rnd.uniform(-17,17)*S) for _ in range(4)]; d.line(pts,fill=230,width=2*S); 
-    return np.asarray(im.resize((W,H),Image.LANCZOS),np.float32)/255
 def oil(im,r=2):
     # flat patches with firm borders, as if laid down with a brush: the calmest of four corners (Kuwahara)
     a=np.asarray(im.convert('RGB'),np.float32); l=a.mean(2); k=r+1
@@ -40,24 +27,14 @@ def art(name,kind,col,seed,src='.'):
     al=np.asarray(full.getchannel('A'),np.float32)/255; rgb=np.asarray(full.convert('RGB'),np.float32)/255
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); d=np.hypot((xx-W/2)/W,(yy-H/2)/H*.9)
     n=noise(seed); n2=noise(seed+9)
-    base=np.clip(.20-.26*d,.035,1)*(.72+.56*n); bg=np.stack([base*1.0,base*1.02,base*1.07],-1)
-    # coloured light behind it
+    base=np.clip(.17-.17*d,.05,1)*(.86+.28*n); bg=np.stack([base*1.0,base*1.02,base*1.07],-1)
+    # a plain wall, a hint of the colour, and the shadow of the thing
     sm=lambda r,a=al: np.asarray(Image.fromarray((np.clip(a,0,1)*255).astype('uint8')).resize((W//4,H//4)).filter(ImageFilter.GaussianBlur(r/4)).resize((W,H),Image.BICUBIC),np.float32)/255
-    halo=sm(60)*.42+sm(18)*.26; bg+=(halo*(.35+.95*n2))[...,None]*c
-    e=engrave(kind,seed); bg+=(e*(.10+.42*np.clip(1.25-abs(d-.42)*4,0,1)*n2+.55*halo))[...,None]*(c*.7+.3)
-    # wisps: thin veins where two noises cross
-    v=np.exp(-(abs(noise(seed+3,4)-.5)/.011)**1)*np.clip(sm(34)*2.4-.25,0,1)*(.35+n); bg+=(v*.95)[...,None]*(c*.75+.25)
-    g=np.asarray(Image.fromarray((np.clip(v,0,1)*255).astype('uint8')).filter(ImageFilter.GaussianBlur(7)),np.float32)/255; bg+=(g*.9)[...,None]*c
-    sh=np.roll(sm(14),(16,10),(0,1)); bg*=(1-.55*sh)[...,None]
+    bg*=(.86+.28*c/c.max()); bg*=(1-.50*np.roll(sm(20),(20,12),(0,1)))[...,None]
     # the thing: painted, more contrast, coloured edge
-    o=oil(full,2)/255; o=o*.72+rgb*.28; l=o.mean(2,keepdims=True); o=l+(o-l)*1.02; o=np.clip(o,0,1); o=(o*o*(3-2*o)*.6+o*.4)*.94
-    edge=np.clip(al-np.roll(np.roll(sm(5),4,0),-4,1),0,1)*al; o+=(edge*.5)[...,None]*(c*.7+.3)
+    o=oil(full,2)/255; o=o*.72+rgb*.28; l=o.mean(2,keepdims=True); o=l+(o-l)*1.02; o=np.clip(o,0,1); o=(o*o*(3-2*o)*.3+o*.7)*.96
+    edge=np.clip(al-np.roll(np.roll(sm(5),4,0),-4,1),0,1)*al; o+=(edge*.10)[...,None]*(c*.7+.3)
     out=bg*(1-al[...,None])+o*al[...,None]
-    rnd=random.Random(seed); sp=Image.new('L',(W,H),0); q=ImageDraw.Draw(sp)
-    for _ in range(38):
-        a=rnd.uniform(0,6.28); r=rnd.gauss(230,70); x,y=W/2+math.cos(a)*r*1.15,H/2+math.sin(a)*r; L=rnd.uniform(2,11); w=a+rnd.uniform(-.4,.4)+.5; q.line([(x,y),(x+math.cos(w)*L,y+math.sin(w)*L)],fill=rnd.randint(110,255),width=rnd.choice((1,2,2,3)))
-    s=np.asarray(sp,np.float32)/255; b=np.asarray(sp.filter(ImageFilter.GaussianBlur(5)),np.float32)/255; out+=(s*.9)[...,None]*(c*.5+.5)+(b*1.6)[...,None]*c
-    hot=np.clip(out.max(2)-.78,0,1)*al; bl=np.asarray(Image.fromarray((np.clip(hot*3,0,1)*255).astype('uint8')).filter(ImageFilter.GaussianBlur(16)),np.float32)/255; out+=(bl*.2)[...,None]*c
     out=np.where(out>.7,.7+.3*np.tanh((out-.7)/.3),out)
     im=Image.fromarray((np.clip(out,0,1)*255).astype('uint8')); return im.filter(ImageFilter.UnsharpMask(1.6,70,2))
 KIND=dict(stew='wood',potions='blood',salts='moon',ale='wood',old='wood',brannoch='fang',morvane='blood',ysolde='ice',gravemaw='rot',voltharax='moon',ashka='moon',gorrum='wood',halvard='ice',ordane='wood',osric='rot',brothers='blood',nettle='wood',lisbeth='moon')
@@ -71,7 +48,9 @@ def one(a):
     size=lambda i: (box[i+2]-box[i])/thing.size[i]*.93 # how much of the card the thing fills
     k=min(1,max(.78,size(0)/.80,size(1)/.80)) # closer to small things. Wide places in the game cut off a little above and below.
     if name.startswith('tooth'): k=.9
-    im=art(name,kind,col,zlib.crc32(name.encode())%9999,src); im.crop((round(W*(1-k)/2),round(H*(1-k)/2),round(W*(1+k)/2),round(H*(1+k)/2))).resize((wide,round(wide*5/6)),Image.LANCZOS).save(f'{out}/{name}.jpg',quality=90); return name
+    mid=lambda i: min(1-k/2,max(k/2,.5 if name.startswith('tooth') else .5+((box[i]+box[i+2])/2/thing.size[i]-.5)*.93)) # the thing in the middle
+    cut=[round(q) for q in ((mid(0)-k/2)*W,(mid(1)-k/2)*H,(mid(0)+k/2)*W,(mid(1)+k/2)*H)]
+    im=art(name,kind,col,zlib.crc32(name.encode())%9999,src); im.crop(cut).resize((wide,round(wide*5/6)),Image.LANCZOS).save(f'{out}/{name}.jpg',quality=90); return name
 if __name__=='__main__':
     src,out=sys.argv[1:3]; wide=int(sys.argv[3]) if len(sys.argv)>3 else 448; os.makedirs(out,exist_ok=True)
     when=lambda p: os.path.getmtime(p) if os.path.exists(p) else 0

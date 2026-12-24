@@ -365,30 +365,20 @@ void ALoungeHud::DrawTraining(const RfMember& Who, bool bRecruit, float In, floa
 	Section(TEXT("Talents"), Right, 386, Half);
 	TFunction<void(const FString&)> Learn;
 	if (!bRecruit) Learn = [this, Id](const FString& Talent) { if (FGuild::Learn(Id, Talent)) Game->Reread(); };
-	DrawTalents(Right, 434, Half, 170, Learn);
+	DrawTalents(Right, 438, Half, 510, Learn);
 }
 
-void ALoungeHud::DrawTalents(float X, float Y, float W, float Tall, TFunction<void(const FString&)> Do)
+void ALoungeHud::DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do)
 {
-	TMap<int32, int32> Places;
+	TMap<int32, int32> Count;
+	for (const RfPick& Pick : Game->Talents) Count.FindOrAdd(Pick.Row)++;
+	TArray<FTwig> Twigs;
 	for (const RfPick& Pick : Game->Talents)
 	{
-		const int32 At = Places.FindOrAdd(Pick.Row)++;
-		const float Each = W / 2, Left = X + At * Each, Top = Y + Pick.Row * Tall, Middle = Left + Each / 2, R = FMath::Min(46.f, Tall * 0.27f);
-		const FString Name = FRules::Text(Pick.Name);
-		const bool bCan = Pick.Open && Do, bOver = Over(Left, Top, Each, Tall - 10);
-		if (bCan) Spot(Left, Top, Each, Tall - 10, [Do, Key = FRules::Text(Pick.Id)] { Do(Key); });
-		const float Lit = Shown * (Pick.Chosen || bOver ? 1 : Pick.Open ? 0.75f : 0.3f);
-		Gem(Middle, Top + R + 12, R, Name, Pick.Chosen ? Glint : bOver && bCan ? Brass : Bronze, Pick.Chosen != 0, Lit);
-		Say(Name, Middle, Top + 2 * R + 20, Fit(Name, 12, Each - 10), Faded(Pick.Chosen ? Glint : White, Lit), 0.5f);
-		if (!Pick.Open && At == 0) // between the two
-		{
-			Symbol(TEXT("key/lock"), X + W / 2, Top + R - 2, 26, Faded(Grey, Shown));
-			Say(FString::FromInt(Pick.OpensAt), X + W / 2, Top + R + 12, 14, Faded(Grey, Shown), 0.5f);
-		}
-		if (Pick.Row && At == 0) Fill(X, Top - 6, W, 1, Faded(Hair, 0.5f * Shown));
-		if (bOver) Tip(Name, FRules::Text(Pick.Text), X - 360, Top + 20);
+		FTwig& One = Twigs.Add_GetRef({ FRules::Text(Pick.Name), FRules::Text(Pick.Text), Pick.Row, Pick.Chosen != 0, Pick.Open != 0, Pick.OpensAt, nullptr });
+		if (Do && Count[Pick.Row] > 1) One.Do = [Do, Key = FRules::Text(Pick.Id)] { Do(Key); }; // one by itself is learned without asking
 	}
+	Tree(Twigs, X, Y, W, H, X);
 }
 
 // ---- the merchant ----

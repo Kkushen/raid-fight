@@ -349,6 +349,59 @@ void APaintedHud::Diamond(float X, float Y, float R, const FLinearColor& Colour,
 	Shape({ FVector2D(X, Y - R), FVector2D(X + R, Y), FVector2D(X, Y + R), FVector2D(X - R, Y) }, Colour, Thick, Glow);
 }
 
+void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, float H, float TipX)
+{
+	TArray<TArray<const FTwig*>> Rows;
+	for (const FTwig& One : Twigs)
+	{
+		if (Rows.Num() <= One.Row) Rows.SetNum(One.Row + 1);
+		Rows[One.Row].Add(&One);
+	}
+	if (Rows.IsEmpty()) return;
+	const float Tall = FMath::Min(H / Rows.Num(), 130.f), R = FMath::Min(Tall * 0.3f, 40.f), Letters = Tall < 100 ? 11 : 12;
+	auto Along = [&](int32 Row, int32 i) { return X + W * (i + 0.5f) / Rows[Row].Num(); };
+	// the lines: down from each, across, and down to each of the next
+	for (int32 Row = 0; Row + 1 < Rows.Num(); Row++)
+	{
+		const TArray<const FTwig*>&From = Rows[Row], &To = Rows[Row + 1];
+		if (From.IsEmpty() || To.IsEmpty()) continue;
+		const float Start = Y + Row * Tall + 2 * R + Letters + 8, End = Y + (Row + 1) * Tall, Cross = (Start + End) / 2;
+		auto Lines = [&](bool bLit)
+		{
+			float Left = 1e6f, Right = -1e6f;
+			int32 Above = 0, Below = 0;
+			auto Reach = [&](float At) { Left = FMath::Min(Left, At); Right = FMath::Max(Right, At); };
+			for (int32 i = 0; i < From.Num(); i++) if (!bLit || From[i]->bOn) { Above++; Reach(Along(Row, i)); }
+			for (int32 i = 0; i < To.Num(); i++) if (!bLit || To[i]->bOn) { Below++; Reach(Along(Row + 1, i)); }
+			if (!Above || !Below) return;
+			const float Thick = bLit ? 2 : 1;
+			const FLinearColor Colour = bLit ? Faded(Glint, 0.9f * Shown) : Faded(Bronze, 0.8f * Shown);
+			for (int32 i = 0; i < From.Num(); i++) if (!bLit || From[i]->bOn) Fill(Along(Row, i) - Thick / 2, Start, Thick, Cross - Start, Colour);
+			for (int32 i = 0; i < To.Num(); i++) if (!bLit || To[i]->bOn) Fill(Along(Row + 1, i) - Thick / 2, Cross, Thick, End - Cross, Colour);
+			Fill(Left - Thick / 2, Cross - Thick / 2, Right - Left + Thick, Thick, Colour);
+		};
+		Lines(false);
+		Lines(true); // the way that was chosen
+	}
+	for (int32 Row = 0; Row < Rows.Num(); Row++)
+		for (int32 i = 0; i < Rows[Row].Num(); i++)
+		{
+			const FTwig& One = *Rows[Row][i];
+			const float At = Along(Row, i), Top = Y + Row * Tall, Each = FMath::Min(W / Rows[Row].Num(), 170.f), High = 2 * R + Letters + 8;
+			const bool bCan = One.bOpen && One.Do, bOver = Over(At - Each / 2, Top, Each, High);
+			if (bCan) Spot(At - Each / 2, Top, Each, High, One.Do);
+			const float Lit = Shown * (One.bOn || bOver ? 1 : One.bOpen ? 0.75f : 0.35f);
+			Gem(At, Top + R, R, One.Name, One.bOn ? Glint : bOver && bCan ? Brass : Bronze, One.bOn, Lit);
+			Say(One.Name, At, Top + 2 * R + 2, Fit(One.Name, Letters, Each - 8), Faded(One.bOn ? Glint : White, Lit), 0.5f);
+			if (!One.bOpen && !i) // from which level on
+			{
+				Symbol(TEXT("key/lock"), X + 8, Top + R - 8, 18, Faded(Grey, Shown));
+				Say(FString::FromInt(One.OpensAt), X + 8, Top + R + 2, 12, Faded(Grey, Shown), 0.5f);
+			}
+			if (bOver) Tip(One.Name, One.Text, TipX - 360, Top);
+		}
+}
+
 void APaintedHud::Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit, float Strength)
 {
 	if (Name.StartsWith(TEXT("class/")) || Name.StartsWith(TEXT("boss/"))) { Crest(Name, X, Y, R, bLit, Strength); return; }
