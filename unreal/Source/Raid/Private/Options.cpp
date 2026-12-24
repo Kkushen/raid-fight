@@ -19,6 +19,7 @@ FOptions& FOptions::Get()
 	GConfig->GetInt(Section, TEXT("Frames"), The.Frames, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Pace"), The.Pace, GGameUserSettingsIni);
 	GConfig->GetBool(Section, TEXT("Few"), The.bFew, GGameUserSettingsIni);
+	GConfig->GetBool(Section, TEXT("Curve"), The.bCurve, GGameUserSettingsIni);
 	// for measuring and pictures
 	const TCHAR* Line = FCommandLine::Get();
 	FParse::Value(Line, TEXT("-FightQuality="), The.Quality);
@@ -48,5 +49,6 @@ void FOptions::Save() const
 	GConfig->SetInt(Section, TEXT("Frames"), Frames, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Pace"), Pace, GGameUserSettingsIni);
 	GConfig->SetBool(Section, TEXT("Few"), bFew, GGameUserSettingsIni);
+	GConfig->SetBool(Section, TEXT("Curve"), bCurve, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

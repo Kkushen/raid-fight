@@ -10,6 +10,8 @@ class AFightHud;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 enum class ECall : int32;
+struct FKeyEvent;
+struct RfUnit;
 enum class EOrder : int32;
 
 /** Everything on the screen that can be pressed. Raid frames start at Frame, in raid order. */
@@ -18,7 +20,7 @@ enum class EButton : int32
 	None,
 	Dodge, Brace, Kick, Adds, Gather,                          // calls, in the order of ECall
 	Bloodlust,
-	Interrupt, Defensive, Focus, Taunt, Spread, Stack,         // orders
+	Interrupt, Defensive, Focus, Taunt, Spread, Stack, Dispel, // orders
 	All, Tanks, Healers, Melee, Ranged,                        // whom to select
 	Turn, Drag, Left, Right, In, Out, Behind, Hold, Home,      // commands: where to be
 	AllIn, Safe, HealUp, Calm, Hype,                           // and how to play
@@ -27,6 +29,12 @@ enum class EButton : int32
 	Option,                                                    // the answers to a choice, up to four
 	LastOption = Option + 3,
 	Pause, Lead, Options,
+	RageUp, RageDown,
+	Again, Leave, Abandon,                                     // once it is over, or before
+	Meter,                                                     // damage, healing, taken, kicks
+	LastMeter = Meter + 3,
+	Arranged, Unmoved,                                         // everything has its place, or gets the old one back
+	Covered,                                                   // a window. It only keeps clicks from what lies behind
 	Frame = 100,
 	Special = 200,                                             // one for each raider, as the frames
 };
@@ -51,7 +59,9 @@ struct FGroundMark
 
 /**
  * The player as raid leader: selects raiders, gives them orders and calls out warnings.
- * Left click or drag selects, shift adds. Right click sends them somewhere or onto an enemy. Right drag turns the view.
+ * Left click or drag selects, shift adds. A click on an enemy makes them the target. Right click sends the selected somewhere or onto an enemy. Right drag turns the view.
+ * Which key does what is in FFightKeys. Shift and a number picks one raider, Ctrl and a number a group, Alt and drag swaps two buttons.
+ * Stack and Drag boss want a click on the ground next. A right click or Escape takes that back.
  */
 UCLASS()
 class RAID_API ARaidCommander : public AHandPlayer
@@ -61,6 +71,7 @@ class RAID_API ARaidCommander : public AHandPlayer
 public:
 	ARaidCommander();
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void PlayerTick(float Seconds) override;
 
 	void Press(EButton What);
@@ -74,6 +85,13 @@ public:
 	/** Ids of selected raiders. With nobody selected, orders are for the whole raid. */
 	TArray<int32> Selected;
 	int32 Hovered = 0;              // the unit under the mouse, or 0
+	int32 Target = 0;               // the enemy last clicked on, or 0
+	EButton Carried = EButton::None; // on the way to another place
+	EButton Placing = EButton::None; // an order that waits for a click on the ground
+	bool bArranges = false;         // the parts of the screen are being moved, and the fight waits
+	void Arrange(bool bOn);
+	/** Abandon was pressed once and waits for the second time. */
+	bool IsSure() const { return Sure > 0; }
 	FVector2D BoxStart = FVector2D::ZeroVector; // in pixels
 	bool bBoxing = false;
 	/** The share of the thinking time left for a choice, or 0 without one. */
@@ -88,13 +106,19 @@ private:
 	void SelectRole(int32 Which);    // -1 is everybody
 	void SelectBox(bool bAdd);
 	void SendThem();
+	/** Stack or drag the boss, where the mouse is. */
+	void Place();
+	const RfUnit* RaiderUnder() const; // the raider under the mouse, or null
 	void MakeCall(ECall Kind);
 	void Command(EOrder Kind, const FVector& Point = FVector::ZeroVector);
 	void OrderInterrupt();
 	void OrderTaunt();
+	void OrderDispel();
 	void OrderSpecial(int32 Index);
 	void OrderRaise(int32 Id);       // 0: whoever is needed most
 	void SlowDown();
+	void Keep();       // what goes on without the player
+	void Typed(const FKeyEvent& Event);
 	void Teach();
 	int32 UnitAt(const FVector2D& Pixel) const;
 	FVector Ground(const FVector2D& Pixel) const;
@@ -108,6 +132,9 @@ private:
 	TArray<FSpot> Spots;            // where people were sent, fading
 
 	FVector2D TurnFrom = FVector2D::ZeroVector, TurnStart = FVector2D::ZeroVector;
+	float Sure = 0;
+	FDelegateHandle Listener;
+	bool bPlus = false, bMinus = false; // typed since the last frame
 	float Speed = 1;                // of the whole game, slow while there is something to decide
-	bool bTurning = false, bByMouse = false, bRaging = false, bWasPaused = false;
+	bool bTurning = false, bRaging = false, bWasPaused = false;
 };

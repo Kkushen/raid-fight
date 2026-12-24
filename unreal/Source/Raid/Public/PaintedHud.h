@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "InputCoreTypes.h"
 #include "PaintedHud.generated.h"
 
 class AFighter;
@@ -42,10 +43,19 @@ public:
 	static FLinearColor QualityColour(int32 Quality);
 	/** Changes the setting at this pixel, or closes the settings. False when they are to stay open. */
 	bool ClickOptions(const FVector2D& Pixel);
+	/** The settings wait for a key. */
+	bool Listens() const { return Listening != 0; }
+	void HearKey(const FKey& Key);
 	/** Does what was clicked on a screen, if anything. */
 	bool Click(const FVector2D& Pixel);
+	/** The button went down, or up again: what lies there is taken along and dropped. */
+	void Grab(const FVector2D& Pixel);
+	void LetGo(const FVector2D& Pixel);
 
 protected:
+	/** Whether this screen can be taken apart in the settings, and what begins it. */
+	virtual bool CanArrange() const { return false; }
+	virtual void StartArranging() {}
 	/** Call first in DrawHUD. */
 	void Measure();
 	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
@@ -137,6 +147,13 @@ protected:
 
 	/** Something to click on, lit when chosen or under the mouse. True while the mouse is on it. Empty Spots first in every frame. */
 	bool Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do);
+	/** Something that can be dragged from here. Draw shows it around the mouse. */
+	void Lift(float X, float Y, float W, float H, FName Kind, int32 Which, TFunction<void(float X, float Y)> Draw);
+	/** Where things of a kind can be dropped. The last one drawn is on top. */
+	void Land(float X, float Y, float W, float H, FName Kind, TFunction<void(int32 Which)> Do);
+	bool Carries(FName Kind) const { return Load.bMoves && Load.Kind == Kind; }
+	/** What is being dragged. Before DrawTip. */
+	void DrawLoad();
 	/** The settings, on top of everything. Call last. */
 	void DrawOptions(const FVector2D& Mouse);
 	/** To whole pixels, or edges and letters blur. */
@@ -147,6 +164,11 @@ protected:
 	float Shown = 1;   // of a page that is still coming in
 	struct FSpot { FBox2D Where; TFunction<void()> Do; };
 	TArray<FSpot> Spots; // everything pressable, in pixels, as last drawn
+	struct FLoad { FBox2D Where = FBox2D(ForceInit); FName Kind; int32 Which = 0; TFunction<void(float, float)> Draw; FVector2D From = FVector2D::ZeroVector; bool bMoves = false; };
+	struct FLanding { FBox2D Where; FName Kind; TFunction<void(int32)> Do; };
+	TArray<FLoad> Loads;       // empty these two with Spots
+	TArray<FLanding> Landings;
+	FLoad Load;                // in the hand, Kind is none if there is nothing
 
 private:
 	FString TipTitle, TipText;
@@ -180,9 +202,13 @@ private:
 	TArray<uint8> Solid;        // where that one is, for every pixel
 	uint64 NextFace = 0; // the frame in which the next one may be taken
 
-	struct FSetting { FBox2D Where; int32* What; int32 To; };
+	struct FSetting { FBox2D Where; TFunction<bool()> Do; }; // Do answers whether that closes the settings
+	void DrawKeys(float X, float Y, float W, const FVector2D& Mouse);
+	int32 OptionsTab = 0;
+	int32 Listening = 0;        // the button that gets the next key, see FFightKeys
 	TArray<FSetting> Settings;  // as last drawn, in pixels
 	FBox2D OptionsPage = FBox2D(ForceInit);
 	int32 Few = 0;              // FOptions::bFew as a number
+	int32 Curves = 1;           // and bCurve
 	float Smooth = 16;          // milliseconds a frame
 };

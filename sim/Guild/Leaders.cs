@@ -3,62 +3,182 @@ using System.Text.Json.Serialization;
 
 namespace RaidFight.Sim;
 
-/// <summary>Somebody who can be hired to make calls next to the player. They want a fee once, and a share of the gold of every win.</summary>
+/// <summary>What one talent of a co-leader does to their skill.</summary>
+public sealed record LeadTalent(string Id, string Name, string Text, Func<LeadSkill, LeadSkill> Does);
+
+/// <summary>
+/// Somebody who can be hired to lead the raid for the player. They want a fee once, and a share of the gold of every win. Skill is what
+/// they came with, and what they are paid for: teaching them something does not make them dearer.
+/// </summary>
 public sealed record CoLead(string Id, string Name, string Temper, LeadSkill Skill)
 {
+    public int Xp { get; set; }
+    public List<string> Drills { get; set; } = [];  // a habit for every drill that was paid for
+    public List<string> Talents { get; set; } = [];
+
     [JsonIgnore] public int Fee => Prices.ForLeader(Skill);
     [JsonIgnore] public int Share => Prices.ShareOf(Skill); // percent
+    [JsonIgnore] public int Level => Prices.LevelAt(Xp).Level;
+    [JsonIgnore] public int OpenRows => Prices.RowsOpenAt.Count(at => Level >= at);
+
+    /// <summary>Rows of talents that are open and have none chosen.</summary>
+    [JsonIgnore] public int Undecided => Tree.Take(OpenRows).Count(row => !row.Any(t => Talents.Contains(t.Id)));
+
+    /// <summary>How well they lead now, with drills and talents. This is what a fight gets.</summary>
+    [JsonIgnore] public LeadSkill Leads
+    {
+        get
+        {
+            LeadSkill s = Drills.Aggregate(Skill, Drilled);
+            foreach (LeadTalent t in Tree.SelectMany(row => row)) if (Talents.Contains(t.Id)) s = t.Does(s);
+            return s;
+        }
+    }
+
+    // ---- drills ---------------------------------------------------------------------------------------
+
+    /// <summary>The same leader one drill later. Nothing changes where they are already about as good as drills can make them.</summary>
+    private static LeadSkill Drilled(LeadSkill s, string habit) => habit switch
+    {
+        "attention" when s.Attention < Prices.DrillsUpTo - 0.02f => s with { Attention = MathF.Min(Prices.DrillsUpTo, s.Attention + 0.06f) },
+        "late" when s.Late > 0.3f => s with { Late = MathF.Max(0.2f, s.Late - 0.2f) },
+        "off" when s.Off > 0.5f => s with { Off = MathF.Max(0.4f, s.Off - 0.3f) },
+        "cool" when s.Cool > 0.63f => s with { Cool = MathF.Max(0.6f, s.Cool - 0.1f) },
+        _ => s,
+    };
+
+    public bool CanDrill(string habit)
+    {
+        LeadSkill now = Drills.Aggregate(Skill, Drilled);
+        return Drills.Count < Prices.MostDrills && Drilled(now, habit) != now;
+    }
+
+    /// <summary>What they do well and badly, in the same form as a raider's sheet.</summary>
+    public List<StatLine> Sheet()
+    {
+        LeadSkill s = Leads;
+        StatLine Line(string id, string name, Func<LeadSkill, string> value, string means, Func<LeadSkill, string> now)
+        {
+            var line = new StatLine(id, name, value(s), means, now(s), true);
+            return CanDrill(id) ? line with { DrillPrice = Prices.ForDrill(Drills.Count), AfterDrill = now((this with { Drills = [.. Drills, id] }).Leads) } : line;
+        }
+        return
+        [
+            Line("attention", "Attention", x => $"{MathF.Round(x.Attention * 100f)}", "How much of what happens they react to, with calls and with orders.", x => $"Reacts to about {MathF.Round(x.Attention * 100f)} of 100 things. The rest goes by, or they say something wrong."),
+            Line("late", "Reactions", x => $"{S(x.Late)} s", "How long they need before they give an order.", x => $"Orders come {S(x.Late)} s later than they could."),
+            Line("off", "Timing", x => $"{S(x.Off)} s", "How close their calls come to the best moment, and how exactly they place people.", x => $"Calls miss the best moment by about {S(x.Off)} s, and positions by about as many metres."),
+            Line("cool", "Voice", x => $"{MathF.Round(x.Cool * 100f)}%", "How much rage their calls build up. When the raid has had enough, they have to be quiet for a while.",
+                x => x.Cool < 0.95f ? $"Calm: every call costs {MathF.Round((1f - x.Cool) * 100f)}% less rage." : x.Cool > 1.05f ? $"Loud: every call costs {MathF.Round((x.Cool - 1f) * 100f)}% more rage." : "Every call costs the usual rage."),
+        ];
+    }
+
+    // ---- talents --------------------------------------------------------------------------------------
+
+    /// <summary>Three rows, open at the same levels as those of the raiders. One of each row counts.</summary>
+    public static readonly LeadTalent[][] Tree =
+    [
+        [
+            new("lead_stopwatch", "Stopwatch", "Calls miss the best moment by 40% less.", s => s with { Off = s.Off * 0.6f }),
+            new("lead_tongue", "Quick Tongue", "Orders come twice as fast.", s => s with { Late = s.Late * 0.5f }),
+        ],
+        [
+            new("lead_eyes", "Eyes Open", "No longer has a kind of trouble they never see coming.", s => s with { Blind = s.Best }),
+            new("lead_lookout", "Lookout", "Reacts to one more thing out of 10.", s => s with { Attention = MathF.Max(s.Attention, MathF.Min(0.97f, s.Attention + 0.1f)) }),
+        ],
+        [
+            new("lead_calm", "Calm Voice", "Calls cost 35% less rage.", s => s with { Cool = s.Cool * 0.65f }),
+            new("lead_seen", "Seen It All", "Reacts to a little more, and is 20% faster and more exact.", s => s with { Attention = MathF.Max(s.Attention, MathF.Min(0.97f, s.Attention + 0.05f)), Late = s.Late * 0.8f, Off = s.Off * 0.8f }),
+        ],
+    ];
+
+    // ---- words ----------------------------------------------------------------------------------------
+
+    private static string S(float seconds) => seconds.ToString("0.0", CultureInfo.InvariantCulture);
+    private static string Kind(CallKind k) => k switch { CallKind.Dodge => "danger on the ground", CallKind.Brace => "big hits", CallKind.Kick => "casts to interrupt", CallKind.Adds => "adds", _ => "moments to gather" };
 
     [JsonIgnore] public string Text
     {
         get
         {
-            static string S(float seconds) => seconds.ToString("0.0", CultureInfo.InvariantCulture);
-            static string Kind(CallKind k) => k switch { CallKind.Dodge => "danger on the ground", CallKind.Brace => "big hits", CallKind.Kick => "casts to interrupt", CallKind.Adds => "adds", _ => "moments to gather" };
-            return $"Notices about {MathF.Round(Skill.Attention * 10f)} of 10 things and calls them about {S(Skill.Off)} s off the best moment. Gives orders {S(Skill.Late)} s late. "
-                + $"Has an eye for {Kind(Skill.Best)}, but hardly ever sees {Kind(Skill.Blind)} coming.";
+            LeadSkill s = Leads;
+            string how = s.Rating switch { < 0.4f => "Barely does anything, and some of it is wrong.", < 0.6f => "Gets the easy things right.", < 0.8f => "Leads well, with mistakes.", _ => "Hardly misses anything." };
+            return $"Leads the fight for you: calls, orders and positions. {how} Has an eye for {Kind(s.Best)}{(s.Blind == s.Best ? "" : $", but hardly ever sees {Kind(s.Blind)} coming")}."
+                + (s.Cool > 1.2f ? " So loud that the raid stops listening now and then." : "");
         }
     }
 }
 
 public sealed partial class Guild
 {
-    private const int LeadersLooking = 2;
+    /// <summary>A sought-after co-leader looks for a guild until so many wins later, so that there is time to save up for them.</summary>
+    private const int GoodOnesWait = 3;
 
+    /// <summary>The one who was hired. They stay, with all they have learned, until somebody else is hired.</summary>
     public CoLead? CoLeader { get; set; }
     public bool CoLeaderComes { get; set; } = true;
+
+    /// <summary>One who is cheap and one who is good.</summary>
     public List<CoLead> LeadersForHire { get; set; } = [];
 
-    private static readonly (string Temper, float Attention, float Late, float Off)[] LeaderKinds =
+    private sealed record LeaderKind(string Temper, bool Good, float Attention, float Late, float Off, float Cool);
+
+    private static readonly LeaderKind[] LeaderKinds =
     [
-        ("Old Captain", 0.75f, 0.6f, 1f), ("Tactician", 0.85f, 0.8f, 0.6f), ("Loudmouth", 0.9f, 0.3f, 2.6f), ("Bookworm", 0.7f, 1.3f, 0.5f),
-        ("Eager Newcomer", 0.5f, 0.8f, 1.8f), ("Half-Asleep Veteran", 0.45f, 1.2f, 0.6f), ("Somebody's Cousin", 0.35f, 1.1f, 2.2f),
+        new("Somebody's Cousin", false, 0.3f, 1.2f, 2.4f, 1.1f), new("Half-Asleep Veteran", false, 0.4f, 1.3f, 0.8f, 0.7f),
+        new("Eager Newcomer", false, 0.5f, 0.7f, 1.8f, 1.3f), new("Bookworm", false, 0.62f, 1.2f, 0.6f, 1f),
+        new("Loudmouth", true, 0.85f, 0.3f, 2.2f, 1.5f), new("Old Captain", true, 0.78f, 0.6f, 0.9f, 0.7f),
+        new("Tactician", true, 0.85f, 0.6f, 0.6f, 0.9f), new("Famous Raid Leader", true, 0.93f, 0.25f, 0.4f, 0.8f),
     ];
 
+    /// <summary>A new cheap one every time, and a new good one when the last has been hired or has waited long enough.</summary>
     private void LookForLeaders()
     {
         Random rng = Dice();
-        HashSet<string> taken = [.. Members.Concat(Applicants).Select(m => m.Name), CoLeader?.Name ?? "", .. BossNames];
-        var kinds = LeaderKinds.ToArray();
-        rng.Shuffle(kinds);
-        LeadersForHire = [.. kinds.Take(LeadersLooking).Select(k =>
+        CoLead? waiting = Kills.Values.Sum() % GoodOnesWait == 0 ? null : LeadersForHire.Find(l => Array.Exists(LeaderKinds, k => k.Good && k.Temper == l.Temper));
+        HashSet<string> taken = [.. Members.Concat(Applicants).Select(m => m.Name), CoLeader?.Name ?? "", waiting?.Name ?? "", .. BossNames];
+        LeadersForHire = [Somebody(false), waiting ?? Somebody(true)];
+
+        CoLead Somebody(bool good)
         {
             float Vary(float around, float by) => around + (rng.NextSingle() - 0.5f) * by;
+            LeaderKind k = rng.GetItems(LeaderKinds.Where(k => k.Good == good).ToArray(), 1)[0];
             CallKind[] calls = Enum.GetValues<CallKind>();
             rng.Shuffle(calls);
             string name = Roster.FreeName(rng, taken);
-            return new CoLead($"lead_{name.ToLowerInvariant()}", name, k.Temper, new LeadSkill(Vary(k.Attention, 0.1f), Vary(k.Late, 0.3f), Vary(k.Off, 0.4f), calls[0], calls[1]));
-        })];
+            taken.Add(name);
+            return new CoLead($"lead_{name.ToLowerInvariant()}", name, k.Temper,
+                new LeadSkill(Vary(k.Attention, 0.06f), Vary(k.Late, 0.2f), Vary(k.Off, 0.3f), calls[0], calls[1]) { Cool = Vary(k.Cool, 0.1f) });
+        }
     }
 
-    /// <summary>Hires a co-leader. Whoever led before goes, without their fee.</summary>
+    /// <summary>Hires a co-leader. Whoever led before goes for good, without their fee and with all they have learned.</summary>
     public bool HireLeader(string id)
     {
         if (LeadersForHire.Find(l => l.Id == id) is not CoLead who || Gold < who.Fee) return false;
         Gold -= who.Fee;
         LeadersForHire.Remove(who);
         (CoLeader, CoLeaderComes) = (who, true);
-        Tell(NewsKind.Good, $"{who.Name} will lead next to you.");
+        Tell(NewsKind.Good, $"{who.Name} will lead the raid for you.");
+        return true;
+    }
+
+    /// <summary>Pays for a drill that makes the co-leader better at one thing: attention, late, off or cool.</summary>
+    public bool DrillLeader(string habit)
+    {
+        if (CoLeader is not CoLead who || !who.CanDrill(habit) || Gold < Prices.ForDrill(who.Drills.Count)) return false;
+        Gold -= Prices.ForDrill(who.Drills.Count);
+        who.Drills.Add(habit);
+        return true;
+    }
+
+    /// <summary>Chooses a talent instead of the other one in its row, or drops it if it was chosen. Free.</summary>
+    public bool TeachLeader(string talent)
+    {
+        int row = Array.FindIndex(CoLead.Tree, r => r.Any(t => t.Id == talent));
+        if (CoLeader is not CoLead who || row < 0 || row >= who.OpenRows) return false;
+        bool had = who.Talents.Contains(talent);
+        who.Talents.RemoveAll(id => CoLead.Tree[row].Any(t => t.Id == id));
+        if (!had) who.Talents.Add(talent);
         return true;
     }
 }

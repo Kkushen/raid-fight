@@ -55,7 +55,13 @@ void AHandPlayer::PlayerTick(float Seconds)
 	if (!bTestMouse) { double X, Y; if (GetMousePosition(X, Y)) Mouse = FVector2D(X, Y); }
 	bTaken = bOptions;
 	APaintedHud* Hud = Cast<APaintedHud>(GetHUD());
-	if (WasInputKeyJustPressed(EKeys::O) || (bOptions && WasInputKeyJustPressed(EKeys::Escape))) ShowOptions(!bOptions);
+	if (bOptions && Hud && Hud->Listens())
+	{
+		TArray<FKey> Every;
+		EKeys::GetAllKeys(Every);
+		for (const FKey& Key : Every) if (Key.IsDigital() && Key != EKeys::AnyKey && WasInputKeyJustPressed(Key)) { Hud->HearKey(Key); break; }
+	}
+	else if (WasInputKeyJustPressed(EKeys::O) || (bOptions && WasInputKeyJustPressed(EKeys::Escape))) ShowOptions(!bOptions);
 	else if (bOptions && Hud && WasInputKeyJustPressed(EKeys::LeftMouseButton) && Hud->ClickOptions(Mouse)) ShowOptions(false);
 	bTaken |= bOptions;
 }

@@ -49,9 +49,10 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	if (!Fight) return false;
 	if (bGuild) for (const RfMember& One : FGuild::Members()) Outfits.Add(One.Id, One.Outfit);
 	Raiders = Fight->Units.FilterByPredicate([](const RfUnit& U) { return U.Role < RoleBoss; }).Num();
-	bLesson = BossName == TEXT("brannoch");
+	const bool bBrannoch = BossName == TEXT("brannoch");
+	bLesson = bBrannoch && Fight->State.Teaches; // whoever has beaten him gets the whole fight
 	BossName_ = BossName;
-	if (bLesson || BossName == TEXT("gorrum")) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
+	if (bBrannoch || BossName == TEXT("gorrum")) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
@@ -220,7 +221,14 @@ void AFightDirector::Choose(int32 Option) { if (Fight) Fight->Choose(Option); }
 void AFightDirector::Pull() { if (Fight && Arrived()) Fight->Pull(); }
 void AFightDirector::SetRage(float Rage) { if (Fight) Fight->SetRage(Rage); }
 
-bool AFightDirector::Call(ECall Kind) { return Fight && Fight->Call(Kind); }
+bool AFightDirector::Call(ECall Kind)
+{
+	const int32 Before = Fight ? Fight->Events.Num() : 0;
+	if (!Fight || !Fight->Call(Kind)) return false;
+	const TArray<RfEvent> New(Fight->Events.GetData() + Before, FMath::Max(0, Fight->Events.Num() - Before));
+	for (const RfEvent& Event : New) OnHappening.Broadcast(Event);
+	return true;
+}
 
 void AFightDirector::Step(bool bQuiet)
 {

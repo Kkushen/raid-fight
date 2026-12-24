@@ -25,9 +25,10 @@ public static class Prices
     public static int ForDrill(int before) => 30 + 15 * before;
     public static int ForHiring(Member m) => 5 * (int)MathF.Round(8f + 12f * Guild.Rating(m.Def));
 
-    /// <summary>What a co-leader wants once, 25 to about 100, and then of the gold for every win, in percent. Losing costs nothing.</summary>
-    public static int ForLeader(LeadSkill s) => 5 * (int)MathF.Round(4f + 22f * s.Rating * s.Rating);
-    public static int ShareOf(LeadSkill s) => 5 * (int)MathF.Round(2f + 6f * s.Rating);
+    /// <summary>What a co-leader wants once, 20 to about 200, and then of the gold for every win, in percent. Losing costs nothing.</summary>
+    public static int ForLeader(LeadSkill s) => 5 * (int)MathF.Round(3f + 50f * MathF.Pow(WorthOf(s), 3f));
+    public static int ShareOf(LeadSkill s) => 5 * (int)MathF.Round(1f + 6f * WorthOf(s));
+    private static float WorthOf(LeadSkill s) => Math.Clamp(s.Rating - 0.1f * (s.Cool - 1f), 0f, 1f);
 
     // ---- experience -----------------------------------------------------------------------------------
 

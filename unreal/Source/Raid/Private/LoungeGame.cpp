@@ -8,6 +8,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "FightDirector.h"
 #include "Fighter.h"
 #include "Kismet/GameplayStatics.h"
 #include "LoungeParts.h"
@@ -210,7 +211,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	ALoungeHud* Hud = Cast<ALoungeHud>(GetHUD());
 	if (!Game || !Hud) return;
 	Since += Seconds;
-	if (bTaken) return;
+	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
 
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;
@@ -220,10 +221,12 @@ void ALoungePlayer::PlayerTick(float Seconds)
 
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
+		Hud->Grab(Mouse);
 		if (Hud->Click(Mouse) || Hud->Covers(Mouse)) {}
 		else if (Hovered != EPlace::Nothing) Open(Hovered);
 		else Opened = EPlace::Nothing;
 	}
+	if (WasInputKeyJustReleased(EKeys::LeftMouseButton)) Hud->LetGo(Mouse);
 	for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
 	if (WasInputKeyJustPressed(EKeys::Tab)) bTraining = !bTraining;
@@ -316,6 +319,7 @@ void ALoungeHud::DrawChest()
 		const float X = PX + n % ALoungeGame::ChestAcross * (W + Gap), Y = 170 + n / ALoungeGame::ChestAcross * (Tall + Gap);
 		const bool bOver = Spot(X, Y, W, Tall, [this, i] { Game->Pick(i); });
 		ItemCard(Chest[i], X, Y, W, Tall, i == Game->Picked);
+		Lift(X, Y, W, Tall, TEXT("loot"), i, [this, Of = Chest[i]](float MX, float MY) { DrawPiece(Of, MX, MY); });
 		if (bOver && i != Game->Picked) Card(X, Y, W, Tall, 22, Faded(Brass, Shown), 2);
 		if (bOver) Tip(FRules::Text(Chest[i].Name), Chest[i].Text ? FGuild::Says(Chest[i]) + TEXT(". ") + FRules::Text(Chest[i].Text) : FGuild::Says(Chest[i]), X + W / 2 - 170, n < ALoungeGame::ChestAcross ? Y + Tall + 6 : Y - 116);
 	}
@@ -323,7 +327,7 @@ void ALoungeHud::DrawChest()
 	// ---- who gets it ----
 	if (TakerOf != Item.Id || !Game->Members.IsValidIndex(Taker)) { TakerOf = Item.Id; Taker = FMath::Max(0, BestOf(Game->Gains)); }
 	Section(TEXT("Give to"), PX, 758, LW);
-	DrawTakers(Game->Gains, Taker, PX, 868, LW, [this](int32 i) { Taker = i; });
+	DrawTakers(Game->Gains, Taker, PX, 868, LW, [this](int32 i) { Taker = i; }, TEXT("loot"), [this](int32 To, int32 Which) { Game->Pick(Which); Taker = To; Game->Give(To); });
 	if (!Game->Thanks.IsEmpty()) { Fill(PX, 1012, 3, 24, Faded(Brass, Shown)); Say(Game->Thanks, PX + 16, 1012, Fit(Game->Thanks, 12, LW - 20), Faded(White, Shown), 0, false); }
 
 	// ---- the piece on them ----
@@ -388,6 +392,12 @@ void ALoungeHud::DrawChest()
 		Game->Reread();
 	});
 	Priced(In + Room - Aside, Y, Aside, H, TEXT("Sell"), Item.Price, bSells);
+	Land(In + Room - Aside, Y, Aside, H, TEXT("loot"), [this](int32 Which)
+	{
+		if (Game->Chest.IsValidIndex(Which)) FGuild::Sell(FRules::Text(Game->Chest[Which].Id));
+		TakerOf = 0;
+		Game->Reread();
+	});
 }
 
 void ALoungeHud::DrawWar()
@@ -395,7 +405,7 @@ void ALoungeHud::DrawWar()
 	Page();
 	constexpr int32 Count = UE_ARRAY_COUNT(ALoungeGame::Bosses);
 	Section(TEXT("War table"), PX, 118, LW);
-	const float Tall = FMath::Min(112.f, 860.f / Count), R = FMath::Min(42.f, Tall * 0.4f);
+	const float Tall = FMath::Min(112.f, 684.f / Count), R = FMath::Min(42.f, Tall * 0.4f);
 	auto Symbols = [](int32 i) { return FString(TEXT("boss/")) + ALoungeGame::Bosses[i].Id; };
 	for (int32 i = 0; i < Count; i++)
 	{
@@ -414,26 +424,46 @@ void ALoungeHud::DrawWar()
 		Say(FString::FromInt(ALoungeGame::Bosses[i].Size), PX + LW - 92, Middle - 13, 13, Faded(Grey, Shown));
 	}
 
+	DrawLeaders(PX, 864, LW, 174);
+
 	const ALoungeGame::FGoal& Goal = ALoungeGame::Bosses[Game->Boss];
 	const float In = SX + 40, Room = SW - 80, Middle = SX + SW / 2;
 	FString First, Second;
 	Halves(Goal.Name, First, Second);
+	if (BriefOf != Game->Boss)
+	{
+		FBriefing Now;
+		FBriefing::Read(Goal.Id, Now);
+		BriefOf = Game->Boss;
+		Brief = Now.Boss;
+		BossMoves = Now.Moves;
+	}
 	Sheet(SX, 118, SW, 920);
-	Shine(Middle, 370, 330, Faded(Hurt, 0.4f * Shown));
-	Diamond(Middle, 370, 190, Faded(Bronze, 0.7f * Shown), 1);
-	Ring(Middle, 370, 150, 1, 1, Faded(Bronze, 0.6f * Shown));
-	Gem(Middle, 370, 120, Symbols(Game->Boss), Brass, false, Shown);
-	Head(First, Middle, 592, 46, Faded(FLinearColor::White, Shown), 0.5f);
-	if (!Second.IsEmpty()) Head(Second, Middle, 646, 22, Faded(Brass, Shown), 0.5f);
+	if (Brief.Name)
+	{
+		Shine(In + 84, 226, 190, Faded(Hurt, 0.35f * Shown));
+		Gem(In + 84, 226, 78, Symbols(Game->Boss), Brass, false, Shown);
+		Head(First, In + 190, 182, 42, Faded(FLinearColor::White, Shown));
+		Head(Second, In + 190, 226, 20, Faded(Brass, Shown));
+		Tell(FRules::Text(Brief.Intro), In + 190, 252, Room - 190, 12, Faded(Grey, Shown));
+		DrawBriefing(In, 326, Room);
+	}
+	else
+	{
+		Shine(Middle, 370, 330, Faded(Hurt, 0.4f * Shown));
+		Diamond(Middle, 370, 190, Faded(Bronze, 0.7f * Shown), 1);
+		Ring(Middle, 370, 150, 1, 1, Faded(Bronze, 0.6f * Shown));
+		Gem(Middle, 370, 120, Symbols(Game->Boss), Brass, false, Shown);
+		Head(First, Middle, 592, 46, Faded(FLinearColor::White, Shown), 0.5f);
+	}
 	if (Goal.Size == 5)
 		for (int32 i = 0; i < 3; i++)
 		{
-			const float W = (Room - 32) / 3, X = In + i * (W + 16), Y = 742;
-			const bool bOn = Game->Difficulty == i, bOver = Spot(X, Y, W, 84, [this, i] { Game->Difficulty = i; });
-			Fill(X, Y, W, 84, Faded(bOn ? Brass : FLinearColor::White, (bOn ? 0.16f : bOver ? 0.07f : 0.03f) * Shown));
-			Frame(X, Y, W, 84, bOn ? 2 : 1, Faded(bOn ? Glint : bOver ? Brass : Hair, Shown));
-			for (int32 n = 0; n <= i; n++) Diamond(X + W / 2 + (n - i / 2.f) * 22, Y + 26, 8, Faded(bOn ? Hurt : Bronze, Shown));
-			Head(Difficulties[i], X + W / 2, Y + 49, 20, Faded(bOn ? FLinearColor::White : White, Shown), 0.5f);
+			const float W = (Room - 32) / 3, X = In + i * (W + 16), Y = 830;
+			const bool bOn = Game->Difficulty == i, bOver = Spot(X, Y, W, 48, [this, i] { Game->Difficulty = i; });
+			Fill(X, Y, W, 48, Faded(bOn ? Brass : FLinearColor::White, (bOn ? 0.16f : bOver ? 0.07f : 0.03f) * Shown));
+			Frame(X, Y, W, 48, bOn ? 2 : 1, Faded(bOn ? Glint : bOver ? Brass : Hair, Shown));
+			Head(Difficulties[i], X + W / 2, Y + 17, 20, Faded(bOn ? FLinearColor::White : White, Shown), 0.5f);
 		}
 	const float Y = 918, H = 76;
 	const bool bOurs = Goal.Size == 5, bCan = !bOurs || Game->Town.InParty > 0;
@@ -441,12 +471,80 @@ void ALoungeHud::DrawWar()
 	{
 		TArray<const RfOffer*> Packed;
 		for (const RfOffer& Offer : Game->Offers) if (Offer.Bought) Packed.Add(&Offer);
-		for (int32 i = 0; i < Packed.Num(); i++) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + 22 + i * 52, 158, 44, Shown);
-		if (Game->Town.Warning) Say(FRules::Text(Game->Town.Warning), Middle, 862, 14, Faded(Worse, Shown), 0.5f);
+		for (int32 i = 0; i < Packed.Num(); i++) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + Room - 22 - i * 52, 158, 44, Shown);
+		if (Game->Town.Warning) Say(FRules::Text(Game->Town.Warning), Middle, 888, 14, Faded(Worse, Shown), 0.5f);
 	}
 	const bool bOver = Spot(In, Y, Room, H, [this] { Game->SetOut(); });
 	Press(In, Y, Room, H, TEXT("Set out"), bOver && bCan, bCan);
 	KeyBox(In + Room - 74, Y + H / 2 - 12, TEXT("Enter"), Faded(Brass, Shown));
+}
+
+void ALoungeHud::DrawBriefing(float X, float Y, float W)
+{
+	Y = Tell(FRules::Text(Brief.Story), X, Y, W, 12, Faded(White, Shown)) + 14;
+	const float Tall = FMath::Min(84.f, (816 - Y) / FMath::Max(1, BossMoves.Num()));
+	for (const RfMove& Move : BossMoves)
+	{
+		const FString Name = FRules::Text(Move.Name);
+		const float Middle = Y + Tall / 2, R = FMath::Min(27.f, Tall * 0.4f), In = X + 74, Room = W - 74 - 66;
+		const FLinearColor School = Name.IsEmpty() ? Bronze : FMath::Lerp(AFightDirector::ColourOf(Move.School), FLinearColor::White, 0.05f);
+		Fill(X, Y, W, 1, Faded(Hair, 0.6f * Shown));
+		Diamond(X + 32, Middle, R, Faded(FLinearColor(School.R * 0.3f + 0.01f, School.G * 0.3f + 0.01f, School.B * 0.3f + 0.01f), Shown));
+		Diamond(X + 32, Middle, R, Faded(School, Shown), 1.5f);
+		Symbol(Name.IsEmpty() ? FString(TEXT("trait/awareness")) : Name, X + 32, Middle, R, Faded(FLinearColor::White, Shown), FString::Printf(TEXT("school/%d"), Move.School));
+		const FString Text = FRules::Text(Move.Text);
+		const int32 Lines = Wide(Text, 11) > Room ? 2 : 1;
+		float Down = Middle - (Name.IsEmpty() ? 0 : 12) - Lines * 10.5f;
+		if (!Name.IsEmpty())
+		{
+			Say(Name, In, Down, 13, Faded(FLinearColor::White, Shown));
+			if (Move.From < 1) Say(FString::Printf(TEXT("%.0f%%"), Move.From * 100), In + Wide(Name, 13) + 14, Down + 3, 11, Faded(Brass, Shown));
+			Down += 24;
+		}
+		Tell(Text, In, Down, Room, 11, Faded(Grey, Shown));
+		if (Move.Call >= 0) Symbol(FString::Printf(TEXT("call/%d"), Move.Call), X + W - 26, Middle, 30, Faded(Glint, Shown));
+		Y += Tall;
+	}
+}
+
+void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
+{
+	constexpr float Gap = 12;
+	const int32 Count = Game->Leaders.Num();
+	if (!Count) return;
+	const float Each = (W - 2 * Gap) / 3;
+	Head(TEXT("Co-leader"), X, Y, 20, Faded(Brass, Shown));
+	for (int32 i = 0; i < FMath::Min(3, Count); i++)
+	{
+		const RfLeader& Who = Game->Leaders[i];
+		const FString Id = FRules::Text(Who.Id), Name = FRules::Text(Who.Name);
+		const float Left = X + i * (Each + Gap), Top = Y + 26, Low = Y + H;
+		const bool bIn = Who.Hired && Who.Comes;
+		if (Over(Left, Top, Each, H - 26 - 44)) Tip(Name, FRules::Text(Who.Text), Left, Top - 176);
+		Fill(Left, Top, Each, H - 26, Faded(bIn ? Brass : FLinearColor::White, (bIn ? 0.14f : 0.04f) * Shown));
+		Frame(Left, Top, Each, H - 26, 1, Faded(bIn ? Glint : Hair, Shown));
+		Say(Name, Left + 14, Top + 8, 14, Faded(FLinearColor::White, Shown));
+		Say(FRules::Text(Who.Temper), Left + 14, Top + 32, 11, Faded(Brass, Shown), 0, false);
+		// what they see best, and what hardly ever
+		for (int32 n = 0; n < 2; n++)
+		{
+			const float IX = Left + Each - 62 + n * 36;
+			Diamond(IX, Top + 28, 16, Faded(n ? Worse : Better, 0.9f * Shown), 1.5f);
+			Symbol(FString::Printf(TEXT("call/%d"), n ? Who.Blind : Who.Best), IX, Top + 28, 17, Faded(FLinearColor::White, (n ? 0.55f : 1) * Shown));
+		}
+		Say(FString::Printf(TEXT("Sees %.0f of 10"), Who.Attention * 10), Left + 14, Top + 58, 11, Faded(White, Shown));
+		Say(FString::Printf(TEXT("%.1f s off"), Who.Off), Left + Each / 2 + 6, Top + 58, 11, Faded(White, Shown));
+		Say(FString::Printf(TEXT("%.1f s late"), Who.Late), Left + 14, Top + 78, 11, Faded(White, Shown));
+		Say(FString::Printf(TEXT("%d%% of the gold"), Who.Share), Left + Each / 2 + 6, Top + 78, 11, Faded(White, Shown));
+		if (Who.Hired)
+		{
+			const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, bIn] { FGuild::TakeLeader(!bIn); Game->Reread(); });
+			Press(Left + 10, Low - 44, Each - 20, 36, bIn ? TEXT("Comes along") : TEXT("Stays here"), bOver);
+			continue;
+		}
+		const bool bCan = Game->Town.Gold >= Who.Fee, bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id] { FGuild::HireLeader(Id); Game->Reread(); });
+		Priced(Left + 10, Low - 44, Each - 20, 36, TEXT("Hire"), Who.Fee, bOver && bCan, bCan);
+	}
 }
 
 void ALoungeHud::DrawEmpty(const FString& What, const FString& Text)
@@ -481,6 +579,8 @@ void ALoungeHud::DrawHUD()
 	if (!Canvas || !Game || !Player || Game->Members.IsEmpty()) return;
 	Measure();
 	Spots.Reset();
+	Loads.Reset();
+	Landings.Reset();
 	bFull = false;
 	Shown = 1;
 	const EPlace On = Player->Opened;
@@ -494,6 +594,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Merchant) DrawMerchant();
 	DrawNames();
 	DrawNav();
+	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);
 }
