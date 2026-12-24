@@ -31,6 +31,9 @@ struct FSpellArt
 	TArray<FWorn> Wears;             // on whoever casts it or has it, for as long as it lasts
 	const TCHAR* Stands = nullptr;   // a body that stays where it was cast
 	const TCHAR* Moves = nullptr;    // its clip
+	const TCHAR* Shows = nullptr;    // only this part of it, by the name of its material
+	float Moment = -1;               // it stands still at this second of the clip
+	float Lift = 0;                  // out of the ground
 	float StandsSize = 1, Barrel = 1.5f; // how high it shoots from
 	bool bWings = false;             // their wings open for as long
 	bool bAloft = false;             // they rise into the air while they cast it

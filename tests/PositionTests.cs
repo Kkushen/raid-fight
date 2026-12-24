@@ -15,9 +15,9 @@ public class PositionTests
             foreach (Raider r in f.Raiders)
             {
                 float toBoss = Vector2.Distance(r.Pos, f.Boss.Pos);
-                if (r.Role is Role.Tank or Role.Melee) Assert.True(toBoss is > 2.5f and < 5.3f, $"seed {seed} {r.Name} {r.Role} {r.Index} at {toBoss} boss {f.Boss.Pos} pos {r.Pos} moving {r.Moving} target {f.Boss.TargetId}");
+                if (r.Role is Role.Tank or Role.Melee || r.Class.UpClose) Assert.True(toBoss is > 2.5f and < 5.3f, $"seed {seed} {r.Name} {r.Role} {r.Index} at {toBoss} boss {f.Boss.Pos} pos {r.Pos} moving {r.Moving} target {f.Boss.TargetId}");
                 else Assert.InRange(toBoss, 7f, 18f);
-                if (r.Role == Role.Melee) Assert.True(Vector2.Dot(Vector2.Normalize(r.Pos - f.Boss.Pos), f.Boss.Facing) < 0.35f, $"{r.Name} stands in front");
+                if (r.Role == Role.Melee) Assert.True(Vector2.Dot(Vector2.Normalize(r.Pos - f.Boss.Pos), f.Boss.Facing) < 0.35f, $"seed {seed}, {r.Class.Id} {r.Index} stands in front at {r.Pos - f.Boss.Pos}, facing {f.Boss.Facing}, moving {r.Moving}, tank {f.Raiders.First(t => t.Role == Role.Tank).Class.Id} on {f.Raiders.First(t => t.Role == Role.Tank).Pos - f.Boss.Pos}, target {f.Boss.TargetId}");
             }
             for (int i = 0; i < size; i++)
             for (int j = 0; j < i; j++)

@@ -19,6 +19,10 @@
 #define IGGY(Name) TEXT("/Game/ParagonIggyScorch/FX/Particles/IggyScorch/" Name)
 #define TERRA(Name) TEXT("/Game/ParagonTerra/FX/Particles/Terra/Abilities/" Name)
 #define WING(Name) TEXT("/Game/ParagonSerath/FX/Particles/" Name)
+#define STORM(Name) TEXT("/Game/ParagonKwang/FX/Particles/Abilities/" Name)
+#define GIANT(Name) TEXT("/Game/ParagonSteel/FX/Particles/Steel/Abilities/" Name)
+#define HEX(Name) TEXT("/Game/ParagonMorigesh/FX/Particles/Morigesh/Abilities/" Name)
+#define DRUM(Name) TEXT("/Game/ParagonNarbash/FX/Particles/Abilities/" Name)
 #define DRAGON TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_Fireball_Projectile")
 #define SHAFT TEXT("/Game/ParagonSparrow/FX/Meshes/Heroes/Sparrow/Abilities/SM_Sparrow_Arrow")
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
@@ -27,6 +31,7 @@
 const TArray<FSpellArt>& AllArt()
 {
 	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Dawn(1, 0.80f, 0.42f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1), Rust(1, 0.16f, 0.04f), Steel(0.55f, 0.75f, 1);
+	static const FLinearColor Volt(0.28f, 0.60f, 1), Rose(1, 0.42f, 0.30f), Water(0.08f, 0.42f, 1), Hex(0.62f, 0.02f, 0.42f);
 	static const TArray<FSpellArt> All = {
 		// the tank. A shell always means: protected
 		{ .Spell = TEXT("sunstrike"), .Colour = Gold, .Hit = GOLD_HIT },
@@ -113,6 +118,44 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("dive"), .Colour = Dawn, .Hit = GOLD_HIT, .HitSize = 1.4f, .Self = WING("Abilities/Ascend/FX/P_AscendTakeoffHoly"), .Rune = 5, .bWings = true, .bAloft = true },
 		{ .Spell = TEXT("glide"), .Colour = Dawn, .Self = WING("Abilities/Fury/FX/P_AngelTeleport"), .bWings = true },
 		{ .Spell = TEXT("holy_fire"), .Colour = Dawn, .Self = GOLD_PILLAR, .SelfSize = 0.7f, .Rune = 1.7f, .Strength = 0.7f, .Wears = { { WING("Abilities/Ultimate/FX/P_MaceFire"), TEXT("Mace_head") } }, .bWings = true, .bLasts = true },
+		// the one with the sword of storms
+		{ .Spell = TEXT("storm_cut"), .Colour = Volt, .Hit = STORM("Primary/FX/P_Kwang_Primary_Impact") },
+		{ .Spell = TEXT("spark"), .Colour = Volt, .Hit = STORM("LightStrike/FX/P_LightStrikeImpact"), .HitSize = 0.5f },
+		{ .Spell = TEXT("storm_shield"), .Colour = Volt, .Shell = 1.2f, .Strength = 0.28f, .bWhip = true, .bLasts = true },
+		{ .Spell = TEXT("planted_blade"), .Colour = Volt, .Self = STORM("Sword/FX/P_Kwang_Sword_Impact"), .Rune = 8, .Strength = 0.5f,
+			.Stands = TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Meshes/KwangSunrise"), .Moves = TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), .Shows = TEXT("M05_Weapon"), .Moment = 0.6f, .Lift = 0.6f, .bStays = true, .bLasts = true },
+		{ .Spell = TEXT("blade_return"), .Colour = Volt, .Self = STORM("LightStrike/FX/P_Kwang_LightStrike_Burst"), .Rune = 10, .Strength = 0.6f },
+		{ .Spell = TEXT("eye_of_the_storm"), .Colour = Volt, .Hit = STORM("LightStrike/FX/P_LightStrikeImpact"), .HitSize = 0.7f, .Rune = 8, .Strength = 0.7f, .Wears = { { STORM("LightStrike/FX/P_KwangBuff"), TEXT("Chest"), 1.5f }, { STORM("LightStrike/FX/P_Kwang_LightStrike_Burst_Holding"), TEXT("FX_weapon_tip") } } },
+		{ .Spell = TEXT("ride_the_lightning"), .Colour = Volt, .Self = STORM("LightStrike/FX/P_Kwang_LightStrike_Burst") },
+		// the giant
+		{ .Spell = TEXT("fist_blow"), .Colour = Rose, .Hit = GIANT("Primary/FX/P_Steel_Melee_SucessfulImpact") },
+		{ .Spell = TEXT("ground_slam"), .Colour = Rose, .Self = SMASH, .SelfSize = 1.4f, .Rune = 8, .Strength = 0.6f },
+		{ .Spell = TEXT("bond"), .Colour = Rose, .Rune = 1, .Strength = 0.7f, .bWhip = true, .bLasts = true },
+		{ .Spell = TEXT("shake_off"), .Colour = Rose, .Self = GIANT("AbilityArmor/FX/P_Steel_AbilityArmor_Break"), .Shell = 1.6f, .Strength = 0.5f },
+		{ .Spell = TEXT("stone_wall"), .Colour = Rose, .Shell = 1.7f, .Strength = 0.6f, .bWall = true, .bLasts = true },
+		{ .Spell = TEXT("safe_circle"), .Colour = Rose, .Self = GIANT("AbilityArmor/FX/P_Steel_AbilityArmor_Spawn"), .Shell = 1.1f, .Strength = 0.22f, .bLasts = true },
+		// the drummer
+		{ .Spell = TEXT("splash"), .Colour = Water, .Missile = EMissile::Orb, .Size = 0.9f, .Hit = DRUM("Throw/FX/P_Narbash_Throw_HitWater"), .HitSize = 0.6f },
+		{ .Spell = TEXT("chain_heal"), .Colour = Water, .Hit = DRUM("Shield/FX/P_Narbash_Shield_Applied"), .bWhip = true },
+		{ .Spell = TEXT("healing_wave"), .Colour = Water, .Missile = EMissile::Orb, .Size = 1.4f, .Hit = DRUM("Shield/FX/P_Narbash_Shield_Applied") },
+		{ .Spell = TEXT("riptide"), .Colour = Water, .Missile = EMissile::Orb, .Size = 0.7f, .Rune = 1, .Strength = 0.6f, .bLasts = true },
+		{ .Spell = TEXT("tide_ward"), .Colour = Water, .Shell = 1.15f, .Strength = 0.17f, .bLasts = true },
+		{ .Spell = TEXT("high_tide"), .Colour = Water, .Self = DRUM("Ultimate/FX/P_NarbashUlt_BigKnockup"), .Rune = 10, .Shell = 10, .Strength = 0.35f, .bStays = true, .bLasts = true },
+		// the dancer on the ice
+		{ .Spell = TEXT("frost_cut"), .Colour = Ice, .Hit = AURORA("Primary/FX/P_Aurora_Melee_SucessfulImpact") },
+		{ .Spell = TEXT("shatter"), .Colour = Ice, .Hit = AURORA("Leap/FX/P_Aurora_Decoy_Explode_Fragments"), .HitSize = 0.8f },
+		{ .Spell = TEXT("ring_of_frost"), .Colour = Ice, .Self = AURORA("Ultimate/FX/P_Aurora_Ultimate_InitialBlast"), .SelfSize = 0.5f, .Rune = 6, .Strength = 0.7f },
+		{ .Spell = TEXT("deep_winter"), .Colour = Ice, .Self = AURORA("Ultimate/FX/P_Aurora_Ultimate_Explode"), .Rune = 12 },
+		{ .Spell = TEXT("ice_slide"), .Colour = Ice, .Self = AURORA("Dash/FX/P_Aurora_Dash_Flare") },
+		{ .Spell = TEXT("frozen_image"), .Colour = Ice, .Self = AURORA("Leap/FX/P_Aurora_Decoy_Spawn") },
+		// the witch
+		{ .Spell = TEXT("hex_bolt"), .Colour = Hex, .Missile = EMissile::Orb, .Size = 0.5f, .Flies = HEX("Primary/FX/P_Morigesh_Dagger_Projectile"), .Hit = HEX("Primary/FX/P_Morigesh_Primary_HitCharacter") },
+		{ .Spell = TEXT("needle"), .Colour = Hex, .Missile = EMissile::Arrow, .Size = 0.8f, .Flies = HEX("Primary/FX/P_Morigesh_Dagger_Projectile"), .Hit = HEX("Primary/FX/P_Morigesh_Primary_HitCharacter") },
+		{ .Spell = TEXT("rot"), .Colour = Hex, .Hit = HEX("StabDoll/FX/P_Morigesh_StabDoll_TargetHit"), .Rune = 1.1f, .Strength = 0.5f, .bLasts = true },
+		{ .Spell = TEXT("swarm"), .Colour = Hex, .Flies = HEX("SkillshotAOE/FX/P_Morigesh_SkillshotAOE_Projectile"), .Hit = HEX("SkillshotAOE/FX/P_Morigesh_DOT_Impact") },
+		{ .Spell = TEXT("broken_hive"), .Colour = Hex, .Hit = HEX("SkillshotAOE/FX/P_Morigesh_SkillshotAOE_Explosion"), .HitSize = 0.8f },
+		{ .Spell = TEXT("siphon"), .Colour = Hex, .Wears = { { HEX("LifeDrain/FX/P_Morigesh_LifeDrain_FaceMask"), TEXT("FX_Head") } }, .bWhip = true },
+		{ .Spell = TEXT("harvest"), .Colour = Hex, .Self = HEX("Ultimate/FX/P_Morigesh_Ultimate_Reveal"), .Rune = 1.7f, .Strength = 0.8f, .bLasts = true },
 		// the bosses
 		{ .Spell = TEXT("wolf_gone"), .Colour = FLinearColor(0.35f, 0.5f, 1), .Self = TEXT("/Game/ParagonShinbi/FX/Particles/Abilities/CirclingWolves/FX/P_Mudang_WolfRemoval"), .SelfSize = 1.6f },
 		{ .Spell = TEXT("mothers_fury"), .Colour = FLinearColor(1, 0.04f, 0.04f), .Rune = 2.4f, .bLasts = true },
@@ -142,6 +185,11 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("defence:revenant"), .Colour = Violet, .Self = SMOKE, .SelfSize = 2, .Shell = 1.25f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:tinker"), .Colour = Amber, .Shell = 1.3f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:warden"), .Colour = Steel, .Shell = 1.25f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:stormkeeper"), .Colour = Volt, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:painbearer"), .Colour = Rose, .Shell = 1.6f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:tidecaller"), .Colour = Water, .Shell = 1.35f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:frostweaver"), .Colour = Ice, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:hexweaver"), .Colour = Hex, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:sunwing"), .Colour = Dawn, .Shell = 1.2f, .Strength = 0.15f, .bWings = true, .bLasts = true },
 		{ .Spell = TEXT("defence:ranger"), .Colour = Amber, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 	};

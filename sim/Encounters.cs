@@ -129,7 +129,7 @@ public static class Encounters
     private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
     public static readonly EncounterDef Ysolde = new("ysolde", "Hedda, Queen of Coldwater", "Coldwater hall", "frost",
-        new("ysolde", "Hedda, Queen of Coldwater", "witch", 2500f)
+        new("ysolde", "Hedda, Queen of Coldwater", "witch", 2760f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 12f, SwingEvery = 1.7f,
             Abilities =
@@ -211,7 +211,7 @@ public static class Encounters
     private static readonly AuraDef Crushed = new("crushed", "Crushed Armor", Physical, 10f) { Harmful = true, DamageTaken = 1.2f };
 
     public static readonly EncounterDef Gravemaw = new("gravemaw", "Barrow, Dead of Hollow Hill", "The plague pits of Hollow Hill", "crypt",
-        new("gravemaw", "Barrow, Dead of Hollow Hill", "colossus", 2500f)
+        new("gravemaw", "Barrow, Dead of Hollow Hill", "colossus", 2620f)
         {
             Speed = 2.6f, Reach = 5f, MeleeDamage = 15.5f, SwingEvery = 2.3f, Scale = 1.3f,
             Abilities =

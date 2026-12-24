@@ -120,6 +120,11 @@ public sealed partial class Fight
     private Vector2 WhereToJump(Raider r, SpellDef spell, Enemy e)
     {
         Vector2 side = spell.Leap == Leap.Behind ? -e.Facing : Geometry.DirectionOr(r.Pos - e.Pos, e.Facing);
+        if (r.Role != Role.Tank && spell.Leap == Leap.Front && Vector2.Dot(side, e.Facing) > 0.2f) // nobody but a tank lands before its face
+        {
+            Vector2 flank = new(-e.Facing.Y, e.Facing.X);
+            side = Vector2.Normalize(Vector2.Dot(side, flank) < 0f ? -flank - e.Facing * 0.2f : flank - e.Facing * 0.2f);
+        }
         return ClampToArena(e.Pos + side * (e.Reach - 0.4f + r.SlotDepth));
     }
 

@@ -659,8 +659,8 @@ void AFightHud::DrawRaid()
 		if (Who.Alive && Who.Shield > 0) Fill(X, Y, (W - 12) * FMath::Min(1.f, Who.Shield / Who.MaxHp), 4, Faded(FLinearColor::White, 0.85f));
 		if (Who.Alive && Who.Resource)
 		{
-			static const FLinearColor Fuels[] = { Dim, Hex(TEXT("5aa9ff")), Hex(TEXT("ffd84a")), Hex(TEXT("ff9a4a")) }; // mana, energy, focus
-			Thin(X + R * 0.6f, Y + H + 2, W - R * 0.6f - 12, Who.Fuel / 100, Fuels[FMath::Clamp(Who.Resource, 0, 3)], 0, 3);
+			static const FLinearColor Fuels[] = { Dim, Hex(TEXT("5aa9ff")), Hex(TEXT("ffd84a")), Hex(TEXT("ff9a4a")), Hex(TEXT("e0503c")) }; // mana, energy, focus, rage
+			Thin(X + R * 0.6f, Y + H + 2, W - R * 0.6f - 12, Who.Fuel / 100, Fuels[FMath::Clamp(Who.Resource, 0, 4)], 0, 3);
 		}
 		if (Who.Alive && Who.Stress > 0.05f) Fill(X + W + 4, Y + H * (1 - FMath::Min(1.f, Who.Stress)), 3, H * FMath::Min(1.f, Who.Stress), Hex(TEXT("c04aff")));
 		if (!bSmall) Face(Who.Id, Kind, X, Middle, R, bAimed ? Hex(TEXT("ff4a2a")) : bOver ? Brass : Class, bChosen, Who.Alive ? 1 : 0.35f);

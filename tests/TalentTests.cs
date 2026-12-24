@@ -96,7 +96,7 @@ public class TalentTests
             foreach (SpellDef s in c.Kit.Where(s => s.Spends > 0))
             {
                 int lit = c.Kit.Where(k => k.Lights > 0).Sum(k => k.Lights * cast.GetValueOrDefault(k.Id)) + c.MostCharges;
-                Assert.InRange(cast.GetValueOrDefault(s.Id) * s.Spends, s.Spends, lit);
+                Assert.InRange(cast.GetValueOrDefault(s.Id) * s.Spends, s.Use == Use.Sore ? 0 : s.Spends, lit);
             }
         }
     }

@@ -269,7 +269,12 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 		Stay.Stands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Stay.Stands->SetReceivesDecals(false);
 		Stay.Stands->RegisterComponent();
-		if (UAnimSequenceBase* Clip = Load<UAnimSequenceBase>(Art->Moves)) Stay.Stands->PlayAnimation(Clip, true);
+		if (UAnimSequenceBase* Clip = Load<UAnimSequenceBase>(Art->Moves)) 
+		{
+			Stay.Stands->PlayAnimation(Clip, Art->Moment < 0);
+			if (Art->Moment >= 0) { Stay.Stands->SetPosition(Art->Moment); Stay.Stands->SetPlayRate(0); }
+		}
+		if (Art->Shows) for (int32 i = 0; i < Shape->GetMaterials().Num(); i++) if (Shape->GetMaterials()[i].MaterialSlotName != Art->Shows) Stay.Stands->ShowMaterialSection(i, i, false, 0);
 	}
 	if (Art->Shell > 0)
 	{
@@ -385,7 +390,7 @@ void USpellFx::Tick(float Seconds)
 		if (Stay.Stands && Art)
 		{
 			const FRotator Was = Stay.Stands->GetComponentRotation();
-			Stay.Stands->SetWorldLocationAndRotation(Stay.Where, Stay.Age < 0.1f ? FRotator(0, Stay.Heading, 0) : FMath::RInterpTo(Was, FRotator(0, Stay.Heading, 0), Seconds, 9));
+			Stay.Stands->SetWorldLocationAndRotation(Stay.Where + FVector(0, 0, Art->Lift * 100), Stay.Age < 0.1f ? FRotator(0, Stay.Heading, 0) : FMath::RInterpTo(Was, FRotator(0, Stay.Heading, 0), Seconds, 9));
 			Stay.Stands->SetWorldScale3D(FVector(FMath::Max(0.01f, Art->StandsSize * Grown * Fade)));
 		}
 		if (Stay.Shell.Mesh && Art)
