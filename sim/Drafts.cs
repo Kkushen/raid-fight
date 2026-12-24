@@ -435,7 +435,7 @@ public static class Drafts
     [
         new("safe_circle", "Safe Circle", Holy, 0f, 90f, 8f) { IsHeal = true, Aim = Aim.Group, Targets = 40, Use = Use.RaidHit, Aura = Circle },
         new("stone_wall", "Stone Wall", Physical, 0f, 40f) { Aim = Aim.Self, Use = Use.Endangered, Aura = new("stone_wall", "Stone Wall", Physical, 4f) { DamageTaken = 0.4f } },
-        new("shake_off", "Shake Off", Holy, 0f, 0f, 28f, 15f) { IsHeal = true, Aim = Aim.Self, Use = Use.Sore, Below = 0.75f, Spends = 5, Quick = true },
+        new("shake_off", "Shake Off", Holy, 0f, 0f, 28f, 20f) { IsHeal = true, Aim = Aim.Self, Use = Use.Sore, Below = 0.75f, Spends = 5, Quick = true },
         new("bond", "Bond", Holy, 0f, 0f, 30f) { IsHeal = true, Use = Use.Bond, Targets = 2, Quick = true, Aura = Bond },
         new("ground_slam", "Ground Slam", Physical, 0f, 10f, Close, 8f) { Aim = Aim.Blast, Radius = 8f },
         new("fist_blow", "Fist Blow", Physical, 0f, 0f, Close, 7f) { Lights = 1 },
@@ -456,8 +456,8 @@ public static class Drafts
                 new Tweak("shake_off", s => s with { Spends = 4 })),
         ],
         [
-            new("painbearer_deep", "Second Breath", "Shake Off heals for 25.",
-                new Tweak("shake_off", s => s with { Amount = 25f })),
+            new("painbearer_deep", "Second Breath", "Shake Off heals for 30.",
+                new Tweak("shake_off", s => s with { Amount = 30f })),
             new("painbearer_rooted", "Rooted", "Stone Wall is ready every 25 seconds, and nothing throws him back while it stands.",
                 new Tweak("stone_wall", s => s with { Cooldown = 25f, Aura = s.Aura! with { Firm = true } })),
             new("painbearer_comfort", "Comfort", "Bond also heals the ally for 10.",
@@ -485,7 +485,7 @@ public static class Drafts
         new("high_tide", "High Tide", Frost, 0f, 90f, 30f) { IsHeal = true, Cost = 4f, Use = Use.Wounds, Crowd = 3, Below = 0.65f, Aura = new("high_tide", "High Tide", Frost, 8f) { TickEvery = 1f, TickAmount = 4f, Pool = 10f } },
         new("tide_ward", "Tide Ward", Frost, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.TankUpkeep, Stacks = 6, Aura = new("tide_ward", "Tide Ward", Frost, 20f) { MaxStacks = 6, HitHeals = 5f } },
         new("riptide", "Riptide", Frost, 0f, 6f, 30f, 8f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.85f, Aura = new("riptide", "Riptide", Frost, 8f) { TickEvery = 1f, TickAmount = 2f } },
-        new("healing_wave", "Healing Wave", Frost, 2f, 0f, 30f, 28f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.55f },
+        new("healing_wave", "Healing Wave", Frost, 2f, 0f, 30f, 32f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.55f },
         new("chain_heal", "Chain Heal", Frost, 2f, 0f, 30f, 16f) { IsHeal = true, Cost = 2f, Aim = Aim.Chain, Targets = 4, Radius = 8f, Rest = 13f / 16f, Use = Use.Wounds, Crowd = 1, Below = 0.85f },
         new("splash", "Splash", Frost, 2f, 0f, 28f, 8f) { ProjectileSpeed = 20f },
     ],
@@ -588,7 +588,7 @@ public static class Drafts
         new("storm_shield", "Storm Shield", Storm, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.Rescue, Quick = true, Aura = new("storm_shield", "Storm Shield", Storm, 6f) { DamageTaken = 0.7f } },
         new("planted_blade", "Planted Blade", Storm, 0f, 24f)
             { IsHeal = true, Cost = 4f, Aim = Aim.Self, Use = Use.Wounds, Crowd = 2, Below = 0.85f, Aura = new("planted_blade", "Planted Blade", Storm, 8f) { TickEvery = 1f, TickAmount = 2f, Pool = 8f, EndsWith = BladeReturn } },
-        new("storm_cut", "Storm Cut", Storm, 0f, 0f, Close, 8f) { Cost = 1f, Then = Spark },
+        new("storm_cut", "Storm Cut", Storm, 0f, 0f, Close, 5f) { Cost = 1f, Then = Spark },
     ],
     [
         [
@@ -602,8 +602,8 @@ public static class Drafts
                 new Tweak("planted_blade", s => s with { Aura = s.Aura! with { Duration = 12f } })),
         ],
         [
-            new("stormkeeper_sharp", "Sharp Steel", "Storm Cut hits for 9.",
-                new Tweak("storm_cut", s => s with { Amount = 9f })),
+            new("stormkeeper_sharp", "Sharp Steel", "Storm Cut hits for 6.",
+                new Tweak("storm_cut", s => s with { Amount = 6f })),
         ],
         [
             new("stormkeeper_long", "Long Arc", "Storm Cut reaches 12 metres.",
