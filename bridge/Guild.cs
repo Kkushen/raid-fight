@@ -13,7 +13,7 @@ public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, To
 public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Toughness, Spirit; }
+public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Toughness, Spirit, Has; }
 
 /// <summary>The guild between fights. One at a time, saved whenever it changes.</summary>
 public static unsafe partial class Exports
@@ -122,7 +122,7 @@ public static unsafe partial class Exports
             foreach (Member m in Ours.Members)
             {
                 if (n >= room) break;
-                var gain = new RfGain { Member = Number(m.Id) };
+                var gain = new RfGain { Member = Number(m.Id), Has = m.Gear.Sum(i => Loot.Worth(i, m)) + (m.InParty || m.InRaid ? 0 : 1000) };
                 if (offered.Suits(m.Wears))
                 {
                     Item[] then = [.. m.Gear.Where(i => i.Slot != offered.Slot), offered];

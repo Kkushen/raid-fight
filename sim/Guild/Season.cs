@@ -125,8 +125,8 @@ public sealed partial class Guild
 
     // ---- loot ------------------------------------------------------------------------------------------
 
-    /// <summary>Who would like this, most to gain first.</summary>
-    public List<Member> Wanting(Item item) => Members.Where(m => m.Gain(item) > 0).OrderByDescending(m => m.Gain(item)).ThenByDescending(m => m.Kills).ToList();
+    /// <summary>Who would like this, most to gain first. Between equals, whoever has the least so far.</summary>
+    public List<Member> Wanting(Item item) => Members.Where(m => m.Gain(item) > 0).OrderByDescending(m => m.Gain(item)).ThenBy(m => m.Gear.Sum(i => Loot.Worth(i, m))).ThenByDescending(m => m.Kills).ToList();
 
     /// <summary>
     /// Hands an item over. Everybody who needed it more notices, and their rivals notice twice.

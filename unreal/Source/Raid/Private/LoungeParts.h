@@ -15,7 +15,7 @@ namespace Lounge
 	inline int32 BestOf(const TArray<RfGain>& Gains)
 	{
 		int32 Best = INDEX_NONE;
-		for (int32 i = 0; i < Gains.Num(); i++) if (Gains[i].CanWear && (Best == INDEX_NONE || Gains[i].Gain > Gains[Best].Gain)) Best = i;
+		for (int32 i = 0; i < Gains.Num(); i++) if (Gains[i].CanWear && (Best == INDEX_NONE || Gains[i].Gain > Gains[Best].Gain || (Gains[i].Gain == Gains[Best].Gain && Gains[i].Has < Gains[Best].Has))) Best = i;
 		return Best;
 	}
 }

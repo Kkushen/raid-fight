@@ -29,7 +29,8 @@ typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amo
 
 // What an item from the chest or the shelf would mean for one raider. CanWear 0 or 1. Gain compares it with what they wear, above 0 is better.
 // The other four are the change.
-typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Toughness, Spirit; } RfGain;
+/* Has: the worth of what they wear; whoever is on the bench comes after everybody else. */
+typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Toughness, Spirit, Has; } RfGain;
 
 // Loads the guild from this file (UTF-8 path), or founds one. Answers 1 loaded, 0 new, 2 new because the file was damaged (it is kept as .broken).
 typedef int32_t (*rf_guild_open_t)(const char* Path);
