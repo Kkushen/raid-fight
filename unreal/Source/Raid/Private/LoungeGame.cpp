@@ -479,7 +479,8 @@ void ALoungeHud::DrawWar()
 	{
 		TArray<const RfOffer*> Packed;
 		for (const RfOffer& Offer : Game->Offers) if (Offer.Bought) Packed.Add(&Offer);
-		for (int32 i = 0; i < Packed.Num(); i++) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + Room - 22 - i * 46, 804, 38, Shown);
+		for (int32 i = 0; i < Packed.Num(); i++)
+			if (!Picture(TEXT("Items/") + Filed(FRules::Text(Packed[i]->Name)), In + Room - 41 - i * 46, 785, 38, 38, Shown)) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + Room - 22 - i * 46, 804, 38, Shown);
 		if (Game->Town.Warning) Say(FRules::Text(Game->Town.Warning), Middle, 888, 14, Faded(Worse, Shown), 0.5f);
 	}
 	const bool bOver = Spot(In, Y, Room, H, [this] { Game->SetOut(); });
