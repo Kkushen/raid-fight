@@ -427,7 +427,7 @@ void ALoungeHud::DrawWar()
 		if (i && (!Rung || !Before || Rung->Stage != Before->Stage)) Steps++;
 		Tops[i] = Steps;
 	}
-	const float Tall = FMath::Min(112.f, (690 - Steps * Apart) / Count), R = FMath::Min(42.f, Tall * 0.48f);
+	const float Tall = FMath::Min(112.f, (676 - Steps * Apart) / Count), R = FMath::Min(42.f, Tall * 0.48f);
 	for (int32 i = 0; i < Count; i++) Tops[i] = 166 + i * Tall + Tops[i] * Apart;
 	const bool bHard = Game->Ladder.ContainsByPredicate([](const RfRung& One) { return One.Difficulty > 0 && !One.Locked; }); // until then there is nothing to choose
 	if (!bHard) Game->Difficulty = 0;
