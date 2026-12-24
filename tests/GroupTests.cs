@@ -68,6 +68,19 @@ public unsafe class GroupTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TheSameBossDoesNotPayForever()
+    {
+        Guild g = New();
+        int[] gold = [.. Enumerable.Range(0, 14).Select(_ => Win(g, First)).Select(r => r.Gold - r.Bounty)];
+        Assert.Equal([20, 20, 20, 20, 20, 20, 10, 10, 10, 10, 10, 10, 0, 0], gold);
+        Quest wins = g.Quests.Find(q => q.Kind == QuestKind.Wins) ?? new Quest("w", QuestKind.Wins, 3, 25);
+        g.Quests = [wins];
+        Win(g, First);
+        Assert.Equal(wins.Done, g.Quests.Find(q => q.Id == wins.Id)!.Done);
+        Assert.Equal(20, g.Pays(FiveBosses.All[1]).Gold); // the next one does
+    }
+
+    [Fact]
     public void TheFirstGuildTakesTheBounty()
     {
         Guild g = New(5);

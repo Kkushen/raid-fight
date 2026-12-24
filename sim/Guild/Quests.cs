@@ -47,10 +47,10 @@ public sealed record Quest(string Id, QuestKind Kind, int Goal, int Gold)
 
     private string Where => Least > 1 ? $" at stage {Least} or above" : "";
 
-    /// <summary>The quest after this fight, and whether that finished it.</summary>
-    internal (Quest Now, bool Finished) After(Fight f)
+    /// <summary>The quest after this fight, and whether that finished it. Those that are not about one boss need one who still pays.</summary>
+    internal (Quest Now, bool Finished) After(Fight f, bool pays = true)
     {
-        bool here = Boss == "" ? Loot.LevelOf(f.Encounter) >= Least : (f.Encounter.Id == Boss && f.Encounter.Difficulty >= Difficulty), won = here && f.Won;
+        bool here = Boss == "" ? pays && Loot.LevelOf(f.Encounter) >= Least : (f.Encounter.Id == Boss && f.Encounter.Difficulty >= Difficulty), won = here && f.Won;
         int done = Done + (Kind == QuestKind.Kicks && here ? f.Raiders.Sum(r => r.Kicks) : Kind == QuestKind.Wins && won ? 1 : 0);
         bool finished = Kind switch
         {
@@ -96,14 +96,16 @@ public sealed partial class Guild
     {
         Random rng = Dice();
         List<EncounterDef> met = Met();
-        EncounterDef boss = met[^(1 + rng.Next(Math.Min(3, met.Count)))];
+        EncounterDef[] worth = [.. met.Where(e => Worth(e) > 0f).TakeLast(3)]; // nobody asks for a boss who has been beaten to death
+        EncounterDef boss = worth.Length > 0 ? worth[rng.Next(worth.Length)] : met[^1];
         Member[] stars = [.. Members.Where(m => m.InParty && m.Role is Role.Melee or Role.Ranged)];
         EncounterDef? unbeaten = met.FindLast(e => !Kills.ContainsKey(KeyOf(e)));
         float reach = unbeaten is null ? 0f : Best.GetValueOrDefault(KeyOf(unbeaten), 1f);
-        var kinds = new List<QuestKind> { QuestKind.Wins, QuestKind.Flawless, QuestKind.Tidy };
+        var kinds = new List<QuestKind> { QuestKind.Wins };
+        if (worth.Length > 0) kinds.AddRange([QuestKind.Flawless, QuestKind.Tidy]);
         if (stars.Length > 1) kinds.Add(QuestKind.Star);
         if (met.Any(e => Loot.LevelOf(e) >= Reached && CanBeKicked(e))) kinds.Add(QuestKind.Kicks);
-        if (Fastest.ContainsKey(KeyOf(boss))) kinds.Add(QuestKind.Swift);
+        if (worth.Length > 0 && Fastest.ContainsKey(KeyOf(boss))) kinds.Add(QuestKind.Swift);
         if (reach > 0.2f) kinds.Add(QuestKind.Reach);
         if (IsRaid(boss)) kinds.Remove(QuestKind.Flawless); // too many to look after
         kinds.RemoveAll(k => k == not || Quests.Any(q => q.Kind == k));
@@ -144,12 +146,12 @@ public sealed partial class Guild
     }
 
     /// <summary>Pays for what this fight finished.</summary>
-    private List<Quest> CheckQuests(Fight fight)
+    private List<Quest> CheckQuests(Fight fight, bool pays)
     {
         var finished = new List<Quest>();
         for (int i = 0; i < Quests.Count; i++)
         {
-            (Quests[i], bool done) = Quests[i].After(fight);
+            (Quests[i], bool done) = Quests[i].After(fight, pays);
             if (done) finished.Add(Quests[i]);
         }
         foreach (Quest q in finished)

@@ -96,7 +96,7 @@ public static unsafe partial class Exports
                 {
                     Boss = Number(e.Id), Name = Number(e.Name), Difficulty = (int)e.Difficulty, OurWins = us.Kills.GetValueOrDefault(key), TheirWins = them.Kills.GetValueOrDefault(key),
                     OurBest = Best(us), TheirBest = Best(them), First = us.WeWereFirst.TryGetValue(key, out bool ours) ? ours ? 1 : 2 : 0, IsRaid = Guild.IsRaid(e) ? 1 : 0, Locked = Number(us.Locked(e)),
-                    Stage = stage, Pays = (int)(100f * Prices.Worth(us.Reached - stage)), Gold = gold, Bounty = bounty,
+                    Stage = stage, Pays = (int)(100f * us.Worth(e)), Gold = gold, Bounty = bounty,
                     Place = Number(Place(e).Name), Size = Place(e).Size, Power = 10 * (stage - 1),
                 };
             }

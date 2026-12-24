@@ -25,6 +25,11 @@ public static class Prices
         _ => 6f,
     });
 
+    private const int PaysFor = 6;
+
+    /// <summary>How much of the gold a boss still brings who was beaten so many times: all of it six times, half of it six more times, then nothing.</summary>
+    public static float Fresh(int wins) => wins < PaysFor ? 1f : wins < 2 * PaysFor ? 0.5f : 0f;
+
     // ---- going out ------------------------------------------------------------------------------------
 
     public const int Stew = 15, Potions = 20, Salts = 25, Ale = 20;

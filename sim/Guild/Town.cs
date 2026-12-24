@@ -288,11 +288,14 @@ public sealed partial class Guild
     /// <summary>The highest stage of a boss they have beaten, or 1. What is far below it no longer pays.</summary>
     [JsonIgnore] public int Reached => Ladder.Where(e => Kills.ContainsKey(KeyOf(e))).Select(Loot.LevelOf).DefaultIfEmpty(1).Max();
 
+    /// <summary>The share of the gold that is left for a win against this boss: less when they are stages ahead of it, and less when they have beaten it often.</summary>
+    public float Worth(EncounterDef boss) => MathF.Min(Prices.Worth(Reached - Loot.LevelOf(boss)), Prices.Fresh(Kills.GetValueOrDefault(KeyOf(boss))));
+
     /// <summary>The gold for a win against this boss just now, before a co-leader takes a share, and what comes on top for beating it before the other guild.</summary>
     public (int Gold, int Bounty) Pays(EncounterDef boss)
     {
         int stage = Loot.LevelOf(boss), many = Prices.ForMany(IsRaid(boss) ? RaidSize : PartySize);
-        return ((int)(Prices.ForWinning(stage) * many * Prices.Worth(Reached - stage)), World.WeWereFirst.ContainsKey(KeyOf(boss)) ? 0 : Prices.Bounty(stage) * many);
+        return ((int)(Prices.ForWinning(stage) * many * Worth(boss)), World.WeWereFirst.ContainsKey(KeyOf(boss)) ? 0 : Prices.Bounty(stage) * many);
     }
 
     /// <summary>One round: the player's fight, those of the other parties, and then a new day in town.</summary>
@@ -326,6 +329,7 @@ public sealed partial class Guild
     /// <summary>What one fight brings home, whichever party had it.</summary>
     private PullReport Settle(Fight fight, int group)
     {
+        float worth = Worth(fight.Encounter);
         PullReport report = Book(fight);
         int stage = Loot.LevelOf(report.Boss), gold = 0, shared = 0, bounty = 0;
         CoLead? led = fight.CoLeader is null ? null : LeaderOf(group);
@@ -343,7 +347,7 @@ public sealed partial class Guild
             string key = KeyOf(report.Boss);
             int many = Prices.ForMany(fight.Raiders.Count);
             if (World.WeWereFirst.TryAdd(key, this == World)) bounty = Prices.Bounty(stage) * many;
-            gold = (int)(Prices.ForWinning(stage) * many * Prices.Worth(Reached - stage)) + bounty;
+            gold = (int)(Prices.ForWinning(stage) * many * worth) + bounty;
             if (led is not null) gold -= shared = gold * led.Share / 100;
             Gold += gold;
             Fastest[key] = MathF.Min(Fastest.GetValueOrDefault(key, float.MaxValue), fight.Time - fight.PulledAt);
@@ -353,7 +357,7 @@ public sealed partial class Guild
         return report with
         {
             Gold = gold, Shared = shared, Bounty = bounty, Xp = (int)MathF.Round(Prices.XpFor(level, stage, report.Won, report.BossHealthLeft)),
-            LevelUps = levelUps, Quests = CheckQuests(fight), Group = group, Leader = led?.Name ?? "",
+            LevelUps = levelUps, Quests = CheckQuests(fight, worth > 0f), Group = group, Leader = led?.Name ?? "",
         };
     }
 }
