@@ -68,6 +68,10 @@ namespace
 		rf_guild_leaders_t GuildLeaders = nullptr;
 		rf_guild_leader_hire_t GuildLeaderHire = nullptr;
 		rf_guild_leader_comes_t GuildLeaderComes = nullptr;
+		rf_guild_leader_stats_t GuildLeaderStats = nullptr;
+		rf_guild_leader_talents_t GuildLeaderTalents = nullptr;
+		rf_guild_leader_drill_t GuildLeaderDrill = nullptr;
+		rf_guild_leader_learn_t GuildLeaderLearn = nullptr;
 		rf_classes_t ClassList = nullptr;
 		rf_talents_t TalentList = nullptr;
 		rf_practice_t Practice = nullptr;
@@ -103,6 +107,7 @@ namespace
 			Find(GuildShelf, TEXT("rf_guild_shelf")); Find(GuildBuy, TEXT("rf_guild_buy")); Find(GuildSell, TEXT("rf_guild_sell")); Find(GuildQuests, TEXT("rf_guild_quests")); Find(GuildSwap, TEXT("rf_guild_swap"));
 			Find(GuildPick, TEXT("rf_guild_pick")); Find(GuildRecruits, TEXT("rf_guild_recruits")); Find(GuildHire, TEXT("rf_guild_hire")); Find(GuildDismiss, TEXT("rf_guild_dismiss"));
 			Find(GuildLeaders, TEXT("rf_guild_leaders")); Find(GuildLeaderHire, TEXT("rf_guild_leader_hire")); Find(GuildLeaderComes, TEXT("rf_guild_leader_comes"));
+			Find(GuildLeaderStats, TEXT("rf_guild_leader_stats")); Find(GuildLeaderTalents, TEXT("rf_guild_leader_talents")); Find(GuildLeaderDrill, TEXT("rf_guild_leader_drill")); Find(GuildLeaderLearn, TEXT("rf_guild_leader_learn"));
 			Find(ClassList, TEXT("rf_classes")); Find(TalentList, TEXT("rf_talents")); Find(Practice, TEXT("rf_practice")); Find(Actions, TEXT("rf_actions"));
 			Find(Perform, TEXT("rf_perform")); Find(Rotate, TEXT("rf_rotate")); Find(Measure, TEXT("rf_measure"));
 		}
@@ -292,6 +297,10 @@ bool FGuild::Hire(const FString& Recruit) { return Done(Library().GuildHire(TCHA
 TArray<RfLeader> FGuild::Leaders() { return List<RfLeader>([](RfLeader* Into, int32 Room) { return Library().GuildLeaders(Into, Room); }); }
 bool FGuild::HireLeader(const FString& Leader) { return Done(Library().GuildLeaderHire(TCHAR_TO_UTF8(*Leader))); }
 bool FGuild::TakeLeader(bool bComes) { return Done(Library().GuildLeaderComes(bComes)); }
+TArray<RfStat> FGuild::LeaderStats(const FString& Leader) { return List<RfStat>([&](RfStat* Into, int32 Room) { return Library().GuildLeaderStats(TCHAR_TO_UTF8(*Leader), Into, Room); }); }
+TArray<RfPick> FGuild::LeaderTalents(const FString& Leader) { return List<RfPick>([&](RfPick* Into, int32 Room) { return Library().GuildLeaderTalents(TCHAR_TO_UTF8(*Leader), Into, Room); }); }
+bool FGuild::DrillLeader(const FString& Habit) { return Done(Library().GuildLeaderDrill(TCHAR_TO_UTF8(*Habit))); }
+bool FGuild::TeachLeader(const FString& Talent) { return Done(Library().GuildLeaderLearn(TCHAR_TO_UTF8(*Talent))); }
 bool FGuild::Dismiss(const FString& Member) { return Done(Library().GuildDismiss(TCHAR_TO_UTF8(*Member))); }
 
 FString FGuild::Says(const RfItem& Item)

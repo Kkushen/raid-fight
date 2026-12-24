@@ -179,6 +179,12 @@ struct FGuild
 	static TArray<RfLeader> Leaders();
 	static bool HireLeader(const FString& Leader);
 	static bool TakeLeader(bool bComes);
+	/** These two work for whoever could be hired as well. */
+	static TArray<RfStat> LeaderStats(const FString& Leader);
+	static TArray<RfPick> LeaderTalents(const FString& Leader);
+	/** And these two are for the hired one. */
+	static bool DrillLeader(const FString& Habit);
+	static bool TeachLeader(const FString& Talent);
 	/** "+1 Strength, +2% crit" */
 	static FString Says(const RfItem& Item);
 	static const TCHAR* Slot(int32 Slot);
