@@ -39,7 +39,9 @@ void ARaidCommander::PlayerTick(float Seconds)
 {
 	Super::PlayerTick(Seconds);
 	if (!Director || !Director->Rules()) return;
+	Remember();
 	Selected.RemoveAll([this](int32 Id) { const AFighter* Who = Director->Find(Id); return !Who || Who->IsDown(); });
+	if (bPilot && !FOptions::Get().bPilot) bPilot = Director->bLead = false; // switched off in the settings
 	Keep();
 	Teach();
 	SlowDown();
@@ -61,18 +63,56 @@ void ARaidCommander::Arrange(bool bOn)
 	if (!bOn) SetPause(bWasPaused);
 }
 
+namespace
+{
+	/** From which stage on a button is there, if they come step by step. */
+	int32 StageFor(EButton What)
+	{
+		switch (What)
+		{
+			case EButton::Bloodlust: case EButton::Dispel: case EButton::Spread: case EButton::Stack: case EButton::AllSpecials: case EButton::Save: return 2;
+			case EButton::Taunt: case EButton::Turn: case EButton::Drag: case EButton::Left: case EButton::Right: case EButton::In: case EButton::Out: case EButton::Behind: case EButton::Hold: case EButton::Home: return 3;
+			case EButton::AllIn: case EButton::Safe: case EButton::HealUp: case EButton::Calm: case EButton::Hype: return 4;
+			default: return 1;
+		}
+	}
+}
+
+void ARaidCommander::Remember()
+{
+	if (RememberedFor == Director) return;
+	RememberedFor = Director;
+	Reached = Stage = 100; // without a guild there is nothing to grow into
+	Needed.Reset();
+	if (!Director->IsGuild()) return;
+	Reached = FGuild::Beaten();
+	Stage = FMath::Max(1, Reached);
+	for (const RfRung& One : FGuild::Ladder()) if (One.Difficulty == Director->Hardness() && FRules::Text(One.Boss) == Director->Whom()) Stage = FMath::Max(Stage, One.Stage);
+	FBriefing Of;
+	if (FBriefing::Read(Director->Whom(), Of)) for (const RfMove& Move : Of.Moves) if (Move.Call >= 0) Needed.Add(Move.Call);
+	FOptions::Get().Settle(Reached);
+}
+
+bool ARaidCommander::IsNew(EButton What) const { return FOptions::Get().Buttons == 0 && !Director->IsLesson() && Reached < Stage && StageFor(What) > FMath::Max(1, Reached) && StageFor(What) <= Stage; }
+
 bool ARaidCommander::Knows(EButton What) const
 {
+	if (What == EButton::Interrupt) return false; // the same as Kick, see Press. Only its key is left
+	if (What == EButton::Lead) return FOptions::Get().bPilot;
 	if (!Director || What >= EButton::Frame || What == EButton::None) return true;
 	if (What >= EButton::Pull && What != EButton::AllSpecials && What != EButton::Save) return true;
 	if (Director->IsLesson()) switch (What)
 	{
 		case EButton::Dodge: return true;
-		case EButton::Kick: case EButton::Interrupt: return Director->Part() >= 1;
+		case EButton::Kick: return Director->Part() >= 1;
 		case EButton::Brace: return Director->Part() >= 2;
 		default: return What >= EButton::All && What <= EButton::Ranged;
 	}
-	return What <= EButton::Ranged || !FOptions::Get().bFew;
+	if (FOptions::Get().Buttons == 1) return What <= EButton::Ranged;
+	if (FOptions::Get().Buttons != 0) return true;
+	if (What == EButton::Kick && Director->Rules()->CanStop()) return true;
+	if (What >= EButton::Dodge && What <= EButton::Gather) return Stage > 2 || Needed.Contains((int32)What - (int32)EButton::Dodge); // the calls this boss asks for
+	return StageFor(What) <= Stage;
 }
 
 void ARaidCommander::Teach()
@@ -104,7 +144,7 @@ void ARaidCommander::Teach()
 			Show(TEXT("welcome"), TEXT("You are the raid leader"), TEXT("Your five know how to fight, so let them. Your job is to see what the boss does next and to warn them in time. The list on the right tells you what is coming. The fight stops whenever there is something new to learn."), EButton::Pull);
 		const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
 		if (Boss && Boss->Casting && Boss->CanStop && Rules.State.Time - Boss->CastStart > 0.7f)
-			Show(TEXT("interrupt"), TEXT("He is chanting. Stop him!"), TEXT("If he finishes, it hurts everybody. A blue bar under his name always means that somebody can interrupt it."), EButton::Interrupt);
+			Show(TEXT("interrupt"), TEXT("He is chanting. Stop him!"), TEXT("If he finishes, it hurts everybody. A blue bar under his name always means that somebody can interrupt it."), EButton::Kick);
 		for (const FComing& Next : Rules.Coming)
 		{
 			const float In = Next.At - Rules.State.Time;
@@ -259,7 +299,13 @@ void ARaidCommander::Press(EButton What)
 		return;
 	}
 	if (What == EButton::Leave) { SetPause(false); UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); return; }
-	if (!Knows(What)) { if (AFightHud* Hud = Screen()) Hud->Hint(Director->IsLesson() ? TEXT("You will not need that here") : TEXT("Hidden. Press O to bring all buttons back")); return; }
+	if (What == EButton::Interrupt) What = EButton::Kick; // one button for both: a warning before the cast, an order during it
+	if (!Knows(What))
+	{
+		const TCHAR* Why = What == EButton::Lead ? TEXT("Hire a co-leader at the war table") : Director->IsLesson() ? TEXT("You will not need that here") : FOptions::Get().Buttons ? TEXT("Hidden. Press O to bring all buttons back") : TEXT("That comes with a later stage. Press O for all buttons");
+		if (AFightHud* Hud = Screen()) Hud->Hint(Why);
+		return;
+	}
 	if (Card)
 	{
 		if (What != Card->Answer) return;
@@ -280,10 +326,12 @@ void ARaidCommander::Press(EButton What)
 	}
 	switch (What)
 	{
-		case EButton::Dodge: case EButton::Brace: case EButton::Kick: case EButton::Adds: case EButton::Gather:
+		case EButton::Kick:
+			if (Director->Rules()->CanStop()) OrderInterrupt(); else MakeCall(ECall::Kick);
+			break;
+		case EButton::Dodge: case EButton::Brace: case EButton::Adds: case EButton::Gather:
 			MakeCall((ECall)((int32)What - (int32)EButton::Dodge)); break;
 		case EButton::Bloodlust: Director->Order(EOrder::Burst, {}); break; // before the pull that sets it, or takes it back
-		case EButton::Interrupt: OrderInterrupt(); break;
 		case EButton::Defensive: Director->Order(EOrder::Defensive, Selected); break;
 		case EButton::Taunt: OrderTaunt(); break;
 		case EButton::Dispel: OrderDispel(); break;
@@ -344,7 +392,7 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Melee: SelectRole(2); break;
 		case EButton::Ranged: SelectRole(3); break;
 		case EButton::Pause: SetPause(!IsPaused()); break;
-		case EButton::Lead: Director->bLead = !Director->bLead; break;
+		case EButton::Lead: bPilot = Director->bLead = !Director->bLead; break;
 		default: break;
 	}
 }

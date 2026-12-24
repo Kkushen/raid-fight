@@ -234,7 +234,7 @@ private:
 	int32 Listening = 0;        // the button that gets the next key, see FFightKeys
 	TArray<FSetting> Settings;  // as last drawn, in pixels
 	FBox2D OptionsPage = FBox2D(ForceInit);
-	int32 Few = 0;              // FOptions::bFew as a number
-	int32 Curves = 1;           // and bCurve
+	int32 Curves = 1;           // FOptions::bCurve as a number
+	int32 Pilots = 0;           // and bPilot
 	float Smooth = 16;          // milliseconds a frame
 };

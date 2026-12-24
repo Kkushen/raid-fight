@@ -802,8 +802,8 @@ void APaintedHud::DrawKeys(float X, float Y, float W, const FVector2D& Mouse)
 void APaintedHud::DrawOptions(const FVector2D& Mouse)
 {
 	FOptions& Options = FOptions::Get();
-	Few = Options.bFew;
 	Curves = Options.bCurve;
+	Pilots = Options.bPilot;
 	Smooth = FMath::Lerp(Smooth, (float)FApp::GetDeltaTime() * 1000, 0.05f);
 	struct FRow { const TCHAR* Name; const TCHAR* Note; int32* What; TArray<TPair<const TCHAR*, int32>> Picks; };
 	const FRow Rows[] = {
@@ -811,11 +811,12 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Picture"), TEXT("Draws the world with fewer pixels. Text and buttons stay sharp."), &Options.Picture, { { TEXT("60%"), 60 }, { TEXT("75%"), 75 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Frame limit"), TEXT("Fewer frames a second, a cooler and quieter computer."), &Options.Frames, { { TEXT("30"), 30 }, { TEXT("60"), 60 }, { TEXT("90"), 90 }, { TEXT("120"), 120 }, { TEXT("None"), 0 } } },
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
-		{ TEXT("Buttons"), TEXT("Only the basics hides commands and the list of specials."), &Few, { { TEXT("The basics"), 1 }, { TEXT("All of them"), 0 } } },
+		{ TEXT("Buttons"), TEXT("Step by step brings a few new ones with every stage. The basics are only the calls and orders."), &Options.Buttons, { { TEXT("Step by step"), 0 }, { TEXT("The basics"), 1 }, { TEXT("All of them"), 2 } } },
 		{ TEXT("Timing curve"), TEXT("On every timer: how well a call would work at each moment."), &Curves, { { TEXT("On"), 1 }, { TEXT("Off"), 0 } } },
+		{ TEXT("Autopilot"), TEXT("For testing: a script can lead the fight. In the game, hire a co-leader at the war table instead."), &Pilots, { { TEXT("Off"), 0 }, { TEXT("On"), 1 } } },
 	};
 	constexpr float W = 1000;
-	const float H = CanArrange() ? 822 : 724;
+	const float H = CanArrange() ? 920 : 822;
 	const float X = (Across - W) / 2, Y = (1080 - H) / 2, Was = Shown;
 	const bool bWasIron = bIron;
 	bIron = true;
@@ -862,8 +863,8 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 			{
 				*What = To;
 				FOptions& Now = FOptions::Get();
-				Now.bFew = Few != 0;
 				Now.bCurve = Curves != 0;
+				Now.bPilot = Pilots != 0;
 				Now.Apply();
 				Now.Save();
 				return false;
