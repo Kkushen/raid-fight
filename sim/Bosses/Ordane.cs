@@ -8,10 +8,10 @@ using static School;
 /// </summary>
 public static class Ordane
 {
-    public static readonly EncounterDef Boss = new("ordane", "Aldith, Temple Guard", "The ruined temple", "storm",
-        new("ordane", "Aldith, Temple Guard", "temple_guard", 2625f)
+    public static readonly EncounterDef Boss = new("ordane", "Aldith, Temple Guard", "The ruined temple",
+        new("ordane", "Aldith, Temple Guard", 2625f)
         {
-            Speed = 3.2f, Reach = 3.4f, MeleeDamage = 11f, SwingEvery = 2f, Scale = 1.05f,
+            Speed = 3.2f, Reach = 3.4f, MeleeDamage = 11f, SwingEvery = 2f,
             Abilities =
             [
                 Halo(9f, 24f) with { UntilPhase = 0 },

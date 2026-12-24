@@ -9,10 +9,10 @@ using static School;
 /// </summary>
 public static class Gorrum
 {
-    public static readonly EncounterDef Boss = new("gorrum", "Gorrum, Quarry King", "The stone quarry", "stone",
-        new("gorrum", "Gorrum, Quarry King", "quarry_king", 2625f)
+    public static readonly EncounterDef Boss = new("gorrum", "Gorrum, Quarry King", "The stone quarry",
+        new("gorrum", "Gorrum, Quarry King", 2625f)
         {
-            Speed = 2.6f, Reach = 4f, MeleeDamage = 10.5f, SwingEvery = 2.4f, Scale = 1.2f,
+            Speed = 2.6f, Reach = 4f, MeleeDamage = 10.5f, SwingEvery = 2.4f,
             Abilities =
             [
                 RockThrow(8f, 17f) with { UntilPhase = 0 },

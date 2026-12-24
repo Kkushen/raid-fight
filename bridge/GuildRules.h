@@ -148,15 +148,9 @@ typedef int32_t (*rf_guild_leaders_t)(RfLeader* Into, int32_t Room);
 // Answers 0 if there is too little gold or MostLeaders are hired already. They lead the first other party that has people and no leader, or else the
 // player's, and whoever led that one is free.
 typedef int32_t (*rf_guild_leader_hire_t)(const char* Leader);
-// 1: somebody hired leads for the player. 0: the player leads alone. rf_guild_leader_lead says who.
-typedef int32_t (*rf_guild_leader_comes_t)(int32_t Comes);
 // Like rf_guild_stats and rf_guild_talents, for an RfLeader.Id. They work for those for hire too, but only hired ones can learn.
 typedef int32_t (*rf_guild_leader_stats_t)(const char* Leader, RfStat* Into, int32_t Room);
 typedef int32_t (*rf_guild_leader_talents_t)(const char* Leader, RfPick* Into, int32_t Room);
-// Pays for a drill of the one who leads for the player. For any other use rf_guild_leader_train. Habit is an RfStat.Id with a DrillPrice.
-typedef int32_t (*rf_guild_leader_drill_t)(const char* Habit);
-// Chooses a talent for the same one instead of the other one in its row, or drops it if it was chosen. Free.
-typedef int32_t (*rf_guild_leader_learn_t)(const char* Talent);
 
 // ---- the pool and the rival guild ----
 
@@ -216,7 +210,8 @@ typedef int32_t (*rf_guild_group_boss_t)(int32_t Group, const char* Boss);
 typedef int32_t (*rf_guild_others_t)(RfOther* Into, int32_t Room);
 // Gives a hired co-leader a party to lead, 1 is the player's and the raid, 0 none. Whoever led it before is free.
 typedef int32_t (*rf_guild_leader_lead_t)(const char* Leader, int32_t Group);
-// Like rf_guild_leader_drill and rf_guild_leader_learn, for any hired co-leader.
+// Pays for a drill of a hired co-leader. Habit is an RfStat.Id with a DrillPrice. And chooses a talent for them instead of the other one in its row, or drops
+// it if it was chosen, which is free.
 typedef int32_t (*rf_guild_leader_train_t)(const char* Leader, const char* Habit);
 typedef int32_t (*rf_guild_leader_teach_t)(const char* Leader, const char* Talent);
 // For good, without the fee.

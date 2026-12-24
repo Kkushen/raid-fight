@@ -562,21 +562,21 @@ public unsafe class TownTests(ITestOutputHelper output)
                 Assert.Equal(1, drill(her, awareness));
                 delegate* unmanaged[Cdecl]<RfLeader*, int, int> leaders = &Exports.GuildLeaders;
                 delegate* unmanaged[Cdecl]<byte*, int> lead = &Exports.GuildLeaderHire;
-                delegate* unmanaged[Cdecl]<int, int> comes = &Exports.GuildLeaderComes;
+                delegate* unmanaged[Cdecl]<byte*, int, int> leads = &Exports.GuildLeaderLead;
                 var l = stackalloc RfLeader[4];
-                Assert.Equal((0, 2, 0), (comes(1), leaders(l, 4), l[0].Hired));
+                Assert.Equal((2, 0), (leaders(l, 4), l[0].Hired));
                 fixed (byte* leader = C(Say(l[0].Id))) Assert.Equal((1, 2, 1, 1), (lead(leader), leaders(l, 4), l[0].Hired, l[0].Comes));
-                Assert.Equal((1, 2, 0), (comes(0), leaders(l, 4), l[0].Comes));
+                fixed (byte* leader = C(Say(l[0].Id))) Assert.Equal((1, 2, 0), (leads(leader, 0), leaders(l, 4), l[0].Comes));
                 Assert.Equal((1, 0, 20, 0), (l[0].Level, l[0].Xp, l[0].XpNext, l[0].Undecided));
                 delegate* unmanaged[Cdecl]<byte*, RfStat*, int, int> leaderStats = &Exports.GuildLeaderStats;
                 delegate* unmanaged[Cdecl]<byte*, RfPick*, int, int> leaderTalents = &Exports.GuildLeaderTalents;
-                delegate* unmanaged[Cdecl]<byte*, int> leaderDrill = &Exports.GuildLeaderDrill, leaderLearn = &Exports.GuildLeaderLearn;
+                delegate* unmanaged[Cdecl]<byte*, byte*, int> train2 = &Exports.GuildLeaderTrain, teach = &Exports.GuildLeaderTeach;
                 var ls = stackalloc RfStat[8];
                 fixed (byte* first = C(Say(l[0].Id)), other = C(Say(l[1].Id)), cool = C("cool"), calm = C("lead_calm"))
                 {
                     Assert.Equal((4, 4, 6, -1), (leaderStats(first, ls, 8), leaderStats(other, ls, 8), leaderTalents(first, p, 8), leaderStats(nonsense, ls, 8)));
                     Assert.Equal((0, 0, 0, 2), (p[0].Open, p[0].Chosen, p[1].Row, p[0].OpensAt));
-                    Assert.Equal((0, 0), (leaderLearn(calm), leaderDrill(nonsense)));
+                    Assert.Equal((0, 0), (teach(first, calm), train2(first, nonsense)));
                 }
                 town(&t);
                 Assert.InRange(t.BestCall, 3f, 6f);

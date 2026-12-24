@@ -11,10 +11,10 @@ using static School;
 /// </summary>
 public static class Brothers
 {
-    internal static readonly EnemyDef Krag = new("krag", "Krag", "krag", 1f) { Speed = 5f, Reach = 3f, Scale = 1f, Twin = true };
+    internal static readonly EnemyDef Krag = new("krag", "Krag", 1f) { Speed = 5f, Reach = 3f, Twin = true };
 
-    public static readonly EncounterDef Boss = new("brothers", "Krag and Dorn", "The north road", "stone",
-        new("dorn", "Krag and Dorn", "dorn", 2625f)
+    public static readonly EncounterDef Boss = new("brothers", "Krag and Dorn", "The north road",
+        new("dorn", "Krag and Dorn", 2625f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 10.5f, SwingEvery = 2f,
             Abilities =

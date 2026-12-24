@@ -11,12 +11,12 @@ using static School;
 public static class Halvard
 {
     /// <summary>Ice around one raider, who can do nothing until the others have broken it.</summary>
-    internal static readonly EnemyDef Coffin = new("coffin", "Cold Coffin", "ice_coffin", 80f) { Still = true, Reach = 1.6f };
+    internal static readonly EnemyDef Coffin = new("coffin", "Cold Coffin", 80f) { Still = true, Reach = 1.6f };
 
-    public static readonly EncounterDef Boss = new("halvard", "Halvard, King Under the Ice", "The frozen lake", "frost",
-        new("halvard", "Halvard, King Under the Ice", "ice_king", 2625f)
+    public static readonly EncounterDef Boss = new("halvard", "Halvard, King Under the Ice", "The frozen lake",
+        new("halvard", "Halvard, King Under the Ice", 2625f)
         {
-            Speed = 3f, Reach = 3.2f, MeleeDamage = 11f, SwingEvery = 2f, Scale = 1.1f,
+            Speed = 3f, Reach = 3.2f, MeleeDamage = 11f, SwingEvery = 2f,
             Abilities =
             [
                 ColdCoffin(9.2f, 24f) with { UntilPhase = 0 },

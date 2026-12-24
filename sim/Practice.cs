@@ -14,7 +14,7 @@ public static class Practice
     public const int MostTargets = 5;
     private const float Reach = 2.5f, Health = 1000f, Endless = 100000f;
 
-    private static readonly EncounterDef Yard = new("dummy", "Training dummy", "", "", new EnemyDef("dummy", "Training dummy", "", Health) { Reach = Reach, Still = true })
+    private static readonly EncounterDef Yard = new("dummy", "Training dummy", "", new EnemyDef("dummy", "Training dummy", Health) { Reach = Reach, Still = true })
     {
         EnrageAt = float.MaxValue, IsLesson = true, Tuning = Enumerable.Repeat(new SizeTuning(1f, 1f, 1f, 1f), 4).ToArray(),
     };

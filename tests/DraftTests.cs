@@ -6,7 +6,7 @@ namespace Tests;
 /// <summary>Classes that nobody can see yet: complete, balanced, and doing what their text says.</summary>
 public class DraftTests
 {
-    private static readonly EnemyDef Pest = new("pest", "Pest", "", 60f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
+    private static readonly EnemyDef Pest = new("pest", "Pest", 60f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
 
     private static BossAbility Adds(int n, float health = 1e5f) =>
         new(new SpellDef("s", "s", School.Shadow, 0.1f), 1f, 1e6f) { OnFinish = [new Summon(Pest with { Health = health }, n)] };

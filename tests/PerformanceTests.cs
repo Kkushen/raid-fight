@@ -13,7 +13,7 @@ public class PerformanceTests(ITestOutputHelper output)
     [Fact]
     public void FortyRaidersAndTwelveAddsAreCheap()
     {
-        var add = new EnemyDef("pest", "Pest", "", 1e7f) { Speed = 3f, MeleeDamage = 1f };
+        var add = new EnemyDef("pest", "Pest", 1e7f) { Speed = 3f, MeleeDamage = 1f };
         foreach (EncounterDef original in Encounters.All)
         {
             // The real abilities and twelve adds that never die, against people who never die either.

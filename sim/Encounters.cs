@@ -15,8 +15,8 @@ public static class Encounters
     /// The first boss anybody meets, for five. Every mechanic winds up slowly, has the floor to itself and one call that
     /// answers it, and each part of the fight adds one. A mistake hurts, it does not end the evening.
     /// </summary>
-    public static readonly EncounterDef Brannoch = new("brannoch", "Brannoch, Gatebreaker", "The valley gate", "stone",
-        new("brannoch", "Brannoch, Gatebreaker", "brute", 2625f)
+    public static readonly EncounterDef Brannoch = new("brannoch", "Brannoch, Gatebreaker", "The valley gate",
+        new("brannoch", "Brannoch, Gatebreaker", 2625f)
         {
             Speed = 2.4f, Reach = 3.8f, MeleeDamage = 10.5f, SwingEvery = 2.6f,
             Abilities =
@@ -63,13 +63,13 @@ public static class Encounters
 
     // ---- Morvane: dodge the fire, kick the scorch, kill the cinderlings -----------------------
 
-    private static readonly EnemyDef Cinderling = new("cinderling", "Cinderling", "cinderling", 106f)
+    private static readonly EnemyDef Cinderling = new("cinderling", "Cinderling", 106f)
     {
-        Speed = 3.4f, MeleeDamage = 6f, Scale = 0.45f,
+        Speed = 3.4f, MeleeDamage = 6f,
     };
 
-    public static readonly EncounterDef Morvane = new("morvane", "Torrick, Gate Warden", "The cinder gate", "ember",
-        new("morvane", "Torrick, Gate Warden", "golem", 2510f)
+    public static readonly EncounterDef Morvane = new("morvane", "Torrick, Gate Warden", "The cinder gate",
+        new("morvane", "Torrick, Gate Warden", 2510f)
         {
             Speed = 3f, Reach = 4.2f, MeleeDamage = 13.5f, SwingEvery = 1.9f,
             Abilities =
@@ -131,8 +131,8 @@ public static class Encounters
     private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
     private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
-    public static readonly EncounterDef Ysolde = new("ysolde", "Hedda, Queen of Coldwater", "Coldwater hall", "frost",
-        new("ysolde", "Hedda, Queen of Coldwater", "witch", 2760f)
+    public static readonly EncounterDef Ysolde = new("ysolde", "Hedda, Queen of Coldwater", "Coldwater hall",
+        new("ysolde", "Hedda, Queen of Coldwater", 2760f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 12f, SwingEvery = 1.7f,
             Abilities =
@@ -200,14 +200,14 @@ public static class Encounters
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------
 
-    private static readonly EnemyDef Boneling = new("boneling", "Boneling", "skeleton", 65f)
+    private static readonly EnemyDef Boneling = new("boneling", "Boneling", 65f)
     {
-        Speed = 3.1f, MeleeDamage = 5.5f, Scale = 0.6f, Fixates = true,
+        Speed = 3.1f, MeleeDamage = 5.5f, Fixates = true,
     };
 
-    private static readonly EnemyDef Gravecaller = new("gravecaller", "Gravecaller", "skeleton_mage", 98f)
+    private static readonly EnemyDef Gravecaller = new("gravecaller", "Gravecaller", 98f)
     {
-        Speed = 2.4f, MeleeDamage = 4f, Scale = 0.75f,
+        Speed = 2.4f, MeleeDamage = 4f,
         Abilities =
         [
             new(new("dark_mending", "Dark Mending", Shadow, 3.4f) { Interruptible = true }, 6f, 9f)
@@ -219,10 +219,10 @@ public static class Encounters
 
     private static readonly AuraDef Crushed = new("crushed", "Crushed Armor", Physical, 28f) { Harmful = true, DamageTaken = 1.6f }; // nobody takes two in a row
 
-    public static readonly EncounterDef Gravemaw = new("gravemaw", "Barrow, Dead of Hollow Hill", "The plague pits of Hollow Hill", "crypt",
-        new("gravemaw", "Barrow, Dead of Hollow Hill", "colossus", 2620f)
+    public static readonly EncounterDef Gravemaw = new("gravemaw", "Barrow, Dead of Hollow Hill", "The plague pits of Hollow Hill",
+        new("gravemaw", "Barrow, Dead of Hollow Hill", 2620f)
         {
-            Speed = 2.6f, Reach = 5f, MeleeDamage = 15.5f, SwingEvery = 2.3f, Scale = 1.3f,
+            Speed = 2.6f, Reach = 5f, MeleeDamage = 15.5f, SwingEvery = 2.3f,
             Abilities =
             [
                 new(new("bonecrusher", "Bonecrusher", Physical, 2.6f) { Danger = Danger.TankHit }, 11f, 19f)
@@ -273,10 +273,10 @@ public static class Encounters
 
     private static readonly AuraDef StaticCharge = new("static_charge", "Static Charge", Storm, 22f) { Harmful = true, MaxStacks = 7, DamageTaken = 1.15f };
 
-    public static readonly EncounterDef Voltharax = new("voltharax", "Skerry, Storm Drake", "The broken coast", "storm",
-        new("voltharax", "Skerry, Storm Drake", "drake", 2395f)
+    public static readonly EncounterDef Voltharax = new("voltharax", "Skerry, Storm Drake", "The broken coast",
+        new("voltharax", "Skerry, Storm Drake", 2395f)
         {
-            Speed = 3.4f, Reach = 4.4f, MeleeDamage = 11f, SwingEvery = 1.6f, Scale = 1.15f,
+            Speed = 3.4f, Reach = 4.4f, MeleeDamage = 11f, SwingEvery = 1.6f,
             Abilities =
             [
                 new(new("tempest_call", "Tempest Call", Storm, 3f) { Interruptible = true, Danger = Danger.RaidHit }, 27f, 25f)

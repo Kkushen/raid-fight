@@ -12,15 +12,15 @@ public static class Ashka
     /// <summary>What makes leaving the pups to the tank a bad idea.</summary>
     private static readonly AuraDef Fury = new("mothers_fury", "Mother's Fury", Physical, 5.5f) { MaxStacks = 6, DamageDone = 1.25f };
 
-    private static readonly EnemyDef Pup = new("pup", "Pup", "wolf_pup", 100f)
+    private static readonly EnemyDef Pup = new("pup", "Pup", 100f)
     {
-        Speed = 3.6f, Reach = 1.8f, MeleeDamage = 7f, SwingEvery = 1.4f, Scale = 0.5f, Fixates = true, Hunts = true, Spurs = Fury,
+        Speed = 3.6f, Reach = 1.8f, MeleeDamage = 7f, SwingEvery = 1.4f, Fixates = true, Hunts = true, Spurs = Fury,
     };
 
-    public static readonly EncounterDef Boss = new("ashka", "Grenna, Pack Mother", "The high pass", "frost",
-        new("ashka", "Grenna, Pack Mother", "wolf", 2625f)
+    public static readonly EncounterDef Boss = new("ashka", "Grenna, Pack Mother", "The high pass",
+        new("ashka", "Grenna, Pack Mother", 2625f)
         {
-            Speed = 4.2f, Reach = 3.4f, MeleeDamage = 10f, SwingEvery = 2.2f, Scale = 1.1f,
+            Speed = 4.2f, Reach = 3.4f, MeleeDamage = 10f, SwingEvery = 2.2f,
             Abilities =
             [
                 Pounce(9f, 28f) with { UntilPhase = 0 },

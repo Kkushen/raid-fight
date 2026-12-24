@@ -10,10 +10,10 @@ using static School;
 /// </summary>
 public static class Osric
 {
-    public static readonly EncounterDef Boss = new("osric", "Osric, Bell Ringer", "The town chapel", "crypt",
-        new("osric", "Osric, Bell Ringer", "soulkeeper", 2625f)
+    public static readonly EncounterDef Boss = new("osric", "Osric, Bell Ringer", "The town chapel",
+        new("osric", "Osric, Bell Ringer", 2625f)
         {
-            Speed = 2.8f, Reach = 3.8f, MeleeDamage = 11f, SwingEvery = 2.3f, Scale = 1.1f,
+            Speed = 2.8f, Reach = 3.8f, MeleeDamage = 11f, SwingEvery = 2.3f,
             Abilities =
             [
                 GhostHand(9.2f, 22f) with { UntilPhase = 0 },

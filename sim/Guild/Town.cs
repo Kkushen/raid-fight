@@ -166,7 +166,7 @@ public sealed partial class Guild
     public static int PointsOf(Member m) => LevelOf(m) - 1 - m.Ranks.Values.Sum();
 
     private int OpenRows(Member m) => OpenRows(m, Classes.Get(m.Def.Class));
-    private int OpenRows(Member m, ClassDef cls) => Weekly ? cls.Tree.Length : Prices.RowsOpenAt(cls.Tree.Length).Count(at => LevelOf(m) >= at);
+    private int OpenRows(Member m, ClassDef cls) => Prices.RowsOpenAt(cls.Tree.Length).Count(at => LevelOf(m) >= at);
 
     /// <summary>Open rows with a single talent leave nothing to choose, so it is simply theirs.</summary>
     private void LearnTheGiven(Member m)
@@ -314,8 +314,11 @@ public sealed partial class Guild
         return ((int)(Prices.ForWinning(stage) * many * Worth(boss)), World.WeWereFirst.ContainsKey(KeyOf(boss)) ? 0 : Prices.Bounty(stage) * many);
     }
 
-    /// <summary>One round: the player's fight, those of the other parties, and then a new day in town.</summary>
-    private PullReport Round(Fight fight)
+    /// <summary>
+    /// Books a finished fight, those of the other parties, and then a new day begins in town.
+    /// A fight that is walked out of counts as a wipe.
+    /// </summary>
+    public PullReport Finish(Fight fight)
     {
         Settled();
         int sold = SellTheUseless();

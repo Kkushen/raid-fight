@@ -20,7 +20,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         // hardly any health, so that only the bookkeeping matters
         var easy = boss with { Tuning = boss.Tuning.Select(t => t with { Health = t.Health * 0.01f }).ToArray() };
-        return Sim.Run(g.StartPull(easy, g.Members));
+        return Sim.Run(g.Pull(easy));
     }
 
     [Fact]
@@ -123,12 +123,11 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         Guild g = Guild.FoundFive("Test", 3);
         g.Members[0].Gear.Add(new Item("x", "Sword", Slot.Weapon, Quality.Uncommon, 1, MainStat.Strength));
-        for (int i = 0; i < 30; i++) g.Finish(g.StartPull(Encounters.Brannoch, g.Members)); // walks out every time
+        for (int i = 0; i < 30; i++) g.Finish(g.Pull(Encounters.Brannoch)); // walks out every time
         output.WriteLine("mood after 30 wipes: " + string.Join(' ', g.Members.Select(m => $"{m.Mood:0.00}")));
         Assert.All(g.Members, m => Assert.InRange(m.Mood, 0.35f, 0.6f));
-        Assert.All(g.Members, m => Assert.Equal(1f, m.Rest));
         Assert.Single(g.Members[0].Gear);
-        Assert.Equal((5, Prices.Start, 1), (g.Members.Count, g.Gold, g.Week));
+        Assert.Equal((5, Prices.Start), (g.Members.Count, g.Gold));
     }
 
     [Fact]
@@ -222,7 +221,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         Assert.Equal((0.42f, "x"), (back.Find("wurstbrot")!.Mood, Assert.Single(back.Find("wurstbrot")!.Gear).Id));
         Assert.Equal(["y", "z"], back.Unclaimed.Select(i => i.Id).Order());
         Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
-        Sim.Run(back.StartPull(Encounters.Brannoch, back.Members)); // and they can fight
+        Sim.Run(back.Pull(Encounters.Brannoch)); // and they can fight
     }
 
     // ---- the same through the bridge, the way Unreal does it -----------------------------------------------

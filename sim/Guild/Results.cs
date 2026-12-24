@@ -1,0 +1,178 @@
+namespace RaidFight.Sim;
+
+/// <summary>What happened on a pull, for the screen that follows it.</summary>
+public sealed record PullReport(EncounterDef Boss, bool Won, bool FirstKill, float BossHealthLeft, float Seconds, List<Item> Drops, int Gold)
+{
+    public List<Quest> Quests { get; init; } = [];     // finished in this fight, already paid
+    public List<Member> LevelUps { get; init; } = [];
+    public int Xp { get; init; }                       // for those who fought, on average. The bench gets half
+    public int Shared { get; init; }                   // what the co-leader took of it. Gold is without that
+    public int Bounty { get; init; }                   // the part of the gold for being the first guild to beat this boss
+    public int Group { get; init; } = 1;               // which party fought. 1 is the player's, or the raid
+    public string Leader { get; init; } = "";          // the co-leader, if there was one
+    public List<PullReport> Others { get; init; } = []; // the other parties at the same time
+    public PullReport? Theirs { get; init; }           // the fight of the rival guild at the same time
+    public int Sold { get; init; }                     // gold for things nobody had a use for
+}
+
+/// <summary>What a fight leaves behind: moods, friendships, experience in raiding, and loot to hand out.</summary>
+public sealed partial class Guild
+{
+    /// <summary>The strongest sensible raid of this size: enough tanks and healers first, then whoever is good and equipped.</summary>
+    public List<Member> Suggest(int size)
+    {
+        float Value(Member m) => m.Power * (0.75f + 0.35f * Rating(m.Def));
+        int tanks = size < 8 ? 1 : size < 30 ? 2 : 3, healers = size < 8 ? 1 : size < 15 ? 2 : size < 30 ? 4 : 8;
+        var raid = new List<Member>();
+        void Take(int n, Func<Member, bool> who) => raid.AddRange(Members.Where(m => !raid.Contains(m) && who(m)).OrderByDescending(Value).Take(n));
+        Take(tanks, m => m.Role == Role.Tank);
+        Take(healers, m => m.Role == Role.Healer);
+        Take(size - raid.Count, m => m.Role is Role.Melee or Role.Ranged);
+        Take(size - raid.Count, _ => true);
+        return raid;
+    }
+
+    /// <summary>What it did to people, and what fell. The gold is up to <see cref="Settle"/>.</summary>
+    private PullReport Book(Fight fight)
+    {
+        EncounterDef boss = fight.Encounter;
+        Random rng = Dice();
+        string key = KeyOf(boss);
+        bool won = fight.Won, first = won && !Kills.ContainsKey(key);
+        float left = fight.Boss.HpFraction, before = Best.GetValueOrDefault(key, 1f);
+        Raider? mvp = fight.Raiders.Where(r => r.Role is Role.Melee or Role.Ranged).MaxBy(r => r.DamageDone);
+        foreach (Raider r in fight.Raiders)
+        {
+            if (Find(r.Id) is not Member m) continue;
+            m.Mood += (Usual - m.Mood) * 0.2f; // every fight calms them down a little
+            if (!r.Alive) m.Deaths++;
+            if (won) { m.Kills++; Cheer(m, first ? 0.2f : 0.05f); }
+            else Cheer(m, left < before - 0.03f ? 0.005f : -0.035f); // progress keeps people going
+            if (r == mvp && won) Cheer(m, 0.04f + 0.05f * m.Def.Personality.Greed);
+            if (m.IsOwn) GrowUp(m, won ? 0f : left, rng);
+            else Practise(m, won, r.AvoidableTaken / Math.Max(1f, r.MaxHp), rng);
+        }
+        CarryBonds(fight);
+
+        var drops = new List<Item>();
+        if (won)
+        {
+            Kills[key] = Kills.GetValueOrDefault(key) + 1;
+            Best.Remove(key);
+            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Loot.WearerOf(r.Def.Class, r.Role))], rng, i => Wanting(i).Count > 0);
+            Unclaimed.AddRange(drops);
+        }
+        if (!won && !Kills.ContainsKey(key)) Best[key] = Math.Min(before, left);
+        return new PullReport(boss, won, first, left, fight.Time, drops, 0);
+    }
+
+    /// <summary>People get better at raiding by raiding, the young ones fastest. Mistakes teach awareness. But nobody outgrows their talent
+    /// by much, or after a year they would all be the same: rotation and footwork stay what they are unless somebody pays for a drill.</summary>
+    private static void Practise(Member m, bool won, float hurt, Random rng)
+    {
+        Personality p = m.Def.Personality;
+        float most = Math.Min(0.97f, (p.Rotation + p.Footwork) / 2f + 0.2f);
+        float Grow(float v, float by) => v >= most ? v : Math.Min(most, v + 0.6f * by * (1f - v) * (0.5f + rng.NextSingle()));
+        m.Def = m.Def with
+        {
+            Personality = p with { Awareness = Grow(p.Awareness, 0.008f + 0.008f * Math.Min(1f, hurt)), Discipline = Grow(p.Discipline, 0.006f), Composure = Grow(p.Composure, won ? 0.012f : 0.003f) },
+        };
+    }
+
+    /// <summary>What happened between people in the fight stays with them.</summary>
+    private void CarryBonds(Fight fight)
+    {
+        foreach (Raider a in fight.Raiders)
+            foreach (Raider b in fight.Raiders)
+            {
+                if (a.Index >= b.Index) continue;
+                float now = (fight.BondBetween(a, b) + fight.BondBetween(b, a)) / 2f, was = Bond(a.Id, b.Id);
+                float drift = (now - was) * 0.5f + (fight.Won && MathF.Abs(was) > 0.08f ? 0.02f : 0f);
+                if (MathF.Abs(drift) > 0.005f) SetBond(a.Id, b.Id, was + drift);
+            }
+    }
+
+    private const float Usual = 0.6f; // where moods come to rest
+
+    // ---- loot ------------------------------------------------------------------------------------------
+
+    /// <summary>Who would like this, most to gain first. Between equals, whoever has the least so far.</summary>
+    public List<Member> Wanting(Item item) => Members.Where(m => m.Gain(item) > 0).OrderByDescending(m => m.Gain(item)).ThenBy(m => m.GearLevel).ThenByDescending(m => m.Kills).ToList();
+
+    /// <summary>
+    /// Hands an item over, for good. Everybody who needed it more notices, and their rivals notice twice.
+    /// What they wore before turns into gold. Until <see cref="Settled"/>, <see cref="TakeBack"/> can undo it.
+    /// </summary>
+    public void Award(Item item, Member to)
+    {
+        if (!item.Suits(to.Wears) || !Unclaimed.Contains(item)) return;
+        Item? old = to.Worn(item.Slot);
+        var before = new Handout(item, to, old, old is null ? 0 : Prices.ForSelling(old), [.. Members.Select(m => (m, m.Mood, m.Def.Bonds))]) { At = Unclaimed.IndexOf(item) };
+        int gain = to.Gain(item);
+        foreach (Member m in Wanting(item))
+        {
+            if (m == to) continue;
+            float envy = m.Gain(item) - gain;
+            if (envy <= 0 && Bond(m.Id, to.Id) > -0.3f) continue;
+            float sting = (0.02f + 0.008f * Math.Max(0f, envy)) * (0.4f + m.Def.Personality.Greed) * (1f - 0.8f * Bond(m.Id, to.Id));
+            Cheer(m, -Math.Min(0.12f, sting));
+            if (m.Def.Personality.Greed > 0.7f && envy > 2) SetBond(m.Id, to.Id, Bond(m.Id, to.Id) - 0.08f);
+        }
+        Unclaimed.Remove(item);
+        if (old is not null) to.Gear.Remove(old);
+        to.Gear.Add(item);
+        Gold += before.Gold;
+        if (gain != 0) Cheer(to, Math.Sign(gain) * Math.Min(0.16f, 0.04f + 0.008f * Math.Abs(gain)) * (0.6f + 0.6f * to.Def.Personality.Greed)); // nobody likes a step down
+        if (item.Quality >= Quality.Epic)
+        {
+            Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
+            before = before with { News = Log[0] };
+        }
+        _handed.Push([before]);
+    }
+
+    /// <summary>One item handed over, and how things were before.</summary>
+    private sealed record Handout(Item Item, Member To, Item? Old, int Gold, (Member Who, float Mood, IReadOnlyList<Bond> Bonds)[] Moods) 
+    {
+        public int At { get; init; }              // in the chest
+        public News? News { get; init; }
+    }
+
+    private readonly Stack<Handout[]> _handed = [];
+
+    /// <summary>Whether <see cref="TakeBack"/> has something to undo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool CanTakeBack => _handed.Count > 0;
+
+    /// <summary>Undoes the last hand-over, or all of the last <see cref="ShareEvenly"/>, as if it never happened. False if there is nothing to undo.</summary>
+    public bool TakeBack()
+    {
+        if (!_handed.TryPop(out Handout[]? last)) return false;
+        foreach (Handout h in last.Reverse())
+        {
+            h.To.Gear.Remove(h.Item);
+            if (h.Old is not null) h.To.Gear.Add(h.Old);
+            Unclaimed.Insert(h.At, h.Item);
+            Gold -= h.Gold;
+            foreach ((Member who, float mood, IReadOnlyList<Bond> bonds) in h.Moods) { who.Mood = mood; who.Def = who.Def with { Bonds = bonds }; }
+            if (h.News is not null) Log.Remove(h.News);
+        }
+        return true;
+    }
+
+    /// <summary>The player is done handing things out: from now on it all stays where it is.</summary>
+    public void Settled() => _handed.Clear();
+
+    /// <summary>
+    /// The quick and fair way: everything goes to whoever has the worst gear of all who gain by it, in the whole guild. That is seldom the strongest choice.
+    /// Answers how many things found somebody.
+    /// </summary>
+    public int ShareEvenly()
+    {
+        int before = _handed.Count;
+        foreach (Item item in Unclaimed.OrderByDescending(i => i.Level).ToArray())
+            if (Wanting(item).MinBy(m => m.GearLevel) is Member m) Award(item, m); // among equals the one who gains most
+        Handout[][] all = [.. Enumerable.Range(0, _handed.Count - before).Select(_ => _handed.Pop()).Reverse()];
+        if (all.Length > 0) _handed.Push([.. all.SelectMany(h => h)]);
+        return all.Length;
+    }
+}

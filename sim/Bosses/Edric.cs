@@ -11,15 +11,15 @@ using static School;
 /// </summary>
 public static class Edric
 {
-    private static readonly EnemyDef Drowned = new("drowned", "Drowned Soldier", "drowned", 48f)
+    private static readonly EnemyDef Drowned = new("drowned", "Drowned Soldier", 48f)
     {
-        Speed = 2.8f, Reach = 1.8f, MeleeDamage = 8f, SwingEvery = 1.6f, Scale = 0.95f,
+        Speed = 2.8f, Reach = 1.8f, MeleeDamage = 8f, SwingEvery = 1.6f,
     };
 
-    public static readonly EncounterDef Boss = new("edric", "Edric, Drowned Champion", "The far shore of the frozen lake", "frost",
-        new("edric", "Edric, Drowned Champion", "drowned_champion", 2625f)
+    public static readonly EncounterDef Boss = new("edric", "Edric, Drowned Champion", "The far shore of the frozen lake",
+        new("edric", "Edric, Drowned Champion", 2625f)
         {
-            Speed = 3.2f, Reach = 3.3f, MeleeDamage = 11f, SwingEvery = 2.1f, Scale = 1.1f,
+            Speed = 3.2f, Reach = 3.3f, MeleeDamage = 11f, SwingEvery = 2.1f,
             Abilities =
             [
                 TheDrowned(9f, 25f) with { UntilPhase = 0 },

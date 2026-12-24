@@ -71,7 +71,7 @@ public class OpeningTests
         Assert.All(f.Raiders, r => Assert.NotNull(r.FindAura("bloodlust")));
     }
 
-    private static readonly EnemyDef Add = new("add", "Add", "", 1e6f) { Speed = 3f, MeleeDamage = 0.01f };
+    private static readonly EnemyDef Add = new("add", "Add", 1e6f) { Speed = 3f, MeleeDamage = 0.01f };
 
     [Fact]
     public void HelpersRunToHealersThenToWhoeverHurtsThem()

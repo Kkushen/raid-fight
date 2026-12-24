@@ -20,9 +20,8 @@ public enum Difficulty { Normal, Heroic, Mythic }
 public enum TargetRule { None, CurrentTank, Random, RandomNonTank, Farthest, Nearby }
 
 /// <summary>Something that fights the raid: the boss, or one of its helpers.</summary>
-public sealed record EnemyDef(string Id, string Name, string ModelId, float Health)
+public sealed record EnemyDef(string Id, string Name, float Health)
 {
-    public float Scale { get; init; } = 1f;      // a hint for the renderer, 1 = as modelled
     public float Speed { get; init; } = 3f;
     public float Reach { get; init; } = 2f;      // distance between centres at which it trades blows
     public float MeleeDamage { get; init; }
@@ -63,9 +62,8 @@ public sealed record PhaseDef(float BelowHealth, string Announce)
 /// <summary>A card for something new: shown once, a few seconds before SpellId comes. Answer is what to press.</summary>
 public sealed record Teaching(string SpellId, string Title, string Text, CallKind Answer);
 
-public sealed record EncounterDef(string Id, string Name, string Title, string ThemeId, EnemyDef Boss)
+public sealed record EncounterDef(string Id, string Name, string Title, EnemyDef Boss)
 {
-    public string ModelId => Boss.ModelId;
     public float Health => Boss.Health;
     public string Intro { get; init; } = "";
     /// <summary>Who he is and why the raid is here, in a few sentences.</summary>

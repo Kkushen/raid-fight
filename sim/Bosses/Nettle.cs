@@ -8,8 +8,8 @@ using static School;
 /// </summary>
 public static class Nettle
 {
-    public static readonly EncounterDef Boss = new("nettle", "Nettle, Queen of the Mire", "The mire", "crypt",
-        new("nettle", "Nettle, Queen of the Mire", "mire_queen", 2625f)
+    public static readonly EncounterDef Boss = new("nettle", "Nettle, Queen of the Mire", "The mire",
+        new("nettle", "Nettle, Queen of the Mire", 2625f)
         {
             Speed = 3.4f, Reach = 3.2f, MeleeDamage = 10f, SwingEvery = 1.9f,
             Abilities =

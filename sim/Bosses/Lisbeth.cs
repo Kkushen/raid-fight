@@ -8,8 +8,8 @@ using static School;
 /// </summary>
 public static class Lisbeth
 {
-    public static readonly EncounterDef Boss = new("lisbeth", "Lisbeth, Ferry Singer", "The river crossing", "crypt",
-        new("lisbeth", "Lisbeth, Ferry Singer", "drowned_voice", 2625f)
+    public static readonly EncounterDef Boss = new("lisbeth", "Lisbeth, Ferry Singer", "The river crossing",
+        new("lisbeth", "Lisbeth, Ferry Singer", 2625f)
         {
             Speed = 3f, Reach = 3.2f, MeleeDamage = 10.5f, SwingEvery = 1.8f,
             Abilities =

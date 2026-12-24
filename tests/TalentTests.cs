@@ -74,7 +74,7 @@ public class TalentTests
         Assert.True(f.Over && !f.Won);
     }
 
-    private static readonly EnemyDef Pest = new("pest", "Pest", "", 1e5f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
+    private static readonly EnemyDef Pest = new("pest", "Pest", 1e5f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
     private static BossAbility Adds(int n) => new(new SpellDef("s", "s", School.Shadow, 0.1f), 1f, 1e6f) { OnFinish = [new Summon(Pest, n)] };
 
     /// <summary>Everybody pays: nothing below 0, nothing over the top, and what costs embers comes after the fireballs that lit them.</summary>

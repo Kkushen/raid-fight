@@ -260,8 +260,6 @@ public sealed class Enemy : Unit
 {
     public required EnemyDef Def { get; init; }
     public required bool IsBoss { get; init; }
-    public string ModelId => Def.ModelId;
-    public float Scale => Def.Scale;
     public float Speed => Def.Speed;
     public float Reach => Def.Reach;
     public float MeleeDamage { get; init; }

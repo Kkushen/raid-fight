@@ -137,7 +137,7 @@ public sealed partial class Guild
     {
         Random rng = Dice();
         var (name, motto, attention) = Contenders[rng.Next(Contenders.Length)];
-        var r = new Guild { Name = name, Motto = motto, Seed = rng.Next(), Weekly = false, Version = Newest, Gold = Prices.Start, Picky = attention >= 0.6f ? 1 : 0, _host = this };
+        var r = new Guild { Name = name, Motto = motto, Seed = rng.Next(), Version = Newest, Gold = Prices.Start, Picky = attention >= 0.6f ? 1 : 0, _host = this };
         Rival = r;
         foreach (Role[] roles in new Role[][] { [Role.Tank], [Role.Healer], [Role.Melee], [Role.Ranged], [Role.Melee, Role.Ranged] })
         {

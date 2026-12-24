@@ -209,13 +209,13 @@ public class MechanicTests(ITestOutputHelper output)
     [Fact]
     public void AddsScaleWithTheRaidAndFixatersIgnoreTaunts()
     {
-        var add = new EnemyDef("pest", "Pest", "pest", 1e5f) { Fixates = true, Speed = 3f, Scale = 0.5f };
+        var add = new EnemyDef("pest", "Pest", 1e5f) { Fixates = true, Speed = 3f };
         foreach (int size in Sim.Sizes)
         {
             Fight f = Sim.Run(new Fight(1, Sim.Boss(Sim.Once(new Summon(add, new(1, 2, 4, 7)))), Sim.Raid(size, Sim.Average)), until: 3f);
             Enemy[] pests = f.Enemies.Where(e => !e.IsBoss).ToArray();
             Assert.Equal(size switch { 5 => 1, 10 => 2, 20 => 4, _ => 7 }, pests.Length);
-            Assert.All(pests, e => { Assert.Equal("pest", e.ModelId); Assert.Equal(0.5f, e.Scale); Assert.NotEqual(Role.Tank, f.Get(e.TargetId!).Role); });
+            Assert.All(pests, e => Assert.NotEqual(Role.Tank, f.Get(e.TargetId!).Role));
 
             string victim = pests[0].TargetId!;
             f.Issue(new Order(f.Raiders[0].Id, OrderKind.Taunt, TargetId: pests[0].Id));
@@ -227,7 +227,7 @@ public class MechanicTests(ITestOutputHelper output)
     [Fact]
     public void TanksPickUpLooseAdds()
     {
-        var add = new EnemyDef("brute", "Brute", "brute", 1e5f) { Speed = 3f, MeleeDamage = 5f };
+        var add = new EnemyDef("brute", "Brute", 1e5f) { Speed = 3f, MeleeDamage = 5f };
         Fight f = Sim.Run(new Fight(1, Sim.Boss(Sim.Once(new Summon(add, 1))), Sim.Raid(10, Sim.Sharp)), until: 15f);
         Assert.Equal(Role.Tank, f.Get(f.Enemies[1].TargetId!).Role);
     }

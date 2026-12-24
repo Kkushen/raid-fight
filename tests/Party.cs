@@ -5,6 +5,9 @@ namespace Tests;
 /// <summary>Raiders of the guild as a stage expects them: that level, points and talents spent, and most slots filled with what the stage before gives.</summary>
 public static class Party
 {
+    /// <summary>These people of the guild against this boss, whether or not he is open to them yet.</summary>
+    public static Fight Pull(this Guild g, EncounterDef boss) => new(g.Seed * 1009 + g.Rolls, boss, g.Members.Select(m => m.ForTheFight()));
+
     private static readonly Quirk[] Rare = [Quirk.CheatDeath, Quirk.Vampiric, Quirk.Unshaken, Quirk.QuickKick, Quirk.KillRush, Quirk.HealingDefense, Quirk.Fleet, Quirk.QuickDefense];
 
     /// <param name="level">Of everybody.</param>

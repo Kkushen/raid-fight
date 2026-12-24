@@ -25,7 +25,7 @@ internal static class Sim
     public static EncounterDef Boss(params BossAbility[] abilities) => Boss(1e6f, abilities);
 
     public static EncounterDef Boss(float health, params BossAbility[] abilities) =>
-        new("test", "Test", "", "", new EnemyDef("test", "Test", "", health) { Reach = 4f, MeleeDamage = 1f, Abilities = abilities })
+        new("test", "Test", "", new EnemyDef("test", "Test", health) { Reach = 4f, MeleeDamage = 1f, Abilities = abilities })
         { EnrageAt = 1e6f, Tuning = Enumerable.Repeat(new SizeTuning(1f, 1f, 1f, 1f), 4).ToArray() };
 
     /// <summary>Casts once, a second into the fight.</summary>
