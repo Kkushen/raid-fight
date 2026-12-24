@@ -24,6 +24,7 @@
 #define HEX(Name) TEXT("/Game/ParagonMorigesh/FX/Particles/Morigesh/Abilities/" Name)
 #define DRUM(Name) TEXT("/Game/ParagonNarbash/FX/Particles/Abilities/" Name)
 #define DRAGON TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_Fireball_Projectile")
+#define GRUX(Name) TEXT("/Game/ParagonGrux/FX/Particles/Abilities/" Name)
 #define REAPER(Name) TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/" Name)
 #define ANGEL(Name) TEXT("/Game/ParagonMuriel/FX/Particles/Abilities/" Name)
 #define SHAFT TEXT("/Game/ParagonSparrow/FX/Meshes/Heroes/Sparrow/Abilities/SM_Sparrow_Arrow")
@@ -177,6 +178,12 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("bog_leap"), .Colour = Venom, .Ground = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .GroundSize = 2.6f },
 		{ .Spell = TEXT("mire_takes"), .Colour = Venom, .Self = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .SelfSize = 2.4f, .Rune = 3.2f, .bStays = true },
 		{ .Spell = TEXT("phase:nettle"), .Colour = Venom, .Self = ZINX("Ultimate/FX/P_Zinx_Ultimate_Shield_LateActivate"), .SelfSize = 2 },
+		{ .Spell = TEXT("four_strikes"), .Hit = GRUX("Primary/FX/P_Grux_Melee_SucessfulImpact") },
+		{ .Spell = TEXT("stampede"), .Self = GRUX("Ultimate/FX/P_Execute_Roar_Shockwave") },
+		{ .Spell = TEXT("aims"), .Self = GRUX("Stampede/FX/P_Stampede_Cast") },
+		{ .Spell = TEXT("charges"), .Self = GRUX("Stampede/FX/P_Stampede_Trail") },
+		{ .Spell = TEXT("dazed"), .Self = TEXT("/Game/ParagonMinions/FX/Particles/SharedGameplay/States/Stun/P_StunnedLoop"), .SelfSize = 1.6f },
+		{ .Spell = TEXT("stampede_mark"), .Colour = FLinearColor(1, 0.12f, 0.08f), .Rune = 1.6f, .bLasts = true },
 		{ .Spell = TEXT("ghost_hand"), .Colour = Souls, .Hit = REAPER("SoulSiphon/FX/P_SiphonImpact"), .Self = REAPER("SoulSiphon/FX/P_GhostHand"), .SelfSize = 3, .Rune = 14 },
 		{ .Spell = TEXT("soul_harvest"), .Colour = Souls, .Self = REAPER("SoulSiphon/FX/P_SiphonImpact"), .SelfSize = 1.4f },
 		{ .Spell = TEXT("soulless"), .Colour = Souls, .Rune = 1.1f, .Strength = 0.6f, .bLasts = true },

@@ -163,7 +163,7 @@ public static unsafe partial class Exports
                 Special = r.Special < 0 ? 0 : Number(r.Kit[r.Special].Name), SpecialAt = r.Special < 0 ? 0 : r.ReadyAt(r.Special), SpecialCool = r.Special < 0 ? 0 : r.Kit[r.Special].Cooldown, Saves = r.Saves ? 1 : 0,
                 Resource = (int)r.Class.Resource, Charges = r.Charges, MostCharges = r.MostCharges, Fuel = r.Fuel,
             };
-            foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : 101) with { Poison = e.FindAura("venom")?.Stacks ?? 0 };
+            foreach (Enemy e in f.Enemies) if (n < room) into[n++] = Of(e, e.Def.Id, e.IsBoss ? 100 : e.Def.Twin ? 102 : 101) with { Poison = e.FindAura("venom")?.Stacks ?? 0 };
             return n;
         }
         catch (Exception e) { return Fail(e); }

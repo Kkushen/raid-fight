@@ -104,7 +104,7 @@ public:
 	struct FGoal { const TCHAR* Id; int32 Size; };
 	/** "Somebody, the Something" */
 	static FString Called(int32 Which);
-	static const FGoal Bosses[12]; // the last one is no boss but the training yard
+	static const FGoal Bosses[13]; // the last one is no boss but the training yard
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }

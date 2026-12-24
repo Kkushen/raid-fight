@@ -113,6 +113,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	TMap<int32, float> Running; // who charges, and until when
 	void Step(bool bQuiet);
 	void PlaceAll(bool bSnap);
 	void MarkZones();

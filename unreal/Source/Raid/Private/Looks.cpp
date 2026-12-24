@@ -62,7 +62,7 @@ namespace
 			{ TEXT("Grux"), {
 					{ TEXT("Plain"), TEXT("Meshes/Grux") }, { TEXT("Warchief"), TEXT("Skins/Tier_1/War_Chief/Meshes/GruxWarchief") },
 					{ TEXT("Molten"), TEXT("Skins/Tier_2/Grux_Beetle_Molten/Meshes/GruxMolten") }, { TEXT("Red"), TEXT("Skins/Tier_2/Grux_Beetle_Red/Meshes/GruxBeetleRed") },
-					{ TEXT("Qilin"), TEXT("Skins/Tier_2/Grux_Qilin/Meshes/GruxQilin") } },
+					{ TEXT("Qilin"), TEXT("Skins/Tier_2/Grux_Qilin/Meshes/GruxQilin") }, { TEXT("Chestplate"), TEXT("Skins/Tier_1_5/Chestplate/Meshes/GruxChestplate") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Ultimate_Roar"), TEXT("Cast"), TEXT("DoublePain"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("PrimaryAttack_LA"), TEXT("PrimaryAttack_RA"), TEXT("PrimaryAttack_LB"), TEXT("PrimaryAttack_RB") }, 600, nullptr, false,
 				FLinearColor(1.f, 0.36f, 0.1f), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
@@ -202,7 +202,7 @@ namespace
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
 			{ TEXT("nettle"), { TEXT("Zinx/BattleQueen") } },
-			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("osric"), { TEXT("Sevarog/Plain") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
+			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("osric"), { TEXT("Sevarog/Plain") } }, { TEXT("dorn"), { TEXT("Grux/Chestplate") } }, { TEXT("krag"), { TEXT("Grux/Warchief") } }, { TEXT("brothers"), { TEXT("Grux/Chestplate") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;

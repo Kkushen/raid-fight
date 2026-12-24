@@ -200,6 +200,11 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("fall"), { { C("Ultimate_Land"), 0.0f, 0.6f, 0.6f } } } } },
 		{ C("Grux"), {
 			{ C("great_roar"), {}, C("Ultimate_Roar") },
+			{ C("four_strikes"), { { C("PrimaryAttack_FourStrikes"), 0.55f, 2.9f, 1.5f } }, C("PrimaryAttack_FourStrikes"), 0, 0.40f },
+			{ C("stampede"), {}, C("Ultimate_Roar") },
+			{ C("aims"), {}, C("Emote_Taunt_FootSlide_T1"), 0.6f, 4.8f },
+			{ C("charges"), {}, C("Stampede") },
+			{ C("dazed"), {}, C("Stun_Idle") },
 			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },
 			{ C("boulder"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },
 			{ C("bone_spikes"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },

@@ -15,7 +15,7 @@ enum class EHappening : int32
 	HazardSpawn, HazardImpact, Death, Callout, OrderFollowed, Defensive, AddSpawn, Phase, Victory, Wipe,
 	SpellHit, AuraApplied, AuraRemoved, Absorb, Knockback, Taunt, Soaked, Social, Called, Countdown, Raised, Leap, Blocked, Critical, Dispelled, Overheated, Ignored
 };
-constexpr int32 RoleTank = 0, RoleHealer = 1, RoleBoss = 100, RoleAdd = 101;
+constexpr int32 RoleTank = 0, RoleHealer = 1, RoleBoss = 100, RoleAdd = 101; // 102: a brother nobody can hurt
 
 /** Something the boss will do, and when the raid has to react. */
 struct FComing

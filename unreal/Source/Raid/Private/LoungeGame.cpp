@@ -38,8 +38,8 @@ namespace
 		{ { { -400, 200 }, { -170, 330 } }, { { -1, -0.8f }, { 1, -0.3f } } } };
 }
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[12] = {
-	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("osric"), 5 }, { TEXT("halvard"), 5 },
+const ALoungeGame::FGoal ALoungeGame::Bosses[13] = {
+	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("brothers"), 5 }, { TEXT("osric"), 5 }, { TEXT("halvard"), 5 },
 	{ TEXT("morvane"), 20 }, { TEXT("ysolde"), 20 }, { TEXT("gravemaw"), 20 }, { TEXT("voltharax"), 20 }, { TEXT("dummy"), 1 } };
 
 FString ALoungeGame::Called(int32 Which)
