@@ -22,6 +22,7 @@ public sealed class Member
     public Dictionary<string, int> Ranks { get; set; } = []; // what their skill points went into, by spell
     public int Drills { get; set; }               // how often a drill was paid for
     public bool InParty { get; set; } = true;     // or waiting on the bench
+    public bool InRaid { get; set; }              // comes along to raids, whether or not they are in the party
     public int Outfit { get; set; } = -1;         // which look of their class they wear: 0 is the usual one. -1 until they got one
 
     public string Trait { get; set; } = "";       // see Traits.cs
@@ -142,7 +143,9 @@ public sealed partial class Guild
     {
         var g = new Guild { Name = name, Seed = seed, Weekly = false, Version = Newest, Gold = Prices.Start };
         g.MeetTheFive();
+        g.FillThePool();
         g.OpenTown();
+        g.MeetTheRival();
         g.Tell(NewsKind.Info, $"{name} is founded. Five raiders and an empty chest.");
         return g;
     }
@@ -161,19 +164,26 @@ public sealed partial class Guild
             RebuildBonds();
             return;
         }
-        ClassDef[] classes = [.. Classes.All, .. Drafts.All];
         Members = [];
         foreach (Member m in before)
         {
-            RaiderDef now = Array.Find(Roster.Starting, r => r.Id == m.Id) ?? m.Def;
-            if (Array.Find(classes, c => c.Id == now.Class) is not ClassDef cls) { Unclaimed.AddRange(m.Gear); continue; }
-            string[] known = [.. cls.Tree.Take(OpenRows(m)).SelectMany(row => row).Select(t => t.Id)];
-            m.Def = now with { Role = cls.Role, Personality = m.Def.Personality, Bonds = m.Def.Bonds, Talents = [.. m.Def.Talents.Where(known.Contains)] };
-            DropForgottenRanks(m);
+            if (!BringUpToDate(m)) { Unclaimed.AddRange(m.Gear); continue; }
             Unclaimed.AddRange(m.Gear.Where(i => !i.Suits(m.Wears)));
             m.Gear.RemoveAll(i => !i.Suits(m.Wears));
             Members.Add(m);
         }
+    }
+
+    /// <summary>What their class can do today. False if it is gone.</summary>
+    private bool BringUpToDate(Member m)
+    {
+        RaiderDef now = Array.Find(Roster.Starting, r => r.Id == m.Id) ?? m.Def;
+        if (Classes.All.Concat(Drafts.All).FirstOrDefault(c => c.Id == now.Class) is not ClassDef cls) return false;
+        string[] known = [.. cls.Tree.Take(OpenRows(m, cls)).SelectMany(row => row).Select(t => t.Id)];
+        m.Def = now with { Role = cls.Role, Personality = m.Def.Personality, Bonds = m.Def.Bonds, Talents = [.. m.Def.Talents.Where(known.Contains)] };
+        LearnTheGiven(m);
+        DropForgottenRanks(m);
+        return true;
     }
 
     private static Member Hire(RaiderDef d) => new() { Def = d, Mood = Math.Clamp(d.Morale + 0.05f, 0.3f, 0.9f), Wage = WageFor(d) };
@@ -253,6 +263,7 @@ public sealed partial class Guild
     {
         if (row >= OpenRows(m)) return;
         TalentDef[] options = Classes.Get(m.Def.Class).Tree[row];
+        if (options.Length == 1 && !Weekly) return; // nothing to choose: they know it anyway
         List<string> kept = m.Def.Talents.Where(t => options.All(o => o.Id != t)).ToList();
         if (!m.Def.Talents.Contains(talent)) kept.Add(talent);
         m.Def = m.Def with { Talents = kept };
@@ -280,7 +291,8 @@ public sealed partial class Guild
 
     private static readonly string[] OldGear = ["Trusty Old Weapon", "Hand-Me-Down Jerkin", "Patched Trousers", "Curtain Ring"];
 
-    private Role Scarcest()
+    /// <summary>What the guild has too few of.</summary>
+    public Role Scarcest()
     {
         float Share(Role r, float ideal) => Members.Count(m => m.Role == r) / (ideal * Math.Max(1, Members.Count));
         return new[] { (Role.Tank, 0.12f), (Role.Healer, 0.22f), (Role.Melee, 0.24f), (Role.Ranged, 0.42f) }.MinBy(x => Share(x.Item1, x.Item2)).Item1;
@@ -292,7 +304,7 @@ public sealed partial class Guild
     public static Guild Load(string json)
     {
         Guild g = JsonSerializer.Deserialize(json, GuildJson.Default.Guild) ?? throw new InvalidDataException("Empty save.");
-        if (!g.Weekly) g.Renew();
+        if (!g.Weekly) g.RenewTheWorld();
         return g;
     }
 }
