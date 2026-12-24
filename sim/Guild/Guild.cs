@@ -22,6 +22,7 @@ public sealed class Member
     public Dictionary<string, int> Ranks { get; set; } = []; // what their skill points went into, by spell
     public int Drills { get; set; }               // how often a drill was paid for
     public bool InParty { get; set; } = true;     // or waiting on the bench
+    public bool InRaid { get; set; }              // comes along to raids, whether or not they are in the party
     public int Outfit { get; set; } = -1;         // which look of their class they wear: 0 is the usual one. -1 until they got one
 
     public string Trait { get; set; } = "";       // see Traits.cs
@@ -290,7 +291,8 @@ public sealed partial class Guild
 
     private static readonly string[] OldGear = ["Trusty Old Weapon", "Hand-Me-Down Jerkin", "Patched Trousers", "Curtain Ring"];
 
-    private Role Scarcest()
+    /// <summary>What the guild has too few of.</summary>
+    public Role Scarcest()
     {
         float Share(Role r, float ideal) => Members.Count(m => m.Role == r) / (ideal * Math.Max(1, Members.Count));
         return new[] { (Role.Tank, 0.12f), (Role.Healer, 0.22f), (Role.Melee, 0.24f), (Role.Ranged, 0.42f) }.MinBy(x => Share(x.Item1, x.Item2)).Item1;

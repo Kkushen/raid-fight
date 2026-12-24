@@ -129,6 +129,7 @@ private:
 
 	float EndedAt = -1;             // by Clock
 	bool bBooked = false;           // the guild fought, and the rest says what it got
+	FString Meanwhile;              // what the other guild did
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards

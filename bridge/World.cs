@@ -10,10 +10,10 @@ namespace RaidFight.Bridge;
 public struct RfPool { public int Free, Tanks, Healers, Melee, Ranged, Seeks; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfRival { public int Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; public float OurLevel, TheirLevel; }
+public struct RfRival { public int Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; public float OurLevel, TheirLevel; public int Hall, RaidSize; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfRung { public int Boss, Name, Difficulty, OurWins, TheirWins; public float OurBest, TheirBest; public int First; }
+public struct RfRung { public int Boss, Name, Difficulty, OurWins, TheirWins; public float OurBest, TheirBest; public int First, IsRaid, Locked; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfRound { public int Ours, Theirs, Boss, Name, Difficulty, Won; public float Left; }
@@ -63,7 +63,7 @@ public static unsafe partial class Exports
             {
                 Name = Number(them.Name), Motto = Number(them.Motto), Leader = Number(them.CoLeader?.Name), LeaderLevel = them.CoLeader?.Level ?? 0, Raiders = them.Members.Count,
                 Bosses = Guild.Ladder.Length, OurBosses = us.Beaten, TheirBosses = them.Beaten, OurFirsts = us.WeWereFirst.Values.Count(f => f), TheirFirsts = us.WeWereFirst.Values.Count(f => !f),
-                OurPower = Power(us), TheirPower = Power(them), OurLevel = Level(us), TheirLevel = Level(them),
+                OurPower = Power(us), TheirPower = Power(them), OurLevel = Level(us), TheirLevel = Level(them), Hall = Number(them.Hall.Name), RaidSize = them.RaidSize,
             };
             return 0;
         }
@@ -92,7 +92,7 @@ public static unsafe partial class Exports
                 into[n++] = new RfRung
                 {
                     Boss = Number(e.Id), Name = Number(e.Name), Difficulty = (int)e.Difficulty, OurWins = us.Kills.GetValueOrDefault(key), TheirWins = them.Kills.GetValueOrDefault(key),
-                    OurBest = Best(us), TheirBest = Best(them), First = us.WeWereFirst.TryGetValue(key, out bool ours) ? ours ? 1 : 2 : 0,
+                    OurBest = Best(us), TheirBest = Best(them), First = us.WeWereFirst.TryGetValue(key, out bool ours) ? ours ? 1 : 2 : 0, IsRaid = Guild.IsRaid(e) ? 1 : 0, Locked = Number(us.Locked(e)),
                 };
             }
             return n;

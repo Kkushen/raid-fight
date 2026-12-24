@@ -74,9 +74,7 @@ public sealed partial class Guild
     private List<EncounterDef> Met()
     {
         List<EncounterDef> met = [];
-        foreach (Difficulty d in Enum.GetValues<Difficulty>())
-            foreach (EncounterDef e in FiveBosses.All)
-                if (e.At(d) is EncounterDef at && (Kills.ContainsKey(KeyOf(at)) || Best.ContainsKey(KeyOf(at)))) met.Add(at);
+        foreach (EncounterDef e in Ladder) if (Kills.ContainsKey(KeyOf(e)) || Best.ContainsKey(KeyOf(e))) met.Add(e);
         if (met.Count == 0) met.Add(FiveBosses.All[0]);
         return [.. met.OrderBy(Loot.LevelOf)];
     }
@@ -104,6 +102,7 @@ public sealed partial class Guild
         if (met.Any(CanBeKicked)) kinds.Add(QuestKind.Kicks);
         if (Fastest.ContainsKey(KeyOf(boss))) kinds.Add(QuestKind.Swift);
         if (reach > 0.2f) kinds.Add(QuestKind.Reach);
+        if (IsRaid(boss)) kinds.Remove(QuestKind.Flawless); // too many to look after
         kinds.RemoveAll(k => k == not || Quests.Any(q => q.Kind == k));
         QuestKind kind = kinds.Count > 0 ? kinds[rng.Next(kinds.Count)] : QuestKind.Wins;
         if (kind == QuestKind.Reach) boss = unbeaten!;

@@ -33,6 +33,12 @@ void ALoungeGame::Reread()
 	Offers = FGuild::Offers();
 	Leaders = FGuild::Leaders();
 	Quests = FGuild::Quests();
+	Pool = FGuild::Pool();
+	Rival = FGuild::Rival();
+	Ladder = FGuild::Ladder();
+	Rounds = FGuild::Rounds();
+	News = FGuild::News();
+	Theirs = FGuild::RivalMembers();
 	Studied = 0;
 	Worn.Reset();
 	for (const RfMember& One : Members) Worn.Add(FGuild::Worn(FRules::Text(One.Id)));
@@ -63,6 +69,19 @@ void ALoungeGame::Study(const RfLeader& Of)
 	Talents = FGuild::LeaderTalents(Id);
 }
 
+const RfRung* ALoungeGame::RungOf(int32 Which, int32 In) const
+{
+	return Ladder.FindByPredicate([&](const RfRung& One) { return One.Difficulty == In && FRules::Text(One.Boss) == Bosses[Which].Id; });
+}
+
+FString ALoungeGame::Closed() const
+{
+	if (Bosses[Boss].Size < 2) return FString();
+	const RfRung* Rung = RungOf(Boss, Difficulty);
+	if (Rung && Rung->Locked) return FRules::Text(Rung->Locked);
+	return (Bosses[Boss].Size > 5 ? Town.InRaid : Town.InParty) ? FString() : FString(TEXT("Nobody comes along."));
+}
+
 const RfMember* ALoungeGame::Who(EPlace What) const
 {
 	const int32 Index = (int32)What - (int32)EPlace::Raider, New = (int32)What - (int32)EPlace::Recruit;
@@ -85,19 +104,26 @@ FString ALoungeHud::Named(int32 Member) const { return Game->Members.IsValidInde
 
 int32 ALoungeHud::DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, TFunction<void(int32)> Do, FName Kind, TFunction<void(int32, int32)> Get)
 {
-	const int32 Count = FMath::Min(Game->Members.Num(), Gains.Num()), Best = BestOf(Gains), Most = Best == INDEX_NONE ? 0 : Gains[Best].Gain;
+	// of a big guild only those who can use it, and in two rows
+	TArray<int32> Asked;
+	for (int32 i = 0; i < FMath::Min(Game->Members.Num(), Gains.Num()); i++) if (Gains[i].CanWear || Gains.Num() <= 12) Asked.Add(i);
+	const int32 Count = Asked.Num(), Rows = Count > 14 ? 2 : 1, Columns = FMath::DivideAndRoundUp(FMath::Max(1, Count), Rows), Best = BestOf(Gains), Most = Best == INDEX_NONE ? 0 : Gains[Best].Gain;
 	int32 Same = 0;
 	for (const RfGain& Gain : Gains) if (Gain.CanWear && Gain.Gain == Most) Same++;
-	const float Step = W / FMath::Max(1, Count), R = FMath::Min(58.f, Step * 0.4f);
-	for (int32 i = 0; i < Count; i++)
+	const float Step = W / Columns, R = FMath::Min(58.f, Step * 0.4f), Middle0 = Y;
+	const int32 Letters = Step < 90 ? 10 : 12;
+	for (int32 n = 0; n < Count; n++)
 	{
+		const int32 i = Asked[n];
 		const RfGain& Gain = Gains[i];
 		const RfMember& Who = Game->Members[i];
-		const float Middle = X + (i + 0.5f) * Step, Lit = Shown * (Gain.CanWear ? 1 : 0.35f), Under = Y + R + 38;
+		const float Middle = X + (n % Columns + 0.5f) * Step, Lit = Shown * (Gain.CanWear ? 1 : 0.35f);
+		Y = Middle0 + (Rows > 1 ? (n / Columns - 0.5f) * 112 : 0);
+		const float Under = Y + R + 38;
 		const bool bOver = Do ? Spot(Middle - Step / 2, Y - R, Step, 2 * R + 60, [Do, i] { Do(i); }) : false;
 		Face(Who.Id, ClassOf(Who), Middle, Y, R, bOver ? Brass : ClassColour(ClassOf(Who)), i == Chosen, Lit);
 		if (Get && Gain.CanWear) Land(Middle - Step / 2 + 4, Y - R - 6, Step - 8, 2 * R + 66, Kind, [Get, i](int32 Which) { Get(i, Which); });
-		Say(Named(i), Middle, Y + R + 5, Fit(Named(i), 12, Step - 8), Faded(i == Chosen ? FLinearColor::White : White, Lit), 0.5f);
+		Say(Named(i), Middle, Y + R + 5, Fit(Named(i), Letters, Step - 4), Faded(i == Chosen ? FLinearColor::White : White, Lit), 0.5f);
 		if (!Gain.CanWear) continue;
 		if (Gain.Gain == Most && Most > 0 && Same < 3) Say(TEXT("Best"), Middle, Under - 11, 12, Faded(Better, Shown), 0.5f);
 		else if (Gain.Gain > 0) Shape({ FVector2D(Middle, Under - 5), FVector2D(Middle + 7, Under + 5), FVector2D(Middle - 7, Under + 5) }, Faded(Better, Shown));
@@ -115,21 +141,22 @@ void ALoungeHud::DrawPiece(const RfItem& Item, float X, float Y)
 
 void ALoungeHud::Reseat(int32 Which, bool bParty, int32 Instead)
 {
-	// raiders by their number, recruits from 100 on
+	// raiders by their number, recruits from 100 on. On the page of the raid it is about that
+	auto Take = [this](const FString& Whom, bool bComes) { return Player->bRaid ? FGuild::PickForRaid(Whom, bComes) : FGuild::Pick(Whom, bComes); };
 	if (Which >= 100)
 	{
 		if (!Game->Recruits.IsValidIndex(Which - 100)) return;
 		const FString New = FRules::Text(Game->Recruits[Which - 100].Id);
 		if (!FGuild::Hire(New)) return;
-		if (bParty) FGuild::Pick(New, true); // if there is room
+		if (bParty) Take(New, true); // if there is room
 	}
 	else
 	{
-		if (!Game->Members.IsValidIndex(Which) || (Game->Members[Which].InParty != 0) == bParty) return;
+		if (!Game->Members.IsValidIndex(Which) || Comes(Game->Members[Which]) == bParty) return;
 		const FString Who = FRules::Text(Game->Members[Which].Id), Other = Game->Members.IsValidIndex(Instead) ? FRules::Text(Game->Members[Instead].Id) : FString();
-		if (!bParty) FGuild::Pick(Who, false);
-		if (!Other.IsEmpty()) FGuild::Pick(Other, !bParty); // they change places
-		if (bParty) FGuild::Pick(Who, true);
+		if (!bParty) Take(Who, false);
+		if (!Other.IsEmpty()) Take(Other, !bParty); // they change places
+		if (bParty) Take(Who, true);
 	}
 	Player->Opened = EPlace::Roster; // the numbers may have changed
 	Game->Changed();
@@ -150,39 +177,99 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	Iron(X, Y, Size, Size, 8, EIron::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
 	Painting(Who->Id, ClassOf(*Who), X + 5, Y + 5, Size - 10, Shown * (bOn || bOver ? 1 : 0.8f));
 	Fade(X + 5, Y + Size - 71, Size - 10, 66, Faded(Night, 0.95f * Shown));
-	Crest(TEXT("class/") + ClassOf(*Who), X + 24, Y + Size - 24, 18, false, Shown);
-	Say(Name, X + 46, Y + Size - 36, Fit(Name, 13, Size - 52), Faded(White, Shown));
+	const float Small = FMath::Clamp(Size / 178, 0.62f, 1.f); // of a big guild
+	const int32 Letters = Small < 0.8f ? 10 : 11;
+	Crest(TEXT("class/") + ClassOf(*Who), X + 24 * Small, Y + Size - 24 * Small, 18 * Small, false, Shown);
+	const int32 Fits = Fit(Name, Small < 0.8f ? 11 : 13, Size - 46 * Small - 6);
+	Say(Name, X + 46 * Small, Y + Size - 24 * Small - Fits * 0.95f, Fits, Faded(White, Shown));
 	Fill(X, Y + Size + 6, Size * FMath::Clamp(Who->Mood, 0.f, 1.f), 3, Faded(MoodColour(Who->Mood), Shown));
-	Say(FString::Printf(TEXT("Level %d"), Who->Level), X, Y + Size + 14, 11, Faded(White, Shown), 0, false);
-	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, 11, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
-	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, 11, Faded(Brass, Shown), 1);
-	if (Who->Undecided && !bNew) { Shine(X + Size - 16, Y + 16, 26, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - 16, Y + 16, 12, Faded(Night, Shown)); Diamond(X + Size - 16, Y + 16, 9, Faded(Glint, Shown)); }
+	Say(FString::Printf(TEXT("%ls %d"), bNew && Size < 100 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Size + 14, Letters, Faded(White, Shown), 0, false);
+	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
+	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
+	if (Who->Undecided && !bNew) { const float In = 16 * Small; Shine(X + Size - In, Y + In, 26 * Small, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - In, Y + In, 12 * Small, Faded(Night, Shown)); Diamond(X + Size - In, Y + In, 9 * Small, Faded(Glint, Shown)); }
 }
 
 void ALoungeHud::DrawRoster()
 {
 	Page();
-	constexpr float Gap = 16;
-	constexpr int32 Columns = 5;
-	const float Size = FMath::Min(178.f, (LW - (Columns - 1) * Gap) / Columns), Step = Size + Gap;
 	const RfTown& Town = Game->Town;
-	Section(TEXT("Party"), PX, 118, LW);
-	Head(FString::Printf(TEXT("%d / %d"), Town.InParty, Town.PartySize), PX + LW, 118, 22, Faded(Town.InParty < Town.PartySize ? Worse : Grey, Shown), 1, false);
-	Section(TEXT("Bench"), PX, 420, LW);
-	int32 Party = 0, Bench = 0;
+	if (!Town.RaidSize) Player->bRaid = false;
+	const bool bRaid = Player->bRaid;
+	const int32 Places = bRaid ? Town.RaidSize : Town.PartySize, In1 = bRaid ? Town.InRaid : Town.InParty;
+	const int32 Seats = FMath::Max(Town.MostRaiders - Places, Town.Raiders - In1);
+	// as large as the whole guild still fits
+	constexpr float Gap = 16, Top = 118, End = 1038, Heading = 52, Under = 34;
+	const int32 New = FMath::Max(1, Game->Recruits.Num());
+	int32 Columns = 5, Rows = 0;
+	float Size = 0;
+	for (;; Columns++)
+	{
+		Size = FMath::Min(178.f, (LW - (Columns - 1) * Gap) / Columns);
+		Rows = FMath::DivideAndRoundUp(Places, Columns) + FMath::DivideAndRoundUp(FMath::Max(1, Seats), Columns) + FMath::DivideAndRoundUp(New, Columns);
+		if (Columns >= 12 || 3 * Heading + Rows * (Size + Under) + (Rows - 3) * 8 <= End - Top) break;
+	}
+	const float Step = Size + Gap, Down = Size + Under + 8, Spare = FMath::Min(38.f, (End - Top - 3 * Heading - Rows * Down + 24) / 2);
+	const float LowTop = Top + Heading + FMath::DivideAndRoundUp(Places, Columns) * Down + Spare, NewTop = LowTop + Heading + FMath::DivideAndRoundUp(FMath::Max(1, Seats), Columns) * Down + Spare;
+
+	// ---- who fights ----
+	if (!Town.RaidSize) Section(TEXT("Party"), PX, Top, LW);
+	else
+	{
+		Section(FString(), PX, Top, LW);
+		float X = PX;
+		const TCHAR* Names[] = { TEXT("Party"), TEXT("Raid") };
+		for (int32 i = 0; i < 2; i++)
+		{
+			const float W = HeadWide(Names[i], 26);
+			const bool bOn = bRaid == (i == 1), bOver = Spot(X - 8, Top - 12, W + 16, 46, [this, i] { Player->bRaid = i == 1; Sacking = 0; });
+			Head(Names[i], X, Top, 26, Faded(bOn || bOver ? FLinearColor::White : Grey, Shown * (bOn || bOver ? 1 : 0.7f)));
+			if (bOn) Fill(X, Top + 33, W, 3, Faded(Brass, Shown));
+			X += W + 34;
+		}
+	}
+	const FString Many = FString::Printf(TEXT("%d / %d"), In1, Places);
+	Head(Many, PX + LW, Top, 22, Faded(In1 < Places ? Worse : Grey, Shown), 1, false);
+	if (bRaid)
+	{
+		const float W = 128, X = PX + LW - HeadWide(Many, 22, false) - W - 18;
+		const bool bOver = Spot(X, Top - 10, W, 34, [this] { if (FGuild::FillRaid()) Game->Changed(); });
+		Press(X, Top - 10, W, 34, TEXT("Best raid"), bOver);
+	}
+	Section(bRaid ? TEXT("Not on raids") : TEXT("Bench"), PX, LowTop, LW);
+	Head(FString::Printf(TEXT("%d / %d"), Town.Raiders, Town.MostRaiders), PX + LW, LowTop, 22, Faded(Grey, Shown), 1, false);
+
+	int32 Count[2] = {};
+	auto Seat = [&](bool bIn, int32 At) { return FVector2D(PX + At % Columns * Step, (bIn ? Top : LowTop) + Heading + At / Columns * Down); };
 	for (int32 i = 0; i < Game->Members.Num(); i++)
 	{
 		const RfMember& One = Game->Members[i];
-		int32& At = One.InParty ? Party : Bench;
-		const float X = PX + At % Columns * Step, Y = One.InParty ? 170 : 472;
-		DrawRaider(&One, (EPlace)((int32)EPlace::Raider + i), X, Y, Size);
-		if (Load.Which < 100 && Game->Members.IsValidIndex(Load.Which) && Game->Members[Load.Which].InParty != One.InParty) Land(X, Y, Size, Size, TEXT("raider"), [this, i, bParty = One.InParty != 0](int32 Which) { Reseat(Which, bParty, i); });
-		At++;
+		const bool bIn = Comes(One);
+		const FVector2D At = Seat(bIn, Count[bIn]++);
+		DrawRaider(&One, (EPlace)((int32)EPlace::Raider + i), At.X, At.Y, Size);
+		if (Load.Which < 100 && Game->Members.IsValidIndex(Load.Which) && Comes(Game->Members[Load.Which]) != bIn) Land(At.X, At.Y, Size, Size, TEXT("raider"), [this, i, bIn](int32 Which) { Reseat(Which, bIn, i); });
 	}
-	for (; Party < Town.PartySize; Party++) { DrawRaider(nullptr, EPlace::Nothing, PX + Party * Step, 170, Size); Land(PX + Party * Step, 170, Size, Size, TEXT("raider"), [this](int32 Which) { Reseat(Which, true); }); }
-	for (; Bench < Town.MostRaiders - Town.PartySize; Bench++) { DrawRaider(nullptr, EPlace::Nothing, PX + Bench * Step, 472, Size); Land(PX + Bench * Step, 472, Size, Size, TEXT("raider"), [this](int32 Which) { Reseat(Which, false); }); }
-	Section(TEXT("Recruits"), PX, 722, LW);
-	for (int32 i = 0; i < Game->Recruits.Num(); i++) DrawRaider(&Game->Recruits[i], (EPlace)((int32)EPlace::Recruit + i), PX + i * Step, 774, Size);
+	for (int32 Side = 0; Side < 2; Side++)
+		for (const int32 Most = Side ? Places : FMath::Min(Seats, Town.MostRaiders - In1); Count[Side] < Most; Count[Side]++)
+		{
+			const FVector2D At = Seat(Side == 1, Count[Side]);
+			DrawRaider(nullptr, EPlace::Nothing, At.X, At.Y, Size);
+			Land(At.X, At.Y, Size, Size, TEXT("raider"), [this, Side](int32 Which) { Reseat(Which, Side == 1); });
+		}
+
+	// ---- who would like to join, and whom the guild asks for ----
+	Section(TEXT("Recruits"), PX, NewTop, LW);
+	const int32 Free[] = { Game->Pool.Tanks, Game->Pool.Healers, Game->Pool.Melee, Game->Pool.Ranged };
+	const TCHAR* Roles[] = { TEXT("Tanks"), TEXT("Healers"), TEXT("Melee"), TEXT("Ranged") };
+	for (int32 Role = 0; Role < 4; Role++)
+	{
+		constexpr float W = 46;
+		const float X = PX + LW - (4 - Role) * (W + 8) + 8, Y = NewTop - 12;
+		const bool bOn = Game->Pool.Seeks == Role, bOver = Spot(X, Y, W, 36, [this, Role, bOn] { if (FGuild::Seek(bOn ? -1 : Role)) Game->Reread(); });
+		Iron(X, Y, W, 36, 6, bOn ? EIron::Chosen : EIron::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
+		Symbol(FString::Printf(TEXT("role/%d"), Role), X + W / 2, Y + 18, 22, Faded(bOn ? Glint : bOver ? FLinearColor::White : Grey, Shown));
+		if (bOver) Tip(Roles[Role], FString::Printf(TEXT("%d without a guild. %ls"), Free[Role], bOn ? TEXT("You ask for them.") : TEXT("Ask for them: three of the next five.")), X - 300, Y - 120);
+	}
+	for (int32 i = 0; i < Game->Recruits.Num(); i++) DrawRaider(&Game->Recruits[i], (EPlace)((int32)EPlace::Recruit + i), PX + i % Columns * Step, NewTop + Heading + i / Columns * Down, Size);
 	const RfMember* Who = Player->Opened == EPlace::Roster ? &Game->Members[0] : Game->Who(Player->Opened);
 	if (Who) DrawSheet(*Who, (int32)Player->Opened >= (int32)EPlace::Recruit);
 }
@@ -246,10 +333,10 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 		Priced(In, Y, Room, H, Town.Raiders < Town.MostRaiders ? TEXT("Hire") : TEXT("No room left"), Town.Raiders < Town.MostRaiders ? Who.Fee : 0, bOver, bCan);
 		return;
 	}
-	const bool bCome = !Who.InParty, bCan = !bCome || Town.InParty < Town.PartySize, bFire = Town.Raiders > Town.PartySize;
+	const bool bRaid = Player->bRaid, bCome = !Comes(Who), bCan = !bCome || (bRaid ? Town.InRaid < Town.RaidSize : Town.InParty < Town.PartySize), bFire = Town.Raiders > Town.PartySize;
 	const float W = bFire ? Room - Aside - 16 : Room;
-	const bool bOver = Spot(In, Y, W, H, [this, Id, bCome] { if (FGuild::Pick(Id, bCome)) Game->Changed(); });
-	Press(In, Y, W, H, !bCome ? TEXT("To the bench") : bCan ? TEXT("Into the party") : TEXT("The party is full"), bOver && bCan, bCan);
+	const bool bOver = Spot(In, Y, W, H, [this, Id, bCome, bRaid] { if (bRaid ? FGuild::PickForRaid(Id, bCome) : FGuild::Pick(Id, bCome)) Game->Changed(); });
+	Press(In, Y, W, H, !bCome ? bRaid ? TEXT("Stays at home") : TEXT("To the bench") : bCan ? bRaid ? TEXT("Along on raids") : TEXT("Into the party") : bRaid ? TEXT("The raid is full") : TEXT("The party is full"), bOver && bCan, bCan);
 	if (!bFire) return;
 	const bool bSure = Sacking == Who.Id, bAside = Spot(In + Room - Aside, Y, Aside, H, [this, Id, Number = Who.Id]
 	{

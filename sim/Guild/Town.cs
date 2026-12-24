@@ -11,7 +11,7 @@ public sealed record Offer(string Id, string Name, string Text, int Price);
 /// </summary>
 public sealed partial class Guild
 {
-    public const int PartySize = 5, MostRaiders = 10;
+    public const int PartySize = 5;
     private const int Newest = 2, OnTheShelf = 3;
 
     /// <summary>Which rules the save was written by. 0 is from before levels and gold.</summary>
@@ -43,7 +43,7 @@ public sealed partial class Guild
         MeetTheFive();
         if (Version < 2) OpenTown();
         Version = Newest;
-        Quests.RemoveAll(q => q.Boss != "" && FiveBosses.IndexOf(q.Boss) < 0);
+        Quests.RemoveAll(q => q.Boss != "" && !Array.Exists(Ladder, e => e.Id == q.Boss));
         Quests = [.. Quests.Select(q => q.Boss == "" || q.Who != "" ? q : q with { About = Short(Encounters.Get(q.Boss)) + (q.About.IndexOf(" (") is int at and >= 0 ? q.About[at..] : "") })]; // bosses change their names
         FillTheBoard();
         HandOutOutfits();
@@ -75,11 +75,12 @@ public sealed partial class Guild
         }
     }
 
-    /// <summary>The party walks in, with everything that was bought for it.</summary>
+    /// <summary>The party or the raid walks in, with everything that was bought for it.</summary>
     public Fight Begin(EncounterDef boss, int seed, bool waits = false)
     {
+        if (Locked(boss) is { Length: > 0 } why) throw new InvalidOperationException(why);
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
-        var fight = new Fight(seed, boss, Party.Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeaderComes ? CoLeader?.Leads : null };
+        var fight = new Fight(seed, boss, Lineup(boss).Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeaderComes ? CoLeader?.Leads : null };
         if (Supplies.Contains("salts")) fight.BringSalts();
         return fight;
     }
@@ -125,7 +126,7 @@ public sealed partial class Guild
         int fee = Prices.ForHiring(applicant);
         if (Gold < fee || Members.Count >= MostRaiders || !Applicants.Remove(applicant)) return false;
         Gold -= fee;
-        applicant.InParty = Party.Count() < PartySize;
+        (applicant.InParty, applicant.InRaid) = (Party.Count() < PartySize, Raid.Count() < RaidSize);
         Members.Add(applicant);
         Meet(applicant);
         Tell(NewsKind.Good, $"{applicant.Name} joins as {Classes.Get(applicant.Def.Class).Name}.");
@@ -138,9 +139,10 @@ public sealed partial class Guild
         if (Members.Count <= PartySize || !Members.Contains(m)) return false;
         Dismiss(m);
         m.Def = m.Def with { Bonds = [] };
-        (m.Gear, m.InParty) = ([], false);
+        (m.Gear, m.InParty, m.InRaid) = ([], false, false);
         World.Pool.Add(m);
         if (Party.Count() < PartySize && Members.Find(o => !o.InParty) is Member next) next.InParty = true;
+        if (Raid.Count() < RaidSize && Members.Find(o => !o.InRaid) is Member other) other.InRaid = true;
         FillTheBoard();
         return true;
     }
@@ -293,7 +295,7 @@ public sealed partial class Guild
         }
         if (report.Won)
         {
-            gold = (int)(Prices.ForWinning(loot) * (report.FirstKill ? Prices.FirstKill : 1f));
+            gold = (int)(Prices.ForWinning(loot) * Prices.ForMany(fight.Raiders.Count) * (report.FirstKill ? Prices.FirstKill : 1f));
             if (led is not null) gold -= shared = gold * led.Share / 100;
             Gold += gold;
             Fastest[key] = MathF.Min(Fastest.GetValueOrDefault(key, float.MaxValue), fight.Time - fight.PulledAt);

@@ -1,7 +1,7 @@
 # Raid Fight
 
 You are the raid leader. Five to forty raiders fight a boss on their own judgement, and you select them and give orders while it happens.
-Start it with `lounge.cmd`: the guild's room seen from above, where L, R, N and B (or a click) open loot, roster, notices and the war table that leads into a fight.
+Start it with `lounge.cmd`: the guild's room seen from above, where L, R, M, Q, B and G (or a click) open loot, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival.
 Start a fight directly with `fight.cmd`, or `fight.cmd ysolde 10` for another boss and size. That needs Unreal 5.9 and the free packs named in `unreal/Tools/make_arena.py`.
 `practice.cmd` opens the training yard: one hero against dummies that never hit back, spell by spell or in the normal rotation, and a table of what every class does. `balance.cmd` prints the same numbers, `balance.cmd ranger` those of one class with each talent.
 The older Godot version is still here and starts with `play.cmd`.
@@ -55,6 +55,7 @@ Models, armour, spells, arenas, sounds and music are made by code.
 | Prices, rewards, experience | `sim/Guild/Prices.cs`. `dotnet test tests --filter AnEveningOfFights --logger "console;verbosity=detailed"` plays 40 fights and prints level, gear and gold |
 | A quest, a trait, a co-leader | `sim/Guild/Quests.cs`, `Traits.cs`, `Leaders.cs` |
 | The pool of raiders, the rival guild | `sim/Guild/World.cs`, and what the rival decides in `Manager.cs` |
+| The three halls: how many raiders fit in, and how big a raid is | `sim/Guild/Halls.cs` |
 | How habits turn into seconds, in the fight and on the raider sheet | `sim/Habits.cs` |
 | What raiders say | `sim/Callouts.cs` |
 

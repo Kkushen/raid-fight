@@ -107,7 +107,7 @@ public class WorldTests(ITestOutputHelper output)
             Guild g = New(i);
             for (int n = 0; n < rounds; n++)
             {
-                Fight f = g.Begin(Array.Find(Guild.Ladder, e => !g.Kills.ContainsKey(Guild.KeyOf(e)))!, i * 1000 + n);
+                Fight f = g.Begin(Array.Find(Guild.Ladder, e => !g.Kills.ContainsKey(Guild.KeyOf(e)) && g.Locked(e) == "")!, i * 1000 + n);
                 var leader = new Leader(i * 1000 + n);
                 while (!f.Over && f.Time < 500f) { f.Step(); leader.Lead(f); }
                 g.Finish(f);
@@ -122,6 +122,68 @@ public class WorldTests(ITestOutputHelper output)
         Assert.Contains(Enumerable.Range(0, games), i => ours[i, rounds - 1] > theirs[i, rounds - 1]);
     }
 
+    /// <summary>Five raiders become twenty: two halls, and people to fill them.</summary>
+    [Fact]
+    public void AGuildGrowsIntoARaid()
+    {
+        Guild g = New(9);
+        g.Gold = 10000;
+        Assert.Equal((10, 0, "Beat 5 bosses first.", false), (g.MostRaiders, g.RaidSize, g.HallNeeds, g.Grow()));
+        Assert.Equal("Raids need a Longhouse.", g.Locked(Encounters.Morvane));
+        Assert.Throws<InvalidOperationException>(() => g.Begin(Encounters.Morvane, 1));
+        foreach (EncounterDef e in Guild.Ladder.Take(5)) g.Kills[Guild.KeyOf(e)] = 1;
+        g.Gold = 119;
+        Assert.False(g.Grow());
+        g.Gold = 120;
+        Assert.True(g.Grow());
+        Assert.Equal((0, 16, 10, 5, "Beat 2 raid bosses first."), (g.Gold, g.MostRaiders, g.RaidSize, g.Raid.Count(), g.HallNeeds));
+        Assert.True(g.Locked(Encounters.Morvane) == "" && g.Locked(Encounters.Morvane.At(Difficulty.Heroic)) != "");
+
+        void Fill()
+        {
+            for (int i = 0; i < 12 && g.Members.Count < g.MostRaiders; i++)
+            {
+                g.Gold = 1000;
+                g.Seeks = g.Scarcest();
+                while (g.Applicants.Count > 0 && g.HireOne(g.Applicants[0])) { }
+                Win(g);
+            }
+            g.FillRaid();
+        }
+        Fill();
+        Assert.Equal((16, 10, 5, ""), (g.Members.Count, g.Raid.Count(), g.Party.Count(), g.RaidWarning));
+        Assert.Equal((10, 5), (g.Begin(Encounters.Morvane, 1).Raiders.Count, g.Begin(Encounters.Brannoch, 1).Raiders.Count));
+        Member bench = g.Members.First(m => !m.InRaid);
+        Assert.False(g.PickForRaid(bench, true));
+        Assert.True(g.PickForRaid(g.Raid.First(), false) && g.PickForRaid(bench, true));
+
+        foreach (EncounterDef e in Encounters.All.Take(2)) g.Kills[Guild.KeyOf(e)] = 1;
+        g.Gold = 300;
+        Assert.True(g.Grow() && g.NextHall is null);
+        Fill();
+        Assert.Equal((28, 20, ""), (g.Members.Count, g.Raid.Count(), g.RaidWarning));
+        Fight f = Sim.Run(g.Begin(Encounters.Morvane with { Tuning = [.. Encounters.Morvane.Tuning.Select(t => t with { Health = 0.01f })] }, 1));
+        PullReport r = g.Finish(f);
+        Assert.True(r.Won && f.Raiders.Count == 20);
+        Assert.Equal(4 * Prices.ForWinning(Loot.LevelOf(Encounters.Morvane)), r.Gold);
+        Assert.True(r.Drops.Count >= 5);
+        Assert.True(g.LetGo(g.Raid.First()) && g.Raid.Count() == 20); // the bench steps in
+        Assert.Equal(g.Save(), Guild.Load(g.Save()).Save());
+    }
+
+    [Fact]
+    public void TheRivalGrowsToo()
+    {
+        Guild g = New(5);
+        Guild them = g.Rival!;
+        for (int n = 1; n <= 60 && them.RaidSize < 20; n++) Win(g);
+        for (int n = 0; n < 12; n++) Win(g);
+        output.WriteLine($"{them.Name}: {them.Hall.Name} after {g.Rounds.Count} rounds, {them.Members.Count} raiders, {them.Beaten} bosses");
+        foreach (News n in g.Log.Where(n => n.Text.Contains("moved into"))) output.WriteLine(n.Text);
+        Assert.Equal((20, 20, ""), (them.RaidSize, them.Raid.Count(), them.RaidWarning));
+        Assert.Contains(g.Rounds, r => r.Won && Array.Exists(Encounters.All, e => e.Id == r.Boss));
+    }
+
     /// <summary>A game that began before there was a rival gets one that is about as far.</summary>
     [Fact]
     public void AnOldSaveMeetsItsRival()
@@ -129,7 +191,7 @@ public class WorldTests(ITestOutputHelper output)
         Guild g = New(6);
         foreach (EncounterDef e in Guild.Ladder.Take(5)) g.Kills[Guild.KeyOf(e)] = 1;
         JsonObject save = JsonNode.Parse(g.Save())!.AsObject();
-        foreach (string later in new[] { "Pool", "Seeks", "Rival", "Motto", "Rounds", "WeWereFirst", "Stuck" }) Assert.True(save.Remove(later));
+        foreach (string later in new[] { "Pool", "Seeks", "Rival", "Motto", "Rounds", "WeWereFirst", "Stuck", "Home" }) Assert.True(save.Remove(later));
         Guild back = Guild.Load(save.ToJsonString());
         Assert.InRange(back.Rival!.Beaten, 4, 6);
         Assert.InRange(All(back).Length, Guild.PoolSize, Guild.PoolSize + 25);
