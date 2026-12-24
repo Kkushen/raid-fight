@@ -27,6 +27,7 @@ namespace
 	{
 		FString Title = TEXT("Raid Fight"), Second;
 		FPainted Wall, Sign, Glow;
+		bool bAtOnce = false;
 		TSharedPtr<const FCompositeFont> Letters;
 	};
 	FLook Next;
@@ -109,17 +110,20 @@ namespace
 		SLATE_BEGIN_ARGS(SLoading) {}
 		SLATE_END_ARGS()
 
-		void Construct(const FArguments&, const FLook& InLook) { Look = InLook; }
+		void Construct(const FArguments&, const FLook& InLook) { Look = InLook; Began = FPlatformTime::Seconds(); }
 		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1920, 1080); }
 
 		virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Room, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override
 		{
 			const FVector2f Size = Room.GetLocalSize();
 			const float Unit = Size.Y / 1080.f, Middle = Size.X / 2;
+			// most levels are there in half a second. A sign that flashes by would only be in the way, so everything stays black until it takes longer
+			const float Here = Look.bAtOnce ? 1.f : (float)FMath::SmoothStep(0.0, 0.35, FPlatformTime::Seconds() - Began - 0.8);
 			const FSlateBrush* White = FCoreStyle::Get().GetBrush("GenericWhiteBox");
+			auto Seen = [Here](FLinearColor Colour) { Colour.A *= Here; return Colour; };
 			auto Box = [&](int32 On, float X, float Y, float W, float H, const FLinearColor& Colour, const FSlateBrush* With = nullptr)
 			{
-				FSlateDrawElement::MakeBox(Out, On, Room.ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(FVector2f(X, Y))), With ? With : White, ESlateDrawEffect::None, Colour);
+				FSlateDrawElement::MakeBox(Out, On, Room.ToPaintGeometry(FVector2f(W, H), FSlateLayoutTransform(FVector2f(X, Y))), With ? With : White, ESlateDrawEffect::None, Seen(Colour));
 			};
 			auto Write = [&](const FString& Text, float Y, float High, const FLinearColor& Colour)
 			{
@@ -127,12 +131,13 @@ namespace
 				const FSlateFontInfo Font = Look.Letters ? FSlateFontInfo(Look.Letters, Points, TEXT("Old")) : FCoreStyle::GetDefaultFontStyle("Bold", Points);
 				const FVector2f Wide(FSlateApplicationBase::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font));
 				const FVector2f At(FMath::RoundToFloat(Middle - Wide.X / 2), FMath::RoundToFloat(Y * Unit)), Drop(0, FMath::RoundToFloat(3 * Unit));
-				FSlateDrawElement::MakeText(Out, Layer + 3, Room.ToPaintGeometry(Wide, FSlateLayoutTransform(At + Drop)), Text, Font, ESlateDrawEffect::None, FLinearColor(0, 0, 0, 0.8f));
-				FSlateDrawElement::MakeText(Out, Layer + 4, Room.ToPaintGeometry(Wide, FSlateLayoutTransform(At)), Text, Font, ESlateDrawEffect::None, Colour);
+				FSlateDrawElement::MakeText(Out, Layer + 3, Room.ToPaintGeometry(Wide, FSlateLayoutTransform(At + Drop)), Text, Font, ESlateDrawEffect::None, Seen(FLinearColor(0, 0, 0, 0.8f)));
+				FSlateDrawElement::MakeText(Out, Layer + 4, Room.ToPaintGeometry(Wide, FSlateLayoutTransform(At)), Text, Font, ESlateDrawEffect::None, Seen(Colour));
 			};
 			const FLinearColor Ember(1, 0.32f, 0.07f), Brass(FColor(0xd9, 0xb2, 0x7c));
 
-			Box(Layer, 0, 0, Size.X, Size.Y, FLinearColor(0.004f, 0.004f, 0.005f));
+			FSlateDrawElement::MakeBox(Out, Layer, Room.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(0, 0))), White, ESlateDrawEffect::None, FLinearColor::Black);
+			if (Here <= 0) return Layer;
 			if (Look.Wall) // as large as it takes to fill the window
 			{
 				const float Scale = FMath::Max(Size.X / Look.Wall->ImageSize.X, Size.Y / Look.Wall->ImageSize.Y), W = Look.Wall->ImageSize.X * Scale, H = Look.Wall->ImageSize.Y * Scale;
@@ -165,6 +170,7 @@ namespace
 
 	private:
 		FLook Look;
+		double Began = 0;
 	};
 }
 
@@ -181,7 +187,7 @@ public:
 	virtual void StartupModule() override
 	{
 		if (IsRunningCommandlet() || IsRunningDedicatedServer() || !IsMoviePlayerEnabled()) return;
-		Ready();
+		Ready(true); // the game itself takes its time
 		FCoreUObjectDelegates::PreLoadMapWithContext.AddRaw(this, &FRaidLoading::Before);
 	}
 	virtual void ShutdownModule() override { FCoreUObjectDelegates::PreLoadMapWithContext.RemoveAll(this); Next = FLook(); }
@@ -190,7 +196,7 @@ private:
 	void Before(const FWorldContext&, const FString&)
 	{
 		KeepWindow();
-		if (!GetMoviePlayer()->IsMovieCurrentlyPlaying()) Ready();
+		if (!GetMoviePlayer()->IsMovieCurrentlyPlaying()) Ready(false);
 	}
 
 	/** After every loading screen the engine gives the window the size it once started with, in the middle of the main monitor. So this tells it the size it has now. */
@@ -209,9 +215,10 @@ private:
 		FSystemResolution::RequestResolutionChange(GSystemResolution.ResX, GSystemResolution.ResY, GSystemResolution.WindowMode);
 	}
 
-	void Ready()
+	void Ready(bool bAtOnce)
 	{
 		Prepare();
+		Next.bAtOnce = bAtOnce;
 		FLoadingScreenAttributes Look;
 		Look.bAutoCompleteWhenLoadingCompletes = true;
 		Look.bMoviesAreSkippable = false;

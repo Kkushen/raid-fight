@@ -178,6 +178,20 @@ void APaintedHud::Measure()
 	Across = Canvas->SizeX / Unit;
 }
 
+void APaintedHud::PostRender()
+{
+	Super::PostRender();
+	if (!Canvas) return;
+	constexpr int32 Rough = 4; // the first frames of a level take long, so nobody should watch them
+	if (Leaving > 0) Veil += FApp::GetDeltaTime() / Leaving;
+	else if (Fresh < Rough) Fresh++;
+	else Veil -= FMath::Min(FApp::GetDeltaTime(), 1 / 30.0) / 0.22;
+	Veil = FMath::Clamp(Veil, 0.f, 1.f);
+	if (Veil <= 0) return;
+	Measure();
+	Fill(0, 0, Across + 1, 1081, FLinearColor(0, 0, 0, FMath::SmoothStep(0.f, 1.f, Veil)));
+}
+
 FLinearColor APaintedHud::ClassColour(const FString& Class)
 {
 	static const TMap<FString, FLinearColor> Known = [] {

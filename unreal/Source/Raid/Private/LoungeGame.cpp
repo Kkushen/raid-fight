@@ -2,7 +2,6 @@
 
 #include "Backstage.h"
 #include "Camera/CameraComponent.h"
-#include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
@@ -314,7 +313,8 @@ void ALoungeGame::SetOut()
 {
 	if (bLeaving || !Closed().IsEmpty()) return;
 	bLeaving = true;
-	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->PlayerCameraManager->StartCameraFade(0, 1, 0.18f, FLinearColor::Black, false, true);
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (APaintedHud* Hud = Player ? Cast<APaintedHud>(Player->GetHUD()) : nullptr) Hud->Leave(0.16f);
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{

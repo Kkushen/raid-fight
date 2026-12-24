@@ -54,6 +54,9 @@ public:
 	void HearKey(const FKey& Key);
 	/** Does what was clicked on a screen, if anything. */
 	bool Click(const FVector2D& Pixel);
+	/** Everything goes black in this many seconds, because another level is next. That one comes out of the black by itself. */
+	void Leave(float Seconds) { Leaving = Seconds; }
+	virtual void PostRender() override;
 	/** The button went down, or up again: what lies there is taken along and dropped. */
 	void Grab(const FVector2D& Pixel);
 	void LetGo(const FVector2D& Pixel);
@@ -204,6 +207,9 @@ protected:
 	FLoad Load;                // in the hand, Kind is none if there is nothing
 
 private:
+	float Leaving = 0;          // how long that takes, or 0 while everybody stays
+	float Veil = 1;             // how much of it lies over the screen
+	int32 Fresh = 0;            // frames so far, up to the first smooth one
 	FString TipTitle, TipText;
 	FVector2D TipAt = FVector2D::ZeroVector;
 
