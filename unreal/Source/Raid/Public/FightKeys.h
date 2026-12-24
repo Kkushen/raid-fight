@@ -5,6 +5,25 @@
 
 enum class EButton : int32;
 
+/** What the fight screen is made of. Each can be put somewhere else. */
+enum class EPart : int32 { Boss, Shout, Pull, Raid, Target, Coming, Lust, Specials, Meter, Calls, Orders, Mood, Moves, Decision, News, Menu, Count };
+
+/** How far everything on the fight screen was moved from where it belongs, in units of a screen 1080 lines high. Kept between evenings. */
+class RAID_API FFightPlaces
+{
+public:
+	/** Loaded the first time. */
+	static FFightPlaces& Get();
+	static const TCHAR* Name(EPart Part);
+	FVector2D Of(EPart Part) const { return By[(int32)Part]; }
+	void Move(EPart Part, const FVector2D& To) { By[(int32)Part] = To; }
+	void Reset();
+	void Save() const;
+
+private:
+	FVector2D By[(int32)EPart::Count];
+};
+
 /** Which key does what in a fight, and which button stands where. Kept between evenings. */
 class RAID_API FFightKeys
 {

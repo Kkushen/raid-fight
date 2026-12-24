@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FightKeys.h"
 #include "GuildRules.h"
 #include "PaintedHud.h"
 #include "FightHud.generated.h"
@@ -9,7 +10,6 @@ class AFightDirector;
 class AFighter;
 class ARaidCommander;
 class FRules;
-enum class EButton : int32;
 enum class ECall : int32;
 enum class EOrder : int32;
 struct FComing;
@@ -41,10 +41,27 @@ public:
 	float RageAt(const FVector2D& Pixel) const;
 	/** Shows this list of the meter, or folds it away. */
 	void ShowMeter(int32 Which) { Meter = Meter == Which ? -1 : Which; }
+	/** Moves the part under the mouse along, or puts it back. */
+	void MoveParts(bool bPressed, bool bHeld, bool bBack);
 	/** A short remark to the player. */
 	void Hint(const FString& Text);
 
+protected:
+	virtual bool CanArrange() const override;
+	virtual void StartArranging() override;
+
 private:
+	/** Where a part belongs, in units. */
+	FBox2D HomeOf(EPart Part) const;
+	/** How far it was moved, but never off the screen. */
+	FVector2D ShiftOf(EPart Part) const;
+	FBox2D PlaceOf(EPart Part) const { return HomeOf(Part).ShiftBy(ShiftOf(Part)); }
+	bool IsThere(EPart Part) const;
+	/** The smallest one at this pixel, or Count. */
+	EPart PartAt(const FVector2D& Pixel) const;
+	void DrawParts();
+	/** Which corner the meter has, and how many lines. */
+	FBox2D MeterHome(int32& Rows) const;
 	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, float Left = 0);
 	/** Whoever stands at this place now, with their key. */
 	void Slot(EButton Place, float X, float Y, float Size);
@@ -106,6 +123,8 @@ private:
 	TArray<FNews> News;
 	FNews Shout{ FString(), FLinearColor::White, 100 }, Verdict{ FString(), FLinearColor::White, 100 }, OtherShout{ FString(), FLinearColor::White, 100 };
 
+	EPart Held = EPart::Count;      // in the hand
+	FVector2D HeldFrom = FVector2D::ZeroVector, HeldWas = FVector2D::ZeroVector;
 	FBox2D RageBar = FBox2D(ForceInit);
 	float FollowSum = 0, CountAge = 10;
 	int32 Followed = 0, Count = 0;

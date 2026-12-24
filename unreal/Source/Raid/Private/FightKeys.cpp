@@ -7,6 +7,34 @@ namespace
 {
 	const TCHAR* KeyPart = TEXT("RaidFight.Keys");
 	const TCHAR* PlacePart = TEXT("RaidFight.Places");
+	const TCHAR* ScreenPart = TEXT("RaidFight.Screen");
+	const struct { const TCHAR* Id; const TCHAR* Name; } Parts[] = {
+		{ TEXT("Boss"), TEXT("Boss") }, { TEXT("Shout"), TEXT("Shouts") }, { TEXT("Pull"), TEXT("Pull") }, { TEXT("Raid"), TEXT("Raid") }, { TEXT("Target"), TEXT("Targets") }, { TEXT("Coming"), TEXT("Coming up") },
+		{ TEXT("Lust"), TEXT("Bloodlust") }, { TEXT("Specials"), TEXT("Cooldowns") }, { TEXT("Meter"), TEXT("Meter") }, { TEXT("Calls"), TEXT("Calls") }, { TEXT("Orders"), TEXT("Orders") }, { TEXT("Mood"), TEXT("Mood and rage") },
+		{ TEXT("Moves"), TEXT("Moves") }, { TEXT("Decision"), TEXT("Decisions") }, { TEXT("News"), TEXT("News") }, { TEXT("Menu"), TEXT("Menu") },
+	};
+	static_assert(UE_ARRAY_COUNT(Parts) == (int32)EPart::Count);
+}
+
+FFightPlaces& FFightPlaces::Get()
+{
+	static FFightPlaces The;
+	static bool bLoaded = false;
+	if (bLoaded) return The;
+	bLoaded = true;
+	The.Reset();
+	for (int32 i = 0; i < (int32)EPart::Count; i++)
+		if (FString Kept, X, Y; GConfig->GetString(ScreenPart, Parts[i].Id, Kept, GGameUserSettingsIni) && Kept.Split(TEXT("/"), &X, &Y)) The.By[i] = FVector2D(FCString::Atof(*X), FCString::Atof(*Y));
+	return The;
+}
+
+const TCHAR* FFightPlaces::Name(EPart Part) { return Parts[(int32)Part].Name; }
+void FFightPlaces::Reset() { for (FVector2D& One : By) One = FVector2D::ZeroVector; }
+
+void FFightPlaces::Save() const
+{
+	for (int32 i = 0; i < (int32)EPart::Count; i++) GConfig->SetString(ScreenPart, Parts[i].Id, *FString::Printf(TEXT("%.0f/%.0f"), By[i].X, By[i].Y), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 FFightKeys& FFightKeys::Get()

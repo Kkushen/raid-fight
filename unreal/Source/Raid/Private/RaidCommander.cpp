@@ -65,9 +65,15 @@ void ARaidCommander::PlayerTick(float Seconds)
 
 void ARaidCommander::ShowOptions(bool bShow)
 {
-	if (bShow && !bOptions) bWasPaused = IsPaused();
+	if (bShow && !bOptions && !bArranges) bWasPaused = IsPaused();
 	Super::ShowOptions(bShow);
-	SetPause(bShow || bWasPaused);
+	SetPause(bShow || bArranges || bWasPaused);
+}
+
+void ARaidCommander::Arrange(bool bOn)
+{
+	bArranges = bOn;
+	if (!bOn) SetPause(bWasPaused);
 }
 
 bool ARaidCommander::Knows(EButton What) const
@@ -158,6 +164,14 @@ void ARaidCommander::Buttons(float Seconds)
 {
 	const bool bAdd = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift), bControl = IsInputKeyDown(EKeys::LeftControl) || IsInputKeyDown(EKeys::RightControl), bAlt = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
 	const EButton Under = Screen() ? Screen()->Under(Mouse) : EButton::None;
+	if (bArranges)
+	{
+		AFightHud* Hud = Screen();
+		if (!Hud || Director->Rules()->State.Over || WasInputKeyJustPressed(EKeys::Escape)) { Arrange(false); return; }
+		if (WasInputKeyJustPressed(EKeys::LeftMouseButton) && Under != EButton::None) { Press(Under); return; }
+		Hud->MoveParts(WasInputKeyJustPressed(EKeys::LeftMouseButton), IsInputKeyDown(EKeys::LeftMouseButton), WasInputKeyJustPressed(EKeys::RightMouseButton));
+		return;
+	}
 	constexpr double Shake = 6; // pixels a hand moves during a click
 
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
@@ -244,6 +258,8 @@ void ARaidCommander::Press(EButton What)
 {
 	if (What == EButton::Options) { ShowOptions(true); return; }
 	if (What == EButton::Covered) return;
+	if (What == EButton::Arranged) { Arrange(false); return; }
+	if (What == EButton::Unmoved) { FFightPlaces::Get().Reset(); FFightPlaces::Get().Save(); return; }
 	if (What >= EButton::Meter && What <= EButton::LastMeter) { if (AFightHud* Hud = Screen()) Hud->ShowMeter((int32)What - (int32)EButton::Meter); return; }
 	if (What == EButton::Abandon && !Director->Rules()->State.Over)
 	{

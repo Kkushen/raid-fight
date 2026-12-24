@@ -53,6 +53,9 @@ public:
 	void LetGo(const FVector2D& Pixel);
 
 protected:
+	/** Whether this screen can be taken apart in the settings, and what begins it. */
+	virtual bool CanArrange() const { return false; }
+	virtual void StartArranging() {}
 	/** Call first in DrawHUD. */
 	void Measure();
 	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);

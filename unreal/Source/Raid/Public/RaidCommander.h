@@ -33,6 +33,7 @@ enum class EButton : int32
 	Again, Leave, Abandon,                                     // once it is over, or before
 	Meter,                                                     // damage, healing, taken
 	LastMeter = Meter + 2,
+	Arranged, Unmoved,                                         // everything has its place, or gets the old one back
 	Covered,                                                   // a window. It only keeps clicks from what lies behind
 	Frame = 100,
 	Special = 200,                                             // one for each raider, as the frames
@@ -87,6 +88,8 @@ public:
 	int32 Target = 0;               // the enemy last clicked on, or 0
 	EButton Carried = EButton::None; // on the way to another place
 	EButton Placing = EButton::None; // an order that waits for a click on the ground
+	bool bArranges = false;         // the parts of the screen are being moved, and the fight waits
+	void Arrange(bool bOn);
 	/** Abandon was pressed once and waits for the second time. */
 	bool IsSure() const { return Sure > 0; }
 	FVector2D BoxStart = FVector2D::ZeroVector; // in pixels

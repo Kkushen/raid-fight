@@ -694,7 +694,8 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Buttons"), TEXT("Only the basics hides commands, rage and the list of specials."), &Few, { { TEXT("The basics"), 1 }, { TEXT("All of them"), 0 } } },
 		{ TEXT("Timing curve"), TEXT("On every timer: how well a call would work at each moment."), &Curves, { { TEXT("On"), 1 }, { TEXT("Off"), 0 } } },
 	};
-	constexpr float W = 1000, H = 724;
+	constexpr float W = 1000;
+	const float H = CanArrange() ? 822 : 724;
 	const float X = (Across - W) / 2, Y = (1080 - H) / 2, Was = Shown;
 	Shown = 1;
 	Settings.Reset();
@@ -751,6 +752,15 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 			At += Each + Gap;
 		}
 		Down += 98;
+	}
+	if (CanArrange())
+	{
+		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
+		Say(TEXT("Fight screen"), X + 40, Down + 34, 16, White);
+		constexpr float All = 620;
+		const FBox2D Where(Snap(X + W - 40 - All, Down + 24), Snap(X + W - 40, Down + 72));
+		Press(X + W - 40 - All, Down + 24, All, 48, TEXT("Move anything"), Where.IsInside(Mouse));
+		Settings.Add({ Where, [this] { StartArranging(); return true; } });
 	}
 	DrawTip();
 	Shown = Was;

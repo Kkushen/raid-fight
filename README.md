@@ -25,6 +25,7 @@ The older Godot version is still here and starts with `play.cmd`.
 | 1 to 4 when the game slows down | Decide for the raid. You have 10 seconds |
 | 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. The hill on each timer shows when a call works best for your raid |
 | Z | Bloodlust: 20% haste for everybody, once per fight. Before the pull it is only set, and goes off with the first blow |
+| O, Move anything | Takes the fight screen apart: drag every part where you want it. Right click puts one back, Reset all of them |
 | O, Keys | Give every button another key. Alt and drag swaps two buttons |
 | Abandon, twice | Gives up and goes back to the lounge. After the pull that counts as a wipe |
 | Space | Pause. Orders and calls still work |
