@@ -69,7 +69,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         float Set(EncounterDef boss) => Loot.Power(Slots.Select(s => new Item("x", "", s, Quality.Rare, Loot.LevelOf(boss), MainStat.Any)));
         Assert.Equal(1.05f, Set(Encounters.Brannoch), 3);
-        Assert.Equal(1.20f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
+        Assert.Equal(1.10f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
         Assert.Equal(1.30f, Set(Encounters.Morvane), 3);
     }
 

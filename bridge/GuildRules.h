@@ -155,8 +155,9 @@ typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Boss
 // Stage is the level a party should have for it, with most of the gear from the stage before, and also the Power of its items. Pays: how many percent of
 // the gold a win still brings: 100, 50 one stage below what the guild has Reached, and 0 below that. For experience the same goes by the level of each
 // raider. Gold is what a win brings now, without quests and before a co-leader's share, and Bounty what comes on top for the first of the two guilds, or
-// 0 once one has beaten it.
-typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First, IsRaid, Locked, Stage, Pays, Gold, Bounty; } RfRung;
+// 0 once one has beaten it. Place names the dungeon the boss belongs to, such as "Quarry and Mire", and Size is how many raiders it is made for. Power is what
+// everybody should have in RfMember.Power, which is that level and four of five items from the stage before.
+typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First, IsRaid, Locked, Stage, Pays, Gold, Bounty, Place, Size, Power; } RfRung;
 // One round of fights: how many bosses each had beaten after it, and the fight the rival had in it. Left is what was left of the boss.
 typedef struct RfRound { int32_t Ours, Theirs, Boss, Name, Difficulty, Won; float Left; } RfRound;
 // Kind: 0 news, 1 good, 2 bad, 3 loot, 4 about the rival.

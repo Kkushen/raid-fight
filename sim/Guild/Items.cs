@@ -49,8 +49,8 @@ public static class Loot
 
     private const int WorthOfBoon = 4;            // against power, which counts 2 a level. Only for judging who gains most
 
-    /// <summary>What one item from this boss gives: as much as its stage. Heroic counts as three stages more, which is about how much harder it is.</summary>
-    public static int LevelOf(EncounterDef boss) => Stages.Of(boss) + 3 * (int)boss.Difficulty;
+    /// <summary>What one item from this boss gives: as much as its stage. Heroic is one stage more for five raiders and three more for a raid.</summary>
+    public static int LevelOf(EncounterDef boss) => Stages.Of(boss) + (FiveBosses.IndexOf(boss.Id) < 0 ? 3 : 1) * (int)boss.Difficulty;
 
     /// <summary>2% on the first items, 6% on the very last.</summary>
     private static int BonusOf(int level) => 2 + level / 3;
