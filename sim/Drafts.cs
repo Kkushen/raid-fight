@@ -412,7 +412,7 @@ public static class Drafts
                 new Tweak("shield_quake", s => s with { Then = new("follow_me", "Follow Me", Physical, Range: 40f) { IsHeal = true, Aim = Aim.Group, Targets = 40, Aura = new("follow_me", "Follow Me", Physical, 4f) { Speed = 1.2f } } })),
         ],
         [
-            new("warden_swing", "Wide Swing", "Reckless Spin hits for 14.",
+            new("warden_swing", "Whirling Axe", "Reckless Spin hits for 14.",
                 new Tweak("reckless_spin", s => s with { Amount = 14f })),
         ],
         [
@@ -456,7 +456,7 @@ public static class Drafts
                 new Tweak("shake_off", s => s with { Spends = 4 })),
         ],
         [
-            new("painbearer_deep", "Deep Breath", "Shake Off heals for 25.",
+            new("painbearer_deep", "Second Breath", "Shake Off heals for 25.",
                 new Tweak("shake_off", s => s with { Amount = 25f })),
             new("painbearer_rooted", "Rooted", "Stone Wall is ready every 25 seconds, and nothing throws him back while it stands.",
                 new Tweak("stone_wall", s => s with { Cooldown = 25f, Aura = s.Aura! with { Firm = true } })),
@@ -486,7 +486,7 @@ public static class Drafts
         new("tide_ward", "Tide Ward", Frost, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.TankUpkeep, Stacks = 6, Aura = new("tide_ward", "Tide Ward", Frost, 20f) { MaxStacks = 6, HitHeals = 5f } },
         new("riptide", "Riptide", Frost, 0f, 6f, 30f, 8f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.85f, Aura = new("riptide", "Riptide", Frost, 8f) { TickEvery = 1f, TickAmount = 2f } },
         new("healing_wave", "Healing Wave", Frost, 2f, 0f, 30f, 28f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.55f },
-        new("chain_heal", "Chain Heal", Frost, 2f, 0f, 30f, 16f) { IsHeal = true, Cost = 2f, Aim = Aim.Chain, Targets = 4, Radius = 8f, Rest = 10f / 16f, Use = Use.Wounds, Crowd = 1, Below = 0.85f },
+        new("chain_heal", "Chain Heal", Frost, 2f, 0f, 30f, 16f) { IsHeal = true, Cost = 2f, Aim = Aim.Chain, Targets = 4, Radius = 8f, Rest = 13f / 16f, Use = Use.Wounds, Crowd = 1, Below = 0.85f },
         new("splash", "Splash", Frost, 2f, 0f, 28f, 8f) { ProjectileSpeed = 20f },
     ],
     [
@@ -502,7 +502,7 @@ public static class Drafts
         ],
         [
             new("tidecaller_strong", "Strong Current", "Chain Heal starts with 18.",
-                new Tweak("chain_heal", s => s with { Amount = 18f, Rest = 10f / 18f })),
+                new Tweak("chain_heal", s => s with { Amount = 18f, Rest = 13f / 18f })),
         ],
         [
             new("tidecaller_current", "Long Current", "Chain Heal jumps up to 14 metres.",
@@ -598,7 +598,7 @@ public static class Drafts
         [
             new("stormkeeper_twin", "Forked Spark", "Storm Cut heals the two most hurt for 9 each.",
                 new Tweak("storm_cut", s => s with { Then = Spark with { Targets = 2, Amount = 9f } })),
-            new("stormkeeper_deep", "Deep Roots", "Planted Blade stands for 12 seconds.",
+            new("stormkeeper_deep", "Rooted Blade", "Planted Blade stands for 12 seconds.",
                 new Tweak("planted_blade", s => s with { Aura = s.Aura! with { Duration = 12f } })),
         ],
         [
