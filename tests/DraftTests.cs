@@ -29,8 +29,7 @@ public class DraftTests
         Assert.All(Drafts.All, c =>
         {
             Assert.InRange(c.Kit.Length, 3, 7);
-            Assert.Equal(3, c.Tree.Length);
-            Assert.All(c.Tree, row => Assert.Equal(2, row.Length));
+            Assert.Equal([1, 2, 1, 3, 1, 2], c.Tree.Select(row => row.Length));
             Assert.Same(c, Classes.Get(c.Id));
         });
         ClassDef[] both = [.. Classes.All, .. Drafts.All];
@@ -301,7 +300,7 @@ public class DraftTests
             friend.Hp = friend.MaxHp * 0.2f;
             healed += x.Events.Where(e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == friend.Id).Sum(e => e.Amount);
         }, 60f);
-        Assert.InRange(healed / f.Get("me").DamageDone, 0.18f, 0.21f);
+        Assert.InRange(healed / f.Get("me").DamageDone, 0.13f, 0.16f);
     }
 
     // ---- Tinker ---------------------------------------------------------------------------
@@ -389,7 +388,7 @@ public class DraftTests
     // ---- Painbearer -----------------------------------------------------------------------
 
     [Fact]
-    public void ABondCarriesAFifthOfTheDamageToHim()
+    public void ABondCarriesPartOfTheDamageToHim()
     {
         BossAbility hit = new(new SpellDef("rain", "Rain", School.Fire, 0.1f), 2f, 2f) { OnFinish = [new HitRaid("Rain", School.Fire, 20f)] };
         int shared = 0;
@@ -402,7 +401,7 @@ public class DraftTests
                 FightEvent hurt = f.Events.FirstOrDefault(e => e.Kind == EventKind.Damage && e.TargetId == r.Id && e.Text == "Rain");
                 if (hurt.Amount <= 0f || f.Time < r.DefensiveUntil || f.Time < f.Get("me").DefensiveUntil || f.Get("me").Auras.Count > 0) continue;
                 shared++;
-                Assert.Contains(f.Events, e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Bond" && MathF.Abs(e.Amount - hurt.Amount / 4f) < 0.1f);
+                Assert.Contains(f.Events, e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Bond" && MathF.Abs(e.Amount - hurt.Amount * 0.15f / 0.85f) < 0.1f);
             }
         }, 60f);
         Assert.True(shared > 5);
@@ -448,7 +447,7 @@ public class DraftTests
             if (x.Events.Any(e => e.Kind == EventKind.Damage && e.SourceId == "me" && e.Text == "Storm Cut"))
             {
                 cuts++;
-                Assert.Contains(x.Events, e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == hurt.Id && MathF.Abs(e.Amount - 9f) < 0.01f);
+                Assert.Contains(x.Events, e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == hurt.Id && MathF.Abs(e.Amount - 13f) < 0.01f);
             }
         }, 60f);
         Assert.True(cuts > 15, $"{cuts} cuts");
@@ -490,5 +489,17 @@ public class DraftTests
             float usual = c.Role == Role.Tank ? tank : healer, wins = Wins(c.Id);
             Assert.True(MathF.Abs(wins - usual) < 0.17f, $"{c.Name} wins {wins:0%} instead of {usual:0%}");
         });
+    }
+
+    [Fact]
+    public void TheWardenKeepsHerGuardForTheBigHit()
+    {
+        BossAbility big = new(new SpellDef("big", "Big", School.Physical, 2f) { Danger = Danger.TankHit }, 6f, 12f) { Target = TargetRule.CurrentTank, OnFinish = [new HitTarget("Big", School.Physical, 60f)] };
+        int guarded = 0, open = 0;
+        Sim.Run(With("warden", "", Bruiser(big)), f =>
+        {
+            foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Big")) { if (e.Amount < 15f) guarded++; else open++; }
+        }, 120f);
+        Assert.True(guarded > open * 2, $"{guarded} guarded, {open} not");
     }
 }

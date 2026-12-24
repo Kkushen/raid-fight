@@ -107,7 +107,8 @@ public abstract class Unit
 
     // Products of all aura multipliers, refreshed whenever the aura list changes.
     internal float Power { get; init; } = 1f;
-    internal float Toughness { get; init; } = 1f; // from gear: of a hit, what is left
+    internal Gain Gains { get; init; } = new(); // from talents
+    internal float Toughness { get; init; } = 1f; // from gear and talents: of a hit, what is left
     internal float Crit { get; init; }          // from gear: chance for a hit or heal to count double
     internal float DamageDoneMod { get; set; } = 1f;
     internal float DamageTakenMod { get; set; } = 1f;

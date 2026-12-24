@@ -22,7 +22,7 @@ public class RosterTests
             Assert.All(raid, r =>
             {
                 Assert.Equal(Classes.Get(r.Class).Role, r.Role);
-                Assert.Equal(3, r.Talents.Count);
+                Assert.Equal(6, r.Talents.Count);
                 Assert.All(r.Bonds, b => Assert.Contains(raid, o => o.Id == b.OtherId && o.Id != r.Id));
             });
         }

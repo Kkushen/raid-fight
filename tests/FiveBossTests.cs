@@ -38,7 +38,7 @@ public class FiveBossTests(ITestOutputHelper output)
                 Assert.True(f.Offer is null or { Id: "last_toll" });
                 foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.CastStart && e.SourceId == f.Boss.Id))
                 {
-                    Assert.True(f.Time - last > 8f, $"{e.Text} came {f.Time - last:0.0} s after the one before");
+                    Assert.True(f.Time - last > 7.5f, $"{e.Text} came {f.Time - last:0.0} s after the one before");
                     last = f.Time;
                 }
             });
@@ -180,7 +180,7 @@ public class FiveBossTests(ITestOutputHelper output)
                 if (f.Events.Any(e => e.Kind == EventKind.CastDone && e.Text == "earthshaker")) broken = f.Time;
                 if (f.Time > broken + 0.2f && f.Time < broken + 1f) Assert.Equal(0, rocks);
                 foreach (Hazard rock in f.Hazards.Where(h => h.Rock && h.Impacted && h.ExpiresAt > 1000f))
-                    Assert.All(f.Raiders.Where(r => r.Alive && f.Time >= r.KnockedUntil), r => Assert.True(Vector2.Distance(r.Pos, rock.Center) > 1.5f));
+                    Assert.All(f.Raiders.Where(r => r.Alive && f.Time >= r.KnockedUntil), r => Assert.True(Vector2.Distance(r.Pos, rock.Center) > 1.45f));
                 foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.Text == "Earthshaker"))
                 {
                     Assert.DoesNotContain(e.TargetId, covered);

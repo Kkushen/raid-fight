@@ -127,6 +127,7 @@ public sealed record SpellDef(
     public float Below { get; init; } = 1f;      // see Use
     public bool Patient { get; init; }           // when it is wanted but cannot be paid yet, they wait for it
     public int Stacks { get; init; } = 1;        // of Aura or CasterAura at once
+    public bool Timed { get; init; }             // kept back for a big hit on the caster that comes before it would be ready again
     public bool Aloft { get; init; }             // nothing can hurt the caster during the cast
     public bool Hides { get; init; }             // adds lose sight of the caster and look for somebody else
     public bool Quick { get; init; }             // hardly takes any time: something else can follow at once

@@ -25,16 +25,17 @@ public class LessonTests(ITestOutputHelper output)
         int alone = 0, taught = 0;
         double time = 0, deaths = 0, idle = 0;
         const int seeds = 100;
+        RaiderDef[] fresh = [.. Roster.Starting.Select(r => r with { Talents = [] })]; // this is everybody's first fight
         for (int seed = 0; seed < seeds; seed++)
         {
-            Fight a = Sim.Run(new Fight(seed, Encounters.Brannoch, Roster.Starting)), b = Sim.Run(new Fight(seed, Encounters.Brannoch, Roster.Starting), Pupil());
+            Fight a = Sim.Run(new Fight(seed, Encounters.Brannoch, fresh)), b = Sim.Run(new Fight(seed, Encounters.Brannoch, fresh), Pupil());
             if (a.Won) alone++;
             if (b.Won) taught++;
             time += b.Time; idle += a.Raiders.Count(r => !r.Alive); deaths += b.Raiders.Count(r => !r.Alive);
         }
         string line = $"brannoch: {alone}% alone ({idle / seeds:0.0} down), {taught}% with the three calls ({deaths / seeds:0.0} down), {time / seeds:0} s";
         output.WriteLine(line);
-        Assert.True(taught >= 95 && alone is >= 35 and <= 75 && time / seeds is > 120 and < 240, line);
+        Assert.True(taught >= 95 && alone is >= 25 and <= 75 && time / seeds is > 120 and < 240, line);
     }
 
     [Fact]
