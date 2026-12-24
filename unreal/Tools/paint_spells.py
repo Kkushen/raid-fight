@@ -33,7 +33,7 @@ COLOURS = {
     'Poison': ('050a03 20330a 4a6a10', '081002 5c8c08 c4f020 fdffc0', '142004 4c7010 a0c828 e8f888 fffff0'),
 }
 # what the rules have no school for, or a wider one
-OWN = [('Poison', re.compile('poison|venom|toxic|serpent|leaky_flask')), ('Blood', re.compile('blood|crimson|wound|red_mist|eviscerate|deep_cuts|siphon|endless_feast')),
+OWN = [('Poison', re.compile('poison|venom|toxic|serpent|leaky_flask')), ('Blood', re.compile('(?<!cold_)blood|crimson|wound|red_mist|eviscerate|deep_cuts|siphon|endless_feast')),
        ('Fire', re.compile('burn|grenade')), ('Storm', re.compile('interrupt')), ('Shadow', re.compile('the_last_toll|vanish'))]
 
 Y, X = np.mgrid[0:N, 0:N].astype(np.float32)
