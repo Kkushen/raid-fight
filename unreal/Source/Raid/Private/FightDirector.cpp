@@ -415,12 +415,15 @@ void AFightDirector::Step(bool bQuiet)
 				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Fx) Fx->Begin(*(TEXT("defence:") + FRules::Text(Who->Kind)), Source, Event.Duration);
 				break;
 			case EHappening::HazardSpawn:
-				if (Spell == TEXT("soul_harvest")) SoulOf.Add(Event.Zone, Event.Target);
-				if (Spell == TEXT("sweeping_light"))
-					if (AFighter* Her = Find(BossId))
-						if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; })) { Her->StartCast(TEXT("shines"), 10, Event.School); Running.Add(BossId, Zone->ExpiresAt); }
-				if (Spell == TEXT("stampede") && Source) { Running.Remove(Event.Source); Source->StartCast(TEXT("aims"), Event.Duration, Event.School); if (Fx) Fx->Cast(TEXT("aims"), Source); }
+			{
+				const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; });
+				const FString Place = Zone ? FRules::Text(Zone->Spell) : FString(); // the happening itself only has its name for people
+				if (Place == TEXT("soul_harvest")) SoulOf.Add(Event.Zone, Event.Target);
+				if (Place == TEXT("sweeping_light"))
+					if (AFighter* Her = Find(BossId)) { Her->StartCast(TEXT("shines"), 10, Event.School); Running.Add(BossId, Zone->ExpiresAt); }
+				if (Place == TEXT("stampede") && Source) { Running.Remove(Event.Source); Source->StartCast(TEXT("aims"), Event.Duration, Event.School); if (Fx) Fx->Cast(TEXT("aims"), Source); }
 				break;
+			}
 			case EHappening::Leap:
 				if (Spell == TEXT("stampede") && Source)
 				{
