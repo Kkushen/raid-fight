@@ -2,10 +2,13 @@
 
 #include "InputKeyEventArgs.h"
 #include "Misc/App.h"
+#include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Options.h"
 #include "PaintedHud.h"
+#include "UnrealClient.h"
 
 AHandPlayer::AHandPlayer() { bShowMouseCursor = true; }
 
@@ -17,18 +20,23 @@ void AHandPlayer::BeginPlay()
 	Mode.SetHideCursorDuringCapture(false);
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(Mode);
-	if (FString Script; FParse::Value(FCommandLine::Get(), TEXT("-FightTry="), Script, false))
-	{
-		TArray<FString> Parts;
-		Script.ParseIntoArray(Parts, TEXT(";"));
-		for (const FString& Part : Parts)
-			if (FString When, What; Part.Split(TEXT(":"), &When, &What)) Tries.Add({ FCString::Atof(*When), What });
-	}
+	if (FString Script; FParse::Value(FCommandLine::Get(), TEXT("-FightTry="), Script, false)) Plan(Script);
+	FParse::Value(FCommandLine::Get(), TEXT("-FightAsk="), Asks, false);
+}
+
+void AHandPlayer::Plan(const FString& Script)
+{
+	TArray<FString> Parts;
+	Script.ParseIntoArray(Parts, TEXT(";"));
+	for (const FString& Part : Parts)
+		if (FString When, What; Part.Split(TEXT(":"), &When, &What)) Tries.Add({ Lived + FCString::Atof(*When), What.TrimStartAndEnd() });
 }
 
 void AHandPlayer::RunTry(float Seconds)
 {
 	Lived += FMath::Min(0.4, FApp::GetDeltaTime()); // on the clock of the player, who does not slow down
+	if (!Asks.IsEmpty() && Lived > 1 && Tries.IsEmpty() && FMath::Fmod(Lived, 0.25f) < FApp::GetDeltaTime())
+		if (FString Script; IFileManager::Get().FileExists(*Asks) && FFileHelper::LoadFileToString(Script, *Asks)) { IFileManager::Get().Delete(*Asks); Plan(Script); }
 	auto Send = [this](const FKey& Key, EInputEvent Event) { InputKey(FInputKeyEventArgs(nullptr, FInputDeviceId::CreateFromInternalId(0), Key, Event, FPlatformTime::Cycles64())); };
 	for (const FKey& Key : Held) Send(Key, IE_Released);
 	Held.Reset();
@@ -41,6 +49,8 @@ void AHandPlayer::RunTry(float Seconds)
 			if (What.Split(TEXT("/"), &X, &Y)) Mouse = FVector2D(FCString::Atof(*X), FCString::Atof(*Y));
 			bTestMouse = true;
 		}
+		else if (What.RemoveFromStart(TEXT("Shot@"))) FScreenshotRequest::RequestScreenshot(What, true, false);
+		else if (What == TEXT("Quit")) ConsoleCommand(TEXT("quit"));
 		else if (What.RemoveFromStart(TEXT("+"))) Send(FKey(*What), IE_Pressed);
 		else if (What.RemoveFromStart(TEXT("-"))) Send(FKey(*What), IE_Released);
 		else { Send(FKey(*What), IE_Pressed); Held.Add(FKey(*What)); }

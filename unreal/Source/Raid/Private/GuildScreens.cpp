@@ -45,6 +45,24 @@ void ALoungeGame::Reread()
 	Picked = FMath::Clamp(Picked, 0, FMath::Max(0, Chest.Num() - 1));
 	Above0 = FMath::Clamp(Above0, 0, LastAbove());
 	Gains = Chest.IsEmpty() ? TArray<RfGain>() : FGuild::Gains(FRules::Text(Chest[Picked].Id));
+	Finer.Reset();
+	Spare.Reset();
+	TMap<int32, TArray<int32>> Most;
+	for (const RfMember& One : Members) { Finer.Add(One.Id).Init(INDEX_NONE, 5); Most.Add(One.Id).Init(0, 5); }
+	for (int32 i = 0; i < Chest.Num(); i++)
+	{
+		const int32 Slot = FMath::Clamp(Chest[i].Slot, 0, 4);
+		bool bWanted = false;
+		for (const RfGain& Gain : FGuild::Gains(FRules::Text(Chest[i].Id)))
+		{
+			if (!Gain.CanWear || Gain.Gain <= 0) continue;
+			bWanted = true;
+			if (!Most.Contains(Gain.Member) || Gain.Gain <= Most[Gain.Member][Slot]) continue;
+			Most[Gain.Member][Slot] = Gain.Gain;
+			Finer[Gain.Member][Slot] = i;
+		}
+		if (!bWanted) Spare.Add(i);
+	}
 	Wanted = FMath::Clamp(Wanted, 0, FMath::Max(0, Shelf.Num() + Offers.Num() - 1));
 	Wanting = Shelf.IsValidIndex(Wanted) ? FGuild::Gains(FRules::Text(Shelf[Wanted].Id)) : TArray<RfGain>();
 }
@@ -162,6 +180,29 @@ void ALoungeHud::Reseat(int32 Which, bool bParty, int32 Instead)
 	Game->Changed();
 }
 
+void ALoungeHud::Quick(const FVector2D& Pixel)
+{
+	const FLoad* On = nullptr;
+	for (const FLoad& One : Loads) if (One.Where.IsInside(Pixel)) On = &One;
+	if (!On) return;
+	const int32 Which = On->Which;
+	if (On->Kind == TEXT("raider") && Game->Members.IsValidIndex(Which)) Reseat(Which, !Comes(Game->Members[Which])); // recruits cost money, so they are asked for
+	else if (On->Kind == TEXT("loot"))
+	{
+		Game->Pick(Which);
+		const int32 Best = BestOf(Game->Gains);
+		if (Best != INDEX_NONE && Game->Gains[Best].Gain > 0) { Game->Give(Best); TakerOf = 0; }
+	}
+}
+
+void ALoungeHud::Turn(int32 By)
+{
+	const int32 At = Player->Opened == EPlace::Roster ? 0 : (int32)Player->Opened - (int32)EPlace::Raider, All = Game->Members.Num();
+	if (!All || At < 0 || At >= All) return;
+	Player->Opened = (EPlace)((int32)EPlace::Raider + (At + By + All) % All);
+	Sacking = 0;
+}
+
 void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, float Size)
 {
 	if (!Who) // a free place
@@ -186,6 +227,12 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	Say(FString::Printf(TEXT("%ls %d"), bNew && Size < 100 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Size + 14, Letters, Faded(White, Shown), 0, false);
 	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
 	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
+	if (const TArray<int32>* Finds = bNew ? nullptr : Game->Finer.Find(Who->Id); Finds && Finds->ContainsByPredicate([](int32 One) { return One != INDEX_NONE; })) // something in the chest is better
+	{
+		const float GX = X + 16 * Small, GY = Y + 16 * Small, R = 8 * Small;
+		Diamond(GX, GY, 2 * R, Faded(Night, 0.85f * Shown));
+		Shape({ FVector2D(GX, GY - R), FVector2D(GX + R, GY + R * 0.7f), FVector2D(GX - R, GY + R * 0.7f) }, Faded(Better, Shown));
+	}
 	if (Who->Undecided && !bNew) { const float In = 16 * Small; Shine(X + Size - In, Y + In, 26 * Small, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - In, Y + In, 12 * Small, Faded(Night, Shown)); Diamond(X + Size - In, Y + In, 9 * Small, Faded(Glint, Shown)); }
 }
 
@@ -364,6 +411,19 @@ void ALoungeHud::DrawCharacter(const RfMember& Who, bool bRecruit, float In, flo
 		if (Has) Treasure(*Has, X + 4, Y + 4, Size - 8, Size - 8, Size * 0.82f);
 		else Symbol(FString::Printf(TEXT("slot/%d"), Slot), X + Size / 2, Y + Size / 2, Size * 0.5f, Faded(White, 0.12f * Shown));
 		if (Has) ItemStats(*Has, X + Size / 2, Y + Size + 10);
+		const TArray<int32>* Finds = bRecruit ? nullptr : Game->Finer.Find(Who.Id);
+		if (Finds && Game->Chest.IsValidIndex((*Finds)[Slot]) && Index != INDEX_NONE) // one click puts on the better one
+		{
+			const int32 Find = (*Finds)[Slot];
+			const RfItem New = Game->Chest[Find];
+			const bool bOver = Spot(X, Y, Size, Size, [this, Find, Index] { Game->Pick(Find); Game->Give(Index); });
+			Iron(X, Y, Size, Size, 7, EIron::Rim, Faded(Better, bOver ? 1 : 0.7f), Shown);
+			const float GX = X + Size - 18, GY = Y + 18;
+			Diamond(GX, GY, 17, Faded(Night, 0.85f * Shown));
+			Shape({ FVector2D(GX, GY - 9), FVector2D(GX + 9, GY + 6), FVector2D(GX - 9, GY + 6) }, Faded(Better, Shown));
+			if (bOver) { DrawPiece(New, X + Size / 2, Y + Size / 2); Tip(TEXT("Put on ") + FRules::Text(New.Name), FGuild::Says(New) + (New.Text ? TEXT(". ") + FRules::Text(New.Text) : FString()), X + Size / 2 - 170, Y + Size + 40); }
+			continue;
+		}
 		if (Has && Over(X, Y, Size, Size)) Tip(FRules::Text(Has->Name), Has->Text ? FGuild::Says(*Has) + TEXT(". ") + FRules::Text(Has->Text) : FGuild::Says(*Has), X + Size / 2 - 170, Y + Size + 40);
 	}
 
@@ -511,7 +571,9 @@ void ALoungeHud::DrawMerchant()
 			Relic(TEXT("offer/") + FRules::Text(Offer.Id), X + Small / 2, Y + (Tall - 54) / 2, 150, Shown * (Offer.Bought ? 0.45f : 1));
 		}
 		Say(Name, X + Small / 2, Y + Tall - 40, Fit(Name, 13, Small - 14), Faded(White, Shown), 0.5f);
-		Price(Offer.Price, Offer.Bought != 0, X, Y, Small, Tall);
+		if (Offer.Bought) { Price(0, true, X, Y, Small, Tall); continue; }
+		const bool bCan = Offer.Price <= Purse, bBuys = Spot(X, Y + Tall + 6, Small, 40, [this, bCan, What = FRules::Text(Offer.Id)] { if (bCan && FGuild::Buy(What)) Game->Reread(); });
+		Priced(X, Y + Tall + 6, Small, 40, TEXT("Buy"), Offer.Price, bBuys && bCan, bCan);
 	}
 
 	// ---- the one chosen ----

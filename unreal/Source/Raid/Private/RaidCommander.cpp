@@ -161,6 +161,7 @@ void ARaidCommander::Buttons(float Seconds)
 
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
+		if (AFightHud* Hud = Screen(); Hud && Director->Rules()->State.Over && Hud->Click(Mouse)) return; // handing out the loot
 		const bool bSpot = Under == EButton::None || ((int32)Under >= (int32)EButton::Frame && (int32)Under < (int32)EButton::Special); // the ground, or whoever this frame belongs to
 		if (Placing != EButton::None && !bSpot && Under != Placing) Placing = EButton::None; // something else came up
 		if (bAlt && FFightKeys::CanMove(Under)) Carried = Under;
