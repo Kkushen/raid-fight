@@ -14,7 +14,7 @@ public static class Pupil
     {
         EncounterDef boss = Encounters.Get(id);
         float power = 1f + 0.05f * (Loot.LevelOf(boss) - 1);
-        return new Fight(seed, boss, Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power }));
+        return new Fight(seed, boss, Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power, Talents = [.. r.Talents.Take(3)] }));
     }
 
     /// <summary>With forgets, the calls and orders that answer this spell never come.</summary>

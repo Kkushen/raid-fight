@@ -824,12 +824,14 @@ public sealed partial class Fight
     {
         if (r.Role == Role.Healer) Triage(r);
         IReadOnlyList<SpellDef> kit = r.Kit;
+        float kept = 0f; // for a spell that waits for the big hit
         for (int i = 0; i < kit.Count; i++)
         {
             SpellDef spell = kit[i];
+            if (spell.Timed && WaitsForTheBigOne(r, spell)) { kept = CostOf(r, spell); continue; }
             if (Time < r.KitReadyAt[i] || (r.Saves && i == r.Special)) continue;
             if (onTheRun ? spell.CastTime > 0f && !spell.Mobile : spell.Use == Use.OnTheRun) continue;
-            bool affordable = CanPay(r, spell);
+            bool affordable = CanPay(r, spell) && (spell.Cost <= 0f || r.Fuel >= CostOf(r, spell) + kept);
             if (!affordable && !spell.Patient) continue;
             if (WhoFor(r, spell, enemy) is not Unit target) continue;
             if (!affordable) return false;
@@ -844,8 +846,6 @@ public sealed partial class Fight
     {
         switch (spell.Use)
         {
-            case Use.UnderAttack when spell.Timed && WaitsForTheBigOne(r, spell):
-                return null;
             case Use.UnderAttack:
                 foreach (Enemy e in Enemies) if (e.Alive && e.Target == r) return r;
                 return null;
@@ -916,7 +916,7 @@ public sealed partial class Fight
     private bool WaitsForTheBigOne(Raider r, SpellDef spell)
     {
         if (Boss.Target != r) return false;
-        if (Boss.Casting is { Danger: Danger.TankHit }) return Boss.CastEndsAt - Time > 1f;
+        if (Boss.Casting is { Danger: Danger.TankHit }) return Boss.CastEndsAt - Time > 1.9f;
         for (int i = 0; i < Boss.Def.Abilities.Length; i++)
         {
             BossAbility a = Boss.Def.Abilities[i];

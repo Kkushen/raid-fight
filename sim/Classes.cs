@@ -134,8 +134,8 @@ public static class Classes
                 new Gain { Speed = 1.15f }),
         ],
         [
-            new("wildkeeper_spring", "Deep Well", "6 more mana every minute.",
-                new Gain { Fuel = 0.1f }),
+            new("wildkeeper_buds", "Fat Buds", "Regrowth heals for 20.",
+                new Tweak("regrowth", s => s with { Amount = 20f })),
         ],
         [
             new("wildkeeper_seeds", "Seeds", "Full Bloom also puts Rejuvenation on the ten most hurt.",

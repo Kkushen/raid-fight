@@ -496,7 +496,7 @@ public class DraftTests
     {
         BossAbility big = new(new SpellDef("big", "Big", School.Physical, 2f) { Danger = Danger.TankHit }, 6f, 12f) { Target = TargetRule.CurrentTank, OnFinish = [new HitTarget("Big", School.Physical, 60f)] };
         int guarded = 0, open = 0;
-        Sim.Run(With("warden", "", Sim.Boss(big)), f =>
+        Sim.Run(With("warden", "", Bruiser(big)), f =>
         {
             foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Big")) { if (e.Amount < 15f) guarded++; else open++; }
         }, 120f);
