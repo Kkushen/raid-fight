@@ -87,6 +87,11 @@ bool AFightDirector::BeginPractice(const FString& Class, const FString& Talents,
 	return true;
 }
 
+static void Open(AFighter* Who, FName Spell, float Seconds)
+{
+	if (const FSpellArt* Art = ArtOf(Spell); Art && Art->bWings) Who->Unfold(Seconds);
+}
+
 void AFightDirector::Perform(int32 Action, bool bAgain) { if (Fight) Fight->Perform(Action, bAgain); }
 void AFightDirector::Rotate(bool bOn) { if (Fight) Fight->Rotate(bOn); }
 
@@ -289,14 +294,15 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source) Source->Swing();
 				if (Source && Fx && Source->Wears().Moves.Contains(TEXT("shot"))) Fx->Flash(TEXT("shot"), Source, FRotator(0, Source->Heading(), 0));
 				break;
-			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (Fx) Fx->Gather(Spell, Source, Event.Duration); } break;
-			case EHappening::CastDone: if (Source) { Source->EndCast(Spell, true); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
-			case EHappening::CastCancelled: if (Source) { Source->EndCast(Spell, false); if (Fx) Fx->Scatter(Source); } break;
+			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); } break;
+			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
+			case EHappening::CastCancelled: if (Source) { Source->EndCast(Spell, false); Source->Soar(false); if (Fx) Fx->Scatter(Source); } break;
 			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) { Target->EndCast(Spell, false); Target->Act(TEXT("kicked")); } break;
 			case EHappening::Taunt: if (Source) Source->Act(TEXT("taunt")); break;
 			case EHappening::Defensive:
 				if (!Source) break;
 				Source->Act(TEXT("defence"));
+				Source->Unfold(Event.Duration);
 				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Fx) Fx->Begin(*(TEXT("defence:") + FRules::Text(Who->Kind)), Source, Event.Duration);
 				break;
 			case EHappening::Leap:
@@ -306,9 +312,10 @@ void AFightDirector::Step(bool bQuiet)
 				if (Target) Target->Hop(Event.Duration, 90);
 				if (Source && Target && Fx && BossName_ == TEXT("nettle")) Fx->Rope(Source, Target, Event.Duration + 0.25f, FLinearColor(0.16f, 0.55f, 0.05f));
 				break;
-			case EHappening::Damage: if (Target && Event.Target != BossId && Event.Amount > 12) Target->Hurt(); break;
+			case EHappening::Damage: if (Fx && Spell == TEXT("Turret")) Fx->Fire(TEXT("turret"), Source, Target); if (Target && Event.Target != BossId && Event.Amount > 12) Target->Hurt(); break;
 			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;
 			case EHappening::AuraApplied:
+				if (Target) Open(Target, Spell, Event.Duration);
 				if (const FString Which = Spell.ToString(); Which == TEXT("last_shot") || Which.StartsWith(TEXT("shot_")))
 				{
 					Named.RemoveAll([&](const FNamed& N) { return N.At < Now() - 1; });
@@ -344,6 +351,17 @@ void AFightDirector::Step(bool bQuiet)
 	}
 }
 
+/** What somebody has saved up circles them in the colour of their class. */
+static FLinearColor LightOf(const FString& Class)
+{
+	static const TMap<FString, FLinearColor> All = {
+		{ TEXT("pyromancer"), FLinearColor(1, 0.26f, 0.03f) }, { TEXT("revenant"), FLinearColor(0.45f, 0.14f, 1) }, { TEXT("frostweaver"), FLinearColor(0.30f, 0.72f, 1) },
+		{ TEXT("sunwing"), FLinearColor(1, 0.58f, 0.14f) }, { TEXT("tinker"), FLinearColor(1, 0.45f, 0.08f) }, { TEXT("painbearer"), FLinearColor(1, 0.35f, 0.12f) },
+	};
+	const FLinearColor* Mine = All.Find(Class);
+	return Mine ? *Mine : FLinearColor(1, 0.62f, 0.16f);
+}
+
 void AFightDirector::PlaceAll(bool bSnap)
 {
 	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
@@ -353,7 +371,7 @@ void AFightDirector::PlaceAll(bool bSnap)
 		if (!Fighter) continue;
 		Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), Unit.Moving && !Fight->State.Over);
 		if (bSnap) Fighter->Snap();
-		if (Fx && Unit.MostCharges > 0) Fx->Charges(Fighter, Unit.Alive ? Unit.Charges : 0, Unit.Role == RoleTank ? FLinearColor(1, 0.62f, 0.16f) : FLinearColor(1, 0.26f, 0.03f));
+		if (Fx && Unit.MostCharges > 0 && Unit.MostCharges < 7) Fx->Charges(Fighter, Unit.Alive ? Unit.Charges : 0, LightOf(FRules::Text(Unit.Kind)));
 	}
 }
 

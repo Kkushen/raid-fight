@@ -629,11 +629,11 @@ public static class Drafts
     };
 
     /// <summary>These can be seen, and are part of <see cref="Classes.All"/>.</summary>
-    public static readonly ClassDef[] Ready = [Nightfang, Lightbringer];
+    public static readonly ClassDef[] Ready = [Nightfang, Lightbringer, Reaver, Sunwing, Revenant, Tinker, Warden];
 
     public static readonly ClassDef[] All =
     [
-        Reaver, Frostweaver, Sunwing, Hexweaver, Revenant, Tinker,
-        Warden, Painbearer, Tidecaller, Stormkeeper,
+        Frostweaver, Hexweaver,
+        Painbearer, Tidecaller, Stormkeeper,
     ];
 }

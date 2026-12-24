@@ -41,6 +41,7 @@ namespace
 		const TCHAR* Vanish = nullptr;  // the effect that takes them away, for those who cannot fall over
 		float Scale = 1;
 		const TCHAR* Spine = nullptr;
+		bool bStiff = false;            // their cloth does not work in this engine
 	};
 
 	const TArray<FHero>& Heroes()
@@ -94,7 +95,8 @@ namespace
 				{ TEXT("Primary_Attack_A_Normal"), TEXT("Primary_Attack_B_Normal"), TEXT("Primary_Attack_Normal") }, 600, TEXT("Idle_Relaxed"), false,
 				TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_WeaponBase_R"), TEXT("FX_WeaponTip_R"), TEXT("FX_WeaponBase_L"), TEXT("FX_WeaponTip_L") } },
 			{ TEXT("Revenant"), {
-					{ TEXT("Plain"), TEXT("Meshes/Revenant") }, { TEXT("FrostKing"), TEXT("Skins/FrostKing/Meshes/Revenant_FrostKing") } },
+					{ TEXT("Plain"), TEXT("Meshes/Revenant") }, { TEXT("FrostKing"), TEXT("Skins/FrostKing/Meshes/Revenant_FrostKing") },
+					{ TEXT("RavenQuill"), TEXT("Skins/RavenQuill/Meshes/Revenant_RavenQuill") }, { TEXT("Chrono"), TEXT("Skins/ChronoBoss/Meshes/Revenant_ChronoBoss") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("E_Targeting_Loop"), nullptr, TEXT("E_Ability"), TEXT("HitReact_Front"), TEXT("Death_Backward"),
 				{ TEXT("Fire_Fast_Var_A"), TEXT("Primary_Fire_Med"), TEXT("Fire_Fast_Var_B") }, 600, TEXT("Idle_NonCombat_Loop"), false, nullptr, {}, TEXT("gun_blade_top_l") },
 			{ TEXT("Rampage"), {
@@ -110,6 +112,27 @@ namespace
 				TEXT("Idle_Combat"), TEXT("Jog_Fwd_Combat"), TEXT("E_Ability_Intro"), TEXT("Primary_Attack_A_Slow"), TEXT("R_Ability"), TEXT("HitReact_Front"), TEXT("Death"),
 				{ TEXT("Primary_Attack_A_Slow"), TEXT("Primary_Attack_B_Slow") }, 600, nullptr, false,
 				TEXT("/Game/ParagonYin/FX/Particles/Yin/Abilities/Primary/FX/P_Yin_Primary_BrightTrail"), { TEXT("FX_MidWhip"), TEXT("FX_WhipEnd") }, TEXT("FX_WhipBase") },
+			{ TEXT("Khaimera"), {
+					{ TEXT("Plain"), TEXT("Meshes/Khaimera") }, { TEXT("GruxPelt"), TEXT("Skins/Tier2/GruxPelt/Meshes/Khaimera_GruxPelt") } },
+				TEXT("Idle_NonAdditive"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("R_Ability"), TEXT("HitReact_Front"), TEXT("Death_A"),
+				{ TEXT("Melee_A_Slow"), TEXT("Melee_B_Slow"), TEXT("Melee_C_Slow") }, 600, TEXT("HS_Idle_Relaxed_A"), false,
+				TEXT("/Game/ParagonKhaimera/FX/ParticleSystems/Abilities/Primary/FX/P_Khaimera_MeleeAnimTrail"), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
+			{ TEXT("Terra"), {
+					{ TEXT("Plain"), TEXT("Meshes/Terra") }, { TEXT("GryphonKnight"), TEXT("Skins/GryphonKnight/Meshes/Terra_GryphonKnight") }, { TEXT("MountainForge"), TEXT("Skins/MountainForge/Meshes/Terra_MountainForge") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("E_ability"), TEXT("HitReact_Front"), TEXT("Death"),
+				{ TEXT("Primary_Melee_A_slow"), TEXT("Primary_Melee_B_slow"), TEXT("Primary_Melee_C_slow"), TEXT("Primary_Melee_D_slow") }, 600, nullptr, false,
+				TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02") }, nullptr, nullptr, 1, nullptr, true },
+			{ TEXT("Serath"), {
+					{ TEXT("Plain"), TEXT("Meshes/Serath") }, { TEXT("Gold"), TEXT("Skins/Tier1/Serath_Gold/Meshes/SerathGold") }, { TEXT("Frost"), TEXT("Skins/Tier1/Serath_Frost/Meshes/SerathFrost") },
+					{ TEXT("Valentine"), TEXT("Skins/Tier1/Serath_Val/Meshes/SerathValentine") }, { TEXT("Future"), TEXT("Skins/Tier1/Serath_Future/Meshes/Serath_Future") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("RMB_Land"), TEXT("HitReact_Front"), TEXT("Death_Fwd"),
+				{ TEXT("Primary_Attack_A_Fast"), TEXT("Primary_Attack_B_Fast"), TEXT("Primary_Attack_C_Slow"), TEXT("Primary_Attack_D_Slow") }, 600, TEXT("Idle_Alt"), false,
+				TEXT("Abilities/Fury/FX/P_MaceTrailsHOly"), { TEXT("Muzzle_01"), TEXT("Mace_head") } },
+			{ TEXT("IggyScorch"), {
+					{ TEXT("Plain"), TEXT("Meshes/IggyScorch") }, { TEXT("CharDemon"), TEXT("Skins/CharDemon/Meshes/IggyScorch_CharDemon") }, { TEXT("Fireball"), TEXT("Skins/Fireball/Meshes/IggyScorch_Fireball") },
+					{ TEXT("MechaTerror"), TEXT("Skins/MechaTerror/Meshes/IggyScorch_MechaTerror") }, { TEXT("Phoenix"), TEXT("Skins/Phoenix/Meshes/IggyScorch_Phoenix") } },
+				TEXT("IggyScorch_Idle_HS"), TEXT("Jog_Fwd"), TEXT("Q_Ability_Start"), nullptr, TEXT("E_Ability"), TEXT("IggyScorch_HitReact_Front"), TEXT("Death_Front"),
+				{ TEXT("Primary_Med_Fire") }, 600, TEXT("IggyScorch_Idle_Relaxed_HS"), false, nullptr, {}, TEXT("Muzzle_01") },
 			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
 			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
 				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
@@ -129,6 +152,11 @@ namespace
 			{ TEXT("ranger"), { TEXT("Sparrow/Rogue"), TEXT("Sparrow/Zechin"), TEXT("Sparrow/AutumnFire"), TEXT("Sparrow/Raven") } },
 			{ TEXT("nightfang"), { TEXT("Countess/Plain"), TEXT("Countess/RedRevo"), TEXT("Countess/Shogun"), TEXT("Countess/Gilded") } },
 			{ TEXT("lightbringer"), { TEXT("Yin/Plain"), TEXT("Yin/WindGauntlet"), TEXT("Yin/CryptGoddess") } },
+			{ TEXT("reaver"), { TEXT("Khaimera/Plain"), TEXT("Khaimera/GruxPelt") } },
+			{ TEXT("revenant"), { TEXT("Revenant/RavenQuill"), TEXT("Revenant/Plain"), TEXT("Revenant/Chrono") } },
+			{ TEXT("tinker"), { TEXT("IggyScorch/Plain"), TEXT("IggyScorch/MechaTerror"), TEXT("IggyScorch/CharDemon"), TEXT("IggyScorch/Phoenix") } },
+			{ TEXT("warden"), { TEXT("Terra/GryphonKnight"), TEXT("Terra/MountainForge"), TEXT("Terra/Plain") } },
+			{ TEXT("sunwing"), { TEXT("Serath/Plain"), TEXT("Serath/Gold"), TEXT("Serath/Frost"), TEXT("Serath/Future"), TEXT("Serath/Valentine") } },
 			{ TEXT("dummy"), { TEXT("Dummy") } },
 			{ TEXT("morvane"), { TEXT("Grux/Molten") } }, { TEXT("brannoch"), { TEXT("Grux/Plain") } }, { TEXT("cinderling"), { TEXT("Grux/Molten") } },
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
@@ -280,6 +308,7 @@ FFighterLook LoadLook(FName Part, bool bFace)
 		Look.Idle = Move(Hero->Idle);
 		if (Hero->Rest) Look.Rest = Move(Hero->Rest);
 		Look.Scale = Hero->Scale;
+		Look.bStiff = Hero->bStiff;
 		if (Hero->Spine) Look.Spine = Hero->Spine;
 		return Look;
 	}
@@ -290,6 +319,7 @@ FFighterLook LoadLook(FName Part, bool bFace)
 	Look.RunSpeed = Hero->RunSpeed;
 	Look.bWeaves = Hero->bWeaves;
 	Look.Scale = Hero->Scale;
+	Look.bStiff = Hero->bStiff;
 	if (Hero->Vanish) Look.Vanish = Hero->Vanish;
 	if (Hero->Spine) Look.Spine = Hero->Spine;
 	const FString Sparks = FString::Printf(TEXT("/Game/Paragon%ls/FX/Particles"), Hero->Name);

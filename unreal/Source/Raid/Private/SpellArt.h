@@ -5,6 +5,9 @@
 /** The body of a missile. */
 enum class EMissile : uint8 { None, Orb, Arrow, Disc };
 
+/** Particles on a part of the body. */
+struct FWorn { const TCHAR* What; const TCHAR* Where; float Size = 1; bool bAhead = false; }; // ahead: it points where they look, whatever the part of the body does
+
 /** What one spell looks like, apart from the animation. Everything is optional. Lengths in metres. */
 struct FSpellArt
 {
@@ -12,6 +15,10 @@ struct FSpellArt
 	FLinearColor Colour;
 	EMissile Missile = EMissile::None;
 	float Size = 1;                  // of the missile
+	const TCHAR* Flies = nullptr;    // particles that go along with the missile, or are the missile
+	float FliesSize = 1;
+	const TCHAR* Shaft = nullptr;    // a real thing that flies, and points up in its own file
+	float ShaftSize = 1;
 	const TCHAR* Hit = nullptr;      // where it lands, at the chest
 	float HitSize = 1;
 	const TCHAR* Ground = nullptr;   // where it lands, on the floor
@@ -21,6 +28,12 @@ struct FSpellArt
 	float Rune = 0;                  // a circle on the ground for as long as it lasts
 	float Shell = 0;                 // a dome of light for as long as it lasts
 	float Strength = 1;              // how bright those two are
+	TArray<FWorn> Wears;             // on whoever casts it or has it, for as long as it lasts
+	const TCHAR* Stands = nullptr;   // a body that stays where it was cast
+	const TCHAR* Moves = nullptr;    // its clip
+	float StandsSize = 1, Barrel = 1.5f; // how high it shoots from
+	bool bWings = false;             // their wings open for as long
+	bool bAloft = false;             // they rise into the air while they cast it
 	bool bWhip = false;              // a whip of light reaches whoever it is for
 	bool bMuzzle = false;            // Self comes out of the weapon with the missile
 	bool bWall = false;              // only the front of it

@@ -31,6 +31,7 @@ AFighter::AFighter()
 void AFighter::Dress(const FFighterLook& InLook, float Scale)
 {
 	Look = InLook;
+	Body->bDisableClothSimulation = Look.bStiff;
 	Body->SetSkeletalMeshAsset(Look.Mesh);
 	Body->SetWorldScale3D(FVector(Look.Scale * Scale));
 	if (Look.Block)
@@ -91,6 +92,14 @@ void AFighter::Show(float Between, float Seconds)
 	{
 		HopTook += Seconds;
 		Up = FMath::Sin(FMath::Min(1.f, HopTook / HopLasts) * PI) * HopHigh;
+	}
+	Soared = bSoars && !bDown ? FMath::FInterpTo(Soared, 330.f, Seconds, 3.5f) : FMath::FInterpConstantTo(Soared, 0.f, Seconds, 1900);
+	Up += Soared;
+	WingsLeft = bDown ? 0 : WingsLeft - Seconds;
+	if (const float Open = FMath::FInterpConstantTo(Wings, WingsLeft > 0 ? 1.f : 0.f, Seconds, 4); Open != Wings)
+	{
+		Wings = Open;
+		Body->SetScalarParameterValueOnMaterials(TEXT("WingAlpha"), Wings);
 	}
 	if (bDown && Look.bSinks)
 	{

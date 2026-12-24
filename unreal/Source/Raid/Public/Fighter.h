@@ -55,6 +55,7 @@ struct FFighterLook
 	bool bWeaves = false;  // Cast is one gesture that takes as long as the spell, otherwise it loops
 	float RunSpeed = 600;  // cm/s at which the feet match the ground
 	float Scale = 1;
+	bool bStiff = false;   // no loose cloth
 	float Yaw = -90;       // turns the mesh to look along +X
 };
 
@@ -88,6 +89,10 @@ public:
 	void Freeze(bool bStiff);
 	/** Off the ground for a moment. */
 	void Hop(float Seconds, float High);
+	/** Rises into the air and stays there, or comes down fast. */
+	void Soar(bool bUp) { bSoars = bUp; }
+	/** Wings of light, for those who have them. */
+	void Unfold(float Seconds) { WingsLeft = FMath::Max(WingsLeft, Seconds); }
 	/** An enemy jumps at somebody, with the clip for that spell. */
 	void Pounce(FName Spell, float Seconds);
 	/** Comes out of nowhere, if they are that kind. */
@@ -122,7 +127,9 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Trails;
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;
-	float Sunk = 0;
+	float Sunk = 0, Soared = 0;
+	bool bSoars = false;
+	float WingsLeft = 0, Wings = 0;
 	float TrailLeft = 0, HopTook = 0, HopLasts = 0, HopHigh = 0;
 	TMap<FName, int32> NextBlow; // which blow comes next
 

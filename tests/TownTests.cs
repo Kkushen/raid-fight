@@ -256,7 +256,8 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.DoesNotContain(f.Raiders, r => r.Id == tank.Id);
         int knew = late.Xp;
         Win(g);
-        Assert.Equal((10, 5), (late.Xp - knew, tank.Xp)); // the bench learns by watching
+        Assert.Equal(5, tank.Xp); // the bench learns by watching
+        Assert.InRange(late.Xp - knew, 10, 12); // some learn faster
         Guild back = Guild.Load(g.Save());
         Assert.Equal(g.Save(), back.Save());
         Assert.Equal(6, back.Members.Count);

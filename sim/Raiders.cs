@@ -829,6 +829,7 @@ public sealed partial class Fight
         {
             SpellDef spell = kit[i];
             if (spell.Timed && WaitsForTheBigOne(r, spell)) { kept = CostOf(r, spell); continue; }
+            if (spell.Leap is Leap.Front or Leap.Behind && LeavesTheirPlace(r, spell, enemy)) continue;
             if (Time < r.KitReadyAt[i] || (r.Saves && i == r.Special)) continue;
             if (onTheRun ? spell.CastTime > 0f && !spell.Mobile : spell.Use == Use.OnTheRun) continue;
             bool affordable = CanPay(r, spell) && (spell.Cost <= 0f || r.Fuel >= CostOf(r, spell) + kept);
@@ -840,6 +841,10 @@ public sealed partial class Fight
         }
         return false;
     }
+
+    /// <summary>Whoever was sent somewhere does not jump back out of there.</summary>
+    private bool LeavesTheirPlace(Raider r, SpellDef spell, Enemy enemy)
+        => (r.OrderedSpot is not null || Time < r.FormationUntil) && Vector2.DistanceSquared(r.OrderedSpot ?? r.FormationSpot, WhereToJump(r, spell, enemy)) > 4f;
 
     /// <summary>Who this spell should go to right now, or nobody.</summary>
     private Unit? WhoFor(Raider r, SpellDef spell, Enemy enemy)

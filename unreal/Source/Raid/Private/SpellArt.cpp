@@ -14,12 +14,17 @@
 #define RAMPAGE(Name) TEXT("/Game/ParagonRampage/FX/Particles/Abilities/" Name)
 #define ZINX(Name) TEXT("/Game/ParagonZinx/FX/Particles/Zinx/Abilities/" Name)
 #define YIN(Name) TEXT("/Game/ParagonYin/FX/Particles/Yin/Abilities/" Name)
+#define KHAI(Name) TEXT("/Game/ParagonKhaimera/FX/ParticleSystems/Abilities/" Name)
+#define GUN(Name) TEXT("/Game/ParagonRevenant/FX/Particles/Revenant/Abilities/" Name)
+#define IGGY(Name) TEXT("/Game/ParagonIggyScorch/FX/Particles/IggyScorch/" Name)
+#define TERRA(Name) TEXT("/Game/ParagonTerra/FX/Particles/Terra/Abilities/" Name)
+#define WING(Name) TEXT("/Game/ParagonSerath/FX/Particles/" Name)
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
 #define LEAVES FEY("Nettles/FX/P_Fey_Nettles_HitWorld_Plants")
 
 const TArray<FSpellArt>& AllArt()
 {
-	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Dawn(1, 0.80f, 0.42f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1);
+	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Dawn(1, 0.80f, 0.42f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1), Rust(1, 0.16f, 0.04f), Steel(0.55f, 0.75f, 1);
 	static const TArray<FSpellArt> All = {
 		// the tank. A shell always means: protected
 		{ .Spell = TEXT("sunstrike"), .Colour = Gold, .Hit = GOLD_HIT },
@@ -73,6 +78,39 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("serpent_sting"), .Colour = Venom, .Missile = EMissile::Arrow, .Size = 1, .Hit = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .HitSize = 0.8f },
 		{ .Spell = TEXT("volley"), .Colour = Amber, .Ground = SPARROW("RainOfArrows/FX/P_RainofArrows") },
 		{ .Spell = TEXT("leap_back"), .Colour = Amber, .Self = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Effects/P_Sparrow_DustKickUp") },
+		// the wild one with two axes
+		{ .Spell = TEXT("hack"), .Colour = Rust, .Hit = KHAI("Primary/FX/P_Khaimera_LMB_Impact") },
+		{ .Spell = TEXT("wild_cleave"), .Colour = Rust, .Hit = KHAI("Primary/FX/P_Khaimera_LMB_Impact"), .Self = KHAI("Leap/FX/P_Khaimera_Leap_AOE_Burst"), .SelfSize = 0.8f, .Rune = 6, .Strength = 0.6f },
+		{ .Spell = TEXT("pounce"), .Colour = Rust, .Self = KHAI("Leap/FX/P_Khaimera_Leap_AOE_Burst") },
+		{ .Spell = TEXT("axe_throw"), .Colour = Rust, .Missile = EMissile::Disc, .Size = 0.9f, .Hit = KHAI("Primary/FX/P_Khaimera_LMB_Impact") },
+		{ .Spell = TEXT("blood_roar"), .Colour = Rust, .Self = KHAI("Ultimate/FX/P_Khaimera_Ult_Activate"), .Rune = 1.6f, .Strength = 0.7f, .Wears = { { KHAI("Ultimate/FX/P_Khaimera_Beast_ULT_Active_Looping"), TEXT("Chest") } }, .bLasts = true },
+		// the one with four souls
+		{ .Spell = TEXT("soul_bolt"), .Colour = Violet, .Missile = EMissile::Orb, .Size = 0.7f, .Hit = SMOKE, .HitSize = 1.2f, .Self = SMOKE, .SelfSize = 0.35f, .bMuzzle = true },
+		{ .Spell = TEXT("last_soul"), .Colour = Violet, .Missile = EMissile::Orb, .Size = 1.3f, .Flies = GIDEON("Burden/FX/P_Gideon_Burden_Projectile"), .Hit = GIDEON("Burden/FX/P_Gideon_Burden_NoHit"), .HitSize = 1.3f, .Self = SMOKE, .SelfSize = 0.6f, .bMuzzle = true },
+		{ .Spell = TEXT("gather_souls"), .Colour = Violet, .Wears = { { GIDEON("Burden/FX/P_Burden_Cast"), TEXT("Muzzle_01") } } },
+		{ .Spell = TEXT("soul_mark"), .Colour = Violet, .Hit = GUN("Mark/FX/P_Revenant_Mark_Hit"), .Rune = 2, .Strength = 0.8f, .Wears = { { GUN("Mark/FX/P_Revenant_Mark_Loop_v3"), TEXT("Chest") } }, .bLasts = true },
+		{ .Spell = TEXT("shadow_form"), .Colour = Violet, .Self = GUN("Ultimate/FX/P_Revenant_Ultimate_Self_Enter"), .Rune = 1.6f, .Strength = 0.8f, .Wears = { { GUN("Ultimate/FX/P_Revenant_Ultimate_Aim_RightArm"), TEXT("Muzzle_01") } }, .bLasts = true },
+		// the goblin and his beast
+		{ .Spell = TEXT("grenade"), .Colour = Fire, .Flies = IGGY("Abilities/Primary/FX/P_IggyScorch_Molotov_Trail"), .Hit = IGGY("Abilities/Primary/FX/P_IggyScorch_Projectile_HitPlayer") },
+		{ .Spell = TEXT("toxic_spit"), .Colour = Venom, .Missile = EMissile::Orb, .Size = 1, .Hit = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .Rune = 4, .Strength = 0.35f, .bLasts = true },
+		{ .Spell = TEXT("turret"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.5f, .Hit = IGGY("Abilities/Turret/FX/Alternate/P_Turret_Proj_HitPlayer"), .HitSize = 0.6f, .Rune = 1.1f, .Strength = 0.4f,
+			.Stands = TEXT("/Game/ParagonProps/Turrets/Turrets_inhibitors/Meshes/Turret_Dark_GDC"), .Moves = TEXT("/Game/ParagonProps/Turrets/Turrets_inhibitors/Animations/Attacking_Idle"), .StandsSize = 0.17f, .Barrel = 0.95f, .bStays = true, .bLasts = true },
+		{ .Spell = TEXT("oil_dash"), .Colour = Fire, .Wears = { { IGGY("Effects/P_IggyScorch_SpeedBoost_Trail"), TEXT("Tail") } }, .bLasts = true },
+		{ .Spell = TEXT("furnace_breath"), .Colour = Fire, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .Wears = { { IGGY("Abilities/Ultimate/FX/P_IggyScorch_Ultimate_FlameBreath"), TEXT("FX_FlameBreath"), 1, true } } },
+		// the shield maiden
+		{ .Spell = TEXT("carve"), .Colour = Steel, .Hit = TERRA("Primary/FX/P_Terra_Primary_Impact") },
+		{ .Spell = TEXT("counter_guard"), .Colour = Steel, .Shell = 1.3f, .Strength = 0.9f, .bWall = true, .bLasts = true },
+		{ .Spell = TEXT("guard_blow"), .Colour = Steel, .Hit = TERRA("Balance/FX/P_Terra_Boom_ShieldImpact") },
+		{ .Spell = TEXT("shield_quake"), .Colour = Steel, .Self = TERRA("Balance/FX/P_Terra_Boom_Shockwave"), .Rune = 6, .Strength = 0.6f },
+		{ .Spell = TEXT("reckless_spin"), .Colour = Rust, .Hit = TERRA("DoubleSweep/FX/P_Terra_DoubleSweep_Impact"), .Self = TERRA("DoubleSweep/FX/P_Terra_DoubleSweep_DustImpact"), .Rune = 6, .Strength = 0.6f },
+		{ .Spell = TEXT("unstoppable"), .Colour = Rust, .Self = TERRA("Ultimate/FX/P_Terra_Ultimate_Activate_Dust"), .Rune = 1.6f, .Strength = 0.6f, .Wears = { { TERRA("Ultimate/FX/P_Terra_Ultimate"), TEXT("FX_Center") } }, .bLasts = true },
+		{ .Spell = TEXT("war_leap"), .Colour = Steel, .Self = SMASH, .SelfSize = 0.6f },
+		// the one with wings of light. They are only there while nothing can hurt her, or when it counts
+		{ .Spell = TEXT("bright_swing"), .Colour = Dawn, .Hit = GOLD_HIT, .HitSize = 0.8f },
+		{ .Spell = TEXT("flare"), .Colour = Dawn, .Hit = GOLD_HIT, .HitSize = 0.8f, .Self = WING("Abilities/Chastise/FX/P_WingSweepHoly"), .Rune = 6, .Strength = 0.7f },
+		{ .Spell = TEXT("dive"), .Colour = Dawn, .Hit = GOLD_HIT, .HitSize = 1.4f, .Self = WING("Abilities/Ascend/FX/P_AscendTakeoffHoly"), .Rune = 5, .bWings = true, .bAloft = true },
+		{ .Spell = TEXT("glide"), .Colour = Dawn, .Self = WING("Abilities/Fury/FX/P_AngelTeleport"), .bWings = true },
+		{ .Spell = TEXT("holy_fire"), .Colour = Dawn, .Self = GOLD_PILLAR, .SelfSize = 0.7f, .Rune = 1.7f, .Strength = 0.7f, .Wears = { { WING("Abilities/Ultimate/FX/P_MaceFire"), TEXT("Mace_head") } }, .bWings = true, .bLasts = true },
 		// the bosses
 		{ .Spell = TEXT("wolf_gone"), .Colour = FLinearColor(0.35f, 0.5f, 1), .Self = TEXT("/Game/ParagonShinbi/FX/Particles/Abilities/CirclingWolves/FX/P_Mudang_WolfRemoval"), .SelfSize = 1.6f },
 		{ .Spell = TEXT("mothers_fury"), .Colour = FLinearColor(1, 0.04f, 0.04f), .Rune = 2.4f, .bLasts = true },
@@ -98,6 +136,11 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("defence:shadowblade"), .Colour = Violet, .Self = SMOKE, .SelfSize = 2, .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:nightfang"), .Colour = Blood, .Self = COUNTESS("BlinkStrike/FX/P_Countess_TeleportBegin"), .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:pyromancer"), .Colour = Fire, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:reaver"), .Colour = Rust, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:revenant"), .Colour = Violet, .Self = SMOKE, .SelfSize = 2, .Shell = 1.25f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:tinker"), .Colour = Amber, .Shell = 1.3f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:warden"), .Colour = Steel, .Shell = 1.25f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("defence:sunwing"), .Colour = Dawn, .Shell = 1.2f, .Strength = 0.15f, .bWings = true, .bLasts = true },
 		{ .Spell = TEXT("defence:ranger"), .Colour = Amber, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 	};
 	return All;

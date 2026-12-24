@@ -92,10 +92,11 @@ public class TalentTests
                 Assert.InRange(me.Charges, 0, me.MostCharges);
                 foreach (FightEvent e in x.Events.Where(e => e.Kind == EventKind.CastDone && e.SourceId == "me")) cast[e.Text!] = cast.GetValueOrDefault(e.Text!) + 1;
             }, 150f);
+            if (c.Resource == Resource.Rage || c.ChargeEvery > 0f) continue; // blows or time fill it, too
             foreach (SpellDef s in c.Kit.Where(s => s.Spends > 0))
             {
-                int lit = c.Kit.Where(k => k.Lights > 0).Sum(k => cast.GetValueOrDefault(k.Id));
-                Assert.InRange(cast[s.Id] * s.Spends, s.Spends, lit);
+                int lit = c.Kit.Where(k => k.Lights > 0).Sum(k => k.Lights * cast.GetValueOrDefault(k.Id)) + c.MostCharges;
+                Assert.InRange(cast.GetValueOrDefault(s.Id) * s.Spends, s.Spends, lit);
             }
         }
     }

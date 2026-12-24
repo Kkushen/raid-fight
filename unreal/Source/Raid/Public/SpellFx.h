@@ -11,6 +11,7 @@ class UMaterialInterface;
 class UParticleSystem;
 class UParticleSystemComponent;
 class USceneComponent;
+class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -44,6 +45,7 @@ struct FSpellFlight
 
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Missile;
 	UPROPERTY(Transient) FSpellGlow Body;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shaft;
 	UPROPERTY(Transient) FSpellGlow Tail;
 	UPROPERTY(Transient) TWeakObjectPtr<const AActor> Target;
 	FVector From = FVector::ZeroVector, To = FVector::ZeroVector;
@@ -67,6 +69,9 @@ struct FSpellStay
 	FVector Where = FVector::ZeroVector;
 	float Age = 0, Ends = 1;
 	bool bStays = false;
+	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Worn;
+	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Stands;
+	float Heading = 0;
 };
 
 /** Light that gathers in a hand while somebody casts. */
@@ -77,6 +82,7 @@ struct FSpellGather
 
 	UPROPERTY(Transient) FSpellGlow Light;
 	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> By;
+	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Worn;
 	float Age = 0, Takes = 1, Size = 1;
 };
 
@@ -121,6 +127,8 @@ public:
 	/** Fire out of the barrel. */
 	void Flash(FName Spell, const AFighter* By, const FRotator& Way);
 	void Shoot(FName Spell, int32 School, const AFighter* By, const AFighter* Target, float Takes);
+	/** What somebody left standing shoots by itself. */
+	void Fire(FName Spell, const AFighter* By, const AFighter* Target);
 	/** It reaches somebody without having flown there. */
 	void Land(FName Spell, int32 School, const AFighter* By, const AFighter* Target);
 	/** Something that lasts, until End or until its time is up. */
@@ -141,6 +149,10 @@ private:
 	FSpellGlow Take(UStaticMesh* Mesh, UMaterialInterface* Paint, const FLinearColor& Colour);
 	void Give(FSpellGlow& Glow);
 	void Drop(FSpellStay& Stay);
+	void PutOn(const struct FSpellArt& Art, const AFighter* On, TArray<TObjectPtr<UParticleSystemComponent>>& Into);
+	void TakeOff(TArray<TObjectPtr<UParticleSystemComponent>>& Worn);
+	UParticleSystem* Find(const TCHAR* What);
+	FSpellFlight* Launch(FName Spell, int32 School, const FVector& From, const AFighter* Target, float Takes);
 
 	UPROPERTY(Transient) TArray<FSpellLook> Schools;
 	UPROPERTY(Transient) TArray<FSpellFlight> Flights;
