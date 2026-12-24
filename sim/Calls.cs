@@ -25,7 +25,8 @@ public sealed partial class Fight
 {
 
     private readonly List<BossTimer> _next = new();
-    private Caller? _caller;
+    private Leader? _coLead;
+    private readonly List<FightEvent> _seen = new(); // what happened in the last step
 
     private readonly Voice _voice = new();
     public Voice Voice { get => _voice; init { _voice = value; _player.Cool = value.Cool; } }
@@ -53,9 +54,15 @@ public sealed partial class Fight
     private void StepCoLeader()
     {
         if (CoLeader is null || _second is null) return;
-        _caller ??= new Caller(CoLeader, new Random(_chatter.Next()));
-        _caller.Watch(this, kind => Shout(kind, _second));
+        _coLead ??= new Leader(_chatter.Next(100000), CoLeader);
+        _coLead.Lead(this, _seen);
     }
+
+    internal bool CoLeaderCalls(CallKind kind) => Shout(kind, _second!);
+    internal void CoLeaderOrders(Order order) => Issue(order, _second);
+    internal float CoLeaderPrice(CallKind kind) => Temper.PriceOf(kind) * Timed(kind, Expected(kind)) * _second!.Cool;
+    internal float PlayerCalledAt(CallKind kind) => _player.CalledAt[(int)kind];
+    internal float PlayerOrderedAt => _player.OrderedAt;
 
     private float LastCall(CallKind kind) => MathF.Max(_player.CalledAt[(int)kind], _second?.CalledAt[(int)kind] ?? -100f);
 
