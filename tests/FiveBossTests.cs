@@ -66,7 +66,7 @@ public class FiveBossTests(ITestOutputHelper output)
 
     /// <summary>Somebody who does everything right except for the new thing.</summary>
     [Theory]
-    [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement"), InlineData("lisbeth", "sweeping_light"), InlineData("brothers", "stampede"), InlineData("osric", "soul_harvest"), InlineData("halvard", "four_shots")]
+    [InlineData("ashka", "the_pack"), InlineData("gorrum", "earthshaker"), InlineData("nettle", "spore_seeds"), InlineData("ordane", "judgement"), InlineData("lisbeth", "sweeping_light"), InlineData("brothers", "stampede"), InlineData("osric", "soul_harvest"), InlineData("edric", "planted_blade"), InlineData("halvard", "four_shots")]
     public void TheNewThingDecides(string id, string lesson)
     {
         Score all = Play(id, 200, () => Pupil.Leads()), without = Play(id, 200, () => Pupil.Leads(forgets: lesson));
@@ -97,6 +97,37 @@ public class FiveBossTests(ITestOutputHelper output)
             output.WriteLine($"{boss.Id}: {felled} fell from good health in 100 fights");
             Assert.True(felled <= 5, $"{boss.Id}: {felled}");
         }
+    }
+
+    // ---- heroic and mythic --------------------------------------------------------------------------
+
+    [Fact]
+    public void HeroicChangesOneThingAndSaysSo()
+    {
+        foreach (EncounterDef boss in FiveBosses.All)
+            foreach (Difficulty d in new[] { Difficulty.Heroic, Difficulty.Mythic })
+            {
+                EncounterDef hard = boss.At(d);
+                Assert.Equal(boss.Briefing.Length + 1, hard.Briefing.Length);
+                Assert.StartsWith("Heroic, ", hard.Briefing[^1]);
+                Assert.Equal(boss.Briefing, boss.At(Difficulty.Normal).Briefing);
+            }
+        var f = new Fight(1, Osric.Boss.At(Difficulty.Heroic), Party.AnyFive(10, 5, 1));
+        var leader = new Leader(1);
+        int souls = 0;
+        while (!f.Over && f.Time < 60f) { f.Step(); leader.Lead(f); souls = Math.Max(souls, f.Raiders.Count(r => r.Auras.Exists(a => a.Def.Id == "soulless"))); }
+        Assert.Equal(2, souls);
+    }
+
+    /// <summary>Raiders of the highest level: hopeless in the gear of the first raid, a few tries later on, and nothing falls every time.</summary>
+    [Theory]
+    [InlineData(Difficulty.Heroic, 1.5f, 0, 5), InlineData(Difficulty.Heroic, 2.18f, 25, 65), InlineData(Difficulty.Mythic, 2.18f, 0, 15)]
+    public void HarderBossesTakeAFewTries(Difficulty difficulty, float power, int least, int most)
+    {
+        int[] won = [.. FiveBosses.All.Select(b => Enumerable.Range(0, 30).AsParallel().Count(s =>
+            Sim.Run(new Fight(s, b.At(difficulty), Party.AnyFive(10, 5, s).Select(r => r with { Power = power })), new Leader(s).Lead).Won) * 100 / 30)];
+        output.WriteLine($"{difficulty} at power {power}: {string.Join(' ', won)}");
+        Assert.InRange(won.Average(), least, most);
     }
 
     // ---- Ashka --------------------------------------------------------------------------------------
@@ -258,7 +289,7 @@ public class FiveBossTests(ITestOutputHelper output)
             Hazard? light = f.Hazards.Find(h => h.Soak && !h.Impacted);
             foreach (Raider r in f.Raiders.Where(r => r.Alive))
             {
-                Assert.Equal(light is not null && !light.Contains(r.Pos), f.IsMissing(r));
+                Assert.Equal(light is not null && !light.Contains(r.Pos) && f.Raiders.Count(o => o.Alive && light.Contains(o.Pos)) < Math.Min(light.SoakNeeded, f.Raiders.Count(o => o.Alive)), f.IsMissing(r));
                 if (light is not null) { if (f.IsMissing(r)) missing++; else there++; }
             }
         }

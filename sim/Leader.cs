@@ -177,6 +177,7 @@ public sealed class Leader
             if (f.Hazards.Where(o => o.Cover && !o.Impacted).MinBy(o => o.Center.LengthSquared()) != h) return; // one rock for all, the most central
             Plan(f, CallKind.Gather, 0.8f, g => { if (h.Radius > 0f) Say(g, new Order(Groups.Everyone, OrderKind.Stack, Roughly(h.Center + h.Direction * 3.6f))); });
         }
+        else if (h.Shelters is not null) Plan(f, CallKind.Dodge, 1.4f, g => Say(g, new Order(Groups.Everyone, OrderKind.DragBoss, Roughly(g.ClearOf(h)))));
         else if (h.Dazzles) Plan(f, CallKind.Dodge, 0.6f, g => Say(g, new Order(Groups.Everyone, OrderKind.Shift, AheadOf(g, h))));
         else if (h.Aims is not null) Plan(f, CallKind.Dodge, 0.6f, g => Say(g, new Order(Groups.Everyone, OrderKind.Behind)));
         else if (h.SoulOf is not null) Plan(f, CallKind.Gather, 0.8f, g => CatchSoul(g, h));

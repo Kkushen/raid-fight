@@ -38,7 +38,8 @@ public static class Halvard
         ],
         Phases = [new(0.75f, "Halvard loads four bullets!"), new(0.33f, "Halvard opens his court!")],
         EnrageAt = 133f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 1.95f, 2.6f],
+        Harder = b => b.Change("four_shots", "Heroic, Four Shots: the last two kill. Both need a defensive, each at its own moment.", a => a.Its<Shots>(s => s with { Deadly = 2 })),
         Asks = false,
         Teaches =
         [
@@ -72,6 +73,7 @@ public static class Halvard
 /// </summary>
 public sealed record Shots(string Id, string Name, School School, float Damage, float Last, int Count, float After, float Every) : Piece
 {
+    public int Deadly { get; init; } = 1; // this many of them, from the back
     internal override void Run(Fight fight, Enemy by) => fight.NameThem(this, by);
 }
 
@@ -89,15 +91,13 @@ public sealed partial class Fight
     private readonly record struct Named(float At, Raider Who, bool Last, Shots Shots, Enemy By);
 
     private readonly List<Named> _named = new();
-    private bool _thoughtOfIt;
 
     internal void NameThem(Shots s, Enemy by)
     {
         PickTargets(TargetRule.RandomNonTank, s.Count, by);
-        _thoughtOfIt = false;
         for (int i = 0; i < _picked.Count; i++)
         {
-            bool last = i == _picked.Count - 1;
+            bool last = i >= _picked.Count - s.Deadly;
             float wait = s.After + (s.Count - _picked.Count + i) * s.Every; // the last one always comes at the same time
             _named.Add(new(Time + wait, _picked[i], last, s, by));
             ApplyAura(_picked[i], new AuraDef(last ? "last_shot" : $"shot_{i + 1}", last ? "The Last Shot" : $"Shot {i + 1}", s.School, wait) { Harmful = true }, by);
@@ -109,9 +109,9 @@ public sealed partial class Fight
         for (int i = 0; i < _named.Count; i++)
         {
             Named n = _named[i];
-            if (n.Last && !_thoughtOfIt && Time >= n.At - 1.2f && n.Who.Alive)
+            if (n.Last && Time >= n.At - 1.2f && Time - Dt < n.At - 1.2f && n.Who.Alive)
             {
-                _thoughtOfIt = true; // some think of it themselves, but do not count on it
+                // Some think of it themselves, but do not count on it.
                 if (Roll() < 0.1f + 0.3f * n.Who.Def.Personality.Awareness + 0.4f * Prepared(n.Who, CallKind.Brace)) TryDefensive(n.Who);
             }
             if (Time < n.At) continue;

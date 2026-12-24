@@ -6,9 +6,9 @@ namespace RaidFight.Sim;
 /// </summary>
 public static class FiveBosses
 {
-    public static readonly EncounterDef[] All = [Encounters.Brannoch, Ashka.Boss, Gorrum.Boss, Nettle.Boss, Ordane.Boss, Lisbeth.Boss, Brothers.Boss, Osric.Boss, Halvard.Boss];
+    public static readonly EncounterDef[] All = [Encounters.Brannoch, Ashka.Boss, Gorrum.Boss, Nettle.Boss, Ordane.Boss, Lisbeth.Boss, Brothers.Boss, Osric.Boss, Edric.Boss, Halvard.Boss];
 
-    internal static readonly Loot.Set[] Drops = [Ashka.Drops, Gorrum.Drops, Nettle.Drops, Ordane.Drops, Lisbeth.Drops, Brothers.Drops, Osric.Drops, Halvard.Drops];
+    internal static readonly Loot.Set[] Drops = [Ashka.Drops, Gorrum.Drops, Nettle.Drops, Ordane.Drops, Lisbeth.Drops, Brothers.Drops, Osric.Drops, Edric.Drops, Halvard.Drops];
 
     /// <summary>Its place in the order, or -1. Every second boss drops one level more.</summary>
     public static int IndexOf(string id) => Array.FindIndex(All, e => e.Id == id);

@@ -60,6 +60,7 @@ public sealed class Hazard
     public bool Spread => FollowId is not null && !Soak && !Rotating;
 
     internal AuraDef? Leaves { get; init; }          // on everybody it hits, except whoever carries it
+    internal AuraDef? Shelters { get; init; }        // on the boss, while he stands in it
     internal Raider? SoulOf { get; init; }           // floats to the boss unless somebody else catches it
     internal Unit? Aims { get; init; }               // points at this one until just before it goes off
     internal Unit? Follow { get; init; }

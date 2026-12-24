@@ -49,7 +49,8 @@ public static class Encounters
         ],
         Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
         EnrageAt = 165f,
-        Hardnesses = [1f, 1.22f, 1.3f], // heroic wants about three normal pieces on everybody, mythic most of a heroic set
+        Hardnesses = [1f, 2.85f, 3.6f],
+        Harder = b => b.Change("boulder", "Heroic, Boulder Toss: he throws two at once.", a => a.Its<Zone>(z => z with { Count = 2 })),
         IsLesson = true,
         Tuning = [new(1.9f, 2.65f, 0.95f, 2.6f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
     };
@@ -113,6 +114,7 @@ public static class Encounters
             new(0.25f, "Torrick burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
+        Hardnesses = [1f, 3.3f, 4.3f],
         Tuning = [new(2.1f, 1.81f, 0.81f, 0.97f), new(10.58f, 3.69f, 2.61f, 1.71f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
     };
 
@@ -192,6 +194,7 @@ public static class Encounters
             new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
+        Hardnesses = [1f, 3f, 4f],
         Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.8f, 3.6f, 3.6f, 1.47f), new(8.73f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
     };
 
@@ -262,6 +265,7 @@ public static class Encounters
             new(0.2f, "Barrow begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,
+        Hardnesses = [1f, 3.25f, 4.4f],
         Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(11f, 2.56f, 3.3f, 2.7f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
     };
 
@@ -329,6 +333,7 @@ public static class Encounters
             new(0.3f, "The storm splits in two!") { Pace = 0.85f },
         ],
         EnrageAt = 210f,
+        Hardnesses = [1f, 4.1f, 5.5f],
         Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(15.33f, 4.83f, 4.25f, 3.83f), new(8.23f, 2.29f, 1.76f, 1.59f), new(15.65f, 2.09f, 1.76f, 1.59f)],
     };
 

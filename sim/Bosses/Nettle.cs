@@ -17,9 +17,9 @@ public static class Nettle
                 Brew(9f, 22f) with { UntilPhase = 0 },
                 Seeds(8f, 38f) with { FromPhase = 1, UntilPhase = 1 },
                 Brew(24f, 38f) with { FromPhase = 1, UntilPhase = 1 },
-                Leap(8f, 52f) with { FromPhase = 2 },
-                Seeds(20f, 52f) with { FromPhase = 2 },
-                Brew(37f, 52f) with { FromPhase = 2 },
+                Leap(14f, 52f) with { FromPhase = 2 },
+                Seeds(25f, 52f) with { FromPhase = 2 },
+                Brew(42f, 52f) with { FromPhase = 2 },
             ],
         })
     {
@@ -34,7 +34,8 @@ public static class Nettle
         ],
         Phases = [new(0.75f, "Nettle opens her seed pods!"), new(0.45f, "Nettle leaves the mire!")],
         EnrageAt = 164f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 2.2f, 2.6f],
+        Harder = b => b.Change("spore_seeds", "Heroic, Spore Seeds: three carry a seed instead of two.", a => a.Its<Zone>(z => z with { Count = new(3, 6, 9, 14) })),
         Asks = false,
         Teaches =
         [

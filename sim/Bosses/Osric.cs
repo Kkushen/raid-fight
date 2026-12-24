@@ -37,7 +37,8 @@ public static class Osric
         ],
         Phases = [new(0.75f, "Osric opens his lantern!"), new(0.25f, "Osric lifts his hammer!")],
         EnrageAt = 143f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 1.7f, 2.3f],
+        Harder = b => b.Change("soul_harvest", "Heroic, Soul Harvest: he pulls two souls at once. Somebody has to catch each of them.", a => a.Its<Soul>(s => s with { Count = 2 })),
         Asks = false,
         Teaches =
         [
@@ -69,6 +70,7 @@ public static class Osric
 /// <summary>Pulls a soul out of somebody. It floats to the boss, and anybody else who touches it catches it.</summary>
 public sealed record Soul(string Id, string Name, School School, float Takes, float From) : Piece
 {
+    public int Count { get; init; } = 1;
     internal override void Run(Fight fight, Enemy by) => fight.PullSoul(this, by);
 }
 
@@ -96,9 +98,12 @@ public sealed partial class Fight
 
     internal void PullSoul(Soul s, Enemy by)
     {
-        PickTargets(TargetRule.RandomNonTank, 1, by);
-        if (_picked.Count == 0) return;
-        Raider owner = _picked[0];
+        PickTargets(TargetRule.RandomNonTank, s.Count, by);
+        foreach (Raider owner in _picked.ToArray()) PullSoul(s, by, owner);
+    }
+
+    private void PullSoul(Soul s, Enemy by, Raider owner)
+    {
         // Out of the body and away first, so that it always has a way to go.
         Vector2 way = Geometry.Rotate(Geometry.DirectionOr(owner.Pos - by.Pos, by.Facing), (Roll() - 0.5f) * 2f);
         var noticed = new float[Raiders.Count];

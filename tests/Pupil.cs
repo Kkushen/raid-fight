@@ -41,6 +41,7 @@ public static class Pupil
                     Raider? near = g.Raiders.Where(r => r.Alive && r.Id != e.TargetId && r.Role != Role.Tank).MinBy(r => Vector2.Distance(r.Pos, zone.Center));
                     if (near is not null && g.Hazards.Contains(zone)) g.Issue(new Order(near.Id, OrderKind.Move, zone.Center));
                 }));
+                else if (zone.SpellId == "planted_blade") due.Add((f.Time + 1.5f, g => g.Issue(new Order(Groups.Everyone, OrderKind.DragBoss, g.ClearOf(zone)))));
                 else if (zone.SpellId == "stampede") due.Add((f.Time + 1f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Behind))));
                 else if (zone.Rotating) due.Add((f.Time + 1f, g =>
                 {

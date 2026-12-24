@@ -34,7 +34,8 @@ public static class Gorrum
         ],
         Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!")],
         EnrageAt = 145f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 2.9f, 3.9f],
+        Harder = b => b.Change("earthshaker", "Heroic, Earthshaker: it comes much sooner after he raises his fists. Call Gather in time.", a => a with { Spell = a.Spell with { CastTime = 4.6f } }),
         Asks = false,
         Teaches =
         [

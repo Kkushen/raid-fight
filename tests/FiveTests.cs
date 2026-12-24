@@ -70,7 +70,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     {
         float Set(EncounterDef boss) => Loot.Power(Slots.Select(s => new Item("x", "", s, Quality.Rare, Loot.LevelOf(boss), MainStat.Any)));
         Assert.Equal(1.05f, Set(Encounters.Brannoch), 3);
-        Assert.Equal(1.10f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
+        Assert.Equal(1.45f, Set(Encounters.Brannoch.At(Difficulty.Heroic)), 3);
         Assert.Equal(1.30f, Set(Encounters.Morvane), 3);
     }
 
@@ -101,8 +101,8 @@ public unsafe class FiveTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(Difficulty.Heroic, 1.05f)]
-    [InlineData(Difficulty.Mythic, 1.10f)]
+    [InlineData(Difficulty.Heroic, 1.93f)]
+    [InlineData(Difficulty.Mythic, 2.40f)]
     public void EachStepWantsTheGearFromTheOneBefore(Difficulty difficulty, float gear)
     {
         int Wins(float power) => Enumerable.Range(0, 90).AsParallel().Count(seed =>

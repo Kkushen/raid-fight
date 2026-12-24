@@ -67,8 +67,13 @@ public static class Loot
 
     private const int WorthOfBoon = 4;            // in percent. Only for judging who gains most
 
-    /// <summary>What one item from this boss gives: as much as its stage. Heroic is one stage more for five raiders and three more for a raid.</summary>
-    public static int LevelOf(EncounterDef boss) => Stages.Of(boss) + (FiveBosses.IndexOf(boss.Id) < 0 ? 3 : 1) * (int)boss.Difficulty;
+    /// <summary>
+    /// What one item from this boss gives: as much as its stage. A raid gives three more for each difficulty. Five raiders come back for heroic
+    /// and mythic after the raids before them, so there it is what a raider of that time can use, and one more for the last two stages.
+    /// </summary>
+    public static int LevelOf(EncounterDef boss) =>
+        FiveBosses.IndexOf(boss.Id) < 0 ? Stages.Of(boss) + 3 * (int)boss.Difficulty
+        : boss.Difficulty == Difficulty.Normal ? Stages.Of(boss) : 6 + 3 * (int)boss.Difficulty + (Stages.Of(boss) > 3 ? 1 : 0);
 
     /// <summary>The one main stat a class uses.</summary>
     public static MainStat MainOf(string classId, Role role) => classId switch
