@@ -17,6 +17,8 @@ public sealed partial class Fight
     /// <summary>What the player is asked right now. Nothing happens if they do not answer.</summary>
     public Choice? Offer { get; private set; }
 
+    internal float OfferEndsAt => _offerEndsAt;
+
     /// <summary>Answers it. Anything that is not an option, such as -1, says nothing to the raid.</summary>
     public bool Choose(int option)
     {
@@ -25,6 +27,7 @@ public sealed partial class Fight
         _nextOfferAt = Time + ChoicePause;
         if (option < 0 || option >= choice.Options.Length || Over) return false;
         _clearUntil = Time + 3f; // everybody was listening
+        _player.OrderedAt = Time;
         choice.Options[option].Do(this);
         return true;
     }

@@ -41,6 +41,7 @@ internal sealed class Speaker(string id)
     public readonly string Id = id;
     public readonly float[] CalledAt = Enumerable.Repeat(-100f, Kinds).ToArray();
     public float Rage, SilentUntil, Cool = 1f;
+    public float OrderedAt = -100f; // the last order to more than one raider
 
     private readonly float[] _orderedAt = Enumerable.Repeat(-1f, Orders).ToArray(), _paid = new float[Orders];
     private float _spokeAt = -100f;
@@ -61,6 +62,7 @@ internal sealed class Speaker(string id)
         if (_orderedAt[k] != now) (_orderedAt[k], _paid[k]) = (now, 0f);
         float price = Temper.PriceOf(order), more = MathF.Min(price - _paid[k], one ? price * Temper.OneRaider : price);
         _paid[k] += more;
+        if (!one) OrderedAt = now;
         return more;
     }
 
