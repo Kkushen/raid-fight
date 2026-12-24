@@ -22,7 +22,6 @@ def oil(im,r=2):
     return best
 def art(name,kind,col,seed,src='.'):
     c=np.array(col,np.float32)/255; it=Image.open(f'{src}/{name}.png').convert('RGBA'); it=it.resize((int(W*.93),int(H*.93)),Image.LANCZOS); full=Image.new('RGBA',(W,H)); full.paste(it,((W-it.width)//2,(H-it.height)//2))
-    if name.startswith('tooth'): full=Image.new('RGBA',(W,H)); full.paste(it,((W-it.width)//2,0))
     if kind=='rot' and name=='staff_of_slow_rot': full=Image.new('RGBA',(W,H)); big=it.resize((W,H)); full.paste(big,(0,0))
     al=np.asarray(full.getchannel('A'),np.float32)/255; rgb=np.asarray(full.convert('RGB'),np.float32)/255
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); d=np.hypot((xx-W/2)/W,(yy-H/2)/H*.9)
@@ -47,8 +46,7 @@ def one(a):
     name,kind,col,src,out,wide=a; thing=Image.open(f'{src}/{name}.png'); box=thing.getchannel('A').getbbox()
     size=lambda i: (box[i+2]-box[i])/thing.size[i]*.93 # how much of the card the thing fills
     k=min(1,max(.78,size(0)/.80,size(1)/.80)) # closer to small things. Wide places in the game cut off a little above and below.
-    if name.startswith('tooth'): k=.9
-    mid=lambda i: min(1-k/2,max(k/2,.5 if name.startswith('tooth') else .5+((box[i]+box[i+2])/2/thing.size[i]-.5)*.93)) # the thing in the middle
+    mid=lambda i: min(1-k/2,max(k/2,.5+((box[i]+box[i+2])/2/thing.size[i]-.5)*.93)) # the thing in the middle
     cut=[round(q) for q in ((mid(0)-k/2)*W,(mid(1)-k/2)*H,(mid(0)+k/2)*W,(mid(1)+k/2)*H)]
     im=art(name,kind,col,zlib.crc32(name.encode())%9999,src); im.crop(cut).resize((wide,round(wide*5/6)),Image.LANCZOS).save(f'{out}/{name}.jpg',quality=90); return name
 if __name__=='__main__':

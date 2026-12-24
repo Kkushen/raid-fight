@@ -506,6 +506,7 @@ def trinket(b,name,rnd):
         ball((0,0,0),.72,mat('eye',rgb('3a54d8'),0,.05,None,rgb('0a1040'),.05,3,rgb('4060ff'),.45,.2)); ball((0,-.58,0),.30,mat('pup',rgb('080818'),0,.05),(1,.4,1)); tube([(math.cos(a)*.33,-.65,math.sin(a)*.33) for a in [2*pi*k/50 for k in range(50)]],.04,mat('iris',rgb('e0e8ff'),0,.2,None,None,0,4,rgb('90a8ff'),3),8,close=True)
         for k in range(3): r=1.0+.22*k; o=tube([(math.cos(a)*r,0,math.sin(a)*r) for a in [2*pi*j/90 for j in range(90)]],.06,M('gold' if k%2 else 'steel'),10,1.6,close=True); o.rotation_euler=(.5+.6*k,.4*k,.3-.7*k)
         [grow(t,(math.cos(a)*1.0,0,math.sin(a)*1.0),(math.cos(a),0,math.sin(a)),.5,rnd,k) for k,a in enumerate([2*pi*k/6 for k in range(6)])]; w=4.3
+    elif name=='Tooth, Lent by Dorn': frame(t,1.0,'gold',mat('amber2',rgb('d0481a'),0,.12,None,rgb('6a1404'),.04,2.5)); tube(spline([(-.34,-.42,.28),(-.22,-.50,-.1),(.08,-.50,-.5),(.42,-.36,-.86)],40),lambda q:.24*(1-q)**.75+.012,M('bone'),24,.8); band((-.32,-.42,.24),(-.25,.05,1),.26,'gold',.07,.8); boss((0,-.12,1.02),.12,t,sides=8); chainup('gold',1.15); w=4.9; cz=.2
     elif name=='Paw Print in Amber': frame(t,1.0,'gold',mat('amber',rgb('ff8a14'),0,.05,None,rgb('7a2400'),.04,2.5,rgb('ff5a00'),.16,.8,1.5)); m=mat('paw',rgb('3a1804'),0,.5,rgb('8a4a18'),None,.4,8); ball((0,-.42,-.48),.34,m,(1.1,.3,.85)); [ball((x,-.42+.05*abs(x),z),r,m,(.8,.35,1.15)) for x,z,r in((-.46,-.08,.15),(-.17,.16,.17),(.17,.16,.17),(.46,-.08,.15))]; [crystal((x,-.45,z+.15),(x*.3,-.1,1),.2,.05,m,4,1,.9) for x,z in((-.46,.0),(-.17,.26),(.17,.26),(.46,.0))]; chainup('iron',1.1); w=4.9; cz=.2
     elif name=='First Howl':
         lathe([(0,-1.5),(.24,-1.42),(.4,-1.0),(.62,-.4),(.55,.2),(.3,.55),(.34,.9),(.24,1.1)],M('bone'),40,wave=.02,waves=6); [ball((0,-.62+.12*abs(z+.4),z),.09,M('iron'),(1,.5,1)) for z in(.1,-.3,-.7)]; [band((0,0,z),(0,0,1),r,'iron',.05,1) for z,r in((.55,.36),(-1.1,.42))]; 
@@ -588,7 +589,7 @@ def make(n,out):
     s.render.filepath=f'{out}/{filed(n)}.png'; s.render.image_settings.color_mode='RGBA'; bpy.ops.render.render(write_still=True)
 if __name__=='__main__':
     import time,traceback
-    out=sys.argv[1]; SAMPLES=int(sys.argv[2]); WIDE=int(sys.argv[3]); os.makedirs(out,exist_ok=True); want=[n for n in ALL if n!='Tooth, Lent by Dorn' and (len(sys.argv)<5 or any(x==n or x==ALL[n][1] or x==ALL[n][0] for x in sys.argv[4].split(';')))]
+    out=sys.argv[1]; SAMPLES=int(sys.argv[2]); WIDE=int(sys.argv[3]); os.makedirs(out,exist_ok=True); want=[n for n in ALL if (len(sys.argv)<5 or any(x==n or x==ALL[n][1] or x==ALL[n][0] for x in sys.argv[4].split(';')))]
     for n in want:
         if len(sys.argv)<5 and os.path.exists(f'{out}/{filed(n)}.png'): continue
         t=time.time()
