@@ -99,7 +99,7 @@ public static class Classes
 
     // ---- healers --------------------------------------------------------------------------
 
-    private static readonly AuraDef Rejuvenation = Hot("rejuvenation", "Rejuvenation", Nature, 10f, 1f, 2f);
+    private static readonly AuraDef Rejuvenation = Hot("rejuvenation", "Rejuvenation", Nature, 12f, 1f, 2f);
 
     private static readonly ClassDef Wildkeeper = new("wildkeeper", "Wildkeeper", Role.Healer, 100f, "Plants heals early and lets them grow.",
     [
@@ -122,8 +122,8 @@ public static class Classes
                 new Tweak("wild_growth", s => s with { Targets = 9 })),
         ],
         [
-            new("wildkeeper_sap", "Sweet Sap", "Rejuvenation lasts 12 seconds.",
-                new Tweak("rejuvenation", s => s with { Aura = s.Aura! with { Duration = 12f } })),
+            new("wildkeeper_sap", "Sweet Sap", "Rejuvenation lasts 15 seconds.",
+                new Tweak("rejuvenation", s => s with { Aura = s.Aura! with { Duration = 15f } })),
         ],
         [
             new("wildkeeper_swiftmend", "Swiftmend", "Learn Swiftmend: uses up a Rejuvenation to heal 24 at once.",
