@@ -15,7 +15,7 @@ class UPointLightComponent;
 class UPrimitiveComponent;
 
 /** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Raider counts through Members, Recruit through Recruits. */
-enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Things, Raider = 100, Recruit = 200 };
+enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Guild, Things, Raider = 100, Recruit = 200 };
 
 /** A thing in the room that opens a screen. The level marks its parts with a tag. */
 struct FThing
@@ -64,7 +64,18 @@ public:
 	/** What the merchant has: first the items on the shelf, then the supplies. */
 	void Look(int32 InWanted) { Wanted = InWanted; Reread(); }
 
+	/** Of the boss on this place of the war table, or null. */
+	const RfRung* RungOf(int32 Which, int32 In) const;
+	/** Why the chosen boss cannot be fought now, or empty. */
+	FString Closed() const;
+
 	RfTown Town{};
+	RfPool Pool{};
+	RfRival Rival{};
+	TArray<RfRung> Ladder;
+	TArray<RfRound> Rounds;
+	TArray<RfNews> News;
+	TArray<RfMember> Theirs;    // the rival's
 	TArray<RfMember> Members, Recruits; // the party in the order of the raid, with the bench between them
 	TArray<TArray<RfItem>> Worn; // of each member
 	TArray<RfQuest> Quests;
@@ -125,6 +136,7 @@ public:
 	EPlace Hovered = EPlace::Nothing, Opened = EPlace::Nothing;
 	float Since = 0;            // seconds the open screen has been there
 	bool bTraining = false;     // the second page of a raider
+	bool bRaid = false;         // the roster shows who goes on raids
 };
 
 /** Looks down into the room and leans a little with the mouse. */
@@ -174,7 +186,16 @@ private:
 	void DrawPiece(const RfItem& Item, float X, float Y);
 	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */
 	void Reseat(int32 Which, bool bParty, int32 Instead = INDEX_NONE);
+	/** To the party, or on the page of the raid to that. */
+	bool Comes(const RfMember& Who) const { return (Player->bRaid ? Who.InRaid : Who.InParty) != 0; }
 	void DrawWar();
+	/** The hall, the news, and the other guild. In GuildPage.cpp. */
+	void DrawGuild();
+	void DrawHall(float X, float Y, float W);
+	/** Two numbers and a bar from the middle for each guild. */
+	void DrawAgainst(const FString& Name, float Ours, float Theirs, float X, float Y, float W, bool bWhole);
+	/** How many bosses each had beaten after every fight. */
+	void DrawRace(float X, float Y, float W, float H);
 	/** Story and mechanics. */
 	void DrawBriefing(float X, float Y, float W);
 	/** Whoever leads next to the player, and who could. */

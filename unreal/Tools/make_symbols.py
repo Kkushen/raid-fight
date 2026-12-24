@@ -665,6 +665,10 @@ key/lock padlock
 key/rage shouting
 key/hush silenced
 key/leader laurel-crown
+key/banner knight-banner
+hall/0 wood-cabin
+hall/1 viking-longhouse
+hall/2 elven-castle
 lead/attention binoculars
 lead/late stopwatch
 lead/off bullseye

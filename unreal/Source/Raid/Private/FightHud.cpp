@@ -376,6 +376,13 @@ void AFightHud::DrawEnd()
 		EndedAt = Clock;
 		bBooked = Director->IsGuild() && FGuild::Report(Report, Finished);
 		if (bBooked) After = FGuild::Members();
+		const TArray<RfRound> Rounds = bBooked ? FGuild::Rounds() : TArray<RfRound>();
+		if (Rounds.Num() && Rounds.Last().Won) // what the other guild did in the same time
+		{
+			FString First, Second;
+			Halves(FRules::Text(Rounds.Last().Name), First, Second);
+			Meanwhile = FString::Printf(TEXT("Meanwhile, %ls beat %ls."), *FRules::Text(FGuild::Rival().Name), *First);
+		}
 	}
 	const float Age = Clock - EndedAt, Middle = Across / 2;
 	auto In = [Age](float From) { return FMath::Clamp((Age - From) * 4, 0.f, 1.f); }; // one row after the other
@@ -397,6 +404,7 @@ void AFightHud::DrawEnd()
 	}
 	if (bBooked && Report.First) Line = TEXT("First kill   ") + Line;
 	Say(Line, Middle, 212, 15, White, 0.5f);
+	if (!Meanwhile.IsEmpty()) Say(Meanwhile, Middle, 238, 12, Faded(Grey, In(0.8f)), 0.5f, false);
 
 	float Y = 270;
 	if (bBooked)
