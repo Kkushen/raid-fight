@@ -49,8 +49,35 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 		return;
 	}
 	Tall = Look.Mesh ? Look.Mesh->GetBounds().BoxExtent.Z * 2 * Look.Scale * Scale : 180;
+	if (Look.Stuff && Look.Mesh) Haunt();
 	NextSwing = FMath::RandHelper(FMath::Max(1, Look.Swings.Num()));
 	if (UFighterAnim* A = Anim()) A->SetGround(Look.Idle, Look.Run, Look.Spine, FMath::FRandRange(0.0, 3.0));
+}
+
+/** Everything they wear turns into Stuff. It keeps the shape of the face and of the hair. */
+void AFighter::Haunt()
+{
+	const TArray<FName> Slots = Body->GetMaterialSlotNames();
+	for (int32 i = 0; i < Body->GetNumMaterials(); i++)
+	{
+		const UMaterialInterface* Old = Body->GetMaterial(i);
+		UMaterialInstanceDynamic* New = UMaterialInstanceDynamic::Create(Look.Stuff, this);
+		New->SetScalarParameterValue(TEXT("Tall"), Tall);
+		if (Old)
+		{
+			UTexture* Paper = nullptr;
+			if (Old->GetTextureParameterValue(TEXT("Skin Texture"), Paper) && Paper) { New->SetTextureParameterValue(TEXT("Skin"), Paper); New->SetScalarParameterValue(TEXT("HasSkin"), 1); }
+			if (Old->GetTextureParameterValue(TEXT("Alpha"), Paper) && Paper) { New->SetTextureParameterValue(TEXT("Hair"), Paper); New->SetScalarParameterValue(TEXT("HasHair"), 1); }
+			if (Old->GetName().Contains(TEXT("jacket")) || Old->GetName().Contains(TEXT("Skirt")) || Old->GetName().Contains(TEXT("Jewel")))
+			{
+				New->SetScalarParameterValue(TEXT("Dressed"), 1);
+				if (Old->GetTextureParameterValue(TEXT("Mask 01"), Paper) && Paper) New->SetTextureParameterValue(TEXT("Skin"), Paper);
+			}
+			for (const TCHAR* Without : { TEXT("backpack"), TEXT("lace"), TEXT("Occlusion"), TEXT("Eyelash"), TEXT("TearLine") })
+				if (Old->GetName().Contains(Without)) New->SetScalarParameterValue(TEXT("Shown"), 0);
+		}
+		Body->SetMaterial(i, New);
+	}
 }
 
 UFighterAnim* AFighter::Anim() const { return Cast<UFighterAnim>(Body->GetAnimInstance()); }
@@ -89,11 +116,12 @@ void AFighter::Show(float Between, float Seconds)
 	}
 	GlanceLeft -= Seconds;
 	if (const float Large = FMath::FInterpConstantTo(Swelled, SwellTo, Seconds, 0.08f); Large != Swelled) { SetActorScale3D(GetActorScale3D() * (Large / Swelled)); Swelled = Large; }
-	float Up = 0;
+	Hovering = FMath::FInterpTo(Hovering, bDown ? 0.f : Look.Hovers * GetActorScale3D().X, Seconds, 4);
+	float Up = Hovering;
 	if (bHops)
 	{
 		HopTook += Seconds;
-		Up = FMath::Sin(FMath::Min(1.f, HopTook / HopLasts) * PI) * HopHigh;
+		Up += FMath::Sin(FMath::Min(1.f, HopTook / HopLasts) * PI) * HopHigh;
 	}
 	Soared = bSoars && !bDown ? FMath::FInterpTo(Soared, GetActorScale3D().X > 1.5f ? 130.f : 330.f, Seconds, 3.5f) : FMath::FInterpConstantTo(Soared, 0.f, Seconds, bHops && Dive > 0 ? Dive : 1900);
 	Up += Soared;

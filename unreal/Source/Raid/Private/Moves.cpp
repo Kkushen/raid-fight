@@ -183,6 +183,12 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("leap:bog_leap"), { { C("Ability_RMB"), 0.24f, 1.0f } } },
 			{ C("kicked"), { { C("Stun_Loop"), 0.14f, 1.3f, 1 } } },
 			{ C("phase"), { { C("Ability_Ultimate"), 0.20f, 0, 0.9f } } } } },
+		{ C("Phase"), {
+			{ C("grasp"), { { C("RMB_Pull"), 0.20f } }, C("RMB_Loop") },
+			{ C("sweeping_light"), {}, C("Ability_R_Alt"), 0, 1.2f },
+			{ C("shines"), {}, C("R_Ability_Loop") },
+			{ C("last_note"), { { C("Ability_R_Alt"), 0.30f } }, C("R_Ability_Loop") },
+			{ C("phase"), { { C("R_Ability_Intro"), 0.20f, 1.9f, 1 } } } } },
 		{ C("Sevarog"), {
 			{ C("swing"), { { C("Swing1_Slow"), 0.45f, 0, 1.1f }, { C("Swing2_Slow"), 0.45f, 0, 1.1f }, { C("Swing3_Slow"), 0.45f, 0, 1.1f } } },
 			{ C("ghost_hand"), { { C("Subjugation"), 0.42f } }, C("Subjugation"), 0, 0.28f },

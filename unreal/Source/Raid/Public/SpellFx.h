@@ -102,6 +102,18 @@ struct FSpellRope
 	float Age = 0, Takes = 1;
 };
 
+/** A straight beam of light. */
+USTRUCT()
+struct FSpellRay
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) FSpellGlow Core;
+	UPROPERTY(Transient) FSpellGlow Halo;
+	int32 Id = 0;
+	float Left = 0;
+};
+
 /** Small lights that circle somebody: one for every charge they have saved up. */
 USTRUCT()
 struct FSpellCharges
@@ -143,6 +155,9 @@ public:
 	void Rope(const AFighter* By, const AFighter* To, float Seconds, const FLinearColor& Colour);
 	/** A soul outside its body, held to it by a thread. Call it every frame for as long as it floats. */
 	void Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour);
+	/** A beam of light. Call it every frame for as long as it is there. */
+	void Ray(int32 Id, const FVector& From, const FVector& To, const FLinearColor& Colour, float Thick);
+	void Unrope(const AFighter* By);
 	/** Somebody leaves: everything around them goes too. */
 	void Forget(const AFighter* Who);
 	void Hit(int32 School, const FVector& Where, float Size = 1);
@@ -165,6 +180,7 @@ private:
 	UPROPERTY(Transient) TArray<FSpellStay> Stays;
 	UPROPERTY(Transient) TArray<FSpellGather> Gathers;
 	UPROPERTY(Transient) TArray<FSpellRope> Ropes;
+	UPROPERTY(Transient) TArray<FSpellRay> Rays;
 	UPROPERTY(Transient) TMap<TObjectPtr<const AFighter>, FSpellCharges> Saved;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UParticleSystem>> Known;
 	UPROPERTY(Transient) TArray<FSpellGlow> Spare;

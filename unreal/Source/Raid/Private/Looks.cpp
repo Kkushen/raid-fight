@@ -102,6 +102,10 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Rampage") }, { TEXT("Stone"), TEXT("Skins/Tier2/Elemental/Meshes/Rampage_Elemental") } },
 				TEXT("Idle"), TEXT("Jog_Biped_Fwd"), TEXT("Ability_GroundSmash_Loop"), nullptr, TEXT("Ability_GroundSmash_End"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("Attack_Melee_A"), TEXT("Attack_Biped_Melee_B"), TEXT("Attack_Melee_C"), TEXT("Attack_Biped_Melee_A"), TEXT("Attack_Melee_B"), TEXT("Attack_Biped_Melee_C") }, 600 },
+			{ TEXT("Phase"), {
+					{ TEXT("Plain"), TEXT("Meshes/Phase_GDC") }, { TEXT("Kitty"), TEXT("Skins/Tier_1_5/Kitty/Meshes/Phase_Kitty_GDC") }, { TEXT("Pandapack"), TEXT("Skins/Tier_1_5/Pandapack/Meshes/Phase_Pandapack_GDC") } },
+				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("R_Ability_Loop"), nullptr, TEXT("RMB_Pull"), TEXT("HitReact_Fwd"), TEXT("Death"),
+				{ TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_B_Medium"), TEXT("Primary_Attack_C_Medium"), TEXT("Primary_Attack_D_Medium") }, 600 },
 			{ TEXT("Sevarog"), {
 					{ TEXT("Plain"), TEXT("Meshes/Sevarog") }, { TEXT("Chronos"), TEXT("Skins/Tier_1/Sevarog_Chronos/Meshes/SevarogChronos") }, { TEXT("Bloodred"), TEXT("Skins/Tier_1/Sevarog_Red/Meshes/SevarogBloodred") } },
 				TEXT("Idle"), TEXT("Run_Fwd"), TEXT("Ultimate_Targeting_Loop"), nullptr, TEXT("Subjugation"), TEXT("Hitreact_Front"), TEXT("Death_front"),
@@ -202,7 +206,7 @@ namespace
 			{ TEXT("ysolde"), { TEXT("Grux/Qilin") } }, { TEXT("gravemaw"), { TEXT("Grux/Warchief") } }, { TEXT("voltharax"), { TEXT("Grux/Red") } },
 			{ TEXT("gorrum"), { TEXT("Rampage/Stone") } },
 			{ TEXT("nettle"), { TEXT("Zinx/BattleQueen") } },
-			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("osric"), { TEXT("Sevarog/Plain") } }, { TEXT("dorn"), { TEXT("Grux/Chestplate") } }, { TEXT("krag"), { TEXT("Grux/Warchief") } }, { TEXT("brothers"), { TEXT("Grux/Chestplate") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
+			{ TEXT("ordane"), { TEXT("Muriel/Black") } }, { TEXT("osric"), { TEXT("Sevarog/Plain") } }, { TEXT("lisbeth"), { TEXT("Phase/Plain") } }, { TEXT("dorn"), { TEXT("Grux/Chestplate") } }, { TEXT("krag"), { TEXT("Grux/Warchief") } }, { TEXT("brothers"), { TEXT("Grux/Chestplate") } }, { TEXT("halvard"), { TEXT("Revenant/FrostKing") } }, { TEXT("coffin"), { TEXT("Ice") } },
 			{ TEXT("ashka"), { TEXT("Shinbi/Wolf") } }, { TEXT("pup"), { TEXT("Shinbi/Wolf") } },
 		};
 		return All;
@@ -328,6 +332,7 @@ FFighterLook LoadLook(FName Part, bool bFace)
 	auto Move = [&](const TCHAR* Clip) { return !Clip ? nullptr : Load<UAnimSequenceBase>(FCString::Strchr(Clip, TEXT('/')) ? Home / Clip : Home / TEXT("Animations") / Clip); };
 	Look.Mesh = Load<USkeletalMesh>(Home / Skin->Mesh);
 	if (Look.Mesh && SkinName == TEXT("BattleQueen")) MendCape(Look.Mesh);
+	if (Name == TEXT("Phase")) { Look.Stuff = Load<UMaterialInterface>(TEXT("/Game/Raid/M_Ghost")); Look.Hovers = 24; }
 	Look.bSinks = SkinName == TEXT("BattleQueen"); // her clip for dying ends before she lies on the ground
 	CalmCloth(Look.Mesh, Name == TEXT("Kallari") ? TEXT("/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kallari_Physics") : Name == TEXT("Sparrow") ? TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Skins/Tough/Meshes/ToughPhysicsAsset") : nullptr, Name == TEXT("Kallari") ? 8 : 1.5f); // she fights bent over, so hers has to fall harder
 	if (bFace)
