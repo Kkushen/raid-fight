@@ -844,6 +844,8 @@ public sealed partial class Fight
     {
         switch (spell.Use)
         {
+            case Use.UnderAttack when spell.Timed && WaitsForTheBigOne(r, spell):
+                return null;
             case Use.UnderAttack:
                 foreach (Enemy e in Enemies) if (e.Alive && e.Target == r) return r;
                 return null;
@@ -908,6 +910,19 @@ public sealed partial class Fight
             if (best is null || Vector2.DistanceSquared(e.Pos, r.Pos) < Vector2.DistanceSquared(best.Pos, r.Pos)) best = e;
         }
         return best;
+    }
+
+    /// <summary>A hit meant for tanks is due before the spell would be ready again, but not in the next moment.</summary>
+    private bool WaitsForTheBigOne(Raider r, SpellDef spell)
+    {
+        if (Boss.Target != r) return false;
+        if (Boss.Casting is { Danger: Danger.TankHit }) return Boss.CastEndsAt - Time > 1f;
+        for (int i = 0; i < Boss.Def.Abilities.Length; i++)
+        {
+            BossAbility a = Boss.Def.Abilities[i];
+            if (a.Spell.Danger == Danger.TankHit && Phase >= a.FromPhase && Phase <= a.UntilPhase && Boss.AbilityReadyAt[i] + a.Spell.CastTime - Time < spell.Cooldown) return true;
+        }
+        return false;
     }
 
     private Raider? WhoToBond(Raider r, SpellDef spell)

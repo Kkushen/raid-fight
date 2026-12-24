@@ -104,7 +104,7 @@ public static class Classes
     private static readonly ClassDef Wildkeeper = new("wildkeeper", "Wildkeeper", Role.Healer, 100f, "Plants heals early and lets them grow.",
     [
         new("full_bloom", "Full Bloom", Nature, 0f, 90f) { IsHeal = true, Aim = Aim.Self, Use = Use.Wounds, Crowd = 3, Below = 0.6f, Aura = new("full_bloom", "Full Bloom", Nature, 8f) { Growth = 2f } },
-        new("lifebloom", "Lifebloom", Nature, 0f, 0f, 30f) { IsHeal = true, Cost = 2f, Use = Use.TankUpkeep, ProjectileSpeed = Bolt, Aura = Hot("lifebloom", "Lifebloom", Nature, 15f, 1f, 3f) with { OnlyOne = true } },
+        new("lifebloom", "Lifebloom", Nature, 0f, 0f, 30f) { IsHeal = true, Cost = 2f, Use = Use.TankUpkeep, ProjectileSpeed = Bolt, Aura = Hot("lifebloom", "Lifebloom", Nature, 15f, 1f, 4f) with { OnlyOne = true } },
         new("wild_growth", "Wild Growth", Nature, 1.5f, 10f, 30f) { IsHeal = true, Cost = 5f, Aim = Aim.Group, Targets = 6, Use = Use.Wounds, Crowd = 3, Below = 0.8f, Aura = Hot("wild_growth", "Wild Growth", Nature, 6f, 1f, 2f) },
         new("regrowth", "Regrowth", Nature, 2f, 0f, 30f, 16f) { IsHeal = true, Cost = 3f, Use = Use.Hurt, Below = 0.6f, After = "rejuvenation" },
         new("rejuvenation", "Rejuvenation", Nature, 0f, 0f, 30f) { IsHeal = true, Cost = 1f, Use = Use.Scratched, Aura = Rejuvenation },

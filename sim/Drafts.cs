@@ -285,8 +285,8 @@ public static class Drafts
     [
         new("shadow_form", "Shadow Form", Shadow, 0f, 60f) { Aim = Aim.Self, Quick = true, Lights = 4, Aura = new("shadow_form", "Shadow Form", Shadow, 8f) { DamageDone = 1.3f } },
         new("soul_mark", "Soul Mark", Shadow, 0f, 30f) { Quick = true, Aura = new("soul_mark", "Soul Mark", Shadow, 8f) { Harmful = true, Grudge = 1.5f } },
-        new("last_soul", "Last Soul", Shadow, 0f, 0f, 28f, 20f) { Spends = 1, Last = true, Gift = 0.2f, ProjectileSpeed = 34f },
-        new("soul_bolt", "Soul Bolt", Shadow, 0f, 0f, 28f, 9f) { Spends = 1, Gift = 0.2f, ProjectileSpeed = 34f },
+        new("last_soul", "Last Soul", Shadow, 0f, 0f, 28f, 20f) { Spends = 1, Last = true, Gift = 0.15f, ProjectileSpeed = 34f },
+        new("soul_bolt", "Soul Bolt", Shadow, 0f, 0f, 28f, 9f) { Spends = 1, Gift = 0.15f, ProjectileSpeed = 34f },
         new("gather_souls", "Gather Souls", Shadow, 2f) { Aim = Aim.Self, Use = Use.Empty, Mobile = true, Lights = 4 },
     ],
     [
@@ -305,8 +305,8 @@ public static class Drafts
                 new Tweak("soul_bolt", s => s with { Amount = 9.5f })),
         ],
         [
-            new("revenant_gift", "Dark Gift", "40% of the damage from his souls heals the most hurt ally.",
-                Bolts(s => s with { Gift = 0.4f })),
+            new("revenant_gift", "Dark Gift", "35% of the damage from his souls heals the most hurt ally.",
+                Bolts(s => s with { Gift = 0.35f })),
             new("revenant_restless", "Restless", "Ghost Step is ready again in half the time.",
                 new Habit(Quirk.QuickDefense)),
             new("revenant_undying", "Undying", "Once per fight he survives a killing blow.",
@@ -383,7 +383,7 @@ public static class Drafts
     [
         new("unstoppable", "Unstoppable", Physical, 0f, 90f) { Aim = Aim.Self, Use = Use.Endangered, Quick = true, Aura = new("unstoppable", "Unstoppable", Physical, 8f) { Absorb = 60f, Firm = true } },
         new("counter_guard", "Counter Guard", Physical, 0f, 10f)
-            { Cost = 20f, Aim = Aim.Self, Use = Use.UnderAttack, Aura = new("counter_guard", "Counter Guard", Physical, 2f) { DamageTaken = 0.3f, Stores = 40f, EndsWith = GuardBlow } },
+            { Cost = 20f, Aim = Aim.Self, Use = Use.UnderAttack, Timed = true, Aura = new("counter_guard", "Counter Guard", Physical, 2f) { DamageTaken = 0.3f, Stores = 40f, EndsWith = GuardBlow } },
         new("shield_quake", "Shield Quake", Physical, 0f, 12f, Close, 8f) { Aim = Aim.Blast, Radius = 6f, Aura = new("stunned", "Stunned", Physical, 1.5f) { Harmful = true, AddsOnly = true, Stuns = true } },
         new("reckless_spin", "Reckless Spin", Physical, 0f, 0f, Close, 10f) { Cost = 30f, Aim = Aim.Blast, Radius = 6f },
         new("carve", "Carve", Physical, 0f, 0f, Close, 7f) { Gives = 5f },
@@ -578,16 +578,16 @@ public static class Drafts
 
     // ---- Stormkeeper ----------------------------------------------------------------------
 
-    private static readonly SpellDef Spark = new("spark", "Storm Cut", Storm, Range: 30f, Amount: 9f) { IsHeal = true, Aim = Aim.Group };
-    private static readonly SpellDef BladeReturn = new("blade_return", "Blade Return", Storm, Range: 10f, Amount: 10f) { IsHeal = true, Aim = Aim.Group, Targets = 40 };
+    private static readonly SpellDef Spark = new("spark", "Storm Cut", Storm, Range: 30f, Amount: 11f) { IsHeal = true, Aim = Aim.Group };
+    private static readonly SpellDef BladeReturn = new("blade_return", "Blade Return", Storm, Range: 10f, Amount: 8f) { IsHeal = true, Aim = Aim.Group, Targets = 40 };
 
     private static readonly ClassDef Stormkeeper = new("stormkeeper", "Stormkeeper", Role.Healer, 120f, "Heals with his sword: every cut mends the one who needs it most.",
     [
         new("eye_of_the_storm", "Eye of the Storm", Storm, 4f, 90f, Close, 6f)
-            { Aim = Aim.Blast, Radius = 8f, TickEvery = 1f, Use = Use.Wounds, Crowd = 3, Below = 0.65f, Then = new("eye_rain", "Eye of the Storm", Storm, Range: 14f, Amount: 4f) { IsHeal = true, Aim = Aim.Group, Targets = 40 } },
+            { Aim = Aim.Blast, Radius = 8f, TickEvery = 1f, Use = Use.Wounds, Crowd = 3, Below = 0.65f, Then = new("eye_rain", "Eye of the Storm", Storm, Range: 14f, Amount: 3f) { IsHeal = true, Aim = Aim.Group, Targets = 40 } },
         new("storm_shield", "Storm Shield", Storm, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.Rescue, Quick = true, Aura = new("storm_shield", "Storm Shield", Storm, 6f) { DamageTaken = 0.7f } },
         new("planted_blade", "Planted Blade", Storm, 0f, 20f)
-            { IsHeal = true, Cost = 4f, Aim = Aim.Self, Use = Use.Wounds, Crowd = 2, Below = 0.85f, Aura = new("planted_blade", "Planted Blade", Storm, 8f) { TickEvery = 1f, TickAmount = 2f, Pool = 10f, EndsWith = BladeReturn } },
+            { IsHeal = true, Cost = 4f, Aim = Aim.Self, Use = Use.Wounds, Crowd = 2, Below = 0.85f, Aura = new("planted_blade", "Planted Blade", Storm, 8f) { TickEvery = 1f, TickAmount = 2f, Pool = 8f, EndsWith = BladeReturn } },
         new("storm_cut", "Storm Cut", Storm, 0f, 0f, Close, 8f) { Cost = 1f, Then = Spark },
     ],
     [
@@ -596,8 +596,8 @@ public static class Drafts
                 new Gain { Damage = 1.04f, Healing = 1.04f }),
         ],
         [
-            new("stormkeeper_twin", "Forked Spark", "Storm Cut heals the two most hurt for 7 each.",
-                new Tweak("storm_cut", s => s with { Then = Spark with { Targets = 2, Amount = 7f } })),
+            new("stormkeeper_twin", "Forked Spark", "Storm Cut heals the two most hurt for 8 each.",
+                new Tweak("storm_cut", s => s with { Then = Spark with { Targets = 2, Amount = 8f } })),
             new("stormkeeper_deep", "Deep Roots", "Planted Blade stands for 12 seconds.",
                 new Tweak("planted_blade", s => s with { Aura = s.Aura! with { Duration = 12f } })),
         ],
@@ -614,8 +614,8 @@ public static class Drafts
                 new Tweak("storm_shield", s => s with { Amount = 12f })),
         ],
         [
-            new("stormkeeper_thunder", "Rolling Thunder", "Blade Return heals for 14.",
-                new Tweak("planted_blade", s => s with { Aura = s.Aura! with { EndsWith = BladeReturn with { Amount = 14f } } })),
+            new("stormkeeper_thunder", "Rolling Thunder", "Blade Return heals for 12.",
+                new Tweak("planted_blade", s => s with { Aura = s.Aura! with { EndsWith = BladeReturn with { Amount = 12f } } })),
         ],
         [
             new("stormkeeper_wide", "Wide Storm", "Eye of the Storm heals everybody within 25 metres.",
