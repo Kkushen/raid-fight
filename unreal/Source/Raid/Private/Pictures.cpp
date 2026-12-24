@@ -10,39 +10,58 @@ using namespace Paints;
 
 namespace
 {
-	struct FPainting { TArray<FColor> Colours; int32 W = 0, H = 0; };
+	struct FPainting { FString File; TArray<FColor> Colours; int32 W = 0, H = 0; };
 
-	/** Read once. Without colours if there is no such file. */
+	FString PathOf(const FString& File) { return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Interface") / *(File + TEXT(".jpg"))); }
+
+	/** Whether there is such a file. Looked up once. */
+	bool HasPainting(const FString& File)
+	{
+		static TMap<FString, bool> Known;
+		if (const bool* bIs = Known.Find(File)) return *bIs;
+		return Known.Add(File, FPaths::FileExists(PathOf(File)));
+	}
+
+	/** Only the last one is kept: what is on the screen has been painted at its size already. */
 	const FPainting& PaintingOf(const FString& File)
 	{
-		static TMap<FString, FPainting> Known;
-		if (const FPainting* Is = Known.Find(File)) return *Is;
-		FPainting& New = Known.Add(File);
-		const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Interface") / *(File + TEXT(".jpg")));
+		static FPainting Last;
+		if (Last.File == File) return Last;
+		Last.File = File;
+		Last.Colours.Reset();
+		Last.W = Last.H = 0;
 		FImage Image;
-		if (FPaths::FileExists(Path) && FImageUtils::LoadImage(*Path, Image))
+		if (FImageUtils::LoadImage(*PathOf(File), Image))
 		{
 			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
-			New.W = Image.SizeX;
-			New.H = Image.SizeY;
-			New.Colours.Append(Image.AsBGRA8().GetData(), New.W * New.H);
+			Last.W = Image.SizeX;
+			Last.H = Image.SizeY;
+			Last.Colours.Append(Image.AsBGRA8().GetData(), Last.W * Last.H);
 		}
-		return New;
+		return Last;
 	}
 }
 
 bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float H, float Strength, bool bDiamond)
 {
-	const FPainting& Is = PaintingOf(File);
-	if (!Is.W) return false;
+	if (!HasPainting(File)) return false;
 	const FVector2D From = Snap(X, Y), Size = Snap(X + W, Y + H) - From;
 	const int32 PW = FMath::RoundToInt(Size.X), PH = FMath::RoundToInt(Size.Y);
 	if (PW < 2 || PH < 2) return true;
-	const float Scale = FMath::Min((float)Is.W / PW, (float)Is.H / PH), Left = (Is.W - PW * Scale) / 2, Top = (Is.H - PH * Scale) / 2; // the middle of it, if the place has another shape
+	const FPainting* Of = nullptr;
+	float Scale = 1, Left = 0, Top = 0;
 	Stamp(Painted(FString::Printf(TEXT("picture %d %d %d "), PW, PH, bDiamond) + File, PW, PH, [&](float PX, float PY)
 	{
+		if (!Of) // the first pixel
+		{
+			Of = &PaintingOf(File);
+			Scale = FMath::Min((float)Of->W / PW, (float)Of->H / PH);
+			Left = (Of->W - PW * Scale) / 2; // the middle of it, if the place has another shape
+			Top = (Of->H - PH * Scale) / 2;
+		}
+		const FPainting& Is = *Of;
 		const float Covers = bDiamond ? FMath::Clamp(0.5f + (PW / 2.f - FMath::Abs(PX - PW / 2.f) - FMath::Abs(PY - PH / 2.f)) * UE_INV_SQRT_2, 0.f, 1.f) : 1;
-		if (Covers <= 0) return FColor(0, 0, 0, 0);
+		if (Covers <= 0 || !Is.W) return FColor(0, 0, 0, 0);
 		// everything that falls into this pixel, or it would flicker
 		const float Reach = FMath::Max(1.f, Scale) / 2, MX = Left + PX * Scale, MY = Top + PY * Scale;
 		float R = 0, G = 0, B = 0, All = 0;

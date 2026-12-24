@@ -401,7 +401,6 @@ void ALoungeHud::DrawMerchant()
 	const int32 Purse = Game->Town.Gold;
 	auto Price = [&](int32 Costs, bool bBought, float X, float Y, float W, float Tall)
 	{
-		Fill(X, Y + Tall + 4, W, 38, Faded(Night, 0.8f * Shown));
 		if (bBought) Symbol(TEXT("key/packed"), X + W / 2, Y + Tall + 22, 26, Faded(Better, Shown));
 		else Coins(Costs, X + W / 2, Y + Tall + 12, 13, Faded(Costs > Purse ? Worse : Glint, Shown), 0.5f);
 	};
