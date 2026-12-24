@@ -618,7 +618,11 @@ public sealed partial class Fight
             shield += a.AbsorbLeft;
         }
         (unit.DamageDoneMod, unit.DamageTakenMod, unit.HealingDoneMod) = (done * unit.Power * unit.Gains.Damage, taken * unit.Toughness, healing * unit.Power * unit.Gains.Healing);
-        (unit.HasteMod, unit.SpeedMod, unit.Shield) = (haste, speed, shield);
+        (unit.HasteMod, unit.SpeedMod, unit.Shield) = (haste * unit.Quickness, speed, shield);
+        // Haste from gear also quickens what works over time, and the energy that comes back by itself. Mana does not: whoever is faster runs dry sooner.
+        fester *= unit.Quickness;
+        growth *= unit.Quickness;
+        if (unit is Raider { Class.Resource: Resource.Energy }) refuel *= unit.Quickness;
         (unit.FesterMod, unit.Drink) = (fester, drink);
         (unit.Marked, unit.Bonded, unit.Stunned, unit.Firm) = (marked, bonded, stunned, firm);
         (unit.GrowthMod, unit.RefuelMod, unit.PriceMod, unit.Block, unit.Thorns) = (growth, refuel, price, block, thorns);

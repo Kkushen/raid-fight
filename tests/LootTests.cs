@@ -1,0 +1,159 @@
+using RaidFight.Sim;
+using Xunit.Abstractions;
+
+namespace Tests;
+
+/// <summary>What the stats on gear do, and that gear stays with whoever gets it.</summary>
+public class LootTests(ITestOutputHelper output)
+{
+    private static Item Ring(int level, int might, Bonus bonus, int amount, string id = "ring") =>
+        new(id, "Ring", Slot.Ring, Quality.Rare, level, MainStat.Any) { Points = might, Bonus = bonus, Amount = amount };
+
+    private static float Yard(string cls, Stats stats, float power = 1f)
+    {
+        Measurement m = Practice.Measure(cls, [], Classes.Get(cls).Role == Role.Healer ? 5 : 1, seeds: 16, power: power, stats: stats);
+        return m.Damage + m.Healing;
+    }
+
+    public static IEnumerable<object[]> Everybody => Classes.All.Concat(Drafts.All).Select(c => c.Id).Distinct().Select(id => new object[] { id });
+
+    /// <summary>The gains the player reads come from a formula. The training yard has to agree with it.</summary>
+    [Theory, MemberData(nameof(Everybody))]
+    public void WhatTheItemSaysIsWhatTheFightDoes(string cls)
+    {
+        ClassDef c = Classes.Get(cls);
+        var who = new Member { Def = new RaiderDef("a", "A", cls, c.Role, c.MaxHp, Sim.Average) };
+        float plain = Yard(cls, default);
+        double off = 0;
+        Stats[] all = [new(20, 0, 0), new(0, 0, 0, 20), new(20, 0, 0, 20), new(40, 0, 0, 10), new(10, 0, 0, 40), .. c.Resource == Resource.Mana ? new Stats[] { new(10, 0, 30, 10), new(0, 0, 10, 30) } : []];
+        foreach (Stats s in all)
+        {
+            Item[] gear = [Ring(1, 0, Bonus.Crit, s.Crit), Ring(1, 0, Bonus.Haste, s.Haste), Ring(1, 0, Bonus.Spirit, s.Spirit)];
+            double real = Yard(cls, s) / plain, said = Loot.Strength(who, gear).Output;
+            output.WriteLine($"{s}: {real:0.00}, the item says {said:0.00}");
+            off += Math.Abs(said / real - 1) / all.Length;
+        }
+        Assert.True(off < 0.08, $"{cls} is off by {off:0.0%}");
+    }
+
+    [Fact]
+    public void CritAndHasteMakeEachOtherBetter()
+    {
+        foreach (ClassDef c in Classes.All.Concat(Drafts.All).DistinctBy(c => c.Id))
+        {
+            var who = new Member { Def = new RaiderDef("a", "A", c.Id, c.Role, c.MaxHp, Sim.Average) };
+            float More(Item wears, Bonus more) => Loot.Strength(who, [wears, Ring(1, 0, more, 10)]).Output / Loot.Strength(who, [wears]).Output;
+            Assert.True(More(Ring(1, 0, Bonus.Crit, 30), Bonus.Haste) / More(Ring(1, 0, Bonus.Crit, 30), Bonus.Crit) > More(Ring(1, 0, Bonus.Haste, 30), Bonus.Haste) / More(Ring(1, 0, Bonus.Haste, 30), Bonus.Crit), c.Id);
+        }
+    }
+
+    [Fact]
+    public void StaminaIsHealthAndNothingElse()
+    {
+        RaiderDef tank = Roster.Starting.First(r => r.Role == Role.Tank);
+        Raider Walks(RaiderDef d) => new Fight(1, Encounters.Brannoch, [d]).Raiders[0];
+        Raider plain = Walks(tank), tough = Walks(tank with { Stats = new(0, 20, 0) }), old = Walks(tank with { Power = 2f }), both = Walks(tank with { Power = 2f, Stats = new(0, 20, 0) });
+        Assert.Equal(1.3f, tough.MaxHp / plain.MaxHp, 3);
+        Assert.Equal(1.15f, both.MaxHp / old.MaxHp, 3); // worth less, the further they are
+    }
+
+    [Fact]
+    public void OnlyTanksFindStaminaOnTheirWeaponsAndOnlyCastersSpirit()
+    {
+        Wearer[] all = [.. Classes.All.Concat(Drafts.All).Select(c => Loot.WearerOf(c.Id, c.Role))];
+        Item[] found = [.. Enumerable.Range(0, 300).SelectMany(seed => Loot.Drop(Encounters.Get("halvard"), all, new Random(seed)))];
+        Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(12, i.Might + i.Amount));
+        Assert.All(found.Where(i => i.Bonus == Bonus.Spirit), i => Assert.True(i.Main is MainStat.Any or MainStat.Intellect));
+        Assert.All(found.Where(i => i.Bonus == Bonus.Stamina && i.Slot == Slot.Weapon), i => Assert.Equal(WeaponKind.Shield, i.Kind));
+        Assert.True(found.Select(i => i.Bonus).Distinct().Count() == 5 && found.Select(i => i.Might).Distinct().Count() >= 4);
+    }
+
+    [Fact]
+    public void AHandOverCanBeTakenBackUntilThePlayerIsDone()
+    {
+        Guild g = Guild.FoundFive("Test", 3);
+        Member hunter = g.Find("yolofant")!, mage = g.Find("cruella")!;
+        Item first = Ring(1, 2, Bonus.Crit, 2, "a"), better = Ring(3, 3, Bonus.Haste, 5, "b");
+        g.Unclaimed.AddRange([first, better]);
+        g.Award(first, hunter);
+        g.Settled();
+        string before = g.Save();
+        g.Award(better, hunter);
+        Assert.NotEqual(before, g.Save());
+        Assert.True(g.TakeBack());
+        Assert.Equal(before, g.Save());
+        Assert.False(g.CanTakeBack || g.TakeBack()); // the first one is his for good
+        Assert.Same(first, hunter.Worn(Slot.Ring));
+
+        g.Award(better, mage);
+        g.Gold = 1000;
+        Assert.True(g.Buy("stew"));
+        Assert.False(g.TakeBack());
+    }
+
+    [Fact]
+    public void SharingEvenlyGoesByWhoHasLeast()
+    {
+        Guild g = Guild.FoundFive("Test", 4);
+        Member[] all = [.. g.Members];
+        for (int i = 1; i < all.Length; i++) all[i].Gear.Add(new Item($"t{i}", "Trinket", Slot.Trinket, Quality.Epic, i, MainStat.Any));
+        g.Unclaimed.AddRange([Ring(1, 2, Bonus.Crit, 2, "a"), Ring(1, 2, Bonus.Haste, 2, "b")]);
+        string before = g.Save();
+        Assert.Equal(2, g.ShareEvenly());
+        Assert.True(all[0].Worn(Slot.Ring) is not null && all[1].Worn(Slot.Ring) is not null);
+        Assert.True(g.TakeBack()); // both at once
+        Assert.Equal(before, g.Save());
+    }
+
+    [Fact]
+    public void GearGoesWithWhoeverIsLetGo()
+    {
+        Guild g = Guild.FoundFive("Test", 5);
+        g.Gold = 1000;
+        Assert.True(g.HireOne(g.Applicants[0]));
+        Member goes = g.Members[^1];
+        Item ring = Ring(1, 2, Bonus.Crit, 2);
+        g.Unclaimed.Add(ring);
+        g.Award(ring, goes);
+        Assert.True(g.LetGo(goes));
+        Assert.Same(ring, goes.Worn(Slot.Ring));
+        Assert.Empty(g.Unclaimed);
+        Item offered = g.Shelf[0];
+        Member to = g.Wanting(offered)[0];
+        Assert.True(g.BuyFor(offered.Id, to) && to.Gear.Contains(offered) && !g.CanTakeBack);
+    }
+
+    [Fact]
+    public void OldSavesKeepTheirGear()
+    {
+        Guild g = Guild.FoundFive("Test", 6);
+        g.Members[0].Gear.Add(new Item("a", "Ring", Slot.Ring, Quality.Rare, 3, MainStat.Any) { Bonus = Bonus.Stamina, Amount = 3 });
+        Item now = Guild.Load(g.Save().Replace("\"Bonus\":\"Stamina\"", "\"Bonus\":\"Toughness\"")).Members[0].Gear[0];
+        Assert.Equal((Bonus.Stamina, 3, 5), (now.Bonus, now.Might, now.Amount));
+    }
+
+    /// <summary>A stage wants four of five things from the stage before. Nothing passes down any more, so the drops have to be enough.</summary>
+    [Fact]
+    public void AStageOrSoOfFourWinsDressesAParty()
+    {
+        const int guilds = 60, wins = 4;
+        double[] best = new double[6], even = new double[6];
+        foreach (bool fair in new[] { false, true })
+            for (int seed = 0; seed < guilds; seed++)
+            {
+                Guild g = Guild.FoundFive("Test", seed);
+                var rng = new Random(seed);
+                foreach (Stage stage in Stages.All.Where(s => s.Size == 5))
+                {
+                    for (int win = 0; win < wins; win++)
+                    {
+                        g.Unclaimed.AddRange(Loot.Drop(stage.Bosses.ElementAt(win % stage.Bosses.Count()), [.. g.Party.Select(m => m.Wears)], rng, i => g.Wanting(i).Count > 0));
+                        if (fair) g.ShareEvenly(); else g.GiveAll();
+                    }
+                    (fair ? even : best)[stage.Number] += g.Party.Average(m => m.GearLevel) / guilds;
+                }
+            }
+        for (int s = 1; s <= 5; s++) output.WriteLine($"after stage {s}: {best[s]:0.0} by most gain, {even[s]:0.0} shared evenly. The next stage expects {0.8 * s:0.0}");
+        Assert.All(Enumerable.Range(1, 5), s => Assert.True(best[s] > 0.8 * s - 0.7));
+    }
+}

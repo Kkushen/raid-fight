@@ -60,7 +60,7 @@ public sealed partial class Guild
         {
             if (Find(r.Id) is not Member m) continue;
             if (Weekly) m.Rest = Math.Max(0f, m.Rest - 0.09f);
-            else m.Mood += (Settled - m.Mood) * 0.2f; // no week ends here to calm them down, so every fight does a little
+            else m.Mood += (Usual - m.Mood) * 0.2f; // no week ends here to calm them down, so every fight does a little
             m.WeeksBenched = 0;
             if (!r.Alive) m.Deaths++;
             if (won) { m.Kills++; Cheer(m, first ? 0.2f : 0.05f); }
@@ -123,7 +123,7 @@ public sealed partial class Guild
             }
     }
 
-    private const float Settled = 0.6f; // where the mood of a small guild comes to rest
+    private const float Usual = 0.6f; // where the mood of a small guild comes to rest
 
     // ---- loot ------------------------------------------------------------------------------------------
 
@@ -131,12 +131,14 @@ public sealed partial class Guild
     public List<Member> Wanting(Item item) => Members.Where(m => m.Gain(item) > 0).OrderByDescending(m => m.Gain(item)).ThenByDescending(m => m.Kills).ToList();
 
     /// <summary>
-    /// Hands an item over. Everybody who needed it more notices, and their rivals notice twice.
-    /// What they wore before goes back into the chest if anybody has a use for it.
+    /// Hands an item over, for good. Everybody who needed it more notices, and their rivals notice twice.
+    /// What they wore before turns into gold. Until <see cref="Settled"/>, <see cref="TakeBack"/> can undo it.
     /// </summary>
     public void Award(Item item, Member to)
     {
-        if (!item.Suits(to.Wears) || !Unclaimed.Remove(item)) return;
+        if (!item.Suits(to.Wears) || !Unclaimed.Contains(item)) return;
+        Item? old = to.Worn(item.Slot);
+        var before = new Handout(item, to, old, Weekly || old is null ? 0 : Prices.ForSelling(old), [.. Members.Select(m => (m, m.Mood, m.Def.Bonds))]) { At = Unclaimed.IndexOf(item) };
         int gain = to.Gain(item);
         foreach (Member m in Wanting(item))
         {
@@ -147,16 +149,62 @@ public sealed partial class Guild
             Cheer(m, -Math.Min(0.12f, sting));
             if (m.Def.Personality.Greed > 0.7f && envy > 2) SetBond(m.Id, to.Id, Bond(m.Id, to.Id) - 0.08f);
         }
-        Item? old = to.Worn(item.Slot);
+        Unclaimed.Remove(item);
         if (old is not null) to.Gear.Remove(old);
         to.Gear.Add(item);
-        if (!Weekly && old is not null)
-        {
-            if (Wanting(old).Count > 0) Unclaimed.Add(old);
-            else Gold += Prices.ForSelling(old);
-        }
+        Gold += before.Gold;
         if (gain != 0) Cheer(to, Math.Sign(gain) * Math.Min(0.16f, 0.04f + 0.008f * Math.Abs(gain)) * (0.6f + 0.6f * to.Def.Personality.Greed)); // nobody likes a step down
-        if (item.Quality >= Quality.Epic) Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
+        if (item.Quality >= Quality.Epic)
+        {
+            Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
+            before = before with { News = Log[0] };
+        }
+        _handed.Push([before]);
+    }
+
+    /// <summary>One item handed over, and how things were before.</summary>
+    private sealed record Handout(Item Item, Member To, Item? Old, int Gold, (Member Who, float Mood, IReadOnlyList<Bond> Bonds)[] Moods) 
+    {
+        public int At { get; init; }              // in the chest
+        public News? News { get; init; }
+    }
+
+    private readonly Stack<Handout[]> _handed = [];
+
+    /// <summary>Whether <see cref="TakeBack"/> has something to undo.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool CanTakeBack => _handed.Count > 0;
+
+    /// <summary>Undoes the last hand-over, or all of the last <see cref="ShareEvenly"/>, as if it never happened. False if there is nothing to undo.</summary>
+    public bool TakeBack()
+    {
+        if (!_handed.TryPop(out Handout[]? last)) return false;
+        foreach (Handout h in last.Reverse())
+        {
+            h.To.Gear.Remove(h.Item);
+            if (h.Old is not null) h.To.Gear.Add(h.Old);
+            Unclaimed.Insert(h.At, h.Item);
+            Gold -= h.Gold;
+            foreach ((Member who, float mood, IReadOnlyList<Bond> bonds) in h.Moods) { who.Mood = mood; who.Def = who.Def with { Bonds = bonds }; }
+            if (h.News is not null) Log.Remove(h.News);
+        }
+        return true;
+    }
+
+    /// <summary>The player is done handing things out: from now on it all stays where it is.</summary>
+    public void Settled() => _handed.Clear();
+
+    /// <summary>
+    /// The quick and fair way: everything goes to whoever has the worst gear of all who gain by it, in the whole guild. That is seldom the strongest choice.
+    /// Answers how many things found somebody.
+    /// </summary>
+    public int ShareEvenly()
+    {
+        int before = _handed.Count;
+        foreach (Item item in Unclaimed.OrderByDescending(i => i.Level).ToArray())
+            if (Wanting(item).MinBy(m => m.GearLevel) is Member m) Award(item, m); // among equals the one who gains most
+        Handout[][] all = [.. Enumerable.Range(0, _handed.Count - before).Select(_ => _handed.Pop()).Reverse()];
+        if (all.Length > 0) _handed.Push([.. all.SelectMany(h => h)]);
+        return all.Length;
     }
 
     public int Salvage(Item item)

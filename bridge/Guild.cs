@@ -7,13 +7,13 @@ namespace RaidFight.Bridge;
 // The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Tier, TierName, Rotation, Footwork, Stays; }
+public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Toughness, Spirit; }
+public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste; public float Damage, Healing, Survival; }
 
 /// <summary>The guild between fights. One at a time, saved whenever it changes.</summary>
 public static unsafe partial class Exports
@@ -128,7 +128,10 @@ public static unsafe partial class Exports
                     Item[] then = [.. m.Gear.Where(i => i.Slot != offered.Slot), offered];
                     Stats before = m.Stats, after = Loot.Bonuses(then);
                     (gain.CanWear, gain.Gain, gain.Power) = (1, m.Gain(offered), Percent(then) - Percent(m.Gear));
-                    (gain.Crit, gain.Toughness, gain.Spirit) = (after.Crit - before.Crit, after.Toughness - before.Toughness, after.Spirit - before.Spirit);
+                    (float output, gain.Survival) = Loot.Change(m, offered);
+                    if (m.Role == Role.Healer) gain.Healing = output; else gain.Damage = output;
+                    gain.Haste = after.Haste - before.Haste;
+                    (gain.Crit, gain.Stamina, gain.Spirit) = (after.Crit - before.Crit, after.Stamina - before.Stamina, after.Spirit - before.Spirit);
                 }
                 into[n++] = gain;
             }
@@ -152,6 +155,40 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_share", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildShare()
+    {
+        try { int given = Ours.ShareEvenly(); SaveGuild(); return given; }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_undo", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildUndo(int really)
+    {
+        try
+        {
+            if (really == 0) return Ours.CanTakeBack ? 1 : 0;
+            if (!Ours.TakeBack()) return 0;
+            SaveGuild();
+            return 1;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_settle", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildSettle()
+    {
+        try { Ours.Settled(); return 1; }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_buy_for", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildBuyFor(byte* item, byte* member)
+    {
+        try { if (!Ours.BuyFor(Read(item), Who(member))) return 0; SaveGuild(); return 1; }
+        catch (Exception e) { return Fail(e); }
+    }
+
     private static Member Who(byte* id) => Ours.Find(Read(id)) ?? throw new ArgumentException($"Nobody called \"{Read(id)}\" is in the guild.");
     private static Item InChest(byte* id) => Ours.Unclaimed.Find(i => i.Id == Read(id)) ?? throw new ArgumentException($"There is no item \"{Read(id)}\" in the chest.");
     private static Item InChestOrShelf(byte* id) => Ours.Shelf.Find(i => i.Id == Read(id)) ?? InChest(id);
@@ -169,7 +206,7 @@ public static unsafe partial class Exports
             into[n++] = new RfMember
             {
                 Id = Number(m.Id), Name = Number(m.Name), Class = Number(m.Def.Class), Role = (int)m.Role, Main = (int)m.Main, Power = Percent(m),
-                Crit = s.Crit, Toughness = s.Toughness, Spirit = s.Spirit, Kills = m.Kills, Deaths = m.Deaths, Mood = m.Mood,
+                Crit = s.Crit, Stamina = s.Stamina, Spirit = s.Spirit, Haste = s.Haste, Kills = m.Kills, Deaths = m.Deaths, Mood = m.Mood,
                 Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded, Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
                 InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Group = m.InParty ? 1 : m.Group, Fee = Prices.ForHiring(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
                 Tier = Guild.TierOf(m.Def), TierName = Number(Guild.Tiers[Guild.TierOf(m.Def)]), Rotation = (int)MathF.Round(100f * m.Def.Personality.Rotation), Footwork = (int)MathF.Round(100f * m.Def.Personality.Footwork), Stays = m.Stays,

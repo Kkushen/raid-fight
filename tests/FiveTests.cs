@@ -38,7 +38,8 @@ public unsafe class FiveTests(ITestOutputHelper output)
                 Assert.NotEmpty(g.Wanting(i));
                 Assert.Equal(1, i.Level);
                 Assert.True(i.Slot == Slot.Trinket ? i.Boon != Quirk.None && i.Bonus == Bonus.None : i.Slot != Slot.Ring || i.Bonus != Bonus.None);
-                Assert.True(i.Bonus == Bonus.None ? i.Amount == 0 : i.Amount == 2);
+                Assert.Equal(i.Slot == Slot.Trinket ? 1 : Loot.PointsOf(1), i.Might + i.Amount);
+                Assert.True(i.Might > 0 && i.Bonus == Bonus.None == (i.Amount == 0));
             }
         }
     }
@@ -90,12 +91,13 @@ public unsafe class FiveTests(ITestOutputHelper output)
         Assert.Contains(staff, g.Unclaimed);
         Assert.Empty(tank.Gear);
 
-        // a better ring sends the old one back into the chest for somebody else
+        // a better ring replaces the old one, which nobody else can have and which turns into gold
         var better = ring with { Id = "r2", Level = 2 };
         g.Unclaimed.Add(better);
         g.Award(better, hunter);
         Assert.Same(better, Assert.Single(hunter.Gear));
-        Assert.Contains(ring, g.Unclaimed);
+        Assert.DoesNotContain(ring, g.Unclaimed);
+        Assert.Equal(Prices.Start + Prices.ForSelling(ring), g.Gold);
     }
 
     [Theory]
@@ -132,7 +134,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
     [Fact]
     public void BonusStatsDoWhatTheySay()
     {
-        // twenty percent of both, far more than there is, so that it shows over the noise of many fights
+        // twenty percent of each, far more than there is, so that it shows over the noise of many fights
         (float Damage, float Taken) Measure(Stats stats)
         {
             float dealt = 0, taken = 0;
@@ -150,11 +152,12 @@ public unsafe class FiveTests(ITestOutputHelper output)
         }
         var plain = Measure(default);
         var crit = Measure(new(20, 0, 0));
-        var tough = Measure(new(0, 20, 0));
-        string line = $"damage with 20% crit x{crit.Damage / plain.Damage:0.00}; taken with 20% toughness x{tough.Taken / plain.Taken:0.00}";
+        var haste = Measure(new(0, 0, 0, 20));
+        string line = $"damage with 20% crit x{crit.Damage / plain.Damage:0.00}; with 20% haste x{haste.Damage / plain.Damage:0.00}";
         output.WriteLine(line);
         Assert.True(crit.Damage / plain.Damage is > 1.12f and < 1.28f, line);
-        Assert.Equal(0.8f, tough.Taken / plain.Taken, 0.01f);
+        Assert.True(haste.Damage / plain.Damage is > 1.08f and < 1.22f, line);
+        Assert.Equal(1f, haste.Taken / plain.Taken, 0.01f);
     }
 
     /// <summary>Nobody leads here, so that there is room for gear to matter: with good calls this boss is won anyway.</summary>
@@ -231,7 +234,9 @@ public unsafe class FiveTests(ITestOutputHelper output)
     private static readonly delegate* unmanaged[Cdecl]<RfItem*, int, int> Chest = &Exports.GuildChest;
     private static readonly delegate* unmanaged[Cdecl]<byte*, RfItem*, int, int> Worn = &Exports.GuildWorn;
     private static readonly delegate* unmanaged[Cdecl]<byte*, RfGain*, int, int> Gains = &Exports.GuildGains;
-    private static readonly delegate* unmanaged[Cdecl]<byte*, byte*, int> Give = &Exports.GuildGive;
+    private static readonly delegate* unmanaged[Cdecl]<byte*, byte*, int> Give = &Exports.GuildGive, BuyFor = &Exports.GuildBuyFor;
+    private static readonly delegate* unmanaged[Cdecl]<int> Share = &Exports.GuildShare, Settle = &Exports.GuildSettle;
+    private static readonly delegate* unmanaged[Cdecl]<int, int> Undo = &Exports.GuildUndo;
     private static readonly delegate* unmanaged[Cdecl]<int, int, int> Step = &Exports.Step;
     private static readonly delegate* unmanaged[Cdecl]<int, int> End = &Exports.End;
     private static readonly delegate* unmanaged[Cdecl]<int, byte*, int, int> Text = &Exports.Text;
@@ -274,20 +279,25 @@ public unsafe class FiveTests(ITestOutputHelper output)
                 {
                     Assert.Equal(5, Gains(item, gains, 8));
                     int to = Enumerable.Range(0, 5).MaxBy(i => gains[i].Gain);
-                    Assert.Equal((1, 1), (gains[to].CanWear, gains[to].Power));
+                    Assert.Equal((1, chest[0].Power), (gains[to].CanWear, gains[to].Power));
+                    Assert.True(gains[to].Damage + gains[to].Healing > 0 && gains[to].Damage * gains[to].Healing == 0 && gains[to].Survival > 0);
+                    Assert.Equal((0, won, 1), (Undo(0), Share(), Undo(0)));
+                    Assert.Equal((1, won, 0), (Undo(1), Chest(chest, 16), Undo(1)));
                     fixed (byte* who = C(Say(gains[to].Member)))
                     {
                         for (int i = 0; i < 5; i++)
                             if (gains[i].CanWear == 0) fixed (byte* wrong = C(Say(gains[i].Member))) Assert.Equal(0, Give(item, wrong));
                         Assert.Equal(-1, Give(item, nobody));
-                        Assert.Equal(1, Give(item, who));
+                        Assert.Equal((1, 1, 1), (Give(item, who), Undo(1), Give(item, who)));
+                        Assert.Equal((1, 0), (Settle(), Undo(1)));
+                        Assert.Equal(0, BuyFor(item, who)); // not on the shelf
                         Assert.Equal(-1, Give(item, who)); // it is gone
 
                         Assert.Equal(1, Open(path)); // as after a restart
                         var worn = stackalloc RfItem[5];
                         Assert.Equal((won - 1, 1), (Chest(chest, 16), Worn(who, worn, 5)));
                         Members(members, 8);
-                        Assert.Equal((1, 1), (members[to].Power - 6 * (members[to].Level - 1), worn[0].Power)); // the rest comes with levels
+                        Assert.Equal((1, 1), (members[to].Power - 6 * (members[to].Level - 1) - worn[0].Power + 1, worn[0].Power > 0 ? 1 : 0)); // the rest comes with levels
                     }
                 }
 

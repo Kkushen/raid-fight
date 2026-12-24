@@ -29,10 +29,12 @@ public static class Sheet
         var lines = new List<StatLine>
         {
             new(m.Main.ToString().ToLowerInvariant(), m.Main.ToString(), $"+{main}", $"One point is 1% more damage, healing and health. {cls.Name}s use only {m.Main}.",
-                $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Health is {Skills.Num(m.Def.MaxHp * m.Power)} instead of {Skills.Num(m.Def.MaxHp)}.", false),
+                $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Without stamina, health would be {Skills.Num(m.Def.MaxHp * m.Power)} instead of {Skills.Num(m.Def.MaxHp)}.", false),
             new("crit", "Crit", $"{s.Crit}%", $"The chance that a hit or heal counts double.{gives}",
                 s.Crit == 0 ? "Nothing yet. Look for gear with crit." : $"About one in {MathF.Round(100f / s.Crit)} hits counts double.", false),
-            new("toughness", "Toughness", $"{s.Toughness}%", "One point is 1% less damage taken, from everything.", $"A hit for 50 costs {Skills.Num(50f * (1f - s.Toughness / 100f))} health{(m.Role == Role.Tank ? ", before armour" : "")}.", false),
+            new("haste", "Haste", $"{s.Haste}%", $"One point makes attacks, casts and everything over time 1% faster.{(cls.Resource == Resource.Mana ? " Mana runs out sooner. Crit and spirit bring it back." : "")}",
+                s.Haste == 0 ? "Nothing yet. Look for gear with haste." : $"What took 10 seconds takes {S(10f / (1f + s.Haste / 100f))}.", false),
+            new("stamina", "Stamina", $"+{s.Stamina}", "One point is 1.5% more health, on top of what the main stat and levels give.", $"Health is {Skills.Num(m.Def.MaxHp * (m.Power + s.MoreHealth))} instead of {Skills.Num(m.Def.MaxHp * m.Power)}.", false),
         };
         if (cls.Resource == Resource.Mana)
             lines.Add(new("spirit", "Spirit", s.Spirit.ToString(), "One point is one more mana a minute.", $"{Skills.Num((cls.ComesBack + s.ManaPerSecond) * 60f)} mana come back every minute, out of 100.", false));

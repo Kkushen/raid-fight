@@ -35,8 +35,10 @@ public sealed record RaiderDef(string Id, string Name, string Class, Role Role, 
     public IReadOnlyList<Bond> Bonds { get; init; } = [];
     public string Temper { get; init; } = "";   // a word for the UI, such as "Hothead"
     public float Morale { get; init; } = 0.6f;  // how they walk into the fight, 0..1
-    public float Power { get; init; } = 1f;     // what their gear is worth: scales damage, healing and health alike
+    public float Power { get; init; } = 1f;     // what their gear and level are worth: scales damage, healing and health alike
     public Stats Stats { get; init; }           // bonuses from gear
+    /// <summary>What they walk in with. Stamina adds to gear and level instead of multiplying them, so a point of it means less the further a guild comes.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public float Health => MaxHp * (Power + Stats.MoreHealth);
     public Quirk Boons { get; init; }           // reflexes that come from gear instead of talents
     /// <summary>How far each spell was trained, by its id: see <see cref="Skills"/>.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyDictionary<string, int> Ranks { get; init; } = Skills.None;
@@ -123,7 +125,8 @@ public abstract class Unit
     // Products of all aura multipliers, refreshed whenever the aura list changes.
     internal float Power { get; init; } = 1f;
     internal Gain Gains { get; init; } = new(); // from talents
-    internal float Toughness { get; init; } = 1f; // from gear and talents: of a hit, what is left
+    internal float Toughness { get; init; } = 1f; // from talents: of a hit, what is left
+    internal float Quickness { get; init; } = 1f; // from gear: haste they always have
     internal float Crit { get; init; }          // from gear: chance for a hit or heal to count double
     internal float DamageDoneMod { get; set; } = 1f;
     internal float DamageTakenMod { get; set; } = 1f;
