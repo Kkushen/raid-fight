@@ -1261,6 +1261,13 @@ void AFightHud::DrawPull()
 	const FString Key = KeyFor(EButton::Pull);
 	KeyBox(Centre - FMath::Max(24.f, Wide(Key, 10) + 14) / 2, Y + H + 14, Key, Brass);
 	Places.Insert({ Where, EButton::Pull }, 0);
+	if (!Director->HasPlaced()) return;
+	// they went where they stood the last time, and this sends them back to the usual spots
+	constexpr float BW = 190, BH = 38;
+	const float BX = Centre - BW / 2, BY = Y + H + 50;
+	const FBox2D Back(FVector2D(BX, BY) * Unit, FVector2D(BX + BW, BY + BH) * Unit);
+	Press(BX, BY, BW, BH, TEXT("Usual spots"), Back.IsInside(Leader->Mouse));
+	Places.Insert({ Back, EButton::Home }, 0);
 }
 
 void AFightHud::DrawOverHeads()

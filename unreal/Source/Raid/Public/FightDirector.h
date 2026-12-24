@@ -88,6 +88,8 @@ public:
 	void Order(EOrder Kind, const TArray<int32>& Who, const FVector& Point = FVector::ZeroVector, int32 Target = 0);
 	bool Call(ECall Kind);
 	void Pull();
+	/** Whether somebody stands where the player put them, tonight or the last time. */
+	bool HasPlaced() const { return !Placed.IsEmpty(); }
 	void Choose(int32 Option);
 	/** The boss has made his entrance. */
 	bool Arrived() const { return Entrance >= 1; }
@@ -117,6 +119,16 @@ private:
 	void Step(bool bQuiet);
 	void PlaceAll(bool bSnap);
 	void MarkZones();
+	/** Before the pull everybody goes where the player had put them against this boss. Whoever is new takes the place of somebody missing with the same role. */
+	void RecallPlaces();
+	void WalkToPlaces();
+	/** At the pull, for the next time. */
+	void KeepPlaces();
+	FString PlacesKey() const { return FString::Printf(TEXT("%ls_%d"), *BossName_, Raiders); }
+	struct FWay { FVector2f Goal, Next; bool bOn = false; };
+	TMap<int32, FWay> Ways;     // who is still walking there
+	TSet<int32> Placed;         // by the player
+	bool bPlaces = false;       // they are kept: a fight of the guild that waits for the pull
 	void MarkPull();                       // how close anybody may come before it begins
 	void Break(const AStaticMeshActor& Rock);
 	void Crumble();
