@@ -188,12 +188,12 @@ public class WorldTests(ITestOutputHelper output)
     {
         Guild g = New(5);
         Guild them = g.Rival!;
-        for (int n = 1; n <= 60 && them.RaidSize < 20; n++) Win(g);
+        for (int n = 1; n <= 60 && them.RaidSize < 10; n++) Win(g);
         for (int n = 0; n < 100 && them.RaidWarning != ""; n++) Win(g); // recruits cost gold, too
         output.WriteLine($"{them.Name}: {them.Hall.Name} after {g.Rounds.Count} rounds with everybody, {them.Members.Count} raiders, {them.Beaten} bosses");
         foreach (News n in g.Log.Where(n => n.Text.Contains("moved into"))) output.WriteLine(n.Text);
-        Assert.Equal((20, 20, ""), (them.RaidSize, them.Raid.Count(), them.RaidWarning));
-        Assert.Contains(g.Rounds, r => r.Won && Array.Exists(Encounters.All, e => e.Id == r.Boss));
+        Assert.Equal((10, 10, ""), (them.RaidSize, them.Raid.Count(), them.RaidWarning));
+        Assert.True(them.Beaten >= 9); // everything for five
     }
 
     /// <summary>A game that began before there was a rival gets one that is about as far.</summary>

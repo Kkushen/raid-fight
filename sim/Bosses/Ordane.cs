@@ -32,14 +32,14 @@ public static class Ordane
             "From 40%, Holy Ground burns around her. Call Dodge, or tell them to get out.",
         ],
         Phases = [new(0.75f, "Aldith spreads her wings!"), new(0.4f, "The temple floor begins to glow!")],
-        EnrageAt = 420f,
+        EnrageAt = 133f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("judgement", "Something new: Judgement", "She flies up and comes down on one raider. That would kill one, but five can share it. Warn them, then stack everybody on the marked raider until she has landed.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(2.2f, 2.63f, 1f, 2.3f),
+        Tuning = ForFive.Tuned(2.68f, 3.01f, 1.14f, 2.63f),
     };
 
     private static BossAbility Judgement(float first, float every) => new(new("judgement", "Judgement", Holy, 1.2f), first, every)

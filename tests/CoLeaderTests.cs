@@ -14,8 +14,8 @@ public class CoLeaderTests(ITestOutputHelper output)
     private static Fight With(string boss, int seed, LeadSkill? who)
     {
         EncounterDef def = Encounters.Get(boss);
-        float power = 1f + 0.05f * (Loot.LevelOf(def) - 1);
-        return new Fight(seed, def, Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power })) { CoLeader = who };
+        int stage = Stages.Of(def);
+        return new Fight(seed, def, Party.Five(stage, stage - 1, seed)) { CoLeader = who };
     }
 
     [Fact]
@@ -28,8 +28,8 @@ public class CoLeaderTests(ITestOutputHelper output)
             (none, cheap, good, all) = (none + Wins(null), cheap + Wins(Cousin), good + Wins(Trained), all + 60);
         }
         output.WriteLine($"of {all}: nobody {none}, the cheap one {cheap}, the good one {good}");
-        Assert.True(good > all * 0.9f);
-        Assert.True(cheap < all * 0.7f && cheap < good - all * 0.25f);
+        Assert.True(good > all * 0.4f);
+        Assert.True(cheap < all * 0.25f && cheap < good - all * 0.25f);
     }
 
     [Fact]

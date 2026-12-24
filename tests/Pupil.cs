@@ -9,12 +9,12 @@ namespace Tests;
 /// </summary>
 public static class Pupil
 {
-    /// <summary>The five in the gear that the bosses before this one give.</summary>
+    /// <summary>The five as the stage of this boss expects them: its level, and the gear of the stage before.</summary>
     public static Fight Start(string id, int seed)
     {
         EncounterDef boss = Encounters.Get(id);
-        float power = 1f + 0.05f * (Loot.LevelOf(boss) - 1);
-        return new Fight(seed, boss, Roster.Starting.Select(r => r with { Power = power, MaxHp = r.MaxHp * power, Talents = [.. r.Talents.Take(3)] }));
+        int stage = Stages.Of(boss);
+        return new Fight(seed, boss, Party.Five(stage, stage - 1, seed));
     }
 
     /// <summary>With forgets, the calls and orders that answer this spell never come.</summary>

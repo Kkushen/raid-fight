@@ -42,7 +42,7 @@ public class PerformanceTests(ITestOutputHelper output)
             }
             double average = all.Elapsed.TotalMilliseconds / steps;
             bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
-            Assert.Equal(13, f.Enemies.Count(e => e.Alive));
+            Assert.Equal(13, f.Enemies.Count(e => e.Alive && (e.IsBoss || e.Def == add)));
             Assert.All(f.Raiders, r => Assert.True(r.Alive));
             output.WriteLine($"{original.Id}: {average * 1000:0} us per step, worst {worst:0.00} ms, {bytes / steps} bytes and {events / (float)steps:0.0} events per step");
             Assert.True(events > steps * 4, "the raid is asleep");
