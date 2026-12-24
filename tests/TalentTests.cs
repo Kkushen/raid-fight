@@ -12,8 +12,7 @@ public class TalentTests
         Assert.All(Classes.All, c =>
         {
             Assert.InRange(c.Kit.Length, 3, 7);
-            Assert.Equal(3, c.Tree.Length);
-            Assert.All(c.Tree, row => Assert.Equal(2, row.Length));
+            Assert.Equal([1, 2, 1, 3, 1, 2], c.Tree.Select(row => row.Length));
             Assert.Equal(c.Kit.Length, c.Kit.Select(s => s.Id).Distinct().Count());
         });
         string[] talents = Classes.All.SelectMany(c => c.Tree).SelectMany(r => r).Select(t => t.Id).ToArray();
@@ -144,7 +143,7 @@ public class TalentTests
     {
         var fire = new Zone("fire", "Fire", School.Fire, HazardShape.Circle, 4f) { Count = 5, Delay = 3f, Damage = 5f };
         int away = 0;
-        Sim.Run(With("ranger", "ranger_dressing", Sim.Boss(new BossAbility(new SpellDef("f", "f", School.Fire, 0.1f), 2f, 8f) { OnFinish = [fire] })), f =>
+        Sim.Run(With("ranger", "ranger_jump", Sim.Boss(new BossAbility(new SpellDef("f", "f", School.Fire, 0.1f), 2f, 8f) { OnFinish = [fire] })), f =>
         {
             foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Leap && e.Text == "leap_back")) { away++; Assert.InRange(e.Amount, 1.5f, 8.1f); }
         }, 90f);

@@ -112,7 +112,7 @@ public static class Encounters
             new(0.25f, "Torrick burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2f, 1.74f, 0.81f, 0.93f), new(2.74f, 2.18f, 1.57f, 0.99f), new(7.11f, 1.81f, 1.84f, 1.13f), new(13.51f, 1.81f, 1.84f, 1.13f)],
+        Tuning = [new(2.1f, 1.81f, 0.81f, 0.97f), new(2.88f, 2.27f, 1.57f, 1.03f), new(7.47f, 1.88f, 1.84f, 1.18f), new(14.19f, 1.88f, 1.84f, 1.18f)],
     };
 
     private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
@@ -186,7 +186,7 @@ public static class Encounters
             new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.1f, 1.15f, 0.6f, 0.74f), new(3.41f, 1.52f, 2.16f, 0.68f), new(8.01f, 1.58f, 1.94f, 1.5f), new(15.22f, 1.58f, 1.94f, 1.5f)],
+        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(3.72f, 1.64f, 2.16f, 0.73f), new(8.73f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------
@@ -256,7 +256,7 @@ public static class Encounters
             new(0.2f, "Barrow begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,
-        Tuning = [new(1.37f, 1.73f, 0.85f, 0.65f), new(3.01f, 1.23f, 1.69f, 1.32f), new(6.28f, 1.61f, 0.85f, 1.44f), new(11.93f, 1.61f, 0.85f, 1.44f)],
+        Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(3.16f, 1.28f, 1.69f, 1.37f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
     };
 
     // ---- Voltharax: keep moving, keep swapping -----------------------------------------------
@@ -323,7 +323,7 @@ public static class Encounters
             new(0.3f, "The storm splits in two!") { Pace = 0.85f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.27f, 1.66f, 1.15f, 1.29f), new(4.24f, 1.85f, 1.69f, 1.46f), new(7.84f, 2.2f, 1.76f, 1.53f), new(14.9f, 2.01f, 1.76f, 1.53f)],
+        Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(4.45f, 1.92f, 1.69f, 1.52f), new(8.23f, 2.29f, 1.76f, 1.59f), new(15.65f, 2.09f, 1.76f, 1.59f)],
     };
 
     private static Zone Beam(int count) => new("arc_sweep", "Arc Sweep", Storm, HazardShape.Line, 45f)

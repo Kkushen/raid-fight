@@ -179,7 +179,7 @@ public sealed partial class Fight
         return false;
     }
 
-    private float SpeedOf(Raider r) => RunSpeed * r.SpeedMod * (r.Has(Quirk.Fleet) ? 1.3f : 1f);
+    private float SpeedOf(Raider r) => RunSpeed * r.SpeedMod * r.Gains.Speed * (r.Has(Quirk.Fleet) ? 1.3f : 1f);
 
     private bool WantsToFinishCast(Raider r, Hazard threat, float arrives)
     {
