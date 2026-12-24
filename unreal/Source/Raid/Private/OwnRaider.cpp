@@ -17,10 +17,15 @@ int32 FNewcomer::Left() const
 	return All - Spent;
 }
 
-bool FNewcomer::Taken(int32 Which, const TArray<RfMember>& Members) const
+int32 FNewcomer::Outfit(int32 Which, const TArray<RfMember>& Members) const
 {
 	const FString Of = Id();
-	return Members.ContainsByPredicate([&](const RfMember& One) { return One.Outfit == Which && ClassOf(One) == Of; });
+	const int32 Looks = LooksOf(Of);
+	auto Taken = [&](int32 Number) { return Members.ContainsByPredicate([&](const RfMember& One) { return One.Outfit == Number && ClassOf(One) == Of; }); };
+	if (!Taken(Which)) return Which;
+	for (int32 i = 0; i < Looks; i++) if (!Taken(i)) return INDEX_NONE;
+	while (Taken(Which)) Which += Looks; // CastFor starts over after the last one
+	return Which;
 }
 
 void FNewcomer::Read(const TArray<RfMember>& Members)
@@ -42,7 +47,7 @@ void FNewcomer::Become(int32 Which, const TArray<RfMember>& Members)
 {
 	Class = Which;
 	Look = 0;
-	for (int32 i = LooksOf(Id()) - 1; i >= 0; i--) if (!Taken(i, Members)) Look = i;
+	for (int32 i = LooksOf(Id()) - 1; i >= 0; i--) if (const int32 Free = Outfit(i, Members); Free != INDEX_NONE) Look = Free;
 	Traits = FGuild::OwnTraits(Id());
 	if (Traits.Num() && !Traits.ContainsByPredicate([this](const RfTalent& One) { return One.Id == Trait; })) Trait = Traits[0].Id;
 	Read(Members);
@@ -113,8 +118,9 @@ void ALoungeHud::DrawOwn()
 	for (int32 i = 0; i < Looks; i++)
 	{
 		const float X = PX + i * (Size + 16), Y = 560;
-		const bool bGone = New.Taken(i, Game->Members), bOn = New.Look == i && !bGone;
-		const bool bOver = !bGone && Spot(X, Y, Size, Size, [this, i] { Game->Newcomer.Look = i; });
+		const int32 Number = New.Outfit(i, Game->Members);
+		const bool bGone = Number == INDEX_NONE, bOn = New.Look == Number && !bGone;
+		const bool bOver = !bGone && Spot(X, Y, Size, Size, [this, Number] { Game->Newcomer.Look = Number; });
 		Meet(PictureOf(i), CastFor(Class, New.Classes[New.Class].Role, i));
 		Iron(X, Y, Size, Size, 8, EIron::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
 		Painting(PictureOf(i), Class, X + 5, Y + 5, Size - 10, Shown * (bGone ? 0.3f : bOn || bOver ? 1 : 0.8f));
@@ -142,7 +148,7 @@ void ALoungeHud::DrawOwn()
 	Sheet(SX, 118, SW, 920);
 	Shine(In + 118, 276, 260, Faded(Of, 0.3f * Shown));
 	Iron(In, 158, 236, 236, 10, EIron::Hollow, Brass, Shown);
-	Painting(PictureOf(New.Look), Class, In + 6, 164, 224, Shown);
+	Painting(PictureOf(New.Look % Looks), Class, In + 6, 164, 224, Shown);
 	Iron(Text, 158, Room - 264, 68, 8, EIron::Hollow, Brass, Shown);
 	const bool bNamed = !New.Name.IsEmpty();
 	const float Letters = 36 * (bNamed ? FMath::Min(1.f, (Room - 310) / HeadWide(New.Name, 36, false)) : 1);

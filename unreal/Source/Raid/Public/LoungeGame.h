@@ -35,7 +35,7 @@ struct FNewcomer
 	static constexpr int32 All = 8, Most = 4, Longest = 12; // points, points on one habit, letters
 	FString Name;
 	int32 Class = 0;            // one of Classes
-	int32 Look = 0;
+	int32 Look = 0;             // as RfMember.Outfit, so it can be higher than the class has looks
 	int32 Trait = 0;            // RfTalent.Id
 	TArray<int32> Points;       // on each of Habits
 
@@ -48,8 +48,8 @@ struct FNewcomer
 	void Read(const TArray<RfMember>& Members);
 	int32 Left() const;
 	FString Id() const;         // of the class
-	/** Nobody looks the same twice. */
-	bool Taken(int32 Which, const TArray<RfMember>& Members) const;
+	/** The number for one of the looks, or INDEX_NONE if somebody has it and others are free. Once all are worn, each can be worn again. */
+	int32 Outfit(int32 Which, const TArray<RfMember>& Members) const;
 	void Become(int32 Which, const TArray<RfMember>& Members);
 	/** Spends points on a habit, or takes them back. */
 	void Spend(int32 Habit, int32 By);
