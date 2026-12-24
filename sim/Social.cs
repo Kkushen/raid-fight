@@ -242,7 +242,7 @@ public sealed partial class Fight
     /// <summary>One voice answers the leader. "Moving!" every second tells nobody anything, but "I can't" always does.</summary>
     private void Answer(Raider r, Moment moment)
     {
-        bool refuses = moment is Moment.CannotKick or Moment.NotReady or Moment.NotATank or Moment.AlreadyDead or Moment.WontSave;
+        bool refuses = moment is Moment.CannotKick or Moment.NotReady or Moment.NotATank or Moment.AlreadyDead or Moment.WontSave or Moment.InTheFire;
         if (Time < (refuses ? _answeredUntil - 2f : _answeredUntil)) return;
         _answeredUntil = Time + 4f;
         _quietUntil = MathF.Max(_quietUntil, Time + 4f);

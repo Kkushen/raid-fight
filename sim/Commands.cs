@@ -67,8 +67,11 @@ public sealed partial class Fight
                 return (true, Moment.Turning);
 
             case OrderKind.DragBoss:
-                DragTo(_holdAt + (order.Point - _holdAt) * exact + new Vector2(wobble, -wobble) * 2f);
-                return (true, Moment.Moving);
+                Vector2 held = _holdAt;
+                DragTo(order.Point);
+                bool burns = Burns(r, WhereToHoldTheBoss(Boss, Boss.Reach - 0.4f));
+                DragTo(OutOfShelter(order.Point, held + (order.Point - held) * exact + new Vector2(wobble, -wobble) * 2f));
+                return burns ? (false, Moment.InTheFire) : (true, Moment.Moving);
 
             case OrderKind.Shift when Beam() is Hazard beam:
                 Circle(r, beam, order.Point);
@@ -172,6 +175,15 @@ public sealed partial class Fight
     {
         _tankAt = ClampToArena(spot);
         _placed = true;
+    }
+
+    /// <summary>It will burn there for a while, and this raider will not go in before it is over.</summary>
+    private bool Burns(Raider r, Vector2 spot)
+    {
+        if (Stubborn(r)) return false;
+        foreach (Hazard h in Hazards)
+            if (!h.Rotating && Fears(r, h) && h.ExpiresAt - MathF.Max(Time, h.ImpactAt) > 1f && h.Contains(spot, 0.4f)) return true;
+        return false;
     }
 
     private void DragTo(Vector2 spot)

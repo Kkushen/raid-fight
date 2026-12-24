@@ -6,7 +6,7 @@ public enum Moment
     // answers to the leader
     Moving, KickedOnOrder, CannotKick, DefensiveOnOrder, NotReady, Switching, AlreadyDead,
     Spreading, Stacking, Bursting, BurstSpent, Taunt, NotATank, Warned, Turning, Holding, Burning, Careful, Healing, Calmed, Hyped, ReadyToPull,
-    SpecialNow, Saving, WontSave, Freed, Raising, Raised,
+    SpecialNow, Saving, WontSave, Freed, Raising, Raised, InTheFire,
     // their own idea
     Forgot, TooLate, Searching, Dispelled,
     Dodge, Panic, Greedy, Defensive, Kicked, Marked, Soaking, NotMySoak, CheatDeath,
@@ -38,7 +38,7 @@ public static class Callouts
     {
         [Moment.Moving] =
         [
-            new(Tone.Anyone, "Moving!"), new(Tone.Anyone, "On my way."), new(Tone.Dutiful, "Already there, boss."),
+            new(Tone.Anyone, "Moving!"), new(Tone.Anyone, "On my way."), new(Tone.Dutiful, "Right away, boss."),
             new(Tone.Stubborn, "I liked it here, but fine."), new(Tone.Greedy, "Mid-cast? Really?"), new(Tone.Calm, "Sure thing."),
             new(Tone.Nervous, "There? Is it safe there?"), new(Tone.Dozy, "Where? Oh. There."),
         ],
@@ -66,6 +66,11 @@ public static class Callouts
         [
             new(Tone.Anyone, "Switching!"), new(Tone.Anyone, "On it!"), new(Tone.Greedy, "But my boss damage..."),
             new(Tone.Dutiful, "Target swapped."), new(Tone.Dozy, "Wait, there's a new one?"), new(Tone.Calm, "New dance partner. Fine."),
+        ],
+        [Moment.InTheFire] =
+        [
+            new(Tone.Anyone, "It's burning there!"), new(Tone.Anyone, "Not into the fire!"), new(Tone.Dutiful, "Can't. That spot's on fire, boss."),
+            new(Tone.Nervous, "In THERE? No, no, no."), new(Tone.Stubborn, "You first."), new(Tone.Calm, "Not while it burns."),
         ],
         [Moment.AlreadyDead] = [new(Tone.Anyone, "It's dead!"), new(Tone.Sharp, "That one died a while ago."), new(Tone.Calm, "It's past caring.")],
         [Moment.Searching] =
@@ -281,6 +286,9 @@ public static class Callouts
         if (p.Discipline < 0.45f) tone |= Tone.Stubborn;
         return tone;
     }
+
+    /// <summary>Whether this is something one says at that moment. For lines about nobody.</summary>
+    public static bool IsAbout(Moment moment, string? text) => Array.Exists(Lines[moment], l => l.Text == text);
 
     /// <summary>A line that fits the moment and the speaker. Lines in character come up three times as often.</summary>
     internal static string Pick(Moment moment, Raider speaker, Raider? about, Random chatter, Queue<string> heard)
