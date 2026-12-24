@@ -42,7 +42,7 @@ public static class Sheet
         lines.Add(Habit(m, "discipline", "Discipline", p => p.Discipline, "How fast and exactly they do what you say, how long they remember it, and whether they soak for the others.",
             p => $"Follows an order after about {S(Habits.FollowsAfter(p))}. Has half forgotten a call after {S(Habits.CallWindow(p).Earliest)}."));
         lines.Add(Habit(m, "composure", "Composure", p => p.Composure, "How calm pain leaves them. Stress slows them down and makes them run the wrong way.",
-            p => $"Losing half their health adds {MathF.Round(50f * (1.2f - p.Composure))}% stress."));
+            p => $"Losing half their health adds {MathF.Round(50f * (1.2f - p.Composure))}% stress. Likes about {Skills.Num(Habits.KeepsAway(p))} m between themselves and the next raider."));
         lines.Add(Habit(m, "greed", "Greed", p => p.Greed, "How much they risk to finish a cast. It cannot be drilled out of anybody.",
             p => 0.7f - p.Greed is float spare and > 0.05f ? $"Leaves danger with about {S(spare)} to spare." : "Finishes the cast, even if that hurts."));
         lines.Add(new("mood", "Mood", $"{MathF.Round(m.Mood * 100f)}", "Wins, loot and ale lift it. Losing and seeing others get the loot lower it.",

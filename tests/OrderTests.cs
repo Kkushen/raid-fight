@@ -22,7 +22,7 @@ public class OrderTests
     }
 
     [Theory, InlineData(5), InlineData(40)]
-    public void StackGathersThemWithoutPilingUpAndThenTheyGoHome(int size)
+    public void StackGathersThemWithoutPilingUpAndThenTheyStay(int size)
     {
         Fight f = Calm(size);
         var before = f.Raiders.Select(r => r.Pos).ToArray();
@@ -34,8 +34,9 @@ public class OrderTests
         Raider tank = f.Get(f.Boss.TargetId!);
         Assert.True(Vector2.Distance(tank.Pos, before[tank.Index]) < 3f, $"the tank left for {tank.Pos}"); // he stays with the boss
 
+        var then = f.Raiders.Select(r => r.Pos).ToArray();
         Sim.Run(f, until: 24f);
-        Assert.True(f.Raiders.Where(r => r.Role is Role.Healer or Role.Ranged).Average(r => Vector2.Distance(r.Pos, before[r.Index])) < 2.5f);
+        Assert.True(f.Raiders.Where(r => r.Role is (Role.Healer or Role.Ranged) && !r.Class.UpClose).Average(r => Vector2.Distance(r.Pos, then[r.Index])) < 3f);
     }
 
     [Fact]

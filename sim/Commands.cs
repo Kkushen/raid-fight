@@ -110,7 +110,7 @@ public sealed partial class Fight
                 r.HomeOffset = r.HomeSlot = r.FirstSlot;
                 r.OrderedSpot = r.Escape = null;
                 r.FormationUntil = r.HoldUntil = 0f;
-                r.Placed = false;
+                r.Placed = r.Astray = false;
                 if (!Engaged)
                 {
                     r.GatherSpot = r.FirstGather;

@@ -307,6 +307,7 @@ public sealed partial class Fight
             Vector2 d = r.Pos - rock.Center;
             if (!r.Alive || d.LengthSquared() >= RockSize * RockSize || Time < r.KnockedUntil) continue;
             float side = d.X * r.Facing.Y - d.Y * r.Facing.X >= 0f ? 0.06f : -0.06f; // the shorter way around
+            if (rock.Center.Length() + RockSize > ArenaRadius - 0.5f) side = d.X * -rock.Center.Y + d.Y * rock.Center.X >= 0f ? 0.06f : -0.06f; // no way through at the wall
             r.Pos = ClampToArena(rock.Center + Geometry.Rotate(Geometry.DirectionOr(d, new Vector2(1, 0)), r.Moving ? side : 0f) * RockSize);
         }
     }
