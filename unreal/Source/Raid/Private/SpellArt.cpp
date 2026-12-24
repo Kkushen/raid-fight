@@ -19,6 +19,8 @@
 #define IGGY(Name) TEXT("/Game/ParagonIggyScorch/FX/Particles/IggyScorch/" Name)
 #define TERRA(Name) TEXT("/Game/ParagonTerra/FX/Particles/Terra/Abilities/" Name)
 #define WING(Name) TEXT("/Game/ParagonSerath/FX/Particles/" Name)
+#define DRAGON TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_Fireball_Projectile")
+#define SHAFT TEXT("/Game/ParagonSparrow/FX/Meshes/Heroes/Sparrow/Abilities/SM_Sparrow_Arrow")
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
 #define LEAVES FEY("Nettles/FX/P_Fey_Nettles_HitWorld_Plants")
 
@@ -65,17 +67,17 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("veil"), .Colour = Blood, .Self = COUNTESS("BlinkStrike/FX/P_Countess_TeleportBegin") },
 		{ .Spell = TEXT("crimson_feast"), .Colour = Blood, .Hit = COUNTESS("Ultimate/FX/P_CountessUlt_Stab"), .HitSize = 1.5f, .Self = COUNTESS("BladeSiphon/FX/P_Countess_SiphonFX"), .Rune = 1.5f, .bLasts = true },
 		// the mage
-		{ .Spell = TEXT("fireball"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 1.1f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.9f },
-		{ .Spell = TEXT("pyroblast"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 2.4f, .Hit = GIDEON("Meteor/FX/P_Gideon_MeteorBigImpact"), .HitSize = 0.45f },
+		{ .Spell = TEXT("fireball"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 0.7f, .Flies = DRAGON, .FliesSize = 0.5f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.9f },
+		{ .Spell = TEXT("pyroblast"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 1.4f, .Flies = DRAGON, .FliesSize = 1.1f, .Hit = TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_FireBall_CharacterImpact"), .HitSize = 1.2f },
 		{ .Spell = TEXT("flame_wave"), .Colour = Fire, .Ground = MAGMA("P_MagmaHardknocks_AOE"), .GroundSize = 0.9f },
 		{ .Spell = TEXT("scorch"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 0.6f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.6f },
 		{ .Spell = TEXT("draw_breath"), .Colour = Fire, .Rune = 2.2f },
 		{ .Spell = TEXT("combustion"), .Colour = Fire, .Self = MAGMA("P_Grux_Magma_Ultimate_Cast"), .SelfSize = 0.8f, .Rune = 1.5f, .Strength = 0.6f, .bLasts = true },
 		// the hunter
-		{ .Spell = TEXT("quick_shot"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.8f, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
-		{ .Spell = TEXT("rapid_fire"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.8f, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
-		{ .Spell = TEXT("aimed_shot"), .Colour = FLinearColor(1, 0.85f, 0.45f), .Missile = EMissile::Arrow, .Size = 1.7f, .Hit = SPARROW("Ultimate/FX/P_Sparrow_UltHit") },
-		{ .Spell = TEXT("serpent_sting"), .Colour = Venom, .Missile = EMissile::Arrow, .Size = 1, .Hit = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .HitSize = 0.8f },
+		{ .Spell = TEXT("quick_shot"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.6f, .Shaft = SHAFT, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
+		{ .Spell = TEXT("rapid_fire"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.6f, .Shaft = SHAFT, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
+		{ .Spell = TEXT("aimed_shot"), .Colour = FLinearColor(1, 0.85f, 0.45f), .Missile = EMissile::Arrow, .Size = 1.5f, .Shaft = SHAFT, .ShaftSize = 1.3f, .Hit = SPARROW("Ultimate/FX/P_Sparrow_UltHit") },
+		{ .Spell = TEXT("serpent_sting"), .Colour = Venom, .Missile = EMissile::Arrow, .Size = 0.8f, .Shaft = SHAFT, .Hit = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .HitSize = 0.8f },
 		{ .Spell = TEXT("volley"), .Colour = Amber, .Ground = SPARROW("RainOfArrows/FX/P_RainofArrows") },
 		{ .Spell = TEXT("leap_back"), .Colour = Amber, .Self = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Effects/P_Sparrow_DustKickUp") },
 		// the wild one with two axes

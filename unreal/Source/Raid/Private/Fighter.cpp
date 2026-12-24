@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "BladeTrail.h"
 #include "FighterAnim.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Rules.h"
@@ -106,8 +107,16 @@ void AFighter::Show(float Between, float Seconds)
 		Sunk += Seconds;
 		Up -= FMath::SmoothStep(0.6f, 3.4f, Sunk) * Tall * 0.6f;
 	}
-	if (TrailLeft > 0 && (TrailLeft -= Seconds) <= 0) EndTrail();
 	SetActorLocationAndRotation(FVector(At, Up) + Aside, Turn);
+	TrailLeft -= Seconds;
+	if (TrailLeft > 0 && Trails.IsEmpty() && Look.Trail.A > 0)
+		for (int32 i = 0; i + 1 < Look.Blades.Num(); i += 2)
+		{
+			UBladeTrail* One = NewObject<UBladeTrail>(this);
+			One->Follow(Body, Look.Blades[i], Look.Blades[i + 1], Look.Trail);
+			Trails.Add(One);
+		}
+	for (UBladeTrail* One : Trails) One->Move(Seconds, TrailLeft > 0);
 	if (UFighterAnim* A = Anim())
 	{
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
@@ -191,26 +200,6 @@ void AFighter::Pounce(FName Spell, float Seconds)
 
 void AFighter::Appear() { if (UFighterAnim* A = Anim(); A && !Look.Vanish.IsNone()) A->Fade(0, 1, 0.8f); }
 
-void AFighter::DrawTrail()
-{
-	if (!Look.Trail || Look.Blades.Num() < 2) return;
-	if (Trails.IsEmpty())
-		for (int32 i = 0; i + 1 < Look.Blades.Num(); i += 2)
-			Trails.Add(UCascadeFunctionLibrary::SpawnEmitterAttached(Look.Trail, Body, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1), EAttachLocation::KeepRelativeOffset, false, EPSCPoolMethod::None));
-	for (int32 i = 0; i < Trails.Num(); i++)
-	{
-		if (!Trails[i]) continue;
-		Trails[i]->ActivateSystem(false);
-		if (TrailLeft <= 0) Trails[i]->BeginTrails(Look.Blades[i * 2], Look.Blades[i * 2 + 1], ETrailWidthMode_FromSecond, 0.45f); // only the tip, a whole blade looks like paper
-	}
-	TrailLeft = 0.42f;
-}
-
-void AFighter::EndTrail()
-{
-	TrailLeft = 0;
-	for (UParticleSystemComponent* One : Trails) if (One) One->EndTrails();
-}
 
 void AFighter::Hurt()
 {

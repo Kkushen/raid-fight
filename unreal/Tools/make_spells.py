@@ -87,5 +87,13 @@ def make_tail():
     k.done()
 
 
-for make in (make_shell, make_rune, make_orb, make_tail): make()
+def make_blade():
+    k = Paint('M_Blade')  # behind a blade, everything else is in the colours of its corners
+    tune(k.m, two_sided=True, **GLOW)
+    v = k.node(unreal.MaterialExpressionVertexColor)
+    k.out(k.code('return Colour * Alpha * Alpha * 2.6;', 3, Colour=(v, ''), Alpha=(v, 'A')), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    k.done()
+
+
+for make in (make_shell, make_rune, make_orb, make_tail, make_blade): make()
 unreal.log('OUT spells painted')

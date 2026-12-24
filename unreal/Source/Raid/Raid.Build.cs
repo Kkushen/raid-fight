@@ -8,7 +8,7 @@ public class Raid : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		// each file on its own, so what builds before a commit also builds after it
 		bUseUnity = false;
-		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore" });
+		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
 		PrivateDependencyModuleNames.AddRange(new[] { "CascadeRuntime", "ChaosCloth", "ClothingSystemRuntimeCommon", "ClothingSystemRuntimeInterface", "ImageCore", "Projects", "RenderCore", "RHI", "Slate", "SlateCore" });
 
 		// The rules of the fight, built from C# by rules.cmd

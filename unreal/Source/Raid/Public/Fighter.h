@@ -46,7 +46,7 @@ struct FFighterLook
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Death;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Swings;
 	UPROPERTY(Transient) TMap<FName, FFighterMove> Moves; // by spell
-	UPROPERTY(Transient) TObjectPtr<UParticleSystem> Trail; // follows the blades
+	FLinearColor Trail = FLinearColor(0, 0, 0, 0); // the light their blades leave behind
 	TArray<FName> Blades;  // sockets, two for each weapon: hilt and tip
 	bool bSinks = false;   // the ground takes them when they die
 	FName Vanish;          // the effect of somebody who has no clip for dying and fades away instead
@@ -122,9 +122,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> OtherGlow; // of the left hand
 	UFighterAnim* Anim() const;
 	void StopGlow();
-	void DrawTrail();
-	void EndTrail();
-	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Trails;
+	void DrawTrail() { TrailLeft = 0.42f; }
+	void EndTrail() { TrailLeft = 0; }
+	UPROPERTY(Transient) TArray<TObjectPtr<class UBladeTrail>> Trails;
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;
 	float Sunk = 0, Soared = 0;

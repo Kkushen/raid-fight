@@ -11,7 +11,6 @@
 #include "Particles/ParticleEmitter.h"
 #include "Particles/ParticleLODLevel.h"
 #include "Particles/ParticleSystem.h"
-#include "Particles/TypeData/ParticleModuleTypeDataAnimTrail.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLooks, Log, All);
 
@@ -35,7 +34,7 @@ namespace
 		float RunSpeed;
 		const TCHAR* Rest = nullptr;
 		bool bWeaves = false;
-		const TCHAR* Trail = nullptr;   // from the particles of the hero, or a full path
+		FLinearColor Trail = FLinearColor(0, 0, 0, 0); // the light their blades leave behind
 		TArray<const TCHAR*> Blades;
 		const TCHAR* Launcher = nullptr;
 		const TCHAR* Vanish = nullptr;  // the effect that takes them away, for those who cannot fall over
@@ -53,7 +52,7 @@ namespace
 					{ TEXT("WhiteTiger"), TEXT("Skins/WhiteTiger/Meshes/Greystone_WhiteTiger") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Attack_RMB"), TEXT("Ability_E"), TEXT("HitReact_Front"), TEXT("Death"),
 				{ TEXT("Attack_PrimaryA"), TEXT("Attack_PrimaryB"), TEXT("Attack_PrimaryC") }, 600, nullptr, false,
-				TEXT("Greystone/Skins/Novaborn/P_Greystone_Novaborn_Primary_Trails"), { TEXT("FX_Sword_Bottom"), TEXT("FX_Sword_Top") } },
+				FLinearColor(1.f, 0.72f, 0.32f), { TEXT("FX_Sword_Bottom"), TEXT("FX_Sword_Top") } },
 			{ TEXT("Gideon"), {
 					{ TEXT("Plain"), TEXT("Meshes/Gideon") }, { TEXT("Inquisitor"), TEXT("Skins/Inquisitor/Meshes/Gideon_Inquisitor") },
 					{ TEXT("Mephisto"), TEXT("Skins/Mephisto/Meshes/Gideon_Mephisto") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Gideon_Tough") },
@@ -66,21 +65,21 @@ namespace
 					{ TEXT("Qilin"), TEXT("Skins/Tier_2/Grux_Qilin/Meshes/GruxQilin") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Ultimate_Roar"), TEXT("Cast"), TEXT("DoublePain"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("PrimaryAttack_LA"), TEXT("PrimaryAttack_RA"), TEXT("PrimaryAttack_LB"), TEXT("PrimaryAttack_RB") }, 600, nullptr, false,
-				TEXT("Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
+				FLinearColor(1.f, 0.36f, 0.1f), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
 			{ TEXT("Kallari"), {
 					{ TEXT("Plain"), TEXT("Meshes/Kallari") }, { TEXT("DeathLotus"), TEXT("Skins/DeathLotus/Meshes/Kallari_DeathLotus") },
 					{ TEXT("RedDeath"), TEXT("Skins/RedDeath/Meshes/Kallari_RedDeath") }, { TEXT("Rogue"), TEXT("Skins/Rogue/Meshes/Kallari_Rogue") },
 					{ TEXT("Tough"), TEXT("Skins/Tough/Meshes/Kallari_Tough") }, { TEXT("Wasteland"), TEXT("Skins/Wasteland/Meshes/Kallari_Wasteland") } },
 				TEXT("Idle_Combat_NonAdditive"), TEXT("Jog_Fwd"), TEXT("Cast"), TEXT("Attack01"), TEXT("Ability_Ultimate"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("Attack_Melee_A"), TEXT("Attack_Melee_B"), TEXT("Attack_Melee_C") }, 600, TEXT("Idle"), false,
-				TEXT("Kallari/Abilities/Primary/FX/P_Kallari_Primary_Trail"), { TEXT("FX_Trail_R01"), TEXT("FX_Trail_R02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
+				FLinearColor(0.5f, 0.2f, 1.f), { TEXT("FX_Trail_R01"), TEXT("FX_Trail_R02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
 			{ TEXT("Sparrow"), {
 					{ TEXT("Plain"), TEXT("Meshes/Sparrow") }, { TEXT("AutumnFire"), TEXT("Skins/AutumnFire/Meshes/Sparrow_AutumnFire") },
 					{ TEXT("Monarch"), TEXT("Skins/Monarch/Meshes/Sparrow_Monarch") }, { TEXT("Raven"), TEXT("Skins/Raven/Meshes/Sparrow_Raven") },
 					{ TEXT("Rogue"), TEXT("Skins/Rogue/Meshes/Sparrow_Rogue") }, { TEXT("Tough"), TEXT("Skins/Tough/Meshes/Sparrow_Tough") },
 					{ TEXT("Zechin"), TEXT("Skins/ZechinHuntress/Meshes/Sparrow_ZechinHuntress") } },
 				TEXT("idle"), TEXT("Jog_Fwd"), TEXT("RMB_Drawback"), TEXT("RMB_Fire"), TEXT("R_Ability_Slow_Fire"), TEXT("HitReact_Fwd"), TEXT("Death_Fwd"),
-				{ TEXT("Primary_Fire_Fast"), TEXT("Primary_Fire_Med") }, 600, TEXT("idle_relaxed"), false, nullptr, {}, TEXT("Arrow") },
+				{ TEXT("Primary_Fire_Fast"), TEXT("Primary_Fire_Med") }, 600, TEXT("idle_relaxed"), false, FLinearColor(0, 0, 0, 0), {}, TEXT("Arrow") },
 			{ TEXT("Fey"), {
 					{ TEXT("Plain"), TEXT("Meshes/Fey_GDC") }, { TEXT("AutumnKeeper"), TEXT("Skins/AutumnKeeper/Meshes/Fey_AutumnKeeper") },
 					{ TEXT("Frostbloom"), TEXT("Skins/Frostbloom/Meshes/Fey_Frostbloom") }, { TEXT("Nightshade"), TEXT("Skins/Nightshade/Meshes/Fey_Nightshade") },
@@ -93,12 +92,12 @@ namespace
 					{ TEXT("Shogun"), TEXT("Skins/Tier2/Shogun/Meshes/SM_Countess_Shogun") } },
 				TEXT("Idle_Pose"), TEXT("Jog_Fwd_Combat"), TEXT("Cast"), TEXT("Ability_E"), TEXT("Ability_RMB"), TEXT("Hitreact_Fwd"), TEXT("Death"),
 				{ TEXT("Primary_Attack_A_Normal"), TEXT("Primary_Attack_B_Normal"), TEXT("Primary_Attack_Normal") }, 600, TEXT("Idle_Relaxed"), false,
-				TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_WeaponBase_R"), TEXT("FX_WeaponTip_R"), TEXT("FX_WeaponBase_L"), TEXT("FX_WeaponTip_L") } },
+				FLinearColor(1.f, 0.14f, 0.22f), { TEXT("FX_WeaponBase_R"), TEXT("FX_WeaponTip_R"), TEXT("FX_WeaponBase_L"), TEXT("FX_WeaponTip_L") } },
 			{ TEXT("Revenant"), {
 					{ TEXT("Plain"), TEXT("Meshes/Revenant") }, { TEXT("FrostKing"), TEXT("Skins/FrostKing/Meshes/Revenant_FrostKing") },
 					{ TEXT("RavenQuill"), TEXT("Skins/RavenQuill/Meshes/Revenant_RavenQuill") }, { TEXT("Chrono"), TEXT("Skins/ChronoBoss/Meshes/Revenant_ChronoBoss") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("E_Targeting_Loop"), nullptr, TEXT("E_Ability"), TEXT("HitReact_Front"), TEXT("Death_Backward"),
-				{ TEXT("Fire_Fast_Var_A"), TEXT("Primary_Fire_Med"), TEXT("Fire_Fast_Var_B") }, 600, TEXT("Idle_NonCombat_Loop"), false, nullptr, {}, TEXT("gun_blade_top_l") },
+				{ TEXT("Fire_Fast_Var_A"), TEXT("Primary_Fire_Med"), TEXT("Fire_Fast_Var_B") }, 600, TEXT("Idle_NonCombat_Loop"), false, FLinearColor(0, 0, 0, 0), {}, TEXT("gun_blade_top_l") },
 			{ TEXT("Rampage"), {
 					{ TEXT("Plain"), TEXT("Meshes/Rampage") }, { TEXT("Stone"), TEXT("Skins/Tier2/Elemental/Meshes/Rampage_Elemental") } },
 				TEXT("Idle"), TEXT("Jog_Biped_Fwd"), TEXT("Ability_GroundSmash_Loop"), nullptr, TEXT("Ability_GroundSmash_End"), TEXT("HitReact_Front"), TEXT("Death_A"),
@@ -111,32 +110,32 @@ namespace
 					{ TEXT("Plain"), TEXT("Meshes/Yin") }, { TEXT("CryptGoddess"), TEXT("Skins/CryptGoddess/Meshes/Yin_CryptGoddess") }, { TEXT("WindGauntlet"), TEXT("Skins/WindGauntlet/Meshes/Yin_WindGauntlet") } },
 				TEXT("Idle_Combat"), TEXT("Jog_Fwd_Combat"), TEXT("E_Ability_Intro"), TEXT("Primary_Attack_A_Slow"), TEXT("R_Ability"), TEXT("HitReact_Front"), TEXT("Death"),
 				{ TEXT("Primary_Attack_A_Slow"), TEXT("Primary_Attack_B_Slow") }, 600, nullptr, false,
-				TEXT("/Game/ParagonYin/FX/Particles/Yin/Abilities/Primary/FX/P_Yin_Primary_BrightTrail"), { TEXT("FX_MidWhip"), TEXT("FX_WhipEnd") }, TEXT("FX_WhipBase") },
+				FLinearColor(0.7f, 1.f, 0.62f), { TEXT("FX_MidWhip"), TEXT("FX_WhipEnd") }, TEXT("FX_WhipBase") },
 			{ TEXT("Khaimera"), {
 					{ TEXT("Plain"), TEXT("Meshes/Khaimera") }, { TEXT("GruxPelt"), TEXT("Skins/Tier2/GruxPelt/Meshes/Khaimera_GruxPelt") } },
 				TEXT("Idle_NonAdditive"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("R_Ability"), TEXT("HitReact_Front"), TEXT("Death_A"),
 				{ TEXT("Melee_A_Slow"), TEXT("Melee_B_Slow"), TEXT("Melee_C_Slow") }, 600, TEXT("HS_Idle_Relaxed_A"), false,
-				TEXT("/Game/ParagonKhaimera/FX/ParticleSystems/Abilities/Primary/FX/P_Khaimera_MeleeAnimTrail"), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
+				FLinearColor(1.f, 0.42f, 0.2f), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02"), TEXT("FX_Trail_L_01"), TEXT("FX_Trail_L_02") } },
 			{ TEXT("Terra"), {
 					{ TEXT("Plain"), TEXT("Meshes/Terra") }, { TEXT("GryphonKnight"), TEXT("Skins/GryphonKnight/Meshes/Terra_GryphonKnight") }, { TEXT("MountainForge"), TEXT("Skins/MountainForge/Meshes/Terra_MountainForge") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("E_ability"), TEXT("HitReact_Front"), TEXT("Death"),
 				{ TEXT("Primary_Melee_A_slow"), TEXT("Primary_Melee_B_slow"), TEXT("Primary_Melee_C_slow"), TEXT("Primary_Melee_D_slow") }, 600, nullptr, false,
-				TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_MeleeTrails_Regular"), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02") }, nullptr, nullptr, 1, nullptr, true },
+				FLinearColor(0.55f, 0.75f, 1.f), { TEXT("FX_Trail_R_01"), TEXT("FX_Trail_R_02") }, nullptr, nullptr, 1, nullptr, true },
 			{ TEXT("Serath"), {
 					{ TEXT("Plain"), TEXT("Meshes/Serath") }, { TEXT("Gold"), TEXT("Skins/Tier1/Serath_Gold/Meshes/SerathGold") }, { TEXT("Frost"), TEXT("Skins/Tier1/Serath_Frost/Meshes/SerathFrost") },
 					{ TEXT("Valentine"), TEXT("Skins/Tier1/Serath_Val/Meshes/SerathValentine") }, { TEXT("Future"), TEXT("Skins/Tier1/Serath_Future/Meshes/Serath_Future") } },
 				TEXT("Idle"), TEXT("Jog_Fwd"), TEXT("Cast"), nullptr, TEXT("RMB_Land"), TEXT("HitReact_Front"), TEXT("Death_Fwd"),
 				{ TEXT("Primary_Attack_A_Fast"), TEXT("Primary_Attack_B_Fast"), TEXT("Primary_Attack_C_Slow"), TEXT("Primary_Attack_D_Slow") }, 600, TEXT("Idle_Alt"), false,
-				TEXT("Abilities/Fury/FX/P_MaceTrailsHOly"), { TEXT("Muzzle_01"), TEXT("Mace_head") } },
+				FLinearColor(1.f, 0.8f, 0.42f), { TEXT("Muzzle_01"), TEXT("Mace_head") } },
 			{ TEXT("IggyScorch"), {
 					{ TEXT("Plain"), TEXT("Meshes/IggyScorch") }, { TEXT("CharDemon"), TEXT("Skins/CharDemon/Meshes/IggyScorch_CharDemon") }, { TEXT("Fireball"), TEXT("Skins/Fireball/Meshes/IggyScorch_Fireball") },
 					{ TEXT("MechaTerror"), TEXT("Skins/MechaTerror/Meshes/IggyScorch_MechaTerror") }, { TEXT("Phoenix"), TEXT("Skins/Phoenix/Meshes/IggyScorch_Phoenix") } },
 				TEXT("IggyScorch_Idle_HS"), TEXT("Jog_Fwd"), TEXT("Q_Ability_Start"), nullptr, TEXT("E_Ability"), TEXT("IggyScorch_HitReact_Front"), TEXT("Death_Front"),
-				{ TEXT("Primary_Med_Fire") }, 600, TEXT("IggyScorch_Idle_Relaxed_HS"), false, nullptr, {}, TEXT("Muzzle_01") },
+				{ TEXT("Primary_Med_Fire") }, 600, TEXT("IggyScorch_Idle_Relaxed_HS"), false, FLinearColor(0, 0, 0, 0), {}, TEXT("Muzzle_01") },
 			// Shinbi's spirit wolf. It has no clip for standing, see UFighterAnim
 			{ TEXT("Shinbi"), { { TEXT("Wolf"), TEXT("Shinbi_Wolf/Meshes/Shinbi_Wolf") } },
 				nullptr, TEXT("Shinbi_Wolf/Animations/Temp_Wolf_Run"), TEXT("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), nullptr, nullptr, nullptr, nullptr,
-				{}, 420, nullptr, false, nullptr, {}, nullptr, TEXT("wolf_gone"), 1.35f, TEXT("j_spine") },
+				{}, 420, nullptr, false, FLinearColor(0, 0, 0, 0), {}, nullptr, TEXT("wolf_gone"), 1.35f, TEXT("j_spine") },
 		};
 		return All;
 	}
@@ -235,19 +234,6 @@ static void CalmCloth(USkeletalMesh* Mesh, const TCHAR* Body, float Heavy)
 	}
 }
 
-/**
- * A trail is drawn as a curve through where the blade was. When the blade hardly moves, those places nearly touch, and the curve between them
- * shoots off to the horizon: a huge purple beam. Without points in between, the trail only ever goes where the blade has been.
- */
-static void Straighten(UParticleSystem* Trail)
-{
-	if (!Trail) return;
-	for (UParticleEmitter* One : Trail->Emitters)
-		for (UParticleLODLevel* Level : One ? One->LODLevels : TArray<TObjectPtr<UParticleLODLevel>>())
-			if (auto* Kind = Level ? Cast<UParticleModuleTypeDataAnimTrail>(Level->TypeDataModule) : nullptr)
-				Kind->DistanceTessellationStepSize = Kind->TangentTessellationStepSize = Kind->WidthTessellationStepSize = 0;
-}
-
 TArray<FSoftObjectPath> FaceFiles(FName Part)
 {
 	TArray<FSoftObjectPath> Files;
@@ -323,8 +309,7 @@ FFighterLook LoadLook(FName Part, bool bFace)
 	if (Hero->Vanish) Look.Vanish = Hero->Vanish;
 	if (Hero->Spine) Look.Spine = Hero->Spine;
 	const FString Sparks = FString::Printf(TEXT("/Game/Paragon%ls/FX/Particles"), Hero->Name);
-	if (Hero->Trail) Look.Trail = Load<UParticleSystem>(Hero->Trail[0] == TEXT('/') ? FString(Hero->Trail) : Sparks / Hero->Trail);
-	Straighten(Look.Trail);
+	Look.Trail = Hero->Trail;
 	for (const TCHAR* Blade : Hero->Blades) Look.Blades.Add(Blade);
 	if (Hero->Launcher) Look.Launcher = Hero->Launcher;
 	for (const FMoveRow& Row : MovesOf(Hero->Name))
