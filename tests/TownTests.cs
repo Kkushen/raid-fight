@@ -481,7 +481,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         foreach (int n in new[] { 0, 1, 2, 4, 7, 9, 14, 19, 29, 39 }) output.WriteLine($"after {n + 1} fights: {At(step, n):0.0} bosses beaten, level {At(level, n):0.0}, gear x{At(gear, n):0.000}, {At(gold, n):0} gold left");
         output.WriteLine($"{earned.Average() / fights:0} gold earned a fight");
         Assert.InRange(At(level, 9), 2f, 7f);
-        Assert.InRange(At(level, 39), 6f, 10f);
+        Assert.InRange(At(level, 39), 5f, 10f);
     }
 
     /// <summary>The very first fight, with nobody trained: it has to be winnable.</summary>

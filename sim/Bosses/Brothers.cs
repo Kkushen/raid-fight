@@ -36,14 +36,14 @@ public static class Brothers
             "When Krag runs into Dorn, both lie dazed for eight seconds and take double damage. That is the time for Bloodlust.",
         ],
         Phases = [new(0.75f, "Krag has seen enough!") { OnEnter = [new Join(Krag)] }, new(0.35f, "The brothers are furious!") { Pace = 0.9f }],
-        EnrageAt = 141f,
+        EnrageAt = 139f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("stampede", "Something new: Stampede", "Krag will aim at one of your raiders and run through everything in his way. Warn them, then call everybody behind Dorn. Krag runs into his brother instead, and both of them lie there.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(3.84f, 4.94f, 1.65f, 5.27f),
+        Tuning = ForFive.Tuned(4.15f, 4.88f, 1.63f, 5.21f),
     };
 
     private static BossAbility Stampede(float first, float every) => new(new("stampede", "Stampede", Physical, 1.4f), first, every)

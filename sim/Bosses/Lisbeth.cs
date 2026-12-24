@@ -32,14 +32,14 @@ public static class Lisbeth
             "From 40%, Last Note: her voice hits everybody. Call Brace.",
         ],
         Phases = [new(0.75f, "Lisbeth lights her lantern!"), new(0.4f, "Lisbeth begins to sing!")],
-        EnrageAt = 121f,
+        EnrageAt = 123f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("sweeping_light", "Something new: Sweeping Light", "A beam of light will turn around her. Warn them, then look at the arrow and send everybody the same way, left or right. They will walk around her, ahead of the light.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(2.74f, 2.51f, 0.9f, 2.15f),
+        Tuning = ForFive.Tuned(2.9f, 2.65f, 0.95f, 2.25f),
     };
 
     private static AuraDef Dazzled => new("dazzled", "Dazzled", Holy, 60f) { Harmful = true, MaxStacks = 3, DamageTaken = 1.35f };

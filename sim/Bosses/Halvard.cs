@@ -37,14 +37,14 @@ public static class Halvard
             "From 33%, Winter Court: the cold hits everybody. Call Brace.",
         ],
         Phases = [new(0.75f, "Halvard loads four bullets!"), new(0.33f, "Halvard opens his court!")],
-        EnrageAt = 131f,
+        EnrageAt = 133f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("four_shots", "Something new: Four Shots", "He will name four raiders and shoot them one after the other. Nobody survives the last shot without a defensive. Find the raider he names last, select them, and order the defensive about two seconds before it comes. Too early, and it has run out again.", CallKind.Brace),
         ],
-        Tuning = ForFive.Tuned(3.37f, 2.35f, 0.98f, 2.36f),
+        Tuning = ForFive.Tuned(3.67f, 2.65f, 1.11f, 2.66f),
     };
 
     private static BossAbility FourShots(float first, float every) => new(new("four_shots", "Four Shots", Frost, 1.6f), first, every)

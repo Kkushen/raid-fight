@@ -54,10 +54,11 @@ public static class Party
         var rng = new Random(seed * 13 + 5);
         var taken = new HashSet<string>();
         float Around(float middle) => Math.Clamp(middle + (rng.NextSingle() - 0.5f) * 0.2f, 0f, 1f);
+        float grown = 0.025f * Math.Clamp(level - 6, 0, 4); // better people come along
         Role[] jobs = [Role.Tank, Role.Tank, Role.Healer, Role.Healer, .. Enumerable.Range(0, 6).Select(_ => rng.Next(2) == 0 ? Role.Melee : Role.Ranged)];
         return [.. Of(jobs.Select(job => Roster.Stranger(rng, job, 0f, taken)), level, gear, seed, trained: gear == 0 ? 0 : 3).Select(r => r with
         {
-            Personality = r.Personality with { Awareness = Around(0.8f), Discipline = Around(0.8f), Composure = Around(0.7f), Greed = Around(0.43f) },
+            Personality = new(Around(0.58f + grown), Around(0.5f), Around(0.6f), Around(0.64f + grown)) { Rotation = Around(0.55f + grown), Footwork = Around(0.52f + grown) },
             Morale = 0.8f, Boons = gear == 0 ? Quirk.None : Rare[rng.Next(Rare.Length)] | Rare[rng.Next(Rare.Length)],
         })];
     }

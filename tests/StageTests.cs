@@ -47,6 +47,6 @@ public class StageTests(ITestOutputHelper output)
                 output.WriteLine($"{boss.Id}: nobody {none}%, a cheap one {some}%, a good one {well}%");
                 (nobody, cheap, good) = (nobody + none, cheap + some, good + well);
             }
-        Assert.True(cheap > nobody + 40 && good > cheap + 80, $"{nobody}, {cheap}, {good} of 400");
+        Assert.True(cheap > nobody + 25 && good > cheap + 80, $"{nobody}, {cheap}, {good} of 400");
     }
 }

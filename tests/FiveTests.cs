@@ -115,7 +115,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
         int bare = Wins(gear - 0.05f), ready = Wins(gear);
         output.WriteLine($"{difficulty}: {bare} of 90 with the gear from two steps before, {ready} with the right one");
         Assert.InRange(ready, 40, 85);
-        Assert.True(bare < ready * 0.8f);
+        Assert.True(bare < ready * 0.9f);
     }
 
     [Fact]

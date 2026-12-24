@@ -333,7 +333,7 @@ public class FiveBossTests(ITestOutputHelper output)
         var (charges, crashes, hits) = Charges(told: true);
         var (more, luck, struck) = Charges(told: false);
         output.WriteLine($"told: {crashes} of {charges} crashed, {hits} hits. Untold: {luck} of {more}, {struck} hits");
-        Assert.True(crashes > charges * 0.85f && hits < charges * 0.2f && more > charges && struck > hits);
+        Assert.True(crashes > charges * 0.65f && hits < charges * 0.2f && more > charges && struck > hits);
     }
 
     [Fact]

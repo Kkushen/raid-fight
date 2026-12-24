@@ -113,7 +113,7 @@ public static class Encounters
             new(0.25f, "Torrick burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.1f, 1.81f, 0.81f, 0.97f), new(11.5f, 4.1f, 2.9f, 1.9f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
+        Tuning = [new(2.1f, 1.81f, 0.81f, 0.97f), new(10.58f, 3.69f, 2.61f, 1.71f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
     };
 
     private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
@@ -192,7 +192,7 @@ public static class Encounters
             new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(9.2f, 3.55f, 4.6f, 1.6f), new(8.73f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
+        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.8f, 3.6f, 3.6f, 1.47f), new(8.73f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------
@@ -262,7 +262,7 @@ public static class Encounters
             new(0.2f, "Barrow begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,
-        Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(10.7f, 2.5f, 3.25f, 2.65f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
+        Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(11f, 2.56f, 3.3f, 2.7f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
     };
 
     // ---- Voltharax: keep moving, keep swapping -----------------------------------------------
@@ -329,7 +329,7 @@ public static class Encounters
             new(0.3f, "The storm splits in two!") { Pace = 0.85f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(14.6f, 4.6f, 4.05f, 3.65f), new(8.23f, 2.29f, 1.76f, 1.59f), new(15.65f, 2.09f, 1.76f, 1.59f)],
+        Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(15.33f, 4.83f, 4.25f, 3.83f), new(8.23f, 2.29f, 1.76f, 1.59f), new(15.65f, 2.09f, 1.76f, 1.59f)],
     };
 
     private static readonly AuraDef StormBurn = new("storm_burn", "Storm Burn", Storm, 18f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 2.5f };
