@@ -163,7 +163,7 @@ public class SightTests(ITestOutputHelper output)
     {
         foreach (EncounterDef e in FiveBosses.All.Concat(Encounters.All))
         {
-            Assert.True(e.Story.Length > 150, e.Id);
+            Assert.True(e.Story.Length is > 100 and < 230, e.Id); // short enough to be read
             PreviewLine[] lines = Preview.Of(e);
             Assert.True(lines.Count(l => l.SpellId is not null) >= 2, e.Id);
             foreach (PreviewLine l in lines) output.WriteLine($"{e.Id} | {l.Name} | {l.Call} | {l.From:0%} | {l.Text}");

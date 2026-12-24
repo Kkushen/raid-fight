@@ -10,8 +10,8 @@ using static School;
 /// </summary>
 public static class Osric
 {
-    public static readonly EncounterDef Boss = new("osric", "Osric, the Soulkeeper", "Only Collecting", "crypt",
-        new("osric", "Osric, the Soulkeeper", "soulkeeper", 2625f)
+    public static readonly EncounterDef Boss = new("osric", "Osric, Bell Ringer", "The town chapel", "crypt",
+        new("osric", "Osric, Bell Ringer", "soulkeeper", 2625f)
         {
             Speed = 2.8f, Reach = 3.8f, MeleeDamage = 11f, SwingEvery = 2.3f, Scale = 1.1f,
             Abilities =
@@ -27,8 +27,8 @@ public static class Osric
             ],
         })
     {
-        Intro = "He is not angry. He is only collecting.",
-        Story = "Osric rang the bell for the dead of the town for forty years, and nobody ever thanked him. When his own time came there was nobody left to ring. So he stayed, and he took the lantern in which the souls wait. It is warm in his chapel now, and quite full. He still rings for everybody. He just does it earlier.",
+        Intro = "He takes souls and keeps them in his lantern.",
+        Story = "Osric rang the bell for the town's dead for forty years. Then he learned to keep their souls, and he stopped waiting for people to die. A third of the town is in his lantern.",
         Briefing =
         [
             "Ghost Hand: a huge hand pushes everybody back. Call Brace.",

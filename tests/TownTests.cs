@@ -451,6 +451,16 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
     }
 
+    [Fact]
+    public void ItemsFollowABossWhoGotANewName()
+    {
+        Guild g = New(4);
+        g.Unclaimed.Add(new Item("a", "Morvane's Claws", Slot.Weapon, Quality.Uncommon, 1, MainStat.Agility) { From = "Morvane, the Ashbound", Kind = WeaponKind.Blades });
+        g.Unclaimed.Add(new Item("b", "Milk Teeth", Slot.Weapon, Quality.Uncommon, 1, MainStat.Agility) { From = "Ashka, Mother of the Pack", Kind = WeaponKind.Blades });
+        Guild back = Guild.Load(g.Save());
+        Assert.Equal([("Torrick's Claws", Encounters.Morvane.Name), ("Milk Teeth", Encounters.Get("ashka").Name)], back.Unclaimed.Select(i => (i.Name, i.From)));
+    }
+
     // ---- how it all plays out ---------------------------------------------------------------------------------
 
     /// <summary>Plays the loop with a scripted leader. The numbers are what the later balancing starts from.</summary>
