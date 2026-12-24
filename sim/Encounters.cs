@@ -48,10 +48,10 @@ public static class Encounters
             "From 40%, Great Roar: it hits everybody. Call Brace.",
         ],
         Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
-        EnrageAt = 420f,
+        EnrageAt = 165f,
         Hardnesses = [1f, 1.22f, 1.3f], // heroic wants about three normal pieces on everybody, mythic most of a heroic set
         IsLesson = true,
-        Tuning = [new(2.1f, 2.85f, 1f, 2.8f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
+        Tuning = [new(1.9f, 2.65f, 0.95f, 2.6f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
     };
 
     private static BossAbility Boulder(float first, float every) => new(new("boulder", "Boulder Toss", Physical, 1.6f), first, every)
@@ -104,15 +104,16 @@ public static class Encounters
             "Cinder Slam hits everything in front of the tank. Stand to the side.",
             "Falling Embers land on people and keep burning. Walk out. Whoever is hit smoulders until dispelled.",
             "Cinderlings crawl out twice and go for the soft ones. Switch to them.",
+            "When a whole wave of Cinderlings is dead, his fire goes out for eight seconds and he takes double damage. Keep the big spells for it.",
         ],
         Phases =
         [
-            new(0.68f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8))] },
-            new(0.4f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8))] },
+            new(0.68f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8)) { LeavesOpen = "The fire in him goes out!" }] },
+            new(0.4f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8)) { LeavesOpen = "The fire in him goes out!" }] },
             new(0.25f, "Torrick burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.1f, 1.81f, 0.81f, 0.97f), new(2.88f, 2.27f, 1.57f, 1.03f), new(7.47f, 1.88f, 1.84f, 1.18f), new(14.19f, 1.88f, 1.84f, 1.18f)],
+        Tuning = [new(2.1f, 1.81f, 0.81f, 0.97f), new(10.32f, 2.58f, 1.78f, 1.17f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
     };
 
     private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
@@ -166,6 +167,10 @@ public static class Encounters
                         Place = Place.Aimed, Count = new(2, 3, 5, 7), HalfWidth = 1.1f, Delay = 2f, Lasts = 5f, Damage = 29f, Burn = 9f,
                     }],
                 },
+                new(new("cold_coffin", "Cold Coffin", Frost, 1.8f), 21f, 38f)
+                {
+                    Holds = 6f, OnFinish = [new Cage(Halvard.Coffin, new("frozen", "Frozen", Frost, 40f) { Harmful = true, TickEvery = 1f, TickAmount = 4f }) { Count = new(1, 2, 3, 5) }],
+                },
                 Pulse("biting_cold", "Biting Cold", Frost, 12.5f, 4f, 6f),
             ],
         })
@@ -177,6 +182,7 @@ public static class Encounters
             "Rime Brand bursts around whoever carries it. Marked raiders run out, or call Spread.",
             "Shared Winter is split by everybody in the circle. Call Stack on the marked one.",
             "Shatterline sends walls of ice at people. Step sideways.",
+            "Cold Coffin freezes people in blocks of ice, far apart. Break them out, those who reach far first.",
             "Glacial Hymn chills everybody for a long time. Kick it, or dispel the worst.",
             "Below 60% Whiteout freezes everything far from her. Come in close.",
         ],
@@ -186,7 +192,7 @@ public static class Encounters
             new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(3.72f, 1.64f, 2.16f, 0.73f), new(8.73f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
+        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.96f, 2.4f, 3.16f, 1.07f), new(8.73f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------
@@ -208,7 +214,7 @@ public static class Encounters
         ],
     };
 
-    private static readonly AuraDef Crushed = new("crushed", "Crushed Armor", Physical, 10f) { Harmful = true, DamageTaken = 1.2f };
+    private static readonly AuraDef Crushed = new("crushed", "Crushed Armor", Physical, 28f) { Harmful = true, DamageTaken = 1.6f }; // nobody takes two in a row
 
     public static readonly EncounterDef Gravemaw = new("gravemaw", "Barrow, Dead of Hollow Hill", "The plague pits of Hollow Hill", "crypt",
         new("gravemaw", "Barrow, Dead of Hollow Hill", "colossus", 2620f)
@@ -219,11 +225,11 @@ public static class Encounters
                 new(new("bonecrusher", "Bonecrusher", Physical, 2.6f) { Danger = Danger.TankHit }, 11f, 19f)
                 {
                     Target = TargetRule.CurrentTank,
-                    OnFinish = [new HitTarget("Bonecrusher", Physical, 144f) { Aura = Crushed }],
+                    OnFinish = [new HitTarget("Bonecrusher", Physical, 144f) { Aura = Crushed, SoloAura = Crushed with { Duration = 10f, DamageTaken = 1.2f } }],
                 },
                 new(new("raise_dead", "Raise Dead", Shadow, 1.8f), 15f, 42f)
                 {
-                    OnFinish = [new Summon(Boneling, new(2, 3, 5, 7)), new Summon(Gravecaller, new(1, 1, 2, 3))],
+                    OnFinish = [new Summon(Boneling, new(2, 3, 5, 7)), new Summon(Gravecaller, new(1, 2, 3, 4))],
                 },
                 new(new("grave_pact", "Grave Pact", Shadow, 1.2f), 22f, 27f)
                 {
@@ -244,9 +250,9 @@ public static class Encounters
         Story = "The plague filled the pits at Hollow Hill, and the dead were never buried properly. Now they walk as one body. It takes the living from the farms and adds them to itself.",
         Briefing =
         [
-            "Bonecrusher nearly kills a tank. Call a defensive.",
+            "Bonecrusher nearly kills a tank and crushes their armor. Order a defensive, and have the other tank taunt before the next one.",
             "Grave Pact needs people standing in every circle, or everybody pays.",
-            "Gravecallers heal the boss. Kick them, then kill them.",
+            "Gravecallers heal the boss, two at a time. Kick both, then kill them.",
             "Bonelings chase one person each and cannot be taunted.",
             "Bone Spikes come up under people. Step off.",
         ],
@@ -256,7 +262,7 @@ public static class Encounters
             new(0.2f, "Barrow begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,
-        Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(3.16f, 1.28f, 1.69f, 1.37f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
+        Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(10.92f, 1.65f, 2.18f, 1.76f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
     };
 
     // ---- Voltharax: keep moving, keep swapping -----------------------------------------------
@@ -295,7 +301,7 @@ public static class Encounters
                     FromPhase = 1,
                     OnFinish = [new Repel(8f), new HitRaid("Repulse", Storm, 9f), new Zone("void_pool", "Void Pool", Shadow, HazardShape.Circle, 3f)
                     {
-                        Count = new(2, 4, 7, 12), Delay = 2.2f, Lasts = 7f, Damage = 22f, Burn = 9f,
+                        Count = new(2, 4, 7, 12), Delay = 2.2f, Lasts = 7f, Damage = 22f, Burn = 9f, Leaves = StormBurn,
                     }],
                 },
                 new(new("static_charge", "Static Charge", Storm, 0.8f), 6f, 7f)
@@ -315,7 +321,7 @@ public static class Encounters
             "Arc Sweep turns around the boss. Walk ahead of it, not through it.",
             "Thunder Ring rolls outward with three gaps. Stand in a gap.",
             "Tempest Call hits everybody. Kick it.",
-            "Below 65% Repulse throws you back and leaves pools where you land.",
+            "Below 65% Repulse throws you back and leaves pools where you land. Whoever stands in one keeps burning until dispelled.",
         ],
         Phases =
         [
@@ -323,8 +329,10 @@ public static class Encounters
             new(0.3f, "The storm splits in two!") { Pace = 0.85f },
         ],
         EnrageAt = 210f,
-        Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(4.45f, 1.92f, 1.69f, 1.52f), new(8.23f, 2.29f, 1.76f, 1.59f), new(15.65f, 2.09f, 1.76f, 1.59f)],
+        Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(13.8f, 2.68f, 2.36f, 2.12f), new(8.23f, 2.29f, 1.76f, 1.59f), new(15.65f, 2.09f, 1.76f, 1.59f)],
     };
+
+    private static readonly AuraDef StormBurn = new("storm_burn", "Storm Burn", Storm, 18f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 2.5f };
 
     private static Zone Beam(int count) => new("arc_sweep", "Arc Sweep", Storm, HazardShape.Line, 45f)
     {

@@ -142,9 +142,10 @@ public class SocialTests(ITestOutputHelper output)
     {
         var lines = new HashSet<string>();
         foreach (int size in Sim.Sizes)
+        for (int seed = 4; seed < 7; seed++)
         {
             int said = 0;
-            Fight f = Sim.Run(new Fight(4, Encounters.Morvane, Roster.Generate(4, size)), x =>
+            Fight f = Sim.Run(new Fight(seed, Encounters.Morvane, Roster.Generate(seed, size)), x =>
             {
                 foreach (FightEvent e in x.Events)
                 {

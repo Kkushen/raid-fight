@@ -36,14 +36,14 @@ public static class Brothers
             "When Krag runs into Dorn, both lie dazed for eight seconds and take double damage. That is the time for Bloodlust.",
         ],
         Phases = [new(0.75f, "Krag has seen enough!") { OnEnter = [new Join(Krag)] }, new(0.35f, "The brothers are furious!") { Pace = 0.9f }],
-        EnrageAt = 420f,
+        EnrageAt = 141f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("stampede", "Something new: Stampede", "Krag will aim at one of your raiders and run through everything in his way. Warn them, then call everybody behind Dorn. Krag runs into his brother instead, and both of them lie there.", CallKind.Dodge),
         ],
-        Tuning = ForFive.Tuned(2.8f, 3f, 1f, 3.2f),
+        Tuning = ForFive.Tuned(3.84f, 4.94f, 1.65f, 5.27f),
     };
 
     private static BossAbility Stampede(float first, float every) => new(new("stampede", "Stampede", Physical, 1.4f), first, every)
@@ -87,6 +87,15 @@ public sealed partial class Fight
     private const float AimFor = 5.5f, AimAgainFor = 3.4f, LocksBefore = 0.5f, ChargeSpeed = 26f, ChargeWidth = 1.7f, DazedFor = 8f;
 
     private static readonly AuraDef Dazed = new("dazed", "Dazed", Physical, DazedFor) { Harmful = true, DamageTaken = 2f };
+
+    /// <summary>They lie there, cannot do anything, and take double damage.</summary>
+    private void Daze(params Enemy[] who)
+    {
+        _dazedUntil = Time + DazedFor;
+        CancelCast(Boss);
+        Boss.NextCastAt = MathF.Max(Boss.NextCastAt, _dazedUntil + 1f);
+        foreach (Enemy e in who) ApplyAura(e, Dazed, e);
+    }
 
     private readonly List<(float At, Flurry Blow, Enemy By, Raider On)> _blows = new();
     private Vector2 _rushTo;
@@ -173,9 +182,7 @@ public sealed partial class Fight
                 if (_runs < 3) TakeAim(_charge!, AimAgainFor);
                 return;
             }
-            _dazedUntil = Time + DazedFor;
-            Boss.NextCastAt = MathF.Max(Boss.NextCastAt, _dazedUntil + 1f);
-            foreach (Enemy both in new[] { e, Boss }) ApplyAura(both, Dazed, both);
+            Daze(e, Boss);
             Emit(EventKind.Phase, Boss.Id, text: "They ran into each other!");
             return;
         }

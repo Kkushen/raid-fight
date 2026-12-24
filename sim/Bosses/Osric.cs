@@ -36,14 +36,14 @@ public static class Osric
             "At 25% he lifts his hammer for the Last Toll. You decide who takes it.",
         ],
         Phases = [new(0.75f, "Osric opens his lantern!"), new(0.25f, "Osric lifts his hammer!")],
-        EnrageAt = 420f,
+        EnrageAt = 139f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
         Teaches =
         [
             new("soul_harvest", "Something new: Soul Harvest", "He pulls a soul out of somebody, and it floats to him. If he eats it, he grows and hits harder until the end. Ask for somebody to catch it, or pick one yourself and send them into it.", CallKind.Gather),
         ],
-        Tuning = ForFive.Tuned(2.4f, 2.8f, 1f, 2.4f),
+        Tuning = ForFive.Tuned(3.22f, 4.5f, 1.61f, 3.86f),
     };
 
     private static BossAbility Harvest(float first, float every) => new(new("soul_harvest", "Soul Harvest", Shadow, 1.6f), first, every)
