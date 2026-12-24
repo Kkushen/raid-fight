@@ -689,6 +689,75 @@ quest/silence,_please silenced ruby+iron
 quest/clean_boots boots leather+bronze
 quest/a_song lyre gold+wood
 quest/bring_back_news tied-scroll bone+ruby
+old_oath vibrating-shield
+honed_edge sharp-axe
+kind_light shining-heart
+thick_light rosa-shield
+green_hands plant-watering
+sweet_sap honeypot
+light_steps winged-leg
+fat_buds acorn
+keen_blades crossed-swords
+sharp_points bowie-knife
+grim_comfort bleeding-heart
+stalker hooded-figure
+cold_finish skull-crack
+inner_heat fire-gem
+hot_hands fire-punch
+torn_space magic-portal
+more_fuel campfire
+good_eyes eagle-head
+better_arrows broadhead-arrow
+light_feet run
+keep_low sprint
+noble_blood jewel-crown
+thin_blades plain-dagger
+red_veil cape
+deep_bite neck-bite
+strong_arms biceps
+sharp_axes battered-axe
+blood_drinker jeweled-chalice
+louder_roar sonic-shout
+cold_blood cold-heart
+cold_edge ice-bolt
+thin_ice melting-ice-cube
+deep_frost frozen-orb
+grace liberty-wing
+heavy_mace flanged-mace
+wings_for_all feathered-wing
+high_flight curly-wing
+old_spite evil-eyes
+heavy_hex evil-book
+cursed_doll voodoo-doll
+hungry_dead half-dead
+old_grudge mailed-fist
+darker_souls ghost-ally
+undying skull-shield
+heavy_soul soul
+dry_powder powder
+bigger_bang bright-explosion
+repair_kit auto-repair
+oiled_barrel barrel-leak
+old_scars scar-wound
+hot_temper steam-blast
+follow_me rally-the-troops
+broad_back back-pain
+used_to_pain arrowed
+rooted tree-roots
+comfort hand-ok
+living_stone rock-golem
+old_songs music-spell
+strong_current wave-strike
+marching_beat hunting-horn
+longer_ward totem
+faith templar-heart
+easy_words conversation
+thread_of_light sewing-string
+steady_light candle-light
+gathering_storm sun-cloud
+sharp_steel sword-smithing
+warm_rain raining
+rolling_thunder thunder-struck
 """.split('\n') if line.strip()]
 SYMBOLS = {ours: theirs for ours, theirs, *_ in LINES}
 STUFFS = {ours: of[0] for ours, _, *of in LINES if of}
