@@ -60,10 +60,10 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("light_lash"), .Colour = Dawn, .Hit = YIN("Primary/FX/P_Yin_Primary_Impact"), .bWhip = true },
 		// the rogue
 		{ .Spell = TEXT("twin_stab"), .Colour = Venom, .Hit = KALLARI("Primary/FX/P_Kallari_Melee_SucessfulImpact") },
-		{ .Spell = TEXT("eviscerate"), .Colour = Violet, .Hit = SMOKE, .HitSize = 1.8f },
+		{ .Spell = TEXT("eviscerate"), .Colour = Violet, .Hit = SMOKE, .HitSize = 0.7f },
 		{ .Spell = TEXT("fan_of_knives"), .Colour = Violet, .Hit = KALLARI("Primary/FX/P_Kallari_Melee_SucessfulImpact"), .Rune = 6 },
-		{ .Spell = TEXT("shadow_step"), .Colour = Violet, .Self = SMOKE, .SelfSize = 1.6f },
-		{ .Spell = TEXT("shadow_dance"), .Colour = Violet, .Self = SMOKE, .SelfSize = 1.6f, .Rune = 1.5f, .bLasts = true },
+		{ .Spell = TEXT("shadow_step"), .Colour = Violet, .Self = SMOKE, .SelfSize = 0.7f },
+		{ .Spell = TEXT("shadow_dance"), .Colour = Violet, .Self = SMOKE, .SelfSize = 0.7f, .Rune = 1.5f, .bLasts = true },
 		// the duelist who bleeds everybody
 		{ .Spell = TEXT("slice"), .Colour = Blood, .Hit = COUNTESS("BlinkStrike/FX/P_Countess_BlinkStrike_HitFX") },
 		{ .Spell = TEXT("open_wound"), .Colour = Blood, .Hit = COUNTESS("Ultimate/FX/P_CountessUlt_Stab") },
