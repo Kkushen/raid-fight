@@ -8,7 +8,9 @@ FName CastFor(const FString& Kind, int32 Role, int32 Pick);
 int32 LooksOf(const FString& Kind);
 /** Loads a "Hero/Skin". Says in the log what is missing. */
 FFighterLook LoadLook(FName Part, bool bFace = false); // with bFace only what a portrait needs
-/** The files behind the portrait of this Part, to have them loaded in the background first. */
-TArray<FSoftObjectPath> FaceFiles(FName Part);
+/** The files LoadLook would read, to have them loaded in the background first. */
+TArray<FSoftObjectPath> LookFiles(FName Part, bool bFace = false);
+/** The looks of a boss and of whoever helps them. */
+TArray<FName> PartsOf(const FString& Boss);
 /** All of them, as "Hero/Skin". */
 TArray<FName> EveryLook();

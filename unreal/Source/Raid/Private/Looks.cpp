@@ -213,8 +213,11 @@ namespace
 		return All;
 	}
 
+	TArray<FSoftObjectPath>* Files = nullptr; // instead of loading, write down what would be loaded
+
 	template <class T> T* Load(const FString& Path)
 	{
+		if (Files) { Files->AddUnique(FSoftObjectPath(Path + TEXT(".") + FPaths::GetBaseFilename(Path))); return nullptr; }
 		T* Found = LoadObject<T>(nullptr, *FString::Printf(TEXT("%ls.%ls"), *Path, *FPaths::GetBaseFilename(Path)), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!Found) UE_LOGF(LogLooks, Warning, "Missing: %ls", *Path);
 		return Found;
@@ -286,19 +289,23 @@ static void CalmCloth(USkeletalMesh* Mesh, const TCHAR* Body, float Heavy)
 	}
 }
 
-TArray<FSoftObjectPath> FaceFiles(FName Part)
+TArray<FSoftObjectPath> LookFiles(FName Part, bool bFace)
 {
-	TArray<FSoftObjectPath> Files;
-	FString Name, SkinName;
-	Part.ToString().Split(TEXT("/"), &Name, &SkinName);
-	const FHero* Hero = Heroes().FindByPredicate([&](const FHero& H) { return Name == H.Name; });
-	const FSkin* Skin = Hero ? Hero->Skins.FindByPredicate([&](const FSkin& S) { return SkinName == S.Name; }) : nullptr;
-	if (!Skin) return Files;
-	const FString Home = FString::Printf(TEXT("/Game/Paragon%ls/Characters/Heroes/%ls"), Hero->Name, Hero->Name);
-	auto Add = [&Files](const FString& Path) { Files.Add(FSoftObjectPath(Path + TEXT(".") + FPaths::GetBaseFilename(Path))); };
-	Add(Home / Skin->Mesh);
-	for (const TCHAR* Clip : { Hero->Idle, Hero->Rest }) if (Clip) Add(FCString::Strchr(Clip, TEXT('/')) ? Home / Clip : Home / TEXT("Animations") / Clip);
-	return Files;
+	TArray<FSoftObjectPath> All;
+	Files = &All;
+	LoadLook(Part, bFace);
+	Files = nullptr;
+	return All;
+}
+
+TArray<FName> PartsOf(const FString& Boss)
+{
+	static const TMap<FString, TArray<const TCHAR*>> Helpers = {
+		{ TEXT("ashka"), { TEXT("pup") } }, { TEXT("brothers"), { TEXT("krag"), TEXT("dorn") } }, { TEXT("edric"), { TEXT("drowned") } }, { TEXT("halvard"), { TEXT("coffin") } },
+		{ TEXT("morvane"), { TEXT("cinderling") } }, { TEXT("gravemaw"), { TEXT("boneling"), TEXT("gravecaller") } } };
+	TArray<FName> All = { CastFor(Boss, 100, 0) };
+	if (const TArray<const TCHAR*>* Known = Helpers.Find(Boss)) for (const TCHAR* One : *Known) All.AddUnique(CastFor(One, 100, 0));
+	return All;
 }
 
 FFighterLook LoadLook(FName Part, bool bFace)

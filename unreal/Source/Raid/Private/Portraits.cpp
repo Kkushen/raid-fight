@@ -146,7 +146,7 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 		{
 			// nobody the game has at hand: their files come in the background, or everything would stand still until then
 			TSharedPtr<FStreamableHandle>& Way = Coming.FindOrAdd(Key);
-			if (!Way) Way = UAssetManager::GetStreamableManager().RequestAsyncLoad(FaceFiles(Part), FStreamableDelegate(), FStreamableManager::DefaultAsyncLoadPriority);
+			if (!Way) Way = UAssetManager::GetStreamableManager().RequestAsyncLoad(LookFiles(Part, true), FStreamableDelegate(), FStreamableManager::DefaultAsyncLoadPriority);
 			if (Way && !Way->HasLoadCompleted()) return;
 		}
 		NextFace = GFrameCounter + 2;

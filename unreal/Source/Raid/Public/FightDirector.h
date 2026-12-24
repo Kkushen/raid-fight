@@ -150,6 +150,7 @@ private:
 	void FindPortal();
 	void ShowThreat(float Seconds);
 	void ShowEntrance(float Seconds);
+	FName Wears(int32 Index) const;
 	AFighter* Bring(int32 Index);
 	const FFighterLook& LookFor(FName Part);
 

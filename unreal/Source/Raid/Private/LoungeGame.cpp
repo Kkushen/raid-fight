@@ -1,5 +1,6 @@
 #include "LoungeGame.h"
 
+#include "Backstage.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
@@ -94,8 +95,21 @@ void ALoungeGame::BeginPlay()
 	Gather();
 }
 
+void ALoungeGame::Prepare()
+{
+	UBackstage* Behind = UBackstage::Of(this);
+	if (!Behind) return;
+	if (bMissing) Gather();
+	if (bMissing || !Behind->IsIdle()) return; // one after the other, the most urgent first
+	if (Prepared != Boss) { Prepared = Boss; if (Bosses[Boss].Size > 1) Behind->Expect(Bosses[Boss].Id); return; }
+	Behind->ExpectFight();
+	if (Bosses[Boss].Size > 5) for (const RfMember& One : Members) if (One.InRaid && !Behind->Has(PartOf(One))) return;
+}
+
 void ALoungeGame::Gather()
 {
+	UBackstage* Behind = UBackstage::Of(this);
+	bMissing = false;
 	for (int32 i = Guests.Num() - 1; i >= 0; i--)
 		if (!Members.ContainsByPredicate([&](const RfMember& One) { return One.InParty && One.Id == Guests[i].Id; }))
 		{
@@ -106,6 +120,7 @@ void ALoungeGame::Gather()
 	for (const RfMember& One : Members)
 	{
 		if (!One.InParty || Guests.Num() >= (int32)UE_ARRAY_COUNT(Haunts) || Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Id == One.Id; })) continue;
+		if (Behind && !Behind->Has(PartOf(One))) { bMissing = true; continue; }
 		int32 Spot = 0;
 		while (Guests.ContainsByPredicate([Spot](const FGuest& Guest) { return Guest.Spot == Spot; })) Spot++;
 		AFighter* Body = GetWorld()->SpawnActor<AFighter>();
@@ -124,6 +139,7 @@ void ALoungeGame::Gather()
 void ALoungeGame::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
+	Prepare();
 	const float Beat = GetWorld()->GetTimeSeconds();
 	for (const FFlame& Flame : Flames)
 		if (UPointLightComponent* Lamp = Flame.Lamp.Get())

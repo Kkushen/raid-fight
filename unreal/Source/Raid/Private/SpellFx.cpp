@@ -39,9 +39,23 @@ namespace
 #undef GREYSTONE
 }
 
+TArray<FSoftObjectPath> USpellFx::Files()
+{
+	TArray<FSoftObjectPath> All;
+	auto Add = [&All](const TCHAR* Path) { if (Path) All.AddUnique(FSoftObjectPath(FString::Printf(TEXT("%ls.%ls"), Path, *FPaths::GetBaseFilename(Path)))); };
+	for (const auto& Path : Paths) for (const TCHAR* One : Path) Add(One);
+	for (const FSpellArt& Art : AllArt())
+	{
+		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies }) Add(What);
+		for (const FWorn& Worn : Art.Wears) Add(Worn.What);
+	}
+	return All;
+}
+
 void USpellFx::OnWorldBeginPlay(UWorld& World)
 {
 	Super::OnWorldBeginPlay(World);
+	if (World.GetMapName().Contains(TEXT("Lounge"))) return; // nobody casts there
 	for (const auto& Path : Paths)
 	{
 		FSpellLook& Look = Schools.AddDefaulted_GetRef();

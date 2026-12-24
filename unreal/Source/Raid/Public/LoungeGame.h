@@ -148,6 +148,10 @@ private:
 	struct FGuest { int32 Id, Spot; int32 At = 0; float Until = 0; FVector2D Now; bool bWalks = false; };
 	/** The party comes in, and whoever went to the bench leaves. */
 	void Gather();
+	/** Has the next fight loaded while the player looks around. */
+	void Prepare();
+	bool bMissing = false;      // somebody of the party is still on their way
+	int32 Prepared = -1;        // for this boss
 	EPlace PlaceOf(int32 Id) const;
 
 	TArray<FGuest> Guests;

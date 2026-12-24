@@ -218,6 +218,7 @@ private:
 		Look.MinimumLoadingScreenDisplayTime = 0;
 		Look.WidgetLoadingScreen = SNew(SLoading, Next);
 		GetMoviePlayer()->SetupLoadingScreen(Look);
+		UE_LOG(LogTemp, Display, TEXT("LogRaid loading screen: %s%s%s"), *Next.Title, Next.Wall ? TEXT(", wall") : TEXT(""), Next.Sign ? TEXT(", sign") : TEXT(""));
 	}
 };
 

@@ -130,6 +130,8 @@ class RAID_API USpellFx : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	/** Every effect there is, to have them loaded before a fight. */
+	static TArray<FSoftObjectPath> Files();
 	virtual void OnWorldBeginPlay(UWorld& World) override;
 	virtual void Tick(float Seconds) override;
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(USpellFx, STATGROUP_Tickables); }

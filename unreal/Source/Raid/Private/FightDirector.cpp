@@ -1,5 +1,6 @@
 #include "FightDirector.h"
 
+#include "Backstage.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -75,6 +76,13 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	if (bBrannoch || BossName == TEXT("gorrum")) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
+	if (UBackstage* Behind = UBackstage::Of(this))
+	{
+		TArray<FName> Here;
+		for (int32 i = 0; i < Fight->Units.Num(); i++) Here.AddUnique(Wears(i));
+		Behind->Await(Here);
+		Behind->Expect(BossName); // whoever comes later is loaded during the entrance
+	}
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
 	while (Fight->State.Time < StartAt && !Fight->State.Over) Step(true);
 	PlaceAll(true);
@@ -199,15 +207,21 @@ const FFighterLook& AFightDirector::LookFor(FName Part)
 	return Looks.Add(Part, LoadLook(Part));
 }
 
+FName AFightDirector::Wears(int32 Index) const
+{
+	const RfUnit& Unit = Fight->Units[Index];
+	int32 Same = 0; // the first of a class wears its own look, the next one another
+	for (int32 i = 0; i < Index; i++) if (Fight->Units[i].Kind == Unit.Kind) Same++;
+	if (const int32* Own = Outfits.Find(Unit.Id)) Same = *Own; // people of the guild keep theirs
+	return CastFor(FRules::Text(Unit.Kind), Unit.Role, Same);
+}
+
 AFighter* AFightDirector::Bring(int32 Index)
 {
 	const RfUnit& Unit = Fight->Units[Index];
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
 	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? SizeOf(FRules::Text(Unit.Kind)) : FRules::Text(Unit.Kind) == TEXT("krag") ? SizeOf(TEXT("krag")) : FRules::Text(Unit.Kind) == TEXT("drowned") ? 0.75f : Unit.Role > RoleBoss ? 0.7f : 1;
-	int32 Same = 0; // the first of a class wears its own look, the next one another
-	for (int32 i = 0; i < Index; i++) if (Fight->Units[i].Kind == Unit.Kind) Same++;
-	if (const int32* Own = Outfits.Find(Unit.Id)) Same = *Own; // people of the guild keep theirs
-	Fighter->Dress(LookFor(CastFor(FRules::Text(Unit.Kind), Unit.Role, Same)), Scale);
+	Fighter->Dress(LookFor(Wears(Index)), Scale);
 	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 5; // with few people, every frame of theirs counts
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
 	Fighter->Snap();
