@@ -28,7 +28,7 @@ public struct RfQuest { public int Id, Name, Text, Gold, Counts, Done, Goal; }
 public struct RfOffer { public int Id, Name, Text, Price, Bought; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfLeader { public int Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; public float Attention, Late, Off; }
+public struct RfLeader { public int Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; public float Attention, Late, Off, Cool; public int Level, Xp, XpNext, Undecided; }
 
 public static unsafe partial class Exports
 {
@@ -43,7 +43,8 @@ public static unsafe partial class Exports
                 if (n < room) into[n++] = new RfLeader
                 {
                     Id = Number(l.Id), Name = Number(l.Name), Temper = Number(l.Temper), Text = Number(l.Text), Fee = l.Fee, Share = l.Share, Hired = l == ours ? 1 : 0, Comes = l == ours && Ours.CoLeaderComes ? 1 : 0,
-                    Best = (int)l.Skill.Best, Blind = (int)l.Skill.Blind, Attention = l.Skill.Attention, Late = l.Skill.Late, Off = l.Skill.Off,
+                    Best = (int)l.Leads.Best, Blind = (int)l.Leads.Blind, Attention = l.Leads.Attention, Late = l.Leads.Late, Off = l.Leads.Off, Cool = l.Leads.Cool,
+                    Level = l.Level, Xp = Prices.LevelAt(l.Xp).Into, XpNext = l.Level < Prices.MostLevels ? Prices.XpNeeded(l.Level) : 0, Undecided = l == ours ? l.Undecided : 0,
                 };
             return n;
         }
@@ -66,6 +67,56 @@ public static unsafe partial class Exports
             Ours.CoLeaderComes = comes != 0;
             return Did(true);
         }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    private static CoLead Leading(byte* id)
+    {
+        string who = Read(id);
+        return Ours.CoLeader is CoLead ours && ours.Id == who ? ours : Ours.LeadersForHire.Find(l => l.Id == who) ?? throw new ArgumentException($"No co-leader called \"{who}\".");
+    }
+
+    private static RfStat Line(StatLine l) =>
+        new() { Id = Number(l.Id), Name = Number(l.Name), Value = Number(l.Value), Means = Number(l.Means), Now = Number(l.Now), Habit = l.Habit ? 1 : 0, DrillPrice = l.DrillPrice, AfterDrill = Number(l.AfterDrill) };
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_stats", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaderStats(byte* leader, RfStat* into, int room)
+    {
+        try
+        {
+            int n = 0;
+            foreach (StatLine l in Leading(leader).Sheet()) if (n < room) into[n++] = Line(l);
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_talents", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaderTalents(byte* leader, RfPick* into, int room)
+    {
+        try
+        {
+            CoLead who = Leading(leader);
+            int n = 0;
+            for (int row = 0; row < CoLead.Tree.Length; row++)
+                foreach (LeadTalent t in CoLead.Tree[row])
+                    if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(t.Text), Row = row, Chosen = who.Talents.Contains(t.Id) ? 1 : 0, Open = row < who.OpenRows ? 1 : 0, OpensAt = Prices.RowsOpenAt[row] };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_drill", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaderDrill(byte* habit)
+    {
+        try { return Did(Ours.DrillLeader(Read(habit))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_learn", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaderLearn(byte* talent)
+    {
+        try { return Did(Ours.TeachLeader(Read(talent))); }
         catch (Exception e) { return Fail(e); }
     }
 
@@ -124,8 +175,7 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            foreach (StatLine l in Sheet.Of(WhoOrApplicant(member)))
-                if (n < room) into[n++] = new RfStat { Id = Number(l.Id), Name = Number(l.Name), Value = Number(l.Value), Means = Number(l.Means), Now = Number(l.Now), Habit = l.Habit ? 1 : 0, DrillPrice = l.DrillPrice, AfterDrill = Number(l.AfterDrill) };
+            foreach (StatLine l in Sheet.Of(WhoOrApplicant(member))) if (n < room) into[n++] = Line(l);
             return n;
         }
         catch (Exception e) { return Fail(e); }
