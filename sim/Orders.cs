@@ -57,6 +57,7 @@ public sealed partial class Fight
         if (order.Kind == OrderKind.Interrupt)
         {
             if (BestKicker(order) is Raider kicker) Hear(kicker, order, default, by, answers: true);
+            else _early = (order, by, Time + EarlyKick); // said a little too soon: it counts once there is something to stop
             return;
         }
 
@@ -165,8 +166,17 @@ public sealed partial class Fight
         return spots;
     }
 
+    /// <summary>How long before a cast "Interrupt" may be said.</summary>
+    public const float EarlyKick = 2.5f;
+    private (Order Order, Speaker? By, float Until)? _early;
+
     private void ApplyDueOrders()
     {
+        if (_early is { } early)
+        {
+            if (Time > early.Until) _early = null;
+            else if (BestKicker(early.Order) is Raider kicker) { _early = null; Hear(kicker, early.Order, default, early.By, answers: true); }
+        }
         for (int i = 0; i < _pending.Count; i++)
         {
             Pending p = _pending[i];

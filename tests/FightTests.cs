@@ -104,4 +104,26 @@ public class FightTests(ITestOutputHelper output)
         f.Issue(new Order("mythmaster", OrderKind.Interrupt));
         for (int i = 0; i < 30; i++) { f.Step(); Assert.DoesNotContain(f.Events, e => e.Kind == EventKind.Interrupted && e.SourceId == "mythmaster"); }
     }
+
+    [Fact]
+    public void InterruptMayBeSaidAMomentTooSoon()
+    {
+        int Kicks(float before, int seed)
+        {
+            Fight f = New(seed);
+            while (f.Boss.Casting?.Id != "scorch" && !f.Over) f.Step();
+            float at = f.Time;
+            f = New(seed);
+            bool said = false;
+            while (f.Time < at + 2f && !f.Over)
+            {
+                if (!said && f.Time >= at - before) { f.Issue(new Order(Groups.Everyone, OrderKind.Interrupt)); said = true; }
+                f.Step();
+                if (f.Events.Any(e => e.Kind == EventKind.OrderFollowed && e.Text == nameof(OrderKind.Interrupt))) return 1;
+            }
+            return 0;
+        }
+        Assert.True(Enumerable.Range(1, 10).Sum(s => Kicks(1f, s)) >= 7);
+        Assert.Equal(0, Enumerable.Range(1, 10).Sum(s => Kicks(6f, s)));
+    }
 }

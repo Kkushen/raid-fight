@@ -1248,7 +1248,7 @@ void AFightHud::DrawCard()
 	const FString Key = KeyFor(Lesson.Answer);
 	const TCHAR* Does = bPull ? TEXT("Pull") : bStop ? TEXT("Interrupt") : Acts[Call].Name;
 	constexpr float W = 620, H = 124, R = 56;
-	const float X = (Across - W) / 2 + 48, Y = 684, Beat = 0.6f + 0.4f * FMath::Sin(Clock * 7), In = X + R + 30;
+	const float X = (Across - W) / 2 + 48, Y = 206, Beat = 0.6f + 0.4f * FMath::Sin(Clock * 7), In = X + R + 30;
 	Fill(X, Y, W, H, Faded(Night, 0.94f));
 	Frame(X, Y, W, H, 1, Hair);
 	Fill(X, Y, W, 3, Brass);

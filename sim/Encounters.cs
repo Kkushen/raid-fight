@@ -270,7 +270,7 @@ public static class Encounters
     private static readonly AuraDef StaticCharge = new("static_charge", "Static Charge", Storm, 22f) { Harmful = true, MaxStacks = 7, DamageTaken = 1.15f };
 
     public static readonly EncounterDef Voltharax = new("voltharax", "Skerry, Storm Drake", "The broken coast", "storm",
-        new("voltharax", "Skerry, Storm Drake", "drake", 2438f)
+        new("voltharax", "Skerry, Storm Drake", "drake", 2395f)
         {
             Speed = 3.4f, Reach = 4.4f, MeleeDamage = 11f, SwingEvery = 1.6f, Scale = 1.15f,
             Abilities =

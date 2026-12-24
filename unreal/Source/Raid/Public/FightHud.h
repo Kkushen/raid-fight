@@ -44,6 +44,8 @@ public:
 	/** Nobody can hear that. */
 	void Muted() { Hush = 0.4f; }
 
+	/** Somebody has already warned them of this. */
+	bool IsCalled(const FComing& Next) const;
 protected:
 	virtual bool CanArrange() const override;
 	virtual void StartArranging() override;
@@ -64,8 +66,6 @@ private:
 	/** Whoever stands at this place now, with their key. */
 	void Slot(EButton Place, float X, float Y, float Size);
 	void DrawLust();
-	/** Somebody has already warned them of this. */
-	bool IsCalled(const FComing& Next) const;
 	void DrawEnd();
 	void Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn);
 
