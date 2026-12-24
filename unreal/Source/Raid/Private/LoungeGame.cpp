@@ -13,6 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LoungeParts.h"
 #include "Looks.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Rules.h"
 #include "TimerManager.h"
 
@@ -191,11 +192,53 @@ EPlace ALoungeGame::PlaceOf(int32 Id) const
 	return Index == INDEX_NONE ? EPlace::Nothing : (EPlace)((int32)EPlace::Raider + Index);
 }
 
+namespace { const TCHAR* const LineUpPart = TEXT("Raid.LineUps"); }
+
+TArray<FString> ALoungeGame::LineUp() const
+{
+	FString Kept;
+	TArray<FString> Then;
+	if (!GConfig->GetString(LineUpPart, Bosses[Boss].Id, Kept, GGameUserSettingsIni)) return Then;
+	Kept.ParseIntoArray(Then, TEXT(" "));
+	const bool bAll = Bosses[Boss].Size > 5;
+	int32 Now = 0, Known = 0, Same = 0;
+	for (const RfMember& One : Members)
+	{
+		const bool bComes = (bAll ? One.InRaid : One.InParty) != 0, bCame = Then.Contains(FRules::Text(One.Id));
+		Now += bComes;
+		Known += bCame;
+		Same += bComes && bCame;
+	}
+	// fewer than now would be from a smaller hall
+	if (Known < Then.Num() || Known < Now || Same == Known) Then.Reset();
+	return Then;
+}
+
+void ALoungeGame::TakeLineUp()
+{
+	const TArray<FString> Then = LineUp();
+	if (Then.IsEmpty()) return;
+	const bool bAll = Bosses[Boss].Size > 5;
+	for (const bool bComes : { false, true }) // first make room
+		for (const RfMember& One : Members)
+		{
+			const FString Who = FRules::Text(One.Id);
+			if (Then.Contains(Who) != bComes || ((bAll ? One.InRaid : One.InParty) != 0) == bComes) continue;
+			if (bAll) FGuild::PickForRaid(Who, bComes);
+			else FGuild::Pick(Who, bComes);
+		}
+	Changed();
+}
+
 void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 {
 	LastBoss = Which;
 	LastDifficulty = In;
 	const RfTown Now = FGuild::Town();
+	TArray<FString> Along;
+	for (const RfMember& One : FGuild::Members()) if (Bosses[Which].Size > 5 ? One.InRaid : One.InParty) Along.Add(FRules::Text(One.Id));
+	GConfig->SetString(LineUpPart, Bosses[Which].Id, *FString::Join(Along, TEXT(" ")), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Which].Id, Bosses[Which].Size > 5 ? Now.RaidSize : Now.PartySize, In));
 }
 
@@ -545,7 +588,15 @@ void ALoungeHud::DrawWar()
 	{
 		TArray<const RfOffer*> Packed;
 		for (const RfOffer& Offer : Game->Offers) if (Offer.Bought) Packed.Add(&Offer);
-		DrawParty(Goal.Size > 5, In, 798, Room - Packed.Num() * 46 - 12);
+		const float Free = Packed.IsEmpty() ? Room : Room - Packed.Num() * 46 - 12;
+		constexpr float LineW = 170;
+		const bool bOther = !Game->LineUp().IsEmpty(); // somebody else came along the last time
+		DrawParty(Goal.Size > 5, In, 798, bOther ? Free - LineW - 12 : Free);
+		if (bOther)
+		{
+			const bool bBack = Spot(In + Free - LineW, 780, LineW, 36, [this] { Game->TakeLineUp(); });
+			Press(In + Free - LineW, 780, LineW, 36, TEXT("Last line-up"), bBack);
+		}
 		for (int32 i = 0; i < Packed.Num(); i++)
 			if (!Picture(TEXT("Items/") + Filed(FRules::Text(Packed[i]->Name)), In + Room - 41 - i * 46, 785, 38, 38, Shown)) Relic(TEXT("offer/") + FRules::Text(Packed[i]->Id), In + Room - 22 - i * 46, 804, 38, Shown);
 		const int32 Warning = Goal.Size > 5 ? Game->Town.RaidWarning : Game->Town.Warning;

@@ -72,6 +72,9 @@ public:
 	const RfRung* RungOf(int32 Which, int32 In) const;
 	/** Why the chosen boss cannot be fought now, or empty. */
 	FString Closed() const;
+	/** Whom you last took to the chosen boss. Empty if they are the ones who come now, or if one of them has left the guild. */
+	TArray<FString> LineUp() const;
+	void TakeLineUp();
 
 	RfTown Town{};
 	RfPool Pool{};
