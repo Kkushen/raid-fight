@@ -260,14 +260,14 @@ void ALoungeHud::DrawRoster()
 	Section(TEXT("Recruits"), PX, NewTop, LW);
 	const int32 Free[] = { Game->Pool.Tanks, Game->Pool.Healers, Game->Pool.Melee, Game->Pool.Ranged };
 	const TCHAR* Roles[] = { TEXT("Tanks"), TEXT("Healers"), TEXT("Melee"), TEXT("Ranged") };
-	for (int32 Role = 0; Role < 4; Role++)
+	for (int32 Job = 0; Job < 4; Job++)
 	{
 		constexpr float W = 46;
-		const float X = PX + LW - (4 - Role) * (W + 8) + 8, Y = NewTop - 12;
-		const bool bOn = Game->Pool.Seeks == Role, bOver = Spot(X, Y, W, 36, [this, Role, bOn] { if (FGuild::Seek(bOn ? -1 : Role)) Game->Reread(); });
+		const float X = PX + LW - (4 - Job) * (W + 8) + 8, Y = NewTop - 12;
+		const bool bOn = Game->Pool.Seeks == Job, bOver = Spot(X, Y, W, 36, [this, Job, bOn] { if (FGuild::Seek(bOn ? -1 : Job)) Game->Reread(); });
 		Iron(X, Y, W, 36, 6, bOn ? EIron::Chosen : EIron::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
-		Symbol(FString::Printf(TEXT("role/%d"), Role), X + W / 2, Y + 18, 22, Faded(bOn ? Glint : bOver ? FLinearColor::White : Grey, Shown));
-		if (bOver) Tip(Roles[Role], FString::Printf(TEXT("%d without a guild. %ls"), Free[Role], bOn ? TEXT("You ask for them.") : TEXT("Ask for them: three of the next five.")), X - 300, Y - 120);
+		Symbol(FString::Printf(TEXT("role/%d"), Job), X + W / 2, Y + 18, 22, Faded(bOn ? Glint : bOver ? FLinearColor::White : Grey, Shown));
+		if (bOver) Tip(Roles[Job], FString::Printf(TEXT("%d without a guild. %ls"), Free[Job], bOn ? TEXT("You ask for them.") : TEXT("Ask for them: three of the next five.")), X - 300, Y - 120);
 	}
 	for (int32 i = 0; i < Game->Recruits.Num(); i++) DrawRaider(&Game->Recruits[i], (EPlace)((int32)EPlace::Recruit + i), PX + i % Columns * Step, NewTop + Heading + i / Columns * Down, Size);
 	const RfMember* Who = Player->Opened == EPlace::Roster ? &Game->Members[0] : Game->Who(Player->Opened);
