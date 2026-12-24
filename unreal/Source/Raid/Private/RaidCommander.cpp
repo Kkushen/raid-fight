@@ -256,6 +256,12 @@ void ARaidCommander::Buttons(float Seconds)
 	if (Director->Rules()->State.Over)
 	{
 		Placing = EButton::None;
+		if (AFightHud* Hud = Screen(); Hud && Hud->bHanding)
+		{
+			if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::BackSpace) || WasInputKeyJustPressed(EKeys::Enter)) Hud->bHanding = false;
+			Hud->Loot.Turn((WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0));
+			return;
+		}
 		if (WasInputKeyJustPressed(EKeys::Enter)) Press(EButton::Again);
 		else if (WasInputKeyJustPressed(EKeys::N)) Press(EButton::Next);
 		else if (WasInputKeyJustPressed(EKeys::BackSpace)) Press(EButton::Leave);
@@ -291,6 +297,7 @@ void ARaidCommander::Press(EButton What)
 		if (Sure <= 0) { Sure = 3; return; } // it costs the fight, so ask once
 		What = EButton::Leave;
 	}
+	if (Director->IsGuild() && (What == EButton::Again || What == EButton::Next || What == EButton::Leave)) FGuild::Settle(); // what was handed out stays that way
 	if (What == EButton::Again) { SetPause(false); ConsoleCommand(TEXT("RestartLevel")); return; }
 	if (What == EButton::Next)
 	{

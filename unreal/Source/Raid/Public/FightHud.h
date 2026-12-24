@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "FightKeys.h"
 #include "GuildRules.h"
+#include "Handout.h"
 #include "PaintedHud.h"
 #include "RaidRules.h"
 #include "FightHud.generated.h"
@@ -41,6 +42,9 @@ public:
 	void MoveParts(bool bPressed, bool bHeld, bool bBack);
 	/** A short remark to the player. */
 	void Hint(const FString& Text);
+	/** After the fight: what is to be handed out, and whether its page is open. */
+	FHandout Loot;
+	bool bHanding = false;
 	/** Nobody can hear that. */
 	void Muted() { Hush = 0.4f; }
 
@@ -135,10 +139,8 @@ private:
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards
-	/** Hands out or sells one of the drops, right where it fell. */
-	void DrawHandout(int32 Which, float X, float Y, float W, float H);
-	TMap<int32, FString> Dealt;     // who got which of the drops, or nobody: sold
-	TMap<int32, TPair<int32, int32>> Fits; // the member who gains most from each, and how much
+	/** Below one of the drops: who has it, or a way to hand it out. */
+	void DrawDrop(int32 Which, float X, float Y, float W, float H);
 	TArray<FFall> Falls;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	FString SecondName;             // of whoever leads next to the player

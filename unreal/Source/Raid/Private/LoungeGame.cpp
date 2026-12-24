@@ -88,6 +88,7 @@ void ALoungeGame::BeginPlay()
 	FOptions::Get().Settle(FGuild::Beaten());
 	Boss = LastBoss;
 	Difficulty = LastDifficulty;
+	Loot.Changed = [this] { Reread(); };
 	Reread();
 	Gather();
 }
@@ -331,9 +332,9 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (WasInputKeyJustPressed(EKeys::Tab)) bTraining = !bTraining;
 	if (Opened == EPlace::Loot)
 	{
-		const int32 By = (WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0);
-		Game->Above0 = FMath::Clamp(Game->Above0 + By * ALoungeGame::ChestAcross, 0, Game->LastAbove());
+		Game->Loot.Turn((WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0));
 	}
+	else if (Game->Loot.bUndo) Game->Loot.Settle(); // whoever leaves the page is done
 	if (Opened == EPlace::War)
 	{
 		const int32 Step = (WasInputKeyJustPressed(EKeys::Down) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::Up) ? 1 : 0), All = UE_ARRAY_COUNT(ALoungeGame::Bosses);
@@ -392,7 +393,9 @@ void ALoungeHud::DrawNav()
 	{
 		const FThing& Thing = Game->Things[i];
 		const bool bOn = Player->Opened == (EPlace)i || (i == (int32)EPlace::Roster && (int32)Player->Opened >= (int32)EPlace::Raider);
-		const FString Name = i == (int32)EPlace::Loot && Game->Chest.Num() ? FString::Printf(TEXT("Loot %d"), Game->Chest.Num()) : FString(Thing.Name);
+		const int32 Left = Game->Loot.Chest.Num();
+		if (i == (int32)EPlace::Loot && !Left && !bOn) continue; // nothing to hand out
+		const FString Name = i == (int32)EPlace::Loot && Left ? FString::Printf(TEXT("Loot %d"), Left) : FString(Thing.Name);
 		X = NavTab(X, Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i] { Player->Open((EPlace)i); });
 		if (i == (int32)EPlace::Roster && Game->Members.ContainsByPredicate([](const RfMember& One) { return One.Undecided > 0; })) Diamond(X - 18, 28, 6, Glint); // somebody has points to spend
 	}
@@ -405,119 +408,7 @@ void ALoungeHud::DrawNav()
 void ALoungeHud::DrawChest()
 {
 	Page();
-	const TArray<RfItem>& Chest = Game->Chest;
-	const RfItem& Item = Chest[Game->Picked];
-
-	// ---- what is in it ----
-	Section(TEXT("Loot"), PX, 118, LW);
-	if (Game->Spare.Num()) // all that nobody has a use for, with a second click to be sure
-	{
-		int32 Worth = 0;
-		for (const int32 i : Game->Spare) Worth += Chest[i].Price;
-		constexpr float SW1 = 250;
-		const float X = PX + LW - SW1 - (Game->LastAbove() ? 120 : 0);
-		const bool bOver = Spot(X, 108, SW1, 36, [this]
-		{
-			if (!bClearing) { bClearing = true; return; }
-			bClearing = false;
-			TArray<FString> Ids;
-			for (const int32 i : Game->Spare) Ids.Add(FRules::Text(Game->Chest[i].Id));
-			for (const FString& Id : Ids) FGuild::Sell(Id);
-			TakerOf = 0;
-			Game->Reread();
-		});
-		if (!Over(X, 108, SW1, 36)) bClearing = false;
-		Priced(X, 108, SW1, 36, bClearing ? FString(TEXT("Really sell")) : FString::Printf(TEXT("Sell %d unused"), Game->Spare.Num()), Worth, bOver);
-		if (bClearing) Iron(X, 108, SW1, 36, 6, EIron::Rim, Worse, Shown);
-	}
-	constexpr float Gap = 18, Tall = 268;
-	const float W = (LW - (ALoungeGame::ChestAcross - 1) * Gap) / ALoungeGame::ChestAcross;
-	const int32 Rows = Game->LastAbove() / ALoungeGame::ChestAcross + 1;
-	for (int32 i = 0; Rows > 1 && i < Rows; i++) Diamond(PX + LW - 8 - (Rows - 1 - i) * 18, 130, 5, Faded(i == Game->Above0 / ALoungeGame::ChestAcross ? Glint : Bronze, Shown));
-	for (int32 n = 0; n < ALoungeGame::ChestSeen && Game->Above0 + n < Chest.Num(); n++)
-	{
-		const int32 i = Game->Above0 + n;
-		const float X = PX + n % ALoungeGame::ChestAcross * (W + Gap), Y = 170 + n / ALoungeGame::ChestAcross * (Tall + Gap);
-		const bool bOver = Spot(X, Y, W, Tall, [this, i] { Game->Pick(i); });
-		ItemCard(Chest[i], X, Y, W, Tall, i == Game->Picked);
-		Lift(X, Y, W, Tall, TEXT("loot"), i, [this, Of = Chest[i]](float MX, float MY) { DrawPiece(Of, MX, MY); });
-		if (bOver && i != Game->Picked) Iron(X, Y, W, Tall, 12, EIron::Rim, Glint, Shown);
-		if (bOver) Tip(FRules::Text(Chest[i].Name), Chest[i].Text ? FGuild::Says(Chest[i]) + TEXT(". ") + FRules::Text(Chest[i].Text) : FGuild::Says(Chest[i]), X + W / 2 - 170, n < ALoungeGame::ChestAcross ? Y + Tall + 6 : Y - 116);
-	}
-
-	// ---- who gets it ----
-	if (TakerOf != Item.Id || !Game->Members.IsValidIndex(Taker)) { TakerOf = Item.Id; Taker = FMath::Max(0, BestOf(Game->Gains)); }
-	Section(TEXT("Give to"), PX, 758, LW);
-	DrawTakers(Game->Gains, Taker, PX, 868, LW, [this](int32 i) { Taker = i; }, TEXT("loot"), [this](int32 To, int32 Which) { Game->Pick(Which); Taker = To; Game->Give(To); });
-	if (!Game->Thanks.IsEmpty()) { Fill(PX, 1012, 3, 24, Faded(Brass, Shown)); Say(Game->Thanks, PX + 16, 1012, Fit(Game->Thanks, 12, LW - 20), Faded(White, Shown), 0, false); }
-
-	// ---- the piece on them ----
-	if (!Game->Members.IsValidIndex(Taker) || !Game->Gains.IsValidIndex(Taker)) return;
-	const RfMember& Who = Game->Members[Taker];
-	const RfGain& Gain = Game->Gains[Taker];
-	const bool bCan = Gain.CanWear != 0;
-	const FLinearColor Of = ClassColour(ClassOf(Who));
-	const float In = SX + 40, Room = SW - 80;
-	Sheet(SX, 118, SW, 920);
-	Shine(In + 76, 224, 170, Faded(Of, 0.3f * Shown));
-	Face(Who.Id, ClassOf(Who), In + 76, 224, 76, Of, false, Shown);
-	Head(Named(Taker), In + 180, 196, 38, Faded(FLinearColor::White, Shown), 0, false);
-	Say(Pretty(ClassOf(Who)), In + 181, 234, 13, Faded(Of, Shown), 0, false);
-
-	// before and after
-	const RfItem* Old = Game->Worn[Taker].FindByPredicate([&](const RfItem& Has) { return Has.Slot == Item.Slot; });
-	const float Swap = 334;
-	auto Piece = [&](const RfItem* It, float X, float Wide1)
-	{
-		Iron(X, Swap, 76, 76, 6, EIron::Hollow, It ? QualityColour(It->Quality) : FLinearColor::Transparent, Shown);
-		if (It) Treasure(*It, X + 4, Swap + 4, 68, 68, 62);
-		else Symbol(FString::Printf(TEXT("slot/%d"), Item.Slot), X + 38, Swap + 38, 44, Faded(White, 0.15f * Shown));
-		const FString Name = It ? FRules::Text(It->Name) : FString(TEXT("Empty"));
-		Say(Name, X + 90, Swap + 26, Fit(Name, 12, Wide1 - 92), Faded(It ? White : Grey, Shown));
-	};
-	const float Half = Room / 2 - 26;
-	Piece(Old, In, Half);
-	Shape({ FVector2D(In + Room / 2 - 8, Swap + 26), FVector2D(In + Room / 2 + 6, Swap + 38), FVector2D(In + Room / 2 - 8, Swap + 50) }, Faded(Brass, Shown));
-	Piece(&Item, In + Room / 2 + 26, Half);
-
-	const struct { const TCHAR* Name; int32 Has, More; const TCHAR* Sign; } Lines[] = {
-		{ MainNames[FMath::Clamp(Who.Main, 0, 3)], Who.Power, Gain.Power, TEXT("") }, { TEXT("Crit"), Who.Crit, Gain.Crit, TEXT("%") }, { TEXT("Stamina"), Who.Stamina, Gain.Stamina, TEXT("") }, { TEXT("Spirit"), Who.Spirit, Gain.Spirit, TEXT("") }, { TEXT("Haste"), Who.Haste, Gain.Haste, TEXT("%") } };
-	int32 High = 10;
-	for (const auto& Stat : Lines) High = FMath::Max(High, Stat.Has + FMath::Max(0, Stat.More) + 2);
-	for (int32 i = 0; i < 5; i++)
-	{
-		const auto& Stat = Lines[i];
-		const float Y = 466 + i * 60;
-		const int32 More = bCan ? Stat.More : 0;
-		Symbol(i ? FString(StatSymbols[i]) : FString::Printf(TEXT("stat/main/%d"), Who.Main), In + 14, Y + 12, 26, Faded(White, Shown));
-		Say(Stat.Name, In + 42, Y, 14, Faded(White, Shown), 0, false);
-		Say(FString::Printf(TEXT("%d%ls"), Stat.Has, Stat.Sign), In + Room - 84, Y, 14, Faded(White, Shown), 1);
-		if (More) Say(FString::Printf(TEXT("%+d%ls"), More, Stat.Sign), In + Room, Y, 14, Faded(More > 0 ? Better : Worse, Shown), 1);
-		Thin(In, Y + 34, Room, (float)Stat.Has / High, Faded(White, Shown), (float)More / High);
-	}
-	if (Item.Text && bCan)
-	{
-		const float End = Tell(FRules::Text(Item.Text), In + 18, 768, Room - 20, 12, Faded(Glint, Shown));
-		Fill(In, 768, 3, End - 768, Faded(Brass, Shown));
-	}
-	const float Y = 918, H = 76;
-	constexpr float Aside = 190;
-	const bool bOver = Over(In, Y, Room - Aside - 16, H) && bCan;
-	if (bCan) Spot(In, Y, Room - Aside - 16, H, [this] { Game->Give(Taker); TakerOf = 0; });
-	Press(In, Y, Room - Aside - 16, H, bCan ? TEXT("Give to ") + Named(Taker) : FString(TEXT("Cannot use it")), bOver, bCan);
-	const bool bSells = Spot(In + Room - Aside, Y, Aside, H, [this]
-	{
-		if (Game->Chest.IsValidIndex(Game->Picked)) FGuild::Sell(FRules::Text(Game->Chest[Game->Picked].Id));
-		TakerOf = 0;
-		Game->Reread();
-	});
-	Priced(In + Room - Aside, Y, Aside, H, TEXT("Sell"), Item.Price, bSells);
-	Land(In + Room - Aside, Y, Aside, H, TEXT("loot"), [this](int32 Which)
-	{
-		if (Game->Chest.IsValidIndex(Which)) FGuild::Sell(FRules::Text(Game->Chest[Which].Id));
-		TakerOf = 0;
-		Game->Reread();
-	});
+	DrawHandout(Game->Loot, PX, LW, SX, SW, true);
 }
 
 void ALoungeHud::DrawWar()
@@ -881,7 +772,6 @@ void ALoungeHud::DrawEmpty(const FString& What, const FString& Text)
 	Shine(Middle, 470, 260, Faded(Brass, 0.18f * Shown));
 	Gem(Middle, 470, 110, What, Bronze, false, Shown);
 	Head(Text, Middle, 616, 28, Faded(White, Shown), 0.5f);
-	if (!Game->Thanks.IsEmpty() && What == TEXT("key/chest")) Say(Game->Thanks, Middle, 660, 13, Faded(Grey, Shown), 0.5f, false);
 }
 
 void ALoungeHud::DrawNames()
@@ -916,7 +806,7 @@ void ALoungeHud::DrawHUD()
 	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) for (const RfMember& One : Game->Recruits) Meet(One.Id, PartOf(One));
 	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) DrawRoster();
 	else if (On == EPlace::War) DrawWar();
-	else if (On == EPlace::Loot && Game->Chest.Num()) DrawChest();
+	else if (On == EPlace::Loot && (Game->Loot.Chest.Num() || Game->Loot.bUndo)) DrawChest();
 	else if (On == EPlace::Loot) DrawEmpty(TEXT("key/chest"), TEXT("Empty"));
 	else if (On == EPlace::Quests) DrawQuests();
 	else if (On == EPlace::Merchant) DrawMerchant();

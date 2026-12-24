@@ -1,7 +1,6 @@
 #include "FightHud.h"
 
 #include "LoungeGame.h"
-#include "LoungeParts.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
 #include "FightDirector.h"
@@ -372,38 +371,18 @@ void AFightHud::DrawHUD()
 	Rules = nullptr;
 }
 
-void AFightHud::DrawHandout(int32 Which, float X, float Y, float W, float H)
+void AFightHud::DrawDrop(int32 Which, float X, float Y, float W, float H)
 {
-	const RfItem& Item = Director->Drops()[Which];
-	if (const FString* Whose = Dealt.Find(Which))
+	const int32 Id = Director->Drops()[Which].Id;
+	if (Loot.Chest.ContainsByPredicate([Id](const RfItem& One) { return One.Id == Id; }))
 	{
-		const FString Text = Whose->IsEmpty() ? FString(TEXT("Sold")) : *Whose;
-		const float Left = X + W / 2 - Wide(Text, 13) / 2;
-		Symbol(TEXT("key/packed"), Left - 8, Y + H / 2, 22, Faded(Better, Shown));
-		Say(Text, Left + 10, Y + H / 2 - 13, 13, Faded(White, Shown));
+		Press(X, Y, W, H, TEXT("Give to..."), Spot(X, Y, W, H, [this, Id] { Loot.Pick(Id); bHanding = true; }));
 		return;
 	}
-	const TPair<int32, int32>* Fit1 = Fits.Find(Which);
-	if (!Fit1)
-	{
-		const TArray<RfGain> Gains = FGuild::Gains(FRules::Text(Item.Id));
-		const int32 Best = Lounge::BestOf(Gains);
-		Fit1 = &Fits.Add(Which, { Best, Best == INDEX_NONE ? 0 : Gains[Best].Gain });
-	}
-	if (Fit1->Value > 0 && After.IsValidIndex(Fit1->Key))
-	{
-		const FString Name = FRules::Text(After[Fit1->Key].Name);
-		const bool bOver = Spot(X, Y, W, H, [this, Which, Name, What = FRules::Text(Item.Id), Whom = FRules::Text(After[Fit1->Key].Id)]
-		{
-			if (!FGuild::Give(What, Whom)) return;
-			Dealt.Add(Which, Name);
-			Fits.Reset(); // the others are worth something else now
-		});
-		Press(X, Y, W, H, TEXT("Give to ") + Name, bOver);
-		return;
-	}
-	const bool bOver = Spot(X, Y, W, H, [this, Which, What = FRules::Text(Item.Id)] { if (FGuild::Sell(What)) Dealt.Add(Which, FString()); });
-	Priced(X, Y, W, H, TEXT("Sell"), Item.Price, bOver);
+	const FString Whose = Loot.Owner(Id), Text = Whose.IsEmpty() ? FString(TEXT("Sold")) : Whose;
+	const float Left = X + W / 2 - Wide(Text, 13) / 2;
+	Symbol(TEXT("key/packed"), Left - 8, Y + H / 2, 22, Faded(Better, Shown));
+	Say(Text, Left + 10, Y + H / 2 - 13, 13, Faded(White, Shown));
 }
 
 void AFightHud::DrawEnd()
@@ -415,6 +394,7 @@ void AFightHud::DrawEnd()
 		bBooked = Director->IsGuild() && FGuild::Report(Report, Finished);
 		if (bBooked) After = FGuild::Members();
 		if (bBooked) Others = FGuild::Others();
+		if (bBooked) Loot.Read();
 		bNext = bBooked && Rules->State.Won && ALoungeGame::NextOf(Director->Whom(), Director->Hardness()) != INDEX_NONE;
 		const TArray<RfRound> Rounds = bBooked ? FGuild::Rounds() : TArray<RfRound>();
 		if (Rounds.Num() && Rounds.Last().Won) // what the other guild did in the same time
@@ -423,6 +403,16 @@ void AFightHud::DrawEnd()
 			Halves(FRules::Text(Rounds.Last().Name), First, Second);
 			Meanwhile = FString::Printf(TEXT("Meanwhile, %ls beat %ls."), *FRules::Text(FGuild::Rival().Name), *First);
 		}
+	}
+	if (bHanding) // the loot on a page of its own
+	{
+		const float All = FMath::Min(Across - 80, 1840.f), Left = (Across - All) / 2, Half = All * 0.52f;
+		Places.Reset();
+		Shown = 1;
+		Curtain();
+		DrawHandout(Loot, Left, Half, Left + Half + 40, All - Half - 40, false);
+		Press(Left, 962, 300, 60, TEXT("Back"), Spot(Left, 962, 300, 60, [this] { bHanding = false; }));
+		return;
 	}
 	const float Age = Clock - EndedAt, Middle = Across / 2;
 	auto In = [Age](float From) { return FMath::Clamp((Age - From) * 4, 0.f, 1.f); }; // one row after the other
@@ -474,16 +464,33 @@ void AFightHud::DrawEnd()
 	}
 	if (Drops.Num() && Age > 0.4f)
 	{
-		constexpr float W = 236, H = 278, Gap = 24;
+		constexpr float W = 236, H = 262, Gap = 24;
 		Shown = In(0.4f);
 		for (int32 i = 0; i < Drops.Num(); i++)
 		{
 			const float X = Middle - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), Top = Y + 20 * (1 - Shown);
 			ItemCard(Drops[i], X, Top, W, H, false);
-			if (bBooked) DrawHandout(i, X, Top + H + 10, W, 42);
+			if (bBooked) DrawDrop(i, X, Top + H + 10, W, 42);
 		}
 		Shown = 1;
-		Y += H + (bBooked ? 76 : 34);
+		Y += H + (bBooked ? 66 : 34);
+	}
+	if (bBooked && Age > 0.4f && (Loot.Chest.Num() || Loot.bUndo))
+	{
+		constexpr float W = 236, H = 46, Gap = 24;
+		TArray<TPair<FString, TFunction<void()>>> Ways;
+		if (const int32 Left = Loot.Chest.Num()) // also from the other groups, and from before
+		{
+			Ways.Add({ TEXT("Share evenly"), [this] { Loot.Share(); } });
+			Ways.Add({ FString::Printf(TEXT("All loot %d"), Left), [this] { bHanding = true; } });
+		}
+		if (Loot.bUndo) Ways.Add({ TEXT("Undo"), [this] { Loot.Undo(); } });
+		for (int32 i = 0; i < Ways.Num(); i++)
+		{
+			const float X = Middle - (Ways.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap);
+			Press(X, Y, W, H, Ways[i].Key, Spot(X, Y, W, H, Ways[i].Value));
+		}
+		Y += H + 24;
 	}
 	if (Finished.Num())
 	{

@@ -1,7 +1,7 @@
 # Raid Fight
 
 You are the raid leader. Five to forty raiders fight a boss on their own judgement, and you select them and give orders while it happens.
-Start it with `lounge.cmd`: the guild's room seen from above, where L, R, M, Q, B and G (or a click) open loot, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival.
+Start it with `lounge.cmd`: the guild's room seen from above, where L, R, M, Q, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival.
 Start a fight directly with `fight.cmd`, or `fight.cmd ysolde 10` for another boss and size. That needs Unreal 5.9 and the free packs named in `unreal/Tools/make_arena.py`.
 `practice.cmd` opens the training yard: one hero against dummies that never hit back, spell by spell or in the normal rotation, and a table of what every class does. `balance.cmd` prints the same numbers, `balance.cmd ranger` those of one class with each talent.
 The older Godot version is still here and starts with `play.cmd`.
@@ -18,7 +18,7 @@ The older Godot version is still here and starts with `play.cmd`.
 | T, M | Whoever holds the boss turns him away, or drags him to where you click next |
 | G, H | Hold your ground whatever happens, back to your spots |
 | 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
-| In the lounge: arrow keys, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench, and hands loot to whoever gains most |
+| In the lounge: arrow keys, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench |
 | War table: Last line-up | Brings back whoever you last took to this boss, if others are chosen now |
 | War table: supplies with a price | Buys what you packed for the last fight once more |
 | After a win: N | On to the next boss, without going home first |

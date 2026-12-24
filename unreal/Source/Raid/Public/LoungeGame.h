@@ -6,6 +6,7 @@
 #include "MeasuredGame.h"
 #include "PaintedHud.h"
 #include "GuildRules.h"
+#include "Handout.h"
 #include "RaidRules.h"
 #include "LoungeGame.generated.h"
 
@@ -57,16 +58,13 @@ public:
 
 	/** Reads the guild again. Call after every change. */
 	void Reread();
-	void Pick(int32 InPicked) { Picked = InPicked; Reread(); }
-	/** Hands the picked item to this member, and hears what they say. */
-	void Give(int32 To);
 	/** The same after somebody came or went. */
 	void Changed() { Reread(); Gather(); }
 	/** Who this is about to read: stats, spells and talents. */
 	void Study(const RfMember& Of);
 	void Study(const RfLeader& Of);
 	/** What the merchant has: first the items on the shelf, then the supplies. */
-	void Look(int32 InWanted) { Wanted = InWanted; Reread(); }
+	void Look(int32 InWanted) { Wanted = InWanted; Buyer = INDEX_NONE; Reread(); }
 
 	/** Of the boss on this place of the war table, or null. */
 	const RfRung* RungOf(int32 Which, int32 In) const;
@@ -94,21 +92,13 @@ public:
 	TArray<RfGroup> Groups;     // the parties, the player's first
 	int32 Wanted = 0;           // at the merchant
 	TArray<RfGain> Wanting;     // what that would mean for each member
+	int32 Buyer = INDEX_NONE;   // the member it is for
 	int32 Studied = 0;          // whose the next three are
 	TArray<RfStat> Stats;
 	TArray<RfSkill> Skills;
 	TArray<RfPick> Talents;
-	TArray<RfItem> Chest;       // best first
-	TArray<RfGain> Gains;       // of the picked item, for each member
-	TMap<int32, TArray<int32>> Finer; // by the id of a member, for every slot: what in the chest would be the most better, or INDEX_NONE
-	TArray<int32> Spare;        // what in the chest is better for nobody
-	int32 Picked = 0, Above0 = 0; // in the chest, and the first one shown
-	FString Thanks;             // what the last one to get something said
+	FHandout Loot;
 	int32 Difficulty = 0;
-	static constexpr int32 ChestAcross = 4;
-	static constexpr int32 ChestSeen = 2 * ChestAcross; // cards
-	/** The furthest the chest can be scrolled, always by whole rows. */
-	int32 LastAbove() const { return FMath::Max(0, FMath::DivideAndRoundUp(Chest.Num(), ChestAcross) * ChestAcross - ChestSeen); }
 
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
@@ -198,10 +188,6 @@ private:
 	void DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do);
 	void DrawMerchant();
 	void DrawQuests();
-	/** Everybody in a row with what this item would mean for them. Answers who would gain most. */
-	int32 DrawTakers(const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, TFunction<void(int32)> Do, FName Kind = FName(), TFunction<void(int32 To, int32 Which)> Get = nullptr);
-	/** In the hand. */
-	void DrawPiece(const RfItem& Item, float X, float Y);
 	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */
 	void Reseat(int32 Which, bool bParty, int32 Instead = INDEX_NONE);
 	/** To the party the page is about, or to the raid. */
@@ -240,10 +226,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ALoungePlayer> Player;
 	bool bFull = false;         // a page covers the room
 	float PX = 0, LW = 0, SX = 0, SW = 0;
-	int32 Taker = 0, TakerOf = 0; // who is to get the piece from the chest, and which piece that was
 	int32 BriefOf = INDEX_NONE; // the boss these belong to
 	RfBoss Brief{};
 	TArray<RfMove> BossMoves;
-	bool bClearing = false;     // the rest is sold with one more click
 	int32 Sacking = 0;          // who is dismissed with one more click
 };

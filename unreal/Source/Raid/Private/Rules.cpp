@@ -46,6 +46,9 @@ namespace
 		rf_guild_worn_t GuildWorn = nullptr;
 		rf_guild_gains_t GuildGains = nullptr;
 		rf_guild_give_t GuildGive = nullptr;
+		rf_guild_share_t GuildShare = nullptr;
+		rf_guild_undo_t GuildUndo = nullptr;
+		rf_guild_settle_t GuildSettle = nullptr;
 		rf_guild_town_t GuildTown = nullptr;
 		rf_guild_report_t GuildReport = nullptr;
 		rf_guild_stats_t GuildStats = nullptr;
@@ -58,6 +61,7 @@ namespace
 		rf_guild_shop_t GuildShop = nullptr;
 		rf_guild_shelf_t GuildShelf = nullptr;
 		rf_guild_buy_t GuildBuy = nullptr;
+		rf_guild_buy_for_t GuildBuyFor = nullptr;
 		rf_guild_sell_t GuildSell = nullptr;
 		rf_guild_quests_t GuildQuests = nullptr;
 		rf_guild_swap_t GuildSwap = nullptr;
@@ -118,6 +122,7 @@ namespace
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
 			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
+			Find(GuildShare, TEXT("rf_guild_share")); Find(GuildUndo, TEXT("rf_guild_undo")); Find(GuildSettle, TEXT("rf_guild_settle")); Find(GuildBuyFor, TEXT("rf_guild_buy_for"));
 			Find(GuildTown, TEXT("rf_guild_town")); Find(GuildReport, TEXT("rf_guild_report")); Find(GuildStats, TEXT("rf_guild_stats")); Find(GuildSkills, TEXT("rf_guild_skills")); Find(GuildTalents, TEXT("rf_guild_talents"));
 			Find(GuildLearn, TEXT("rf_guild_learn")); Find(GuildTrain, TEXT("rf_guild_train")); Find(GuildUnlearn, TEXT("rf_guild_unlearn")); Find(GuildDrill, TEXT("rf_guild_drill")); Find(GuildShop, TEXT("rf_guild_shop"));
 			Find(GuildShelf, TEXT("rf_guild_shelf")); Find(GuildBuy, TEXT("rf_guild_buy")); Find(GuildSell, TEXT("rf_guild_sell")); Find(GuildQuests, TEXT("rf_guild_quests")); Find(GuildSwap, TEXT("rf_guild_swap"));
@@ -266,6 +271,11 @@ bool FGuild::Give(const FString& Item, const FString& Member)
 	return Answer == 1;
 }
 
+int32 FGuild::Share() { return FMath::Max(0, Library().GuildShare()); }
+bool FGuild::Undo() { return Library().GuildUndo(1) == 1; }
+bool FGuild::CanUndo() { return Library().GuildUndo(0) == 1; }
+void FGuild::Settle() { Library().GuildSettle(); }
+
 // ---- the town ----
 
 namespace
@@ -304,6 +314,7 @@ bool FGuild::Learn(const FString& Member, const FString& Talent) { return Done(L
 bool FGuild::Train(const FString& Member, const FString& Spell) { return Done(Library().GuildTrain(TCHAR_TO_UTF8(*Member), TCHAR_TO_UTF8(*Spell))); }
 bool FGuild::Unlearn(const FString& Member) { return Done(Library().GuildUnlearn(TCHAR_TO_UTF8(*Member))); }
 bool FGuild::Drill(const FString& Member, const FString& Habit) { return Done(Library().GuildDrill(TCHAR_TO_UTF8(*Member), TCHAR_TO_UTF8(*Habit))); }
+bool FGuild::BuyFor(const FString& Item, const FString& Member) { return Done(Library().GuildBuyFor(TCHAR_TO_UTF8(*Item), TCHAR_TO_UTF8(*Member))); }
 bool FGuild::Buy(const FString& What) { return Done(Library().GuildBuy(TCHAR_TO_UTF8(*What))); }
 int32 FGuild::Sell(const FString& Item)
 {

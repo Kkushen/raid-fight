@@ -153,7 +153,15 @@ struct FGuild
 	static TArray<RfItem> Worn(const FString& Member);
 	/** What an item from the chest would mean for each of Members. */
 	static TArray<RfGain> Gains(const FString& Item);
+	/** For good, unless it is taken back at once. What they wore turns into gold. */
 	static bool Give(const FString& Item, const FString& Member);
+	/** Everything in the chest, to whoever has the worst gear of those who gain by it. Answers how many things found somebody. */
+	static int32 Share();
+	/** Takes back the last Give or Share. */
+	static bool Undo();
+	static bool CanUndo();
+	/** From now on nothing can be taken back. */
+	static void Settle();
 
 	// ---- the town. What answers false was not possible: too little gold, no points, no room ----
 	static RfTown Town();
@@ -171,6 +179,8 @@ struct FGuild
 	static bool Unlearn(const FString& Member);
 	static bool Drill(const FString& Member, const FString& Habit);
 	static bool Buy(const FString& What);
+	/** An item from the shelf, straight for a raider. */
+	static bool BuyFor(const FString& Item, const FString& Member);
 	/** Answers the gold. */
 	static int32 Sell(const FString& Item);
 	static bool Swap(const FString& Quest);
