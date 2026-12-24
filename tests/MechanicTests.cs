@@ -93,7 +93,7 @@ public class MechanicTests(ITestOutputHelper output)
             int inside = -1, hurt = 0;
             float worst = 0f;
             bool sent = false;
-            Sim.Run(new Fight(2, Sim.Boss(Sim.Once(zone)), Sim.Raid(5, new(0f, 0.5f, 0.5f, lead ? 1f : 0f)).Select(r => r with { Morale = lead ? 0.6f : 0f })), f =>
+            Sim.Run(new Fight(2, Sim.Boss(Sim.Once(zone)), Sim.Raid(5, new(0f, 0.5f, 0.5f, lead ? 1f : 0f), 2).Select(r => r with { Morale = lead ? 0.6f : 0f })), f =>
             {
                 if (lead && !sent && f.Hazards.Count > 0)
                 {

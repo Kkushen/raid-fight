@@ -39,14 +39,20 @@ namespace
 }
 
 const ALoungeGame::FGoal ALoungeGame::Bosses[10] = {
-	{ TEXT("brannoch"), TEXT("Brannoch, the Gatebreaker"), TEXT("Your five. Slow and forgiving, start here"), 5 },
-	{ TEXT("ashka"), TEXT("Ashka, Mother of the Pack"), TEXT("Your five. Her pups hunt together"), 5 },
-	{ TEXT("gorrum"), TEXT("Gorrum, the Quarry King"), TEXT("Your five. What he throws at you is what saves you"), 5 },
-	{ TEXT("nettle"), TEXT("Nettle, Queen of the Mire"), TEXT("Your five. She wants you close together"), 5 },
-	{ TEXT("halvard"), TEXT("Halvard, King Under the Ice"), TEXT("Your five. He says a name before he shoots"), 5 },
-	{ TEXT("morvane"), TEXT("Morvane, the Ashbound"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("ysolde"), TEXT("Ysolde, the Hoarfrost Queen"), TEXT("20 raiders, borrowed for now"), 20 },
-	{ TEXT("gravemaw"), TEXT("Gravemaw, the Bone Colossus"), TEXT("20 raiders, borrowed for now"), 20 }, { TEXT("voltharax"), TEXT("Voltharax, the Hollow Storm"), TEXT("20 raiders, borrowed for now"), 20 },
-	{ TEXT("dummy"), TEXT("Training yard"), TEXT("Watch one hero perform every spell, and compare classes"), 1 } };
+	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("halvard"), 5 },
+	{ TEXT("morvane"), 20 }, { TEXT("ysolde"), 20 }, { TEXT("gravemaw"), 20 }, { TEXT("voltharax"), 20 }, { TEXT("dummy"), 1 } };
+
+FString ALoungeGame::Called(int32 Which)
+{
+	static TArray<FString> Names; // the rules know what they are called
+	if (Names.IsEmpty())
+		for (const FGoal& Goal : Bosses)
+		{
+			FBriefing Of;
+			Names.Add(Goal.Size > 1 && FBriefing::Read(Goal.Id, Of) ? FRules::Text(Of.Boss.Name) : FString(TEXT("Training yard")));
+		}
+	return Names[Which];
+}
 
 // ---- the room ----
 
@@ -239,7 +245,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	{
 		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
 		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
-		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), UE_ARRAY_COUNT(ALoungeGame::Bosses)); i++) if (WasInputKeyJustPressed(Numbers[i])) Game->Boss = i;
+		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), UE_ARRAY_COUNT(ALoungeGame::Bosses)); i++) if (WasInputKeyJustPressed(Numbers[i])) { Game->Boss = i; Game->Leading = 0; }
 		if (WasInputKeyJustPressed(EKeys::Enter)) Game->SetOut();
 	}
 }
@@ -414,7 +420,7 @@ void ALoungeHud::DrawWar()
 		if (bOn) { Fill(PX, Y, LW, Tall - 4, Faded(Brass, 0.13f * Shown)); Fill(PX, Y, 3, Tall - 4, Faded(Brass, Shown)); }
 		else if (bOver) Fill(PX, Y, LW, Tall - 4, Faded(FLinearColor::White, 0.05f * Shown));
 		FString First, Second;
-		Halves(ALoungeGame::Bosses[i].Name, First, Second);
+		Halves(ALoungeGame::Called(i), First, Second);
 		Gem(PX + 24 + R, Middle - 2, R, Symbols(i), Bronze, bOn, Shown);
 		Head(First, PX + 48 + 2 * R, Middle - (Second.IsEmpty() ? 10 : 20), 24, Faded(bOn || bOver ? FLinearColor::White : White, Shown));
 		if (!Second.IsEmpty()) Head(Second, PX + 48 + 2 * R, Middle + 9, 15, Faded(Brass, Shown));
@@ -430,7 +436,7 @@ void ALoungeHud::DrawWar()
 	const ALoungeGame::FGoal& Goal = ALoungeGame::Bosses[Game->Boss];
 	const float In = SX + 40, Room = SW - 80, Middle = SX + SW / 2;
 	FString First, Second;
-	Halves(Goal.Name, First, Second);
+	Halves(ALoungeGame::Called(Game->Boss), First, Second);
 	if (BriefOf != Game->Boss)
 	{
 		FBriefing Now;

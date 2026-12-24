@@ -69,6 +69,7 @@ public class SpecialTests
             float last = -100f;
             Sim.Run(f, x =>
             {
+                if (seed >= 35) foreach (Raider r in x.Raiders) r.Stress = 0.8f; // a raid that is falling apart, which few line-ups do by themselves
                 if (x.Offer is not Choice c) return;
                 Assert.True(x.Time - last > 20f, "they come too fast");
                 last = x.Time;

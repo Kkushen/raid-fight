@@ -1268,7 +1268,7 @@ void AFightHud::DrawOverHeads()
 		if (!Who || !Above(Who, 40, At)) continue;
 		const float W = Wide(Bubble.Text, 11) + 20, Part = FMath::Min(1.f, FMath::Min(Bubble.Age * 8, (2.6f - Bubble.Age) * 3));
 		FBox2D Where(FVector2D(At.X - W / 2, At.Y - 26), FVector2D(At.X + W / 2, At.Y));
-		Where = Where.ShiftBy(FVector2D(FMath::Min(0.0, Across - 384 - Where.Max.X), 0)); // not over the lists on the right
+		Where = Where.ShiftBy(FVector2D(FMath::Min(0.0, Across - 416 - Where.Max.X), 0)); // not over the lists on the right
 		for (const FBox2D& Other : Taken) if (Where.Intersect(Other)) Where = Where.ShiftBy(FVector2D(0, Other.Min.Y - Where.Max.Y - 4));
 		Taken.Add(Where);
 		Fill(Where.Min.X, Where.Min.Y, W, 26, Faded(Night, 0.88f * Part));

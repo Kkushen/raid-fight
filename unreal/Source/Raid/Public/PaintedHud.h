@@ -113,7 +113,7 @@ protected:
 	/** Capitals, for headings, buttons and big numbers. Y is where the letters begin, Size how high a line is in units. */
 	void Head(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, float Align = 0, bool bWide = true);
 	float HeadWide(const FString& Text, float Size, bool bWide = true) const;
-	/** "Brannoch, the Gatebreaker" in two. */
+	/** "Somebody, the Something" in two. */
 	static void Halves(const FString& Name, FString& First, FString& Second);
 	/** A thin bar, and what would come on top. Changes below zero eat into it. */
 	void Thin(float X, float Y, float W, float Part, const FLinearColor& Colour, float More = 0, float H = 4);

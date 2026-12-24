@@ -392,9 +392,9 @@ public static class Drafts
     [
         new("zenith", "Zenith", Holy, 0f, 60f) { IsHeal = true, Aim = Aim.Self, Use = Use.Wounds, Crowd = 3, Below = 0.6f, Quick = true, Aura = new("zenith", "Zenith", Holy, 8f) { Haste = 2f } },
         new("guardian_light", "Guardian Light", Holy, 0f, 30f, 30f) { IsHeal = true, Cost = 3f, Use = Use.Rescue, Quick = true, Aura = new("guardian_light", "Guardian Light", Holy, 8f) { DamageTaken = 0.6f } },
-        new("dawn_prayer", "Dawn Prayer", Holy, 2.5f, 18f, 30f) { IsHeal = true, Amount = 12f, Cost = 5f, Aim = Aim.Group, Targets = 5, Use = Use.Wounds, Crowd = 3, Below = 0.8f },
-        new("quick_mend", "Quick Mend", Holy, 1.2f, 0f, 30f, 20f) { IsHeal = true, Cost = 3f, Use = Use.Hurt, Below = 0.5f },
-        new("radiant_mend", "Radiant Mend", Holy, 1.8f, 0f, 30f, 32f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.88f },
+        new("dawn_prayer", "Dawn Prayer", Holy, 2f, 12f, 30f) { IsHeal = true, Amount = 16f, Cost = 5f, Aim = Aim.Group, Targets = 5, Use = Use.Wounds, Crowd = 3, Below = 0.85f },
+        new("quick_mend", "Quick Mend", Holy, 1.2f, 0f, 30f, 24f) { IsHeal = true, Cost = 3f, Use = Use.Hurt, Below = 0.55f },
+        new("radiant_mend", "Radiant Mend", Holy, 1.8f, 0f, 30f, 34f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.88f },
         new("light_lash", "Light Lash", Holy, 2f, 0f, 28f, 8f),
     ],
     [
@@ -460,11 +460,11 @@ public static class Drafts
     };
 
     /// <summary>These can be seen, and are part of <see cref="Classes.All"/>.</summary>
-    public static readonly ClassDef[] Ready = [Nightfang];
+    public static readonly ClassDef[] Ready = [Nightfang, Lightbringer];
 
     public static readonly ClassDef[] All =
     [
         Reaver, Frostweaver, Sunwing, Hexweaver, Revenant, Tinker,
-        Warden, Painbearer, Tidecaller, Lightbringer, Stormkeeper,
+        Warden, Painbearer, Tidecaller, Stormkeeper,
     ];
 }

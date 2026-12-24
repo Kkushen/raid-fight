@@ -43,6 +43,16 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("crimson_feast"), { { C("Ability_Ultimate"), 0.75f, 2.6f, 1.25f } } },
 			{ C("kick"), { { C("Attack_Melee_Air"), 0.25f } } },
 			{ C("defence"), { { C("Cast"), 0.10f } } } } },
+		{ C("Yin"), {
+			{ C("radiant_mend"), { { C("Primary_Attack_A_Slow"), 0.25f }, { C("Primary_Attack_B_Slow"), 0.28f } }, C("E_Ability_Intro"), 0, 0.9f },
+			{ C("quick_mend"), { { C("Primary_Attack_C_Medium"), 0.25f }, { C("Primary_Attack_D_Medium"), 0.25f } }, C("E_Ability_Intro"), 0, 0.6f },
+			{ C("light_lash"), { { C("E_Ability_Attack_A"), 0.25f }, { C("E_Ability_Attack_B"), 0.25f } }, C("Q_Targeting_Loop") },
+			{ C("dawn_prayer"), { { C("RMB"), 0.28f } }, C("Recall"), 0.6f, 3.1f },
+			{ C("guardian_light"), { { C("Q_Intro"), 0.38f } } },
+			{ C("flash_of_dawn"), { { C("Cast"), 0.10f } } },
+			{ C("zenith"), { { C("R_Ability"), 0.65f, 0, 1.2f } } },
+			{ C("kick"), { { C("Primary_Attack_C_Fast"), 0.25f } } },
+			{ C("defence"), { { C("Cast"), 0.10f } } } } },
 		{ C("Gideon"), {
 			{ C("fireball"), { { C("Primary_Attack_A_Medium"), 0.13f }, { C("Primary_Attack_B_Medium"), 0.13f }, { C("Primary_Attack_C_Medium"), 0.13f } }, C("RMB_Intro"), 0, 0.9f },
 			{ C("pyroblast"), { { C("portal_blast_medium"), 0.28f } } },

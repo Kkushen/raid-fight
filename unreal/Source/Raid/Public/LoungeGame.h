@@ -90,7 +90,9 @@ public:
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
 	int32 Leading = 0;          // the co-leader whose sheet is open there instead, or 0
-	struct FGoal { const TCHAR* Id; const TCHAR* Name; const TCHAR* Note; int32 Size; };
+	struct FGoal { const TCHAR* Id; int32 Size; };
+	/** "Somebody, the Something" */
+	static FString Called(int32 Which);
 	static const FGoal Bosses[10]; // the last one is no boss but the training yard
 
 protected:
