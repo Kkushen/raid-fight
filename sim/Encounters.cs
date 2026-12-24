@@ -115,7 +115,7 @@ public static class Encounters
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 3.3f, 4.3f],
-        Tuning = [new(2.1f, 1.81f, 0.81f, 0.97f), new(10.58f, 3.69f, 2.61f, 1.71f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
+        Tuning = [new(2.2f, 1.81f, 0.81f, 0.97f), new(10.58f, 3.69f, 2.61f, 1.71f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
     };
 
     private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
@@ -195,7 +195,7 @@ public static class Encounters
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 2.8f, 3.6f],
-        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.8f, 3.6f, 3.6f, 1.47f), new(8.73f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
+        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.8f, 3.6f, 3.6f, 1.47f), new(9f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
     };
 
     // ---- Gravemaw: fill the graves, silence the callers, brace for the crusher ---------------
