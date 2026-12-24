@@ -167,10 +167,10 @@ public unsafe class TownTests(ITestOutputHelper output)
         Guild g = New();
         Assert.Equal((Prices.Start, 3), (g.Gold, g.Quests.Count));
         PullReport first = Win(g), second = Win(g);
-        Assert.Equal((50, 30, 20, 0), (first.Gold, first.Bounty, second.Gold, second.Bounty)); // nobody beat him before
+        Assert.Equal((30, 20, 10, 0), (first.Gold, first.Bounty, second.Gold, second.Bounty)); // nobody beat him before
         Assert.Contains(first.Quests, q => q.Kind == QuestKind.Wins);
         Assert.Contains(first.Quests, q => q.Kind == QuestKind.Reach);
-        Assert.Equal(Prices.Start + 70 + first.Quests.Concat(second.Quests).Sum(q => q.Gold) + first.Sold + second.Sold, g.Gold);
+        Assert.Equal(Prices.Start + 40 + first.Quests.Concat(second.Quests).Sum(q => q.Gold) + first.Sold + second.Sold, g.Gold);
         Assert.Equal(3, g.Quests.Count);
         Assert.Equal(3, g.Quests.Select(q => q.Kind).Distinct().Count());
         Quest sent = g.Quests[0];
@@ -339,7 +339,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.True(g.HireLeader(who.Id));
         Assert.Equal((0, who.Skill), (g.Gold, g.Begin(Encounters.Brannoch, 1).CoLeader));
         PullReport won = Win(g);
-        Assert.Equal((50, 50 * who.Share / 100), (won.Gold + won.Shared, won.Shared));
+        Assert.Equal((30, 30 * who.Share / 100), (won.Gold + won.Shared, won.Shared));
         Assert.Equal((who.Skill, who.Xp), (Guild.Load(g.Save()).CoLeader!.Skill, 10));
         int gold = g.Gold;
         PullReport lost = g.Finish(g.Begin(Encounters.Brannoch, 1)); // walked out

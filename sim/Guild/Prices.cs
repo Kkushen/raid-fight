@@ -36,8 +36,8 @@ public static class Prices
     public static int ForItem(Item i) => 50 * i.Level + (i.Bonus != Bonus.None || i.Boon != Quirk.None ? 20 : 0);
     public static int ForDrill(int before) => 30 + 15 * before;
 
-    /// <summary>A star costs as much as four or five weak raiders, a solid one as much as two.</summary>
-    public static int ForHiring(Member m) => 5 * (int)MathF.Round(5f + 110f * MathF.Pow(Guild.Rating(m.Def), 4f) + Guild.LevelOf(m));
+    /// <summary>A star costs as much as four or five weak raiders, a solid one as much as two. Their gear comes along, so it costs too.</summary>
+    public static int ForHiring(Member m) => 5 * (int)MathF.Round(5f + 110f * MathF.Pow(Guild.Rating(m.Def), 4f) + Guild.LevelOf(m) + 2f * m.GearLevel);
 
 
     /// <summary>What a co-leader wants once, 20 to about 200, and then of the gold for every win, in percent. Losing costs nothing.</summary>

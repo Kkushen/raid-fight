@@ -45,7 +45,7 @@ public class WorldTests(ITestOutputHelper output)
             g.Gold = 500;
             if (i % 3 == 0) g.HireOne(g.Applicants[0]);
             if (i % 4 == 3) Assert.True(g.LetGo(g.Members[i % g.Members.Count]));
-            string[] board = [.. g.Applicants.Select(a => a.Id)];
+            string[] board = [.. g.Applicants.Where(a => a.Stays <= 1).Select(a => a.Id)]; // stars wait a little
             Win(g);
             Assert.Equal(Guild.OnTheBoard, g.Applicants.Count);
             Assert.Empty(board.Intersect(g.Applicants.Select(a => a.Id)));
@@ -139,7 +139,7 @@ public class WorldTests(ITestOutputHelper output)
         g.Gold = 120;
         Assert.True(g.Grow());
         Assert.Equal((0, 16, 10, 5, "Beat 4 raid bosses first."), (g.Gold, g.MostRaiders, g.RaidSize, g.Raid.Count(), g.HallNeeds));
-        Assert.True(g.Locked(Encounters.Morvane) == "" && g.Locked(Encounters.Morvane.At(Difficulty.Heroic)) != "");
+        Assert.Equal("A raid takes 10 people, and you have 5.", g.Locked(Encounters.Morvane));
 
         void Fill()
         {

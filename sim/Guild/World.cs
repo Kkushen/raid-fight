@@ -90,7 +90,7 @@ public sealed partial class Guild
         List<Member> pool = World.Pool, before = Applicants;
         Applicants = [.. before.Where(m => --m.Stays > 0)];
         List<Role[]> places = [.. Enumerable.Range(0, OnTheBoard).Select(i => Seeks is Role wish && i < 3 ? new[] { wish } : i == 0 ? [Role.Tank] : i == 1 ? [Role.Healer] : [Role.Melee, Role.Ranged])];
-        foreach (Member m in Applicants) places.RemoveAt(Math.Max(0, places.FindIndex(p => p.Contains(m.Role))));
+        foreach (Member m in Applicants) places.RemoveAt(places.FindIndex(p => p.Contains(m.Role)) is >= 0 and int at ? at : places.Count - 1);
         foreach (Role[] roles in places)
         {
             Member[] fit = [.. pool.Where(m => roles.Contains(m.Role))];
