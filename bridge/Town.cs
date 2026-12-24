@@ -7,7 +7,7 @@ namespace RaidFight.Bridge;
 // The town: levels, talents, quests, the merchant and the roster. The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; }
+public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; public int InRaid, RaidSize, RaidWarning; public float RaidBestCall; public int Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; public int Shared; }
@@ -145,10 +145,37 @@ public static unsafe partial class Exports
             Guild g = Ours;
             *into = new RfTown
             {
-                Name = Number(g.Name), Gold = g.Gold, Raiders = g.Members.Count, MostRaiders = Guild.MostRaiders, InParty = g.Party.Count(), PartySize = Guild.PartySize,
+                Name = Number(g.Name), Gold = g.Gold, Raiders = g.Members.Count, MostRaiders = g.MostRaiders, InParty = g.Party.Count(), PartySize = Guild.PartySize,
                 CanSwap = g.Swapped ? 0 : 1, Warning = Number(g.Warning), BestCall = Habits.BestCall([.. g.Party.Select(m => m.Def.Personality)]),
+                InRaid = g.Raid.Count(), RaidSize = g.RaidSize, RaidWarning = Number(g.RaidWarning), RaidBestCall = g.Raid.Any() ? Habits.BestCall([.. g.Raid.Select(m => m.Def.Personality)]) : 0f,
+                Hall = g.Home, HallName = Number(g.Hall.Name), NextHall = Number(g.NextHall?.Name), NextPrice = g.NextHall?.Price ?? 0, NextNeeds = Number(g.HallNeeds), NextRoom = g.NextHall?.Room ?? 0, NextRaid = g.NextHall?.RaidSize ?? 0,
             };
             return 0;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_grow", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildGrow()
+    {
+        try { return Did(Ours.Grow()); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_raid_pick", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildRaidPick(byte* member, int comes)
+    {
+        try { return Did(Ours.PickForRaid(Who(member), comes != 0)); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_raid_fill", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildRaidFill()
+    {
+        try
+        {
+            Ours.FillRaid();
+            return Did(Ours.RaidSize > 0);
         }
         catch (Exception e) { return Fail(e); }
     }

@@ -14,8 +14,9 @@ extern "C" {
 // wait for the player: skill points to spend and open talent rows without a choice. InParty 0 is the bench. Fee is what hiring them costs.
 // Mood runs from 0 to 1: below 0.4 unhappy, above 0.7 happy. Role as in RfUnit. Class is the id, as in RfUnit.Kind.
 // Trait is the name of the one thing that sets them apart from others of their class, and TraitText what it does.
+// InRaid 1: comes along to raids. That is separate from the party, which fights the bosses made for five.
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid; } RfMember;
 
 // Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 toughness, 3 spirit, and Amount how much.
 // Kind, for weapons: 1 shield (with sword or mace), 2 two-hander, 3 blades (a pair), 4 bow, 5 staff; otherwise 0. Armour is plate for strength,
@@ -31,7 +32,8 @@ typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Toughness, S
 
 // Loads the guild from this file (UTF-8 path), or founds one. Answers 1 loaded, 0 new, 2 new because the file was damaged (it is kept as .broken).
 typedef int32_t (*rf_guild_open_t)(const char* Path);
-// Like rf_start, but with the guild's party, their gear, training and what was bought for the fight. Answers a fight for all the functions in RaidRules.h.
+// Like rf_start, but with the guild's party, or its raid if the boss is one for raids. Fails if the boss is still locked, see RfRung.
+// They have their gear, training and what was bought for the fight. Answers a fight for all the functions in RaidRules.h.
 typedef int32_t (*rf_guild_fight_t)(const char* Boss, int32_t Difficulty, int32_t Seed, int32_t Waits);
 // Books a fight from rf_guild_fight: loot, moods, kills. Call it before rf_end, also when the player walks out, which counts as a wipe.
 // Writes the new items and answers how many there are. A second call changes nothing and answers 0.
@@ -51,7 +53,11 @@ typedef int32_t (*rf_guild_give_t)(const char* Item, const char* Member);
 
 // CanSwap: a quest can still be sent back before the next fight. Warning is what to say before leaving, such as "Nobody can heal.", or 0.
 // BestCall: how many seconds before a mechanic a call helps this party most.
-typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; } RfTown;
+// The guild lives in a hall, 0 to 2. MostRaiders is how many fit in, and it grows with the hall. RaidSize is how many go on a raid: 0 (no raids yet), 10
+// or 20. InRaid, RaidWarning and RaidBestCall are for the raid what InParty, Warning and BestCall are for the party.
+// NextHall is the name of the next one, or 0 in the last. It costs NextPrice and has room for NextRoom raiders and raids of NextRaid. NextNeeds says
+// what has to happen first, such as "Beat 5 bosses first.", or is 0.
+typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid; } RfTown;
 // The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
 // Shared is what the co-leader took, already taken off Gold.
@@ -102,6 +108,12 @@ typedef int32_t (*rf_guild_quests_t)(RfQuest* Into, int32_t Room);
 typedef int32_t (*rf_guild_swap_t)(const char* Quest);
 // Comes 1: into the party. 0: onto the bench. Answers 0 if the party is full.
 typedef int32_t (*rf_guild_pick_t)(const char* Member, int32_t Comes);
+// Moves into the next hall. Answers 0 if there is too little gold or something else is missing.
+typedef int32_t (*rf_guild_grow_t)(void);
+// Like rf_guild_pick, for the raid. Somebody can be in both.
+typedef int32_t (*rf_guild_raid_pick_t)(const char* Member, int32_t Comes);
+// Picks the best raid there is, with enough tanks and healers. Also happens by itself after moving, and new raiders join while there is room.
+typedef int32_t (*rf_guild_raid_fill_t)(void);
 // Who would like to join, five of the many in the pool. New faces after every win.
 typedef int32_t (*rf_guild_recruits_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_hire_t)(const char* Recruit);
@@ -128,11 +140,13 @@ typedef int32_t (*rf_guild_leader_learn_t)(const char* Talent);
 typedef struct RfPool { int32_t Free, Tanks, Healers, Melee, Ranged, Seeks; } RfPool;
 // The other guild. It has a fight of its own whenever a fight is booked, recruits from the same pool, and plays by the same rules. Leader is the name
 // of its raid leader. Bosses is how many there are with all difficulties, and OurBosses and TheirBosses how many each has beaten. Firsts: how many of
-// those each beat before the other. Power (as in RfMember) and Level are averages of the five who fight.
-typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; float OurLevel, TheirLevel; } RfRival;
+// those each beat before the other. Power (as in RfMember) and Level are averages of the party. Hall
+// is the name of theirs, and RaidSize how many of them go on a raid.
+typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Bosses, OurBosses, TheirBosses, OurFirsts, TheirFirsts, OurPower, TheirPower; float OurLevel, TheirLevel; int32_t Hall, RaidSize; } RfRival;
 // One boss in one difficulty (0 normal, 1 heroic, 2 mythic), in the order of the ladder. Best is the smallest share of health it was left with: 0 beaten,
-// 1 never tried. First: 1 we beat it first, 2 they did, 0 nobody has.
-typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First; } RfRung;
+// 1 never tried. First: 1 we beat it first, 2 they did, 0 nobody has. IsRaid 1: the raid fights it, not the party. Locked says why it cannot be fought
+// yet, such as "Raids need a Longhouse.", or is 0.
+typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First, IsRaid, Locked; } RfRung;
 // One round of fights: how many bosses each had beaten after it, and the fight the rival had in it. Left is what was left of the boss.
 typedef struct RfRound { int32_t Ours, Theirs, Boss, Name, Difficulty, Won; float Left; } RfRound;
 // Kind: 0 news, 1 good, 2 bad, 3 loot, 4 about the rival.
@@ -142,7 +156,7 @@ typedef int32_t (*rf_guild_pool_t)(RfPool* Into);
 // Asks for a role, or -1 for anybody. Counts from the next new faces on: three of the five then have it. Answers 0 if nothing changed.
 typedef int32_t (*rf_guild_seek_t)(int32_t Role);
 typedef int32_t (*rf_guild_rival_t)(RfRival* Into);
-// Those who fight come first. InParty says who.
+// The party comes first. InParty says who.
 typedef int32_t (*rf_guild_rival_members_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_ladder_t)(RfRung* Into, int32_t Room);
 // The latest rounds, oldest first. The last one is the round of the fight that was just booked.

@@ -8,6 +8,7 @@ public static class Prices
     public const int Start = 40;
     public const float FirstKill = 2f;            // times the usual gold
     public static int ForWinning(int lootLevel) => 10 + 10 * lootLevel;
+    public static int ForMany(int raiders) => Math.Max(1, raiders / Guild.PartySize); // ten raiders earn twice as much as five
     public static int ForSelling(Item i) => 5 * i.Level + (i.Bonus != Bonus.None || i.Boon != Quirk.None ? 5 : 0);
 
     /// <summary>What a quest pays, by how much work it is and which boss it is about.</summary>

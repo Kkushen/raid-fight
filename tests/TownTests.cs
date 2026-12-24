@@ -580,16 +580,21 @@ public unsafe class TownTests(ITestOutputHelper output)
                 delegate* unmanaged[Cdecl]<RfRung*, int, int> ladder = &Exports.GuildLadder;
                 delegate* unmanaged[Cdecl]<RfRound*, int, int> rounds = &Exports.GuildRounds;
                 delegate* unmanaged[Cdecl]<RfNews*, int, int> news = &Exports.GuildNews;
-                RfPool free; RfRival them; var rungs = stackalloc RfRung[27]; var fought = stackalloc RfRound[4]; var told = stackalloc RfNews[4];
+                RfPool free; RfRival them; var rungs = stackalloc RfRung[39]; var fought = stackalloc RfRound[4]; var told = stackalloc RfNews[4];
                 Assert.Equal((0, -1, 1, 0, -1, 0), (pool(&free), free.Seeks, seek(1), seek(1), seek(9), pool(&free)));
                 Assert.True(free.Seeks == 1 && free.Free > 100 && free.Free == free.Tanks + free.Healers + free.Melee + free.Ranged);
-                Assert.Equal((0, 27, 0, 5, 27, 0), (rival(&them), them.Bosses, them.OurBosses, theirs(m, 12), ladder(rungs, 27), rounds(fought, 4)));
+                Assert.Equal((0, 39, 0, 5, 39, 0), (rival(&them), them.Bosses, them.OurBosses, theirs(m, 12), ladder(rungs, 39), rounds(fought, 4)));
                 fixed (byte* other = C(Say(m[0].Id))) Assert.True(stats(other, s, 16) >= 8 && hire(other) == -1); // looking is free
                 delegate* unmanaged[Cdecl]<byte*, int, int, int, int> fight = &Exports.GuildFight;
                 delegate* unmanaged[Cdecl]<int, RfItem*, int, int> finish = &Exports.GuildFinish;
                 fixed (byte* brannoch = C("brannoch")) Assert.Equal(0, finish(fight(brannoch, 0, 1, 0), i, 8));
                 Assert.Equal((1, "Brannoch, Gatebreaker"), (rounds(fought, 4), Say(fought[0].Name)));
                 Assert.True(ladder(rungs, 27) == 27 && rungs[0].TheirWins == fought[0].Won && rungs[0].First == 2 * fought[0].Won && news(told, 4) >= 2);
+                Assert.Equal((0, 1, "Raids need a Longhouse."), (rungs[0].IsRaid, rungs[9].IsRaid, Say(rungs[9].Locked)));
+                delegate* unmanaged[Cdecl]<int> grow = &Exports.GuildGrow, fillRaid = &Exports.GuildRaidFill;
+                fixed (byte* raidBoss = C("morvane")) Assert.Equal((0, 0, -1), (grow(), fillRaid(), fight(raidBoss, 0, 1, 0)));
+                town(&t);
+                Assert.Equal((10, 0, "Back Room", "Longhouse", 120, 16, 10, "Beat 5 bosses first."), (t.MostRaiders, t.RaidSize, Say(t.HallName), Say(t.NextHall), t.NextPrice, t.NextRoom, t.NextRaid, Say(t.NextNeeds)));
                 Assert.Equal(1, open(path)); // all of it was saved
                 Assert.Equal(6, members(m, 12));
                 Assert.Equal(1, m[3].Points);
