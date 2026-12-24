@@ -23,7 +23,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `sim/Guild/` | What lasts between fights. `Guild.cs` people and saving, `Results.cs` what a fight leaves behind, `Town.cs` levels, quests and shop, `Items.cs` loot, `Prices.cs` every number of the economy, `World.cs` the pool of raiders and the rival, `Manager.cs` how the rival plays |
 | `bridge/` | The C functions, `rf_...`, and the headers Unreal reads: `RaidRules.h` (fight), `GuildRules.h` (guild), `PracticeRules.h` (training yard) |
 | `tests/` | xunit tests. They also check that the numbers in `bridge/` and `unreal/` match those in `sim/` |
-| `tools/balance/` | Prints what every class does against dummies |
+| `tools/` | Scripts for building, and `balance/`, which prints what every class does against dummies |
 | `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `PaintedHud.cpp` what every screen is drawn with |
 | `unreal/Source/RaidLoading/` | The loading screen |
 | `unreal/Interface/` | Fonts, pictures of items and spells, `symbols.txt` with the drawn symbols. Plain files, read while the game runs |
@@ -36,11 +36,11 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 |---|---|
 | Check the rules, on any system with .NET 8 | `dotnet test tests -c Release` (about a minute) |
 | Run some of the tests | `dotnet test tests -c Release --filter FiveBossTests` |
-| See what the classes do | `balance.cmd`, or `balance.cmd ranger` for one with its talents |
-| Put changed rules into Unreal | `rules.cmd` |
-| Put changed code, rules or interface into the packed game (2 minutes) | `update.cmd`, after `rules.cmd` if the rules changed |
-| Pack everything (26 minutes, only when levels, materials or models change) | `pack.cmd` |
-| Play | `lounge.cmd` the whole game, `fight.cmd ysolde 10` one fight, `practice.cmd` the training yard, `look.cmd` every figure. They all go through `game.cmd` |
+| See what the classes do | `tools\balance.cmd`, or `tools\balance.cmd ranger` for one with its talents |
+| Put changed rules into Unreal | `tools\rules.cmd` |
+| Put changed code, rules or interface into the packed game (2 minutes) | Commit, then `tools\update.cmd`, after `tools\rules.cmd` if the rules changed |
+| Pack everything (26 minutes, only when levels, materials or models change) | `tools\pack.cmd` |
+| Play | `play.cmd`. It opens the packed game and says so if that is missing or older than the last commit |
 
 The `.cmd` files need Windows and expect Unreal 5.9 in `D:\UE_5.9`. The figures are Epic's free Paragon packs, which may not be passed on and are not in here. `unreal/Tools/make_arena.py` names them.
 
@@ -69,7 +69,7 @@ The `.cmd` files need Windows and expect Unreal 5.9 in `D:\UE_5.9`. The figures 
 2. Add it to `All` in `Classes.cs`, at the end.
 3. In `unreal/Source/Raid/Private`: hero and outfits in `Looks.cpp`, the movement for each spell in `Moves.cpp`, the light of each spell in `SpellArt.cpp`, its colour in `ClassColour` in `PaintedHud.cpp`.
 4. Pictures: a symbol for the class and for each spell in `unreal/Tools/make_symbols.py`, painted spells with `unreal/Tools/paint_spells.py`.
-5. `dotnet test tests -c Release`. `TalentTests` checks that every spell and talent does something, `ClassTests` is the place for what is special about this one. `balance.cmd` compares it with the others.
+5. `dotnet test tests -c Release`. `TalentTests` checks that every spell and talent does something, `ClassTests` is the place for what is special about this one. `tools\balance.cmd` compares it with the others.
 
 ## How to add an item
 
@@ -89,7 +89,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 
 ## Looking at the game from the command line
 
-`game.cmd /Game/Raid/Arena` followed by any of these. `HandPlayer.h`, `MeasuredGame.h`, `RaidGame.h`, `LookGame.h` and `PracticeGame.h` explain them.
+`play.cmd /Game/Raid/Arena` followed by any of these. `HandPlayer.h`, `MeasuredGame.h`, `RaidGame.h`, `LookGame.h` and `PracticeGame.h` explain them.
 
 - `-FightBoss=ashka -FightSize=5 -FightSeed=7` starts that fight, `-FightDifficulty=1` on heroic, `-FightAt=20` twenty seconds in, `-FightLead` with a script that gives the orders.
 - `-FightShot=file.png -FightWait=4` takes a picture after four seconds, `-FightFilm=8 -FightEvery=0.2` takes eight.

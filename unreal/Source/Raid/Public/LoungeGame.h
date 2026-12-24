@@ -55,7 +55,7 @@ struct FNewcomer
 	void Spend(int32 Habit, int32 By);
 };
 
-/** The guild's own room between raids: the raid hangs around, and the furniture opens the screens. Start it with lounge.cmd. */
+/** The guild's own room between raids: the raid hangs around, and the furniture opens the screens. The game starts here. */
 UCLASS()
 class RAID_API ALoungeGame : public AMeasuredGame
 {
