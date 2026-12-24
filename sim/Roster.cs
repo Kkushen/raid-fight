@@ -12,7 +12,7 @@ public static class Roster
         },
         new("mythmaster", "Mythmaster", "wildkeeper", Role.Healer, 100f, new(0.8f, 0.35f, 0.6f, 0.8f))
         {
-            Temper = "Perfectionist", Talents = ["wildkeeper_green", "wildkeeper_germinate", "wildkeeper_sap", "wildkeeper_swiftmend", "wildkeeper_spring", "wildkeeper_roots"], Bonds = [new("cruella", -0.4f)],
+            Temper = "Perfectionist", Talents = ["wildkeeper_green", "wildkeeper_germinate", "wildkeeper_sap", "wildkeeper_swiftmend", "wildkeeper_buds", "wildkeeper_roots"], Bonds = [new("cruella", -0.4f)],
         },
         new("wurstbrot", "Wurstbrot", "shadowblade", Role.Melee, 90f, new(0.4f, 0.65f, 0.7f, 0.45f))
         {

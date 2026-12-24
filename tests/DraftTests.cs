@@ -300,7 +300,7 @@ public class DraftTests
             friend.Hp = friend.MaxHp * 0.2f;
             healed += x.Events.Where(e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == friend.Id).Sum(e => e.Amount);
         }, 60f);
-        Assert.InRange(healed / f.Get("me").DamageDone, 0.18f, 0.21f);
+        Assert.InRange(healed / f.Get("me").DamageDone, 0.13f, 0.16f);
     }
 
     // ---- Tinker ---------------------------------------------------------------------------
@@ -447,7 +447,7 @@ public class DraftTests
             if (x.Events.Any(e => e.Kind == EventKind.Damage && e.SourceId == "me" && e.Text == "Storm Cut"))
             {
                 cuts++;
-                Assert.Contains(x.Events, e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == hurt.Id && MathF.Abs(e.Amount - 9f) < 0.01f);
+                Assert.Contains(x.Events, e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == hurt.Id && MathF.Abs(e.Amount - 13f) < 0.01f);
             }
         }, 60f);
         Assert.True(cuts > 15, $"{cuts} cuts");
@@ -489,5 +489,17 @@ public class DraftTests
             float usual = c.Role == Role.Tank ? tank : healer, wins = Wins(c.Id);
             Assert.True(MathF.Abs(wins - usual) < 0.17f, $"{c.Name} wins {wins:0%} instead of {usual:0%}");
         });
+    }
+
+    [Fact]
+    public void TheWardenKeepsHerGuardForTheBigHit()
+    {
+        BossAbility big = new(new SpellDef("big", "Big", School.Physical, 2f) { Danger = Danger.TankHit }, 6f, 12f) { Target = TargetRule.CurrentTank, OnFinish = [new HitTarget("Big", School.Physical, 60f)] };
+        int guarded = 0, open = 0;
+        Sim.Run(With("warden", "", Bruiser(big)), f =>
+        {
+            foreach (FightEvent e in f.Events.Where(e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Big")) { if (e.Amount < 15f) guarded++; else open++; }
+        }, 120f);
+        Assert.True(guarded > open * 2, $"{guarded} guarded, {open} not");
     }
 }

@@ -131,15 +131,16 @@ public unsafe class TownTests(ITestOutputHelper output)
         Guild g = New();
         Member m = g.Find("cruella")!;
         Assert.Equal((1, 0, 0), (Guild.LevelOf(m), Guild.PointsOf(m), g.Undecided(m)));
-        g.Learn(m, 0, "pyromancer_ignite");
+        g.Learn(m, 1, "pyromancer_ignite");
         Assert.Empty(m.Def.Talents); // not yet
         Assert.False(g.Train(m, "fireball"));
         m.Xp = Prices.XpAt(4);
         Assert.Equal((4, 3, 4), (Guild.LevelOf(m), Guild.PointsOf(m), g.Undecided(m)));
         g.Learn(m, 1, "pyromancer_ignite");
         g.Learn(m, 1, "pyromancer_fourth"); // instead
-        g.Learn(m, 5, "pyromancer_long");   // too early
-        Assert.Equal(["pyromancer_fourth"], m.Def.Talents);
+        g.Learn(m, 3, "pyromancer_steps");  // too early
+        Assert.Contains("pyromancer_fourth", m.Def.Talents);
+        Assert.DoesNotContain(m.Def.Talents, t => t is "pyromancer_ignite" or "pyromancer_steps");
         Assert.True(g.Train(m, "fireball") && g.Train(m, "fireball") && g.Train(m, "fireball"));
         Assert.False(g.Train(m, "pyroblast")); // no points left
         Assert.Equal(0, g.Undecided(m));
@@ -150,11 +151,11 @@ public unsafe class TownTests(ITestOutputHelper output)
 
         // points in a spell that came with a talent return when the talent goes
         Member healer = g.Find("mythmaster")!;
-        healer.Xp = Prices.XpAt(5);
-        g.Learn(healer, 1, "wildkeeper_swiftmend");
+        healer.Xp = Prices.XpAt(6);
+        g.Learn(healer, 3, "wildkeeper_swiftmend");
         Assert.True(g.Train(healer, "swiftmend"));
-        g.Learn(healer, 1, "wildkeeper_thorns");
-        Assert.Equal(4, Guild.PointsOf(healer));
+        g.Learn(healer, 3, "wildkeeper_thorns");
+        Assert.Equal(5, Guild.PointsOf(healer));
     }
 
     // ---- quests and money -----------------------------------------------------------------------------------
@@ -435,7 +436,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         Guild back = Guild.Load(g.Save());
         Assert.Equal((Prices.Start, 3, 3, 5), (back.Gold, back.Quests.Count, back.Shelf.Count, back.Applicants.Count));
         Assert.Equal(("Gatewatch Bow", "Shield of the Broken Gate"), (back.Find("yolofant")!.Gear[0].Name, back.Unclaimed[0].Name));
-        Assert.All(back.Members, m => Assert.Equal((3, 2), (Guild.LevelOf(m), m.Def.Talents.Count))); // four wins open the first two rows
+        Assert.All(back.Members, m => Assert.Equal((3, 2), (Guild.LevelOf(m), m.Def.Talents.Count))); // four wins open two rows, and the first has nothing to choose
         Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
     }
 
@@ -525,7 +526,7 @@ public unsafe class TownTests(ITestOutputHelper output)
             {
                 Assert.Equal(1, open(path));
                 RfTown t; RfReport r;
-                var q = stackalloc RfQuest[4]; var o = stackalloc RfOffer[8]; var i = stackalloc RfItem[8]; var m = stackalloc RfMember[12]; var s = stackalloc RfStat[16]; var k = stackalloc RfSkill[12]; var p = stackalloc RfPick[8];
+                var q = stackalloc RfQuest[4]; var o = stackalloc RfOffer[8]; var i = stackalloc RfItem[8]; var m = stackalloc RfMember[12]; var s = stackalloc RfStat[16]; var k = stackalloc RfSkill[12]; var p = stackalloc RfPick[12];
                 Assert.Equal((0, 500, 5, 1, 0), (town(&t), t.Gold, t.InParty, t.CanSwap, t.Warning));
                 Assert.Equal(0, report(&r, q, 4));
                 Assert.Equal((3, 4, 3, 5), (quests(q, 4), shop(o, 8), shelf(i, 8), recruits(m, 12)));
@@ -547,8 +548,8 @@ public unsafe class TownTests(ITestOutputHelper output)
                 }
                 Assert.Equal((1, 0), (buy(stew), buy(stew)));
                 Assert.Equal((1, 0, -1), (learn(her, ignite), learn(her, hers), learn(her, nonsense)));
-                Assert.Equal(8, talents(her, p, 8));
-                Assert.Equal((1, 1, 0, 4), (p[2].Chosen, p[2].Open, p[3].Open, p[3].OpensAt));
+                Assert.Equal(10, talents(her, p, 12));
+                Assert.Equal((1, 1, 1, 0, 4), (p[0].Chosen, p[2].Chosen, p[2].Open, p[3].Open, p[3].OpensAt));
                 Assert.Equal((1, 0), (train(her, fireball), train(her, nonsense)));
                 Assert.Equal(6, skills(her, k, 12));
                 Assert.Equal((1, "Hits for 14.7. Hurts for 1.05 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
