@@ -90,11 +90,12 @@ void ARaidCommander::Teach()
 			Learned.Add(Id);
 			Card = FLessonCard{ Id, Title, Text, Answer };
 		};
+		auto bSaid = [this](const FComing& Next) { const AFightHud* Hud = Screen(); return Hud && Hud->IsCalled(Next); }; // no need to teach what they just did
 		if (!Director->IsLesson())
 		{
 			for (const FLesson& One : Rules.Lessons())
 				for (const FComing& Next : Rules.Coming)
-					if (const float In = Next.At - Rules.State.Time; Next.Spell == One.Spell && In >= Rules.Late && In <= Rules.Best && Rules.Engaged())
+					if (const float In = Next.At - Rules.State.Time; Next.Spell == One.Spell && In >= Rules.Late && In <= Rules.Best && Rules.Engaged() && !bSaid(Next))
 						Show(One.Spell, One.Title, One.Text, (EButton)((int32)EButton::Dodge + (int32)One.Answer));
 			Director->bHold = Card.IsSet();
 			return;
@@ -107,7 +108,7 @@ void ARaidCommander::Teach()
 		for (const FComing& Next : Rules.Coming)
 		{
 			const float In = Next.At - Rules.State.Time;
-			if (In < Rules.Late || In > Rules.Best || !Rules.Engaged()) continue;
+			if (In < Rules.Late || In > Rules.Best || !Rules.Engaged() || bSaid(Next)) continue;
 			if (Next.Call == ECall::Dodge) Show(TEXT("dodge"), TEXT("Boulder Toss is coming"), TEXT("In a moment he throws a rock at somebody. Everybody has to leave the ring on the ground before it lands. Warn them now and they react much faster."), EButton::Dodge);
 			if (Next.Call == ECall::Kick) Show(TEXT("kick"), TEXT("Something new: War Chant"), TEXT("He is about to sing himself strong. Call it out first, so that your people are ready to interrupt him."), EButton::Kick);
 			if (Next.Call == ECall::Brace) Show(TEXT("brace"), TEXT("The last one: Great Roar"), TEXT("Nobody can dodge this one and nobody can stop it. But people who brace themselves take much less from it."), EButton::Brace);
