@@ -32,4 +32,21 @@ public class StageTests(ITestOutputHelper output)
         }
         output.WriteLine(line);
     }
+
+    /// <summary>In a raid even a cheap co-leader is better than nobody, and a good one much better.</summary>
+    [Fact]
+    public void SomebodyHasToLeadARaid()
+    {
+        LeadSkill cousin = new(0.35f, 1.1f, 2.2f, CallKind.Kick, CallKind.Dodge), captain = new(0.9f, 0.3f, 0.5f, CallKind.Gather, CallKind.Adds) { Cool = 0.7f };
+        int nobody = 0, cheap = 0, good = 0;
+        foreach (Stage stage in Stages.All.Where(s => s.Size == 10))
+            foreach (EncounterDef boss in stage.Bosses)
+            {
+                int Won(LeadSkill? who) => Enumerable.Range(0, 100).AsParallel().Count(seed => Sim.Run(new Fight(seed, boss, Party.Ten(stage.Number, stage.Number - 1, seed)) { CoLeader = who }).Won);
+                (int none, int some, int well) = (Won(null), Won(cousin), Won(captain));
+                output.WriteLine($"{boss.Id}: nobody {none}%, a cheap one {some}%, a good one {well}%");
+                (nobody, cheap, good) = (nobody + none, cheap + some, good + well);
+            }
+        Assert.True(cheap > nobody + 40 && good > cheap + 80, $"{nobody}, {cheap}, {good} of 400");
+    }
 }
