@@ -230,6 +230,12 @@ FName CastFor(const FString& Kind, int32 Role, int32 Pick)
 	return Casters[Pick % UE_ARRAY_COUNT(Casters)];
 }
 
+int32 LooksOf(const FString& Kind)
+{
+	const TArray<const TCHAR*>* Parts = Cast().Find(Kind);
+	return Parts ? Parts->Num() : 1;
+}
+
 /** This cape came with a material that does not work. The one from the plain outfit fits it. */
 static void MendCape(USkeletalMesh* Mesh)
 {

@@ -163,6 +163,7 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
 	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
 	Stars(Who->Tier, X + 17 * Small, Y + 17 * Small, 9 * Small);
+	if (Who->Own) Crown(X + 19 * Small, Y + 43 * Small, 13 * Small);
 	if (!bNew && TalentsOf(*Who)) Note(X + Size - 17 * Small, Y + 17 * Small, 16 * Small);
 	else if (Who->Undecided && !bNew) { const float In = 16 * Small; Shine(X + Size - In, Y + In, 26 * Small, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - In, Y + In, 12 * Small, Faded(Night, Shown)); Diamond(X + Size - In, Y + In, 9 * Small, Faded(Glint, Shown)); }
 }
@@ -180,7 +181,8 @@ void ALoungeHud::DrawRoster()
 	const RfGroup* Group = Game->Groups.FindByPredicate([Page](const RfGroup& One) { return One.Number == Page; });
 	const int32 Warning = bRaid ? Town.RaidWarning : Group ? Group->Warning : 0;
 	const float Orders = bMany ? Warning ? 94 : 68 : 0; // the row that says where they go
-	const int32 Seats = FMath::Max(Town.MostRaiders - Places, Town.Raiders - In1);
+	const int32 Own = Town.CanMakeOwn ? 1 : 0; // the player's own raider always has a place
+	const int32 Seats = FMath::Max(Town.MostRaiders - Places, Town.Raiders - In1) + Own;
 	// as large as the whole guild still fits
 	constexpr float Gap = 16, Top = 118, End = 1038, Heading = 52, Under = 34;
 	const int32 New = FMath::Max(1, Game->Recruits.Num());
@@ -257,8 +259,17 @@ void ALoungeHud::DrawRoster()
 		}
 		if (Load.Which < 100 && Game->Members.IsValidIndex(Load.Which) && Comes(Game->Members[Load.Which]) != bIn) Land(At.X, At.Y, Size, Size, TEXT("raider"), [this, i, bIn](int32 Which) { Reseat(Which, bIn, i); });
 	}
+	if (Own)
+	{
+		const FVector2D At = Seat(false, Count[0]++);
+		const bool bOver = Spot(At.X, At.Y, Size, Size + Under, [this] { Player->Open(EPlace::Own); });
+		Iron(At.X, At.Y, Size, Size, 8, EIron::Hollow, bOver ? Glint : Brass, Shown);
+		Shine(At.X + Size / 2, At.Y + Size * 0.45f, Size * 0.5f, Faded(Brass, (bOver ? 0.35f : 0.2f) * Shown));
+		Symbol(TEXT("key/own"), At.X + Size / 2, At.Y + Size * 0.45f, Size * 0.42f, Faded(bOver ? Glint : Brass, Shown));
+		Say(TEXT("Your own"), At.X + Size / 2, At.Y + Size - 32, Fit(TEXT("Your own"), 13, Size - 12), Faded(bOver ? FLinearColor::White : White, Shown), 0.5f);
+	}
 	for (int32 Side = 0; Side < 2; Side++)
-		for (const int32 Most = Side ? Places : FMath::Min(Seats, Town.MostRaiders - In1); Count[Side] < Most; Count[Side]++)
+		for (const int32 Most = Side ? Places : FMath::Min(Seats, Town.MostRaiders + Own - In1); Count[Side] < Most; Count[Side]++)
 		{
 			const FVector2D At = Seat(Side == 1, Count[Side]);
 			DrawRaider(nullptr, EPlace::Nothing, At.X, At.Y, Size);
@@ -348,6 +359,7 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	Say(Class, Text + 1, 200, 14, Faded(Of, Shown), 0, false);
 	Say(FRules::Text(Who.Temper), Text + 16 + Wide(Class, 14), 200, 14, Faded(Grey, Shown), 0, false);
 	Stars(Who.Tier, Text + HeadWide(Name, 38, false) + 26, 180, 13);
+	if (Who.Own) Crown(Text + HeadWide(Name, 38, false) + 26 + (FMath::Clamp(Who.Tier, 0, 2) + 1) * 26 + 6, 180, 17);
 	if (bRecruit)
 	{
 		const FString Gone = Who.Stays == 1 ? FString(TEXT("Gone after a win")) : FString::Printf(TEXT("Gone after %d wins"), Who.Stays);
@@ -403,11 +415,29 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	const int32 Page = Player->Page;
 	int32 In1 = 0;
 	for (const RfMember& One : Game->Members) In1 += Comes(One);
-	const bool bRaid = !Page, bMany = Town.Groups > 1, bCome = !Comes(Who), bCan = !bCome || In1 < (bRaid ? Town.RaidSize : Town.PartySize), bFire = Town.Raiders > Town.PartySize;
+	const bool bRaid = !Page, bMany = Town.Groups > 1, bCome = !Comes(Who), bCan = !bCome || In1 < (bRaid ? Town.RaidSize : Town.PartySize), bFire = Town.Raiders > Town.PartySize && !Who.Own;
 	const float W = bFire ? Room - Aside - 16 : Room;
-	const bool bOver = Spot(In, Y, W, H, [this, Id, bCome, Page] { if (Page ? FGuild::Assign(Id, bCome ? Page : 0) : FGuild::PickForRaid(Id, bCome)) Game->Changed(); });
+	// with no place left, they take that of whoever does the same and is worst off
+	int32 Instead = INDEX_NONE;
+	if (!bCan)
+		for (int32 i = 0; i < Game->Members.Num(); i++)
+		{
+			const RfMember& One = Game->Members[i];
+			if (!Comes(One) || One.Own || (One.Role != Who.Role && (One.Role < 2 || Who.Role < 2))) continue;
+			if (Instead == INDEX_NONE || One.Power < Game->Members[Instead].Power) Instead = i;
+		}
+	const bool bAny = bCan || Instead != INDEX_NONE;
+	const bool bOver = Spot(In, Y, W, H, [this, Id, Number = Who.Id, bCome, bCan, Instead, Page]
+	{
+		if (bCan) { if (Page ? FGuild::Assign(Id, bCome ? Page : 0) : FGuild::PickForRaid(Id, bCome)) Game->Changed(); return; }
+		if (Instead == INDEX_NONE) return;
+		Reseat(Game->Members.IndexOfByPredicate([Number](const RfMember& One) { return One.Id == Number; }), true, Instead);
+		const int32 Now = Game->Members.IndexOfByPredicate([Number](const RfMember& One) { return One.Id == Number; });
+		if (Now != INDEX_NONE) Player->Opened = (EPlace)((int32)EPlace::Raider + Now);
+	});
 	const FString Into = bMany ? FString::Printf(TEXT("Into group %d"), Page) : FString(TEXT("Into the party"));
-	Press(In, Y, W, H, !bCome ? FString(bRaid ? TEXT("Stays at home") : TEXT("To the bench")) : bCan ? bRaid ? FString(TEXT("Along on raids")) : Into : FString(bRaid ? TEXT("The raid is full") : bMany ? TEXT("The group is full") : TEXT("The party is full")), bOver && bCan, bCan);
+	const FString Full = Instead != INDEX_NONE ? FString::Printf(TEXT("Swap with %ls"), *Named(Instead)) : FString(bRaid ? TEXT("The raid is full") : bMany ? TEXT("The group is full") : TEXT("The party is full"));
+	Press(In, Y, W, H, !bCome ? FString(bRaid ? TEXT("Stays at home") : TEXT("To the bench")) : bCan ? bRaid ? FString(TEXT("Along on raids")) : Into : Full, bOver && bAny, bAny);
 	if (!bFire) return;
 	const bool bSure = Sacking == Who.Id, bAside = Spot(In + Room - Aside, Y, Aside, H, [this, Id, Number = Who.Id]
 	{

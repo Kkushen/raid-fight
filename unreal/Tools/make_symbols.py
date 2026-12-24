@@ -691,6 +691,7 @@ key/lock padlock
 key/rage shouting
 key/hush silenced
 key/leader laurel-crown
+key/own crown
 key/banner knight-banner
 hall/0 wood-cabin
 hall/1 viking-longhouse

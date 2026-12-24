@@ -20,8 +20,9 @@ extern "C" {
 // Tier is how good a player they are, whatever they wear: 0 weak, 1 solid, 2 a star. TierName is the word for it. Rotation is how well they play their
 // class and Footwork how well they move, both 0 to 100, and 60 is usual. The lines "rotation" and "footwork" of rf_guild_stats say what that means.
 // Stays, for recruits: they are gone from the board after so many wins.
+// Own 1: the raider the player made, see "their own raider" below. Nobody can let them go, so do not offer it.
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own; } RfMember;
 
 // Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 stamina, 3 spirit, 4 haste, and Amount how much.
 // The level of an item says how many points it has, and Power and Amount are how they are split.
@@ -74,7 +75,8 @@ typedef int32_t (*rf_guild_settle_t)(void);
 // what has to happen first, such as "Beat 4 bosses first.", or is 0.
 // Groups: how many parties of five can go out at once, with the player's, and NextGroups how many in the next hall. Leaders of MostLeaders co-leaders are
 // hired. Reached is the highest stage of a boss they have beaten.
-typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached; } RfTown;
+// CanMakeOwn 1: the player has not made a raider of their own yet. MostRaiders and NextRoom count one more once they have.
+typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn; } RfTown;
 // The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
 // Shared is what the co-leader took, already taken off Gold.
@@ -219,6 +221,20 @@ typedef int32_t (*rf_guild_leader_train_t)(const char* Leader, const char* Habit
 typedef int32_t (*rf_guild_leader_teach_t)(const char* Leader, const char* Talent);
 // For good, without the fee.
 typedef int32_t (*rf_guild_leader_dismiss_t)(const char* Leader);
+
+// ---- their own raider ----
+// The player makes one raider per guild, whenever RfTown.CanMakeOwn is 1: a name, a class from rf_classes, a look of that class, a trait, and 8 points on
+// five habits, at most 4 on one. Points is always five numbers, in this order: rotation, footwork, awareness, discipline, composure. They start weak and get
+// better at all five in every fight they are in, faster where the points went. On the bench they do not. They never leave.
+
+// The traits this class can have. Row is always 0.
+typedef int32_t (*rf_guild_own_traits_t)(const char* Class, struct RfTalent* Into, int32_t Room);
+// The five habits with these points, also when not all of them are spent yet: Value, what it Means, and what it means Now. The same order as Points.
+typedef int32_t (*rf_guild_own_stats_t)(const char* Class, const int32_t* Points, RfStat* Into, int32_t Room);
+// Why there cannot be somebody of this name and look, such as "There is a Cruella already.", or 0. The name is UTF-8, 2 to 12 letters.
+typedef int32_t (*rf_guild_own_problem_t)(const char* Name, const char* Class, int32_t Outfit);
+// They join, on the bench if the party is full. Answers 1, or 0 if there is a problem. Outfit is the number of the look, as in RfMember.
+typedef int32_t (*rf_guild_own_make_t)(const char* Name, const char* Class, const char* Trait, int32_t Outfit, const int32_t* Points);
 
 #ifdef __cplusplus
 }

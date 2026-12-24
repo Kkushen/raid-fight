@@ -19,6 +19,8 @@ public:
 
 	virtual void ShowOptions(bool bShow) { bOptions = bShow; }
 	bool bOptions = false;                   // the settings are open
+	/** Letters are for a text now, and no shortcuts. */
+	virtual bool Types() const { return false; }
 
 protected:
 	/** The settings had this frame's keys and clicks. */

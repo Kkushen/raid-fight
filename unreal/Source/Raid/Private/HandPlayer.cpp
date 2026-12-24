@@ -71,7 +71,7 @@ void AHandPlayer::PlayerTick(float Seconds)
 		EKeys::GetAllKeys(Every);
 		for (const FKey& Key : Every) if (Key.IsDigital() && Key != EKeys::AnyKey && WasInputKeyJustPressed(Key)) { Hud->HearKey(Key); break; }
 	}
-	else if (WasInputKeyJustPressed(EKeys::O) || (bOptions && WasInputKeyJustPressed(EKeys::Escape))) ShowOptions(!bOptions);
+	else if (((bOptions || !Types()) && WasInputKeyJustPressed(EKeys::O)) || (bOptions && WasInputKeyJustPressed(EKeys::Escape))) ShowOptions(!bOptions);
 	else if (bOptions && Hud && WasInputKeyJustPressed(EKeys::LeftMouseButton) && Hud->ClickOptions(Mouse)) ShowOptions(false);
 	bTaken |= bOptions;
 }
