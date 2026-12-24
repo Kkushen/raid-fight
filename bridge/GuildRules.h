@@ -9,7 +9,8 @@ extern "C" {
 
 // Main: 0 any, 1 strength, 2 agility, 3 intellect. A class uses exactly one of them.
 // Power is how much of its main stat: "+1 Strength". One point is 1% more damage, healing and health. For a raider it is gear and level, 6 for each level. On an item for any class
-// it counts as the main stat of whoever wears it. Crit and toughness are in percent; one spirit is one more mana a minute.
+// it counts as the main stat of whoever wears it. Crit and Haste are in percent, one Stamina is 1.5% more health,
+// and one spirit is one more mana a minute.
 // Xp counts from the last level, out of XpNeeded, which is 0 at the highest. Points are free skill points. Undecided is how many things
 // wait for the player: skill points to spend and open talent rows without a choice. InParty 0 is the bench. Fee is what hiring them costs.
 // Mood runs from 0 to 1: below 0.4 unhappy, above 0.7 happy. Role as in RfUnit. Class is the id, as in RfUnit.Kind.
@@ -17,9 +18,10 @@ extern "C" {
 // InRaid 1: comes along to raids. That is separate from the party, which fights the bosses made for five.
 // Group is the party they are in: 1 the player's (the same as InParty), 2 or more another one, 0 none. See RfGroup.
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste; } RfMember;
 
-// Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 toughness, 3 spirit, and Amount how much.
+// Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 stamina, 3 spirit, 4 haste, and Amount how much.
+// The level of an item says how many points it has, and Power and Amount are how they are split.
 // Kind, for weapons: 1 shield (with sword or mace), 2 two-hander, 3 blades (a pair), 4 bow, 5 staff; otherwise 0. Armour is plate for strength,
 // leather for agility, cloth for intellect. Look names the picture: the boss, then what it is, such as "brannoch_shield", "ashka_leather_upper",
 // "osric_ring_2", "brannoch_trinket_1". Without a picture of its own, take the general one for what comes after the boss.
@@ -28,8 +30,9 @@ typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toug
 typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; } RfItem;
 
 // What an item from the chest or the shelf would mean for one raider. CanWear 0 or 1. Gain compares it with what they wear, above 0 is better.
-// The other four are the change.
-typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Toughness, Spirit; } RfGain;
+// Power to Haste are the change of each stat. Damage, Healing and Survival are what that comes to, in percent, such as 8.4: show these. Damage is 0 for healers and
+// Healing for all others. Gain is one number for sorting. The player sees the numbers, but nobody is marked as the best choice.
+typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste; float Damage, Healing, Survival; } RfGain;
 
 // Loads the guild from this file (UTF-8 path), or founds one. Answers 1 loaded, 0 new, 2 new because the file was damaged (it is kept as .broken).
 typedef int32_t (*rf_guild_open_t)(const char* Path);
@@ -46,8 +49,16 @@ typedef int32_t (*rf_guild_chest_t)(RfItem* Into, int32_t Room);
 typedef int32_t (*rf_guild_worn_t)(const char* Member, RfItem* Into, int32_t Room);
 // Everybody in the order of rf_guild_members, for one item from the chest or the shelf.
 typedef int32_t (*rf_guild_gains_t)(const char* Item, RfGain* Into, int32_t Room);
-// Hands an item over. What they wore goes back into the chest if anybody has a use for it. Answers 1, or 0 if they cannot wear it.
+// Hands an item over, for good. What they wore turns into gold. Answers 1, or 0 if they cannot wear it.
 typedef int32_t (*rf_guild_give_t)(const char* Item, const char* Member);
+
+// Everything in the chest at once, each to whoever has the lowest item level of all in the guild who gain by it. Answers how many found somebody.
+typedef int32_t (*rf_guild_share_t)(void);
+// Takes back the last rf_guild_give, or all of the last rf_guild_share, with the gold and the moods. Call it again for the one before. Really 0 only asks whether
+// there is something to take back. Answers 1, or 0 if not.
+typedef int32_t (*rf_guild_undo_t)(int32_t Really);
+// The player leaves the screen where things are handed out: nothing can be taken back any more. A new fight, buying, selling and letting go do that too.
+typedef int32_t (*rf_guild_settle_t)(void);
 
 // ---- the town ----
 // Everything that can be refused answers 1 if it was done and 0 if not (too little gold, no points, no room). -1 is a mistake in the call.
@@ -107,6 +118,8 @@ typedef int32_t (*rf_guild_shop_t)(RfOffer* Into, int32_t Room);
 typedef int32_t (*rf_guild_shelf_t)(RfItem* Into, int32_t Room);
 // An RfOffer.Id, or an RfItem.Id from the shelf. The item then lies in the chest.
 typedef int32_t (*rf_guild_buy_t)(const char* What);
+// Buys an RfItem.Id from the shelf straight for a raider, for good. Answers 0 if there is too little gold or they cannot wear it.
+typedef int32_t (*rf_guild_buy_for_t)(const char* Item, const char* Member);
 // Something from the chest. Answers the gold.
 typedef int32_t (*rf_guild_sell_t)(const char* Item);
 typedef int32_t (*rf_guild_quests_t)(RfQuest* Into, int32_t Room);
@@ -122,7 +135,7 @@ typedef int32_t (*rf_guild_raid_fill_t)(void);
 // Who would like to join, five of the many in the pool. New faces after every win.
 typedef int32_t (*rf_guild_recruits_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_hire_t)(const char* Recruit);
-// They go back into the pool, where the rival guild may find them. Their gear stays. Answers 0 if only five are left.
+// They go back into the pool, where the rival guild may find them. They take their gear along. Answers 0 if only five are left.
 typedef int32_t (*rf_guild_dismiss_t)(const char* Member);
 // The hired ones first, whoever leads for the player at the top, then a cheap one and a good one for hire. A new cheap one after every win, a new good
 // one after every third. The hired ones stay.
@@ -153,8 +166,9 @@ typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Boss
 // 1 never tried. First: 1 we beat it first, 2 they did, 0 nobody has. IsRaid 1: the raid fights it, not the party. Locked says why it cannot be fought
 // yet, such as "Raids need a Longhouse.", or is 0.
 // Stage is the level a party should have for it, with most of the gear from the stage before, and also the Power of its items. Pays: how many percent of
-// the gold a win still brings: 100, 50 one stage below what the guild has Reached, and 0 below that. For experience the same goes by the level of each
-// raider. Gold is what a win brings now, without quests and before a co-leader's share, and Bounty what comes on top for the first of the two guilds, or
+// the gold a win still brings: 100, 50 one stage below what the guild has Reached or after six wins, and 0 below that or after twelve.
+// Without gold, quests that are not about one boss do not count either. Experience goes by the level of each raider: all of it at their level or above, half
+// one stage below, then none. Gold is what a win brings now, without quests and before a co-leader's share, and Bounty what comes on top for the first of the two guilds, or
 // 0 once one has beaten it. Place names the dungeon the boss belongs to, such as "Quarry and Mire", and Size is how many raiders it is made for. Power is what
 // everybody should have in RfMember.Power, which is that level and four of five items from the stage before.
 typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First, IsRaid, Locked, Stage, Pays, Gold, Bounty, Place, Size, Power; } RfRung;

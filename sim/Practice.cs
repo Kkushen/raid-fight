@@ -24,11 +24,11 @@ public static class Practice
     /// <summary>The raider comes first. A healer brings as many hurt friends as there are targets, everybody else fights alone.</summary>
     public static Fight Begin(string cls, IReadOnlyList<string> talents, int targets, int seed) => Begin(cls, talents, targets, seed, Health);
 
-    private static Fight Begin(string cls, IReadOnlyList<string> talents, int targets, int seed, float health)
+    private static Fight Begin(string cls, IReadOnlyList<string> talents, int targets, int seed, float health, float power = 1f, Stats stats = default)
     {
         if (targets is < 1 or > MostTargets) throw new ArgumentException($"There are 1 to {MostTargets} dummies.");
         ClassDef who = Classes.Get(cls);
-        var raid = new List<RaiderDef> { new("hero", who.Name, who.Id, who.Role, who.MaxHp, new(0.6f, 0.4f, 0.6f, 0.6f)) { Talents = [.. talents] } };
+        var raid = new List<RaiderDef> { new("hero", who.Name, who.Id, who.Role, who.MaxHp, new(0.6f, 0.4f, 0.6f, 0.6f)) { Talents = [.. talents], Power = power, Stats = stats } };
         if (who.Role == Role.Healer)
             for (int i = 0; i < targets; i++)
             {
@@ -44,14 +44,14 @@ public static class Practice
     /// The average of several long fights with the normal rotation. Dummies lose health evenly over the whole fight, so spells
     /// for the end get their turn. Friends of a healer are always hurt, so this is the most the healer can do.
     /// </summary>
-    public static Measurement Measure(string cls, IReadOnlyList<string> talents, int targets, float seconds = 180f, int seeds = 6)
+    public static Measurement Measure(string cls, IReadOnlyList<string> talents, int targets, float seconds = 180f, int seeds = 6, float power = 1f, Stats stats = default)
     {
         double damage = 0, healing = 0;
         var amounts = new Dictionary<string, double>();
         var uses = new Dictionary<string, int>();
         for (int seed = 1; seed <= seeds; seed++)
         {
-            Fight f = Begin(cls, talents, targets, seed, Endless);
+            Fight f = Begin(cls, talents, targets, seed, Endless, power, stats);
             f.Rotates = true;
             Raider hero = f.Raiders[0];
             while (f.Time < seconds)

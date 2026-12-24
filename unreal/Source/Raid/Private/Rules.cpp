@@ -357,9 +357,9 @@ bool FGuild::Dismiss(const FString& Member) { return Done(Library().GuildDismiss
 FString FGuild::Says(const RfItem& Item)
 {
 	static const TCHAR* Mains[] = { TEXT("main stat"), TEXT("Strength"), TEXT("Agility"), TEXT("Intellect") };
-	static const TCHAR* Bonuses[] = { TEXT(""), TEXT("% crit"), TEXT("% toughness"), TEXT(" spirit") };
+	static const TCHAR* Bonuses[] = { TEXT(""), TEXT("% crit"), TEXT(" stamina"), TEXT(" spirit"), TEXT("% haste") };
 	FString Text = FString::Printf(TEXT("+%d %ls"), Item.Power, Mains[FMath::Clamp(Item.Main, 0, 3)]);
-	if (Item.Bonus) Text += FString::Printf(TEXT(", +%d%ls"), Item.Amount, Bonuses[FMath::Clamp(Item.Bonus, 0, 3)]);
+	if (Item.Bonus) Text += FString::Printf(TEXT(", +%d%ls"), Item.Amount, Bonuses[FMath::Clamp(Item.Bonus, 0, 4)]);
 	return Text;
 }
 

@@ -78,13 +78,14 @@ public sealed partial class Fight
         kit = Skills.Trained(kit, def.Ranks);
         var raider = new Raider
         {
-            Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
+            Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.Health, Hp = def.Health,
             Power = def.Power, DamageDoneMod = def.Power * gains.Damage, HealingDoneMod = def.Power * gains.Healing, Gains = gains,
-            Crit = def.Stats.Crit / 100f, Toughness = (1f - def.Stats.Toughness / 100f) * gains.Taken, DamageTakenMod = (1f - def.Stats.Toughness / 100f) * gains.Taken,
+            Crit = def.Stats.Crit / 100f, Quickness = 1f + def.Stats.Haste / 100f, Toughness = gains.Taken, DamageTakenMod = gains.Taken,
             Class = cls, Fuel = cls.Resource == Resource.None ? 0f : cls.StartsWith,
             ComesBack = cls.ComesBack + (cls.Resource == Resource.Mana ? def.Stats.ManaPerSecond : 0f) + gains.Fuel, MostCharges = Math.Max(cls.MostCharges, kit.Max(s => s.Spends)),
             Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = special, Morale = def.Morale, Potions = def.Potions,
         };
+        RefreshMods(raider);
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");
         Raiders.Add(raider);
     }

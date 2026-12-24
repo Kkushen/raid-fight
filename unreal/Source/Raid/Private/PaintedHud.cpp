@@ -597,10 +597,10 @@ void APaintedHud::Halves(const FString& Name, FString& First, FString& Second)
 
 void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)
 {
-	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/toughness"), TEXT("stat/spirit") };
+	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/stamina"), TEXT("stat/spirit"), TEXT("stat/haste") };
 	const FString Main = Item.Main ? FString::Printf(TEXT("stat/main/%d"), Item.Main) : FString(Kinds[0]);
-	const int32 Bonus = Item.Amount ? FMath::Clamp(Item.Bonus, 0, 3) : 0;
-	const FString Texts[] = { FString::Printf(TEXT("+%d"), Item.Power), FString::Printf(TEXT("+%d%ls"), Item.Amount, Bonus == 3 ? TEXT("") : TEXT("%")) };
+	const int32 Bonus = Item.Amount ? FMath::Clamp(Item.Bonus, 0, 4) : 0;
+	const FString Texts[] = { FString::Printf(TEXT("+%d"), Item.Power), FString::Printf(TEXT("+%d%ls"), Item.Amount, Bonus == 2 || Bonus == 3 ? TEXT("") : TEXT("%")) };
 	const int32 Count = Bonus ? 2 : 1;
 	for (int32 i = 0; i < Count; i++)
 	{

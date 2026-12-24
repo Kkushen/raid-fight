@@ -481,13 +481,13 @@ void ALoungeHud::DrawChest()
 	Piece(&Item, In + Room / 2 + 26, Half);
 
 	const struct { const TCHAR* Name; int32 Has, More; const TCHAR* Sign; } Lines[] = {
-		{ MainNames[FMath::Clamp(Who.Main, 0, 3)], Who.Power, Gain.Power, TEXT("") }, { TEXT("Crit"), Who.Crit, Gain.Crit, TEXT("%") }, { TEXT("Toughness"), Who.Toughness, Gain.Toughness, TEXT("%") }, { TEXT("Spirit"), Who.Spirit, Gain.Spirit, TEXT("") } };
+		{ MainNames[FMath::Clamp(Who.Main, 0, 3)], Who.Power, Gain.Power, TEXT("") }, { TEXT("Crit"), Who.Crit, Gain.Crit, TEXT("%") }, { TEXT("Stamina"), Who.Stamina, Gain.Stamina, TEXT("") }, { TEXT("Spirit"), Who.Spirit, Gain.Spirit, TEXT("") }, { TEXT("Haste"), Who.Haste, Gain.Haste, TEXT("%") } };
 	int32 High = 10;
 	for (const auto& Stat : Lines) High = FMath::Max(High, Stat.Has + FMath::Max(0, Stat.More) + 2);
-	for (int32 i = 0; i < 4; i++)
+	for (int32 i = 0; i < 5; i++)
 	{
 		const auto& Stat = Lines[i];
-		const float Y = 466 + i * 72;
+		const float Y = 466 + i * 60;
 		const int32 More = bCan ? Stat.More : 0;
 		Symbol(i ? FString(StatSymbols[i]) : FString::Printf(TEXT("stat/main/%d"), Who.Main), In + 14, Y + 12, 26, Faded(White, Shown));
 		Say(Stat.Name, In + 42, Y, 14, Faded(White, Shown), 0, false);

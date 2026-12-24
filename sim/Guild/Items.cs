@@ -12,23 +12,30 @@ public enum WeaponKind { None, Shield, TwoHander, Blades, Bow, Staff }
 /// <summary>What somebody can wear: armour follows the main stat (plate, leather, cloth), weapons their kind.</summary>
 public readonly record struct Wearer(MainStat Main, WeaponKind Weapon);
 
-/// <summary>What some items give on top. Crit and toughness count in percent; one spirit is one more mana a minute.</summary>
-public enum Bonus { None, Crit, Toughness, Spirit }
+/// <summary>What most items give next to their main stat. Crit and haste count in percent; one spirit is one more mana a minute. Stamina is 1.5% more health, of what they have without gear and levels.</summary>
+public enum Bonus { None, Crit, Stamina, Spirit, Haste }
 
 /// <summary>What all bonuses on a raider add up to.</summary>
-public readonly record struct Stats(int Crit, int Toughness, int Spirit)
+public readonly record struct Stats(int Crit, int Stamina, int Spirit, int Haste = 0)
 {
+    /// <summary>What stamina adds, as a share of their health without gear and levels. More for a point than the main stat gives, because it does nothing else.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public float MoreHealth => 0.015f * Stamina;
+    public static Stats operator +(Stats a, Stats b) => new(a.Crit + b.Crit, a.Stamina + b.Stamina, a.Spirit + b.Spirit, a.Haste + b.Haste);
+
     /// <summary>What spirit adds to the mana that comes back by itself. For the rules of mana.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public float ManaPerSecond => Spirit / 60f;
 }
 
 /// <summary>
-/// A piece of gear. One level is one point of its main stat: one percent more damage, healing and health.
-/// Some items add a bonus, and a trinket carries a reflex.
+/// A piece of gear. Its level says how many points it has, which go to the main stat and mostly to a bonus too. A trinket carries a reflex instead.
+/// It belongs to whoever gets it, for good.
 /// </summary>
 public sealed record Item(string Id, string Name, Slot Slot, Quality Quality, int Level, MainStat Main)
 {
     public WeaponKind Kind { get; init; }         // weapons only
+    /// <summary>Points of the main stat, each one percent more damage, healing and health. Null in items from before levels were split up: see <see cref="Loot.Renewed"/>.</summary>
+    public int? Points { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public int Might => Points ?? Level;
     public Bonus Bonus { get; init; }
     public int Amount { get; init; }              // of the bonus
     public Quirk Boon { get; init; }
@@ -37,23 +44,31 @@ public sealed record Item(string Id, string Name, Slot Slot, Quality Quality, in
     public bool Suits(Wearer who) => (Main == MainStat.Any || Main == who.Main) && (Kind == WeaponKind.None || Kind == who.Weapon);
 }
 
+/// <summary>
+/// How much more a class does with crit and haste, for telling what an item is worth. Crit and Haste: percent more for one point. Room: how much haste their
+/// mana can pay for, and by how much each point of crit and spirit widens that. Measured in the training yard. LootTests measures them again.
+/// </summary>
+internal readonly record struct Taste(float Crit, float Haste, float Room = 999f, float CritPays = 0f, float SpiritPays = 0f)
+{
+    public float Output(Stats s) => (1f + Crit * s.Crit / 100f) * (1f + Haste * MathF.Min(s.Haste, Room + CritPays * s.Crit + SpiritPays * s.Spirit) / 100f) / (1f + Haste * MathF.Min(0f, Room) / 100f);
+}
+
 /// <summary>What bosses carry. Every boss has its own names; level follows boss and difficulty.</summary>
 public static class Loot
 {
     // ---- the numbers to tune --------------------------------------------------------------------------
 
-    private const float PowerPerLevel = 0.01f;    // damage, healing and health for one level of one item
-    private const float BonusChance = 0.5f;       // weapons and armour; rings always have a bonus, trinkets never
+    private const float PowerPerPoint = 0.01f;    // damage, healing and health
+    private const float BonusChance = 0.8f;       // weapons and armour; rings always have a bonus, trinkets never
+    private static readonly float[] MainShares = [0.25f, 0.4f, 0.4f, 0.6f]; // of the points of an item with a bonus
+    public static int PointsOf(int level) => 2 * level + 2;
     /// <summary>How many things a boss carries: three for five raiders, five for ten, nine for twenty. This decides how often a stage has to be repeated.</summary>
     public static int DropsFor(int raiders) => Math.Max(2, (int)MathF.Round(1f + raiders * 0.4f));
 
-    private const int WorthOfBoon = 4;            // against power, which counts 2 a level. Only for judging who gains most
+    private const int WorthOfBoon = 4;            // in percent. Only for judging who gains most
 
     /// <summary>What one item from this boss gives: as much as its stage. Heroic is one stage more for five raiders and three more for a raid.</summary>
     public static int LevelOf(EncounterDef boss) => Stages.Of(boss) + (FiveBosses.IndexOf(boss.Id) < 0 ? 3 : 1) * (int)boss.Difficulty;
-
-    /// <summary>2% on the first items, 6% on the very last.</summary>
-    private static int BonusOf(int level) => 2 + level / 3;
 
     /// <summary>The one main stat a class uses.</summary>
     public static MainStat MainOf(string classId, Role role) => classId switch
@@ -75,19 +90,44 @@ public static class Loot
 
     public static Wearer WearerOf(string classId, Role role) => new(MainOf(classId, role), WeaponOf(classId, role));
 
-    /// <summary>The bonus a class gets most out of. Everybody can use the others too, this only decides who is said to gain most.</summary>
-    public static Bonus Favourite(string classId, Role role) => classId switch
+    private static Taste TasteOf(string classId) => classId switch
     {
-        "reaver" => Bonus.Crit,
-        _ => role switch { Role.Tank => Bonus.Toughness, Role.Healer => Bonus.Spirit, _ => Bonus.Crit },
+        "dawnguard" => new(0.89f, 0.94f), "warden" => new(1.06f, 0.92f), "painbearer" => new(1.01f, 0.85f),
+        "wildkeeper" => new(0.86f, 1.04f, 37f, 0f, 0.8f), "lightbringer" => new(1f, 1f, -23f, 0.43f, 0.82f), "stormkeeper" => new(1f, 0.78f, 48f, 0.57f, 0.56f), "tidecaller" => new(0.96f, 1.1f, 13f, 0.7f, 1.8f),
+        "shadowblade" => new(1.11f, 0.89f), "nightfang" => new(1.11f, 0.99f), "reaver" => new(1f, 0.81f), "sunwing" => new(1.23f, 0.87f), "frostweaver" => new(1.26f, 0.86f),
+        "ranger" => new(1.09f, 0.95f), "revenant" => new(0.98f, 0.8f), "tinker" => new(0.99f, 0.95f), "pyromancer" => new(1.21f, 0.99f, 26f, 0f, 0.8f), "hexweaver" => new(1f, 1.05f, 20f, 1f, 1.6f),
+        _ => new(1f, 0.9f),
     };
 
-    /// <summary>What bosses drop.</summary>
-    private static readonly Bonus[] Dropping = [Bonus.Crit, Bonus.Toughness, Bonus.Spirit];
+    /// <summary>How much more damage and healing somebody does with this gear than with none, and how much more it takes to kill them. 1.1 is 10% more.</summary>
+    public static (float Output, float Survival) Strength(Member m, IEnumerable<Item> gear)
+    {
+        Item[] all = [.. gear];
+        Stats s = Bonuses(all) + (m.Born?.Stats ?? default);
+        float power = Power(all) + Prices.PowerPerLevel * (Prices.LevelAt(m.Xp).Level - 1);
+        return (power * TasteOf(m.Def.Class).Output(s), power + s.MoreHealth);
+    }
 
-    /// <summary>How much an item is worth to somebody, for comparing two of them.</summary>
-    public static int Worth(Item i, Member to) =>
-        2 * i.Level + (i.Bonus == Bonus.None ? 0 : i.Bonus == Favourite(to.Def.Class, to.Role) ? 2 * i.Amount : i.Amount) + (i.Boon != Quirk.None ? WorthOfBoon : 0);
+    /// <summary>What it would change for them to wear this instead of what they have in that place, in percent.</summary>
+    public static (float Output, float Survival) Change(Member m, Item item)
+    {
+        (float output, float survival) = Strength(m, m.Gear);
+        (float then, float alive) = Strength(m, m.Gear.Where(i => i.Slot != item.Slot).Append(item));
+        return ((then / output - 1f) * 100f, (alive / survival - 1f) * 100f);
+    }
+
+    /// <summary>The change as one number, for whoever has to decide without the player. Tanks have to stay alive first, all others do their work first.</summary>
+    internal static int Gain(Member m, Item item)
+    {
+        (float output, float survival) = Change(m, item);
+        int boon = (item.Boon != Quirk.None ? WorthOfBoon : 0) - (m.Worn(item.Slot) is { Boon: not Quirk.None } ? WorthOfBoon : 0);
+        return (int)MathF.Round((m.Role == Role.Tank ? survival + 0.4f * output : output + 0.25f * survival) + boon);
+    }
+
+    /// <summary>What a boss can put on something: spirit is only for those with mana, and stamina mostly for tanks.</summary>
+    private static Bonus[] BonusesFor(Slot slot, Wearer who) => slot == Slot.Ring ? [Bonus.Crit, Bonus.Haste, Bonus.Stamina, Bonus.Spirit]
+        : who.Main == MainStat.Intellect ? [Bonus.Crit, Bonus.Haste, Bonus.Spirit]
+        : who.Main == MainStat.Strength && who.Weapon == WeaponKind.Shield ? [Bonus.Crit, Bonus.Haste, Bonus.Stamina, Bonus.Stamina] : [Bonus.Crit, Bonus.Haste];
 
     // ---------------------------------------------------------------------------------------------------
 
@@ -145,6 +185,7 @@ public static class Loot
     {
         // The first word of a boss's old name is still his id.
         EncounterDef? from = FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Name == item.From) ?? FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Id == (item.From ?? "").Split(',')[0].ToLowerInvariant());
+        if (item.Points is null) item = item with { Points = item.Boon != Quirk.None ? item.Level : item.Bonus == Bonus.None ? PointsOf(item.Level) : item.Level, Amount = item.Bonus == Bonus.None ? 0 : PointsOf(item.Level) - item.Level };
         item = item with { From = from?.Name ?? item.From, Name = item.Name switch { "Morvane's Claws" => "Torrick's Claws", "Ashbound Breastplate" => "Gate Warden's Breastplate", _ => item.Name } };
         if (item.Slot != Slot.Weapon || item.Kind != WeaponKind.None) return item;
         WeaponKind kind = owner is Wearer w && w.Main == item.Main ? w.Weapon : item.Main switch { MainStat.Strength => WeaponKind.Shield, MainStat.Agility => WeaponKind.Blades, _ => WeaponKind.Staff };
@@ -152,12 +193,12 @@ public static class Loot
     }
 
     /// <summary>What a full set of this gear is worth.</summary>
-    public static float Power(IEnumerable<Item> gear) => 1f + PowerPerLevel * gear.Sum(i => i.Level);
+    public static float Power(IEnumerable<Item> gear) => 1f + PowerPerPoint * gear.Sum(i => i.Might);
 
     public static Stats Bonuses(IEnumerable<Item> gear)
     {
         int Of(Bonus bonus) => gear.Where(i => i.Bonus == bonus).Sum(i => i.Amount);
-        return new Stats(Of(Bonus.Crit), Of(Bonus.Toughness), Of(Bonus.Spirit));
+        return new Stats(Of(Bonus.Crit), Of(Bonus.Stamina), Of(Bonus.Spirit), Of(Bonus.Haste));
     }
 
     /// <summary>
@@ -188,14 +229,16 @@ public static class Loot
         if (slot == Slot.Trinket)
         {
             (string name, Quirk boon) = set.Trinkets[rng.Next(set.Trinkets.Length)];
-            return new Item(id, name, slot, Quality.Epic, level, MainStat.Any) { Boon = boon, From = from };
+            return new Item(id, name, slot, Quality.Epic, level, MainStat.Any) { Points = level, Boon = boon, From = from };
         }
-        Bonus bonus = slot == Slot.Ring || rng.NextDouble() < BonusChance ? Dropping[rng.Next(main is MainStat.Strength or MainStat.Agility ? 2 : Dropping.Length)] : Bonus.None; // only casters have a use for spirit
+        Bonus[] fit = BonusesFor(slot, wearer);
+        Bonus bonus = slot == Slot.Ring || rng.NextDouble() < BonusChance ? fit[rng.Next(fit.Length)] : Bonus.None;
+        int points = PointsOf(level), might = bonus == Bonus.None ? points : (int)MathF.Round(points * MainShares[rng.Next(MainShares.Length)]);
         string named = slot == Slot.Ring ? set.Rings[rng.Next(set.Rings.Length)]
             : slot == Slot.Weapon ? set.Weapons[(int)wearer.Weapon - 1] : (slot == Slot.Upper ? set.Uppers : set.Lowers)[(int)main - 1];
         return new Item(id, named, slot, bonus == Bonus.None ? Quality.Uncommon : Quality.Rare, level, slot == Slot.Ring ? MainStat.Any : main)
         {
-            Kind = slot == Slot.Weapon ? wearer.Weapon : WeaponKind.None, Bonus = bonus, Amount = bonus == Bonus.None ? 0 : BonusOf(level), From = from,
+            Kind = slot == Slot.Weapon ? wearer.Weapon : WeaponKind.None, Points = might, Bonus = bonus, Amount = points - might, From = from,
         };
     }
 

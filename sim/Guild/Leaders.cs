@@ -174,7 +174,7 @@ public sealed partial class Guild
         Staff.Add(who);
         int free = Enumerable.Range(2, Groups - 1).FirstOrDefault(n => LeaderOf(n) is null && GroupOf(n).Any());
         Lead(who, free > 0 ? free : 1);
-        Tell(NewsKind.Good, $"{who.Name} will lead {(who.Group == 1 ? "the raid for you" : $"party {who.Group}")}.");
+        Tell(NewsKind.Good, $"{who.Name} will lead {(who.Group == 1 ? "the raid for you" : $"group {who.Group}")}.");
         return true;
     }
 

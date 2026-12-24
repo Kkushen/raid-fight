@@ -34,8 +34,9 @@ slot/3 big-diamond-ring
 slot/4 gem-pendant
 stat/power upgrade
 stat/crit targeted
-stat/toughness bordered-shield
+stat/stamina bordered-shield
 stat/spirit drop
+stat/haste sprint
 kneel kneeling
 bark tree-face
 vanish smoke-bomb
