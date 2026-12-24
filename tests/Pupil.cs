@@ -21,11 +21,12 @@ public static class Pupil
     public static Action<Fight> Leads(string? forgets = null)
     {
         var timers = new List<BossTimer>();
+        var said = new Dictionary<CallKind, float>();
         var due = new List<(float At, Action<Fight> Do)>();
         return f =>
         {
             f.Upcoming(timers);
-            foreach (BossTimer t in timers) if (t.SpellId != forgets && t.At - f.Time is > 2f and < 5f) f.Call(t.Call);
+            foreach (BossTimer t in timers) if (t.SpellId != forgets && t.At - f.Time is > 2f and < 5f && f.Time > said.GetValueOrDefault(t.Call, -9f) + 5f && f.Call(t.Call)) said[t.Call] = f.Time;
             if (f.Boss.Casting is { Interruptible: true } kick && kick.Id != forgets && f.Time > f.Boss.CastStartedAt + 1.5f)
                 foreach (Raider r in f.Raiders.Where(r => r.Alive && r.Role != Role.Healer && r.InterruptReadyAt <= f.Time).Take(1)) f.Issue(new Order(r.Id, OrderKind.Interrupt, TargetId: f.Boss.Id));
             if (f.Boss.FindAura("dazed") is not null && f.Time >= f.BurstReadyAt) f.Issue(new Order(Groups.Everyone, OrderKind.Burst));

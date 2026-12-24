@@ -10,8 +10,8 @@ public enum CallKind
     Gather, // somebody or something needs people standing close
 }
 
-/// <summary>How well the player's voice carries. Talents of the raid leader will change it.</summary>
-public sealed record Voice(float Cooldown = 1f, float Power = 1f);
+/// <summary>The player's voice. Cool: how much rage their words build up, lower is better. Power: how much of them arrives.</summary>
+public sealed record Voice(float Cool = 1f, float Power = 1f);
 
 /// <summary>Something the boss is going to do. At is when the raid has to react to it, not when the cast begins.</summary>
 public readonly record struct BossTimer(string SpellId, string Name, School School, CallKind Call, float At);
@@ -23,41 +23,41 @@ public readonly record struct BossTimer(string SpellId, string Name, School Scho
 /// </summary>
 public sealed partial class Fight
 {
-    private const float CallCooldown = 15f;
-    private static readonly int Kinds = Enum.GetValues<CallKind>().Length;
 
-    private readonly float[] _calledAt = Enumerable.Repeat(-100f, Kinds).ToArray(), _secondAt = Enumerable.Repeat(-100f, Kinds).ToArray();
-    private readonly float[] _callReadyAt = new float[Kinds], _secondReadyAt = new float[Kinds];
     private readonly List<BossTimer> _next = new();
-    private Caller? _second;
+    private Caller? _caller;
 
-    public Voice Voice { get; init; } = new();
+    private readonly Voice _voice = new();
+    public Voice Voice { get => _voice; init { _voice = value; _player.Cool = value.Cool; } }
 
-    public float CallReadyAt(CallKind kind) => _callReadyAt[(int)kind];
+    /// <summary>When the player can call this: at once, unless they have overheated.</summary>
+    public float CallReadyAt(CallKind kind) => _player.SilentUntil;
 
-    /// <summary>False if that call was made only a moment ago.</summary>
-    public bool Call(CallKind kind) => Shout(kind, "raid", _calledAt, _callReadyAt);
+    /// <summary>False if the player has no voice left, or said the same just now.</summary>
+    public bool Call(CallKind kind) => Shout(kind, _player);
 
-    private bool Shout(CallKind kind, string who, float[] calledAt, float[] readyAt)
+    private bool Shout(CallKind kind, Speaker who)
     {
         int k = (int)kind;
-        if (Over || !Engaged || Time < readyAt[k]) return false;
-        calledAt[k] = Time;
-        readyAt[k] = Time + CallCooldown * Voice.Cooldown;
+        if (Over || !Engaged || who.IsSilent || Time < who.CalledAt[k] + Temper.SameCallAfter) return false;
+        who.CalledAt[k] = Time;
         float ahead = Expected(kind);
-        Emit(EventKind.Called, who, text: kind.ToString(), amount: ahead < 0f ? 0f : Readiness(ahead), duration: ahead);
+        Emit(EventKind.Called, who.Id, text: kind.ToString(), amount: ahead < 0f ? 0f : Readiness(ahead), duration: ahead);
         Raider? answers = null; // the one who listens best speaks for the others
         foreach (Raider r in Raiders) if (r.Alive && (answers is null || Listens(r) > Listens(answers))) answers = r;
         if (answers is not null) Say(answers, Moment.Warned);
+        Heat(who, Temper.PriceOf(kind) * Timed(kind, ahead));
         return true;
     }
 
     private void StepCoLeader()
     {
-        if (CoLeader is null) return;
-        _second ??= new Caller(CoLeader, new Random(_chatter.Next()));
-        _second.Watch(this, kind => Shout(kind, "coleader", _secondAt, _secondReadyAt));
+        if (CoLeader is null || _second is null) return;
+        _caller ??= new Caller(CoLeader, new Random(_chatter.Next()));
+        _caller.Watch(this, kind => Shout(kind, _second));
     }
+
+    private float LastCall(CallKind kind) => MathF.Max(_player.CalledAt[(int)kind], _second?.CalledAt[(int)kind] ?? -100f);
 
     /// <summary>In how many seconds something comes that this call is for, or -1.</summary>
     private float Expected(CallKind kind)
@@ -71,7 +71,7 @@ public sealed partial class Fight
     public float Listens(Raider r)
     {
         Personality p = r.Def.Personality;
-        float open = 0.35f + 0.65f * p.Discipline - 0.3f * r.Stress - 0.5f * MathF.Max(0f, 0.5f - r.Morale);
+        float open = 0.35f + 0.65f * p.Discipline - 0.3f * r.Stress - 0.5f * MathF.Max(0f, 0.5f - r.Morale) - 0.35f * Hot(Loudest);
         return Math.Clamp(open * Voice.Power, 0.1f, 1f);
     }
 
@@ -104,16 +104,16 @@ public sealed partial class Fight
     /// <summary>How prepared a raider is for this kind of trouble if it happens now, 0..1.</summary>
     private float Prepared(Raider r, CallKind kind)
     {
-        float since = Time - MathF.Max(_calledAt[(int)kind], _secondAt[(int)kind]);
+        float since = Time - LastCall(kind);
         if (since > 20f) return 0f;
-        float fits = MathF.Max(Fits(r, Time - _calledAt[(int)kind]), Fits(r, Time - _secondAt[(int)kind]));
+        float fits = MathF.Max(Fits(r, Time - _player.CalledAt[(int)kind]), _second is null ? 0f : Fits(r, Time - _second.CalledAt[(int)kind]));
         return Weight * fits * Listens(r);
     }
 
     /// <summary>Somebody caught out although there was a call says why it did not help.</summary>
     private void Regret(Raider r, CallKind kind)
     {
-        float ago = Time - MathF.Max(_calledAt[(int)kind], _secondAt[(int)kind]);
+        float ago = Time - LastCall(kind);
         if (ago > 14f || Fits(r, ago) > 0.3f || _chatter.NextDouble() > 0.35) return;
         Say(r, ago < Habits.BestCall(r.Def.Personality) ? Moment.TooLate : Moment.Forgot);
     }

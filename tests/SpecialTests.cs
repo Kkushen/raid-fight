@@ -6,7 +6,7 @@ namespace Tests;
 public class SpecialTests
 {
     private static Fight Start(int seed = 4, string boss = "morvane", float until = 5f, Func<RaiderDef, RaiderDef>? change = null) =>
-        Sim.Run(new Fight(seed, Encounters.Get(boss), Roster.Generate(seed, 20).Select(change ?? (r => r))) { Rage = 1f }, until: until);
+        Sim.Run(new Fight(seed, Encounters.Get(boss), Roster.Generate(seed, 20).Select(change ?? (r => r))), until: until);
 
     [Fact]
     public void SavedSpecialsWaitForTheWord()

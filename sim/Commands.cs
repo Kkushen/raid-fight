@@ -14,49 +14,29 @@ public sealed partial class Fight
         Triaged = new("heal_up", "Heal Up", School.Nature, 8f) { HealingDone = 1.3f },
         Fired = new("fired_up", "Fired Up", School.Storm, 10f) { DamageDone = 1.07f, HealingDone = 1.07f };
 
-    private readonly float[] _orderReadyAt = new float[Enum.GetValues<OrderKind>().Length], _orderedAt = Enumerable.Repeat(-1f, Enum.GetValues<OrderKind>().Length).ToArray();
     private Vector2 _holdAt = Anchor, _holdWay = new(0, 1); // where the boss is held, and which way the tank stands from it
     private bool _turned;
     private bool _placed;                        // the player said where: the boss comes back to it even after a jump
     private Vector2? _tankAt;                    // the tank itself was sent somewhere, and the boss follows
-    private float _rage = 0.5f;
 
-    /// <summary>
-    /// How hard the player drives the raid, 0 to 1. High: commands are followed fast and to the letter, but people get
-    /// stressed and think less for themselves. Low: they do roughly what was said, and keep their own eyes open.
-    /// </summary>
-    public float Rage { get => _rage; set => _rage = float.IsFinite(value) ? Math.Clamp(value, 0f, 1f) : _rage; }
+    /// <summary>When a command can be given again: at once, unless the player has overheated or it only works once.</summary>
+    public float OrderReadyAt(OrderKind kind) => kind == OrderKind.Burst ? MathF.Max(BurstReadyAt, _player.SilentUntil) : _player.SilentUntil;
 
-    /// <summary>When a command can be given again. Zero for those without a cooldown.</summary>
-    public float OrderReadyAt(OrderKind kind) => kind == OrderKind.Burst ? BurstReadyAt : _orderReadyAt[(int)kind];
-
-    /// <summary>How closely this raider carries out one command, 0.2 to 1. A new roll each time; rage leaves less to chance.</summary>
+    /// <summary>How closely this raider carries out one command, 0.2 to 1. A new roll each time.</summary>
     public float Exactness(Raider r)
     {
         Personality p = r.Def.Personality;
-        float base01 = 0.22f + 0.50f * Rage + 0.22f * p.Discipline + 0.12f * p.Awareness - 0.25f * r.Stress * (1f - p.Composure);
-        float luck = (Roll() - 0.5f) * 0.5f * (1f - 0.85f * Rage);
+        float base01 = 0.52f + 0.22f * p.Discipline + 0.12f * p.Awareness - 0.25f * r.Stress * (1f - p.Composure) - 0.2f * Hot(Loudest);
+        float luck = (Roll() - 0.5f) * 0.3f;
         if (Time < _clearUntil) luck += 0.2f;
         return Math.Clamp(base01 * Voice.Power + luck, 0.2f, 1f);
     }
 
     /// <summary>Being shouted at wears people down, above all those who cannot shrug it off.</summary>
-    private void Press(Raider r)
+    private void Press(Raider r, Speaker who)
     {
-        float hard = MathF.Max(0f, Rage - 0.5f);
-        if (hard > 0f) r.Stress = MathF.Min(r.Has(Quirk.Unshaken) ? 0.3f : 1f, r.Stress + hard * 0.16f * (1.3f - r.Def.Personality.Composure));
-    }
-
-    private bool MayCommand(OrderKind kind)
-    {
-        float cooldown = kind switch { OrderKind.Burn => 45f, OrderKind.PlaySafe => 35f, OrderKind.HealUp => 40f, OrderKind.Calm => 25f, OrderKind.Hype => 40f, _ => 0f };
-        if (cooldown <= 0f) return true;
-        int k = (int)kind;
-        if (_orderedAt[k] == Time) return true; // the same command to the next raider
-        if (Time < _orderReadyAt[k]) return false;
-        _orderedAt[k] = Time;
-        _orderReadyAt[k] = Time + cooldown * Voice.Cooldown;
-        return true;
+        if (Hot(who.Rage) is float hot and > 0f)
+            r.Stress = MathF.Min(r.Has(Quirk.Unshaken) ? 0.3f : 1f, r.Stress + hot * 0.08f * (1.3f - r.Def.Personality.Composure));
     }
 
     private Raider? WhoHoldsTheBoss()
@@ -66,9 +46,9 @@ public sealed partial class Fight
         return null;
     }
 
-    /// <summary>Told to ignore the floor. Unless driven hard, they still save themselves at the last moment.</summary>
+    /// <summary>Told to ignore the floor. They still save themselves at the last moment.</summary>
     private bool Stubborn(Raider r) =>
-        (Time < r.HoldUntil || Time < r.RecklessUntil) && r.HpFraction > 0.4f * (1f - Rage);
+        (Time < r.HoldUntil || Time < r.RecklessUntil) && r.HpFraction > 0.2f;
 
     private (bool Followed, Moment Answer) CarryOutCommand(Raider r, Order order, float exact)
     {

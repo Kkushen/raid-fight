@@ -287,6 +287,10 @@ public enum EventKind
     Critical,
     /// <summary>SourceId took the aura Text off TargetId.</summary>
     Dispelled,
+    /// <summary>A leader, SourceId "raid" or "coleader", shouted too much. Amount 1: silent for Duration seconds. Amount 0: can speak again.</summary>
+    Overheated,
+    /// <summary>SourceId did not listen to an order, because TargetId ("raid" or "coleader") has become too loud.</summary>
+    Ignored,
 }
 
 public static class Social
