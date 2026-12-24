@@ -286,7 +286,7 @@ public class DraftTests
         }, 60f);
         Assert.NotEmpty(marked);
         Assert.Equal(plain.Min() * 1.5f, marked.Min(), 0.05f);
-        Assert.All(others, d => Assert.InRange(d, 0f, 11.5f));
+        Assert.All(others, d => Assert.InRange(d, 0f, 12f));
     }
 
     [Fact]

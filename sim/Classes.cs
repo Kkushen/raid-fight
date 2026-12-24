@@ -254,7 +254,7 @@ public static class Classes
         new("serpent_sting", "Serpent Sting", Nature, 0f, 0f, 28f, 3f) { Cost = 10f, Use = Use.Missing, ProjectileSpeed = Arrow, Aura = Sting },
         new("volley", "Volley", Physical, 0f, 6f, 28f, 10f) { Cost = 30f, Aim = Aim.Blast, Radius = 7f, Use = Use.Crowd },
         new("aimed_shot", "Aimed Shot", Physical, 2f, 0f, 28f, 28f) { Cost = 35f, ProjectileSpeed = Arrow },
-        new("quick_shot", "Quick Shot", Physical, 0f, 0f, 28f, 11f) { Gives = 10f, ProjectileSpeed = Arrow },
+        new("quick_shot", "Quick Shot", Physical, 0f, 0f, 28f, 11.5f) { Gives = 10f, ProjectileSpeed = Arrow },
     ],
     [
         [
@@ -263,13 +263,13 @@ public static class Classes
         ],
         [
             new("ranger_ricochet", "Ricochet", "Quick Shot bounces to one more enemy for 4.",
-                new Tweak("quick_shot", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 10f, Rest = 0.364f })),
+                new Tweak("quick_shot", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 10f, Rest = 4f / 11.5f })),
             new("ranger_steady", "Steady Hands", "After 3 seconds of standing still, Aimed Shot costs 25 focus.",
                 new Tweak("aimed_shot", s => s with { SteadyCost = 25f })),
         ],
         [
-            new("ranger_arrows", "Better Arrows", "Quick Shot hits for 11.5.",
-                new Tweak("quick_shot", s => s with { Amount = 11.5f })),
+            new("ranger_arrows", "Better Arrows", "Quick Shot hits for 12.",
+                new Tweak("quick_shot", s => s with { Amount = 12f })),
         ],
         [
             new("ranger_jump", "Leap Back", "Learn Leap Back: jumps out of danger and heals for 10.",
