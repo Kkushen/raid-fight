@@ -59,10 +59,11 @@ public static unsafe partial class Exports
             Guild us = Ours, them = Theirs;
             static float Level(Guild g) => (float)g.Party.Select(m => (double)Guild.LevelOf(m)).DefaultIfEmpty(0).Average();
             static int Power(Guild g) => (int)Math.Round(g.Party.Select(m => (double)Percent(m.Gear)).DefaultIfEmpty(0).Average());
+            int Firsts(bool ours) => Guild.Ladder.Count(e => us.WeWereFirst.TryGetValue(Guild.KeyOf(e), out bool first) && first == ours);
             *into = new RfRival
             {
                 Name = Number(them.Name), Motto = Number(them.Motto), Leader = Number(them.CoLeader?.Name), LeaderLevel = them.CoLeader?.Level ?? 0, Raiders = them.Members.Count,
-                Bosses = Guild.Ladder.Length, OurBosses = us.Beaten, TheirBosses = them.Beaten, OurFirsts = us.WeWereFirst.Values.Count(f => f), TheirFirsts = us.WeWereFirst.Values.Count(f => !f),
+                Bosses = Guild.Ladder.Length, OurBosses = us.Beaten, TheirBosses = them.Beaten, OurFirsts = Firsts(true), TheirFirsts = Firsts(false),
                 OurPower = Power(us), TheirPower = Power(them), OurLevel = Level(us), TheirLevel = Level(them), Hall = Number(them.Hall.Name), RaidSize = them.RaidSize,
             };
             return 0;

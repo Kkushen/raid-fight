@@ -56,7 +56,7 @@ typedef int32_t (*rf_guild_give_t)(const char* Item, const char* Member);
 // The guild lives in a hall, 0 to 2. MostRaiders is how many fit in, and it grows with the hall. RaidSize is how many go on a raid: 0 (no raids yet), 10
 // or 20. InRaid, RaidWarning and RaidBestCall are for the raid what InParty, Warning and BestCall are for the party.
 // NextHall is the name of the next one, or 0 in the last. It costs NextPrice and has room for NextRoom raiders and raids of NextRaid. NextNeeds says
-// what has to happen first, such as "Beat 5 bosses first.", or is 0.
+// what has to happen first, such as "Beat 4 bosses first.", or is 0.
 typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid; } RfTown;
 // The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
