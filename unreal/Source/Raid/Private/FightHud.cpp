@@ -451,7 +451,7 @@ void AFightHud::DrawEnd()
 		// ---- what it paid, counted up ----
 		const float Counted = FMath::SmoothStep(0.3f, 1.2f, Age);
 		const int32 Paid = Report.Gold + Report.QuestGold + Report.Sold;
-		const FString Xp = FString::Printf(TEXT("+%d XP"), FMath::RoundToInt(Report.Xp * Counted));
+		const FString Xp = bWon && Report.Xp < 0.5f ? FString(TEXT("No XP, too easy")) : FString::Printf(TEXT("+%d XP"), FMath::RoundToInt(Report.Xp * Counted));
 		constexpr int32 Size = 26;
 		const float XpWide = 52 + Wide(Xp, Size);
 		if (Paid)
