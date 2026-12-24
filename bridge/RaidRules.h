@@ -13,7 +13,8 @@ extern "C" {
 // PullRadius: whoever comes this close to the boss before the pull starts the fight. BurstArmed: Bloodlust was ordered before the
 // pull and starts with it; ordering it again takes that back. It works once: afterwards BurstAt is beyond any fight.
 // Teaches is 0 for a guild that has beaten this boss before: the same fight, but it should not stop to explain anything.
-typedef struct RfState { float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; int32_t NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed, Teaches; float SilentUntil, CoLeaderRage; } RfState;
+// EnrageAt: so many seconds after PulledAt the boss loses patience and gets stronger every few seconds. 0 if it never does.
+typedef struct RfState { float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; int32_t NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed, Teaches; float SilentUntil, CoLeaderRage, EnrageAt; } RfState;
 
 // Harm: stacks of the worst thing on a raider. CanStop: the cast can be interrupted. The ...At times say when that is ready again.
 // Kind is the class of a raider or the kind of enemy. Role: 0 tank, 1 healer, 2 melee, 3 ranged, 100 boss, 101 add.

@@ -586,8 +586,18 @@ void AFightHud::DrawBoss(const RfUnit& Boss)
 	Head(First, NameAt, Y - 34, 30, FLinearColor::White);
 	if (!Second.IsEmpty()) Head(Second, NameAt + Long + 14, Y - 27, 18, Brass);
 	Head(FString::Printf(TEXT("%.0f%%"), FMath::CeilToFloat((1 - Gone1) * 100)), X + W - 10, Y + 6, 26, FLinearColor::White, 1, false);
-	const int32 Gone = Rules->Clock();
-	Head(FString::Printf(TEXT("%d:%02d"), Gone / 60, Gone % 60), X + W - 4, Y - 31, 24, White, 1, false);
+	const int32 Gone = Rules->Clock(), Rages = FMath::RoundToInt(Rules->State.EnrageAt);
+	float ClockEnd = X + W - 4;
+	if (Rages > 0) // when he loses patience, next to how long it has been
+	{
+		const float Leaves = Rules->State.EnrageAt - Rules->Clock();
+		const FString When = FString::Printf(TEXT("/ %d:%02d"), Rages / 60, Rages % 60);
+		const bool bClose = Leaves < 20;
+		const FLinearColor Shade = bClose ? Faded(Hurt, Leaves > 0 ? 0.65f + 0.35f * FMath::Sin(Clock * 6) : 1.f) : Brass;
+		Head(When, ClockEnd, Y - 26, 18, Shade, 1, false);
+		ClockEnd -= HeadWide(When, 18) + 8;
+	}
+	Head(FString::Printf(TEXT("%d:%02d"), Gone / 60, Gone % 60), ClockEnd, Y - 31, 24, Rages > 0 && Gone >= Rages ? Hurt : White, 1, false);
 	for (int32 n = 0; n < Boss.Poison; n++) Diamond(NameAt + 6 + n * 18, Y + H + 18, 6, Hex(TEXT("7fe04a"))); // venom of the rogues
 	if (!Boss.Casting || Boss.CastEnd <= Boss.CastStart) return;
 	const float Beat = 0.6f + 0.4f * FMath::Sin(Clock * 12), CW = 420, CX = (Across - CW) / 2 + 50 + By.X, CY = 146 + By.Y;
