@@ -177,6 +177,10 @@ private:
 	void Page();
 	void DrawNav();
 	void DrawRoster();
+	/** How many talents somebody has to choose. Undecided counts the points as well. */
+	static int32 TalentsOf(const RfMember& Who) { return FMath::Max(0, Who.Undecided - Who.Points); }
+	/** The mark of somebody who has. */
+	void Note(float X, float Y, float R);
 	/** How good a player somebody is: one star for the weak, three for the best. X is the middle of the first. */
 	void Stars(int32 Tier, float X, float Y, float R);
 	/** One of the raiders in the list, or a free place. */
