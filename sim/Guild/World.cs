@@ -33,6 +33,12 @@ public sealed partial class Guild
     /// <summary>For a guild that nobody plays: the worst tier it hires. 0 takes whoever is cheap and is large early, 2 waits for stars.</summary>
     public int Picky { get; set; }
 
+    /// <summary>Lost fights against bosses they have never beaten, since the last one they beat for the first time.</summary>
+    public int Lost { get; set; }
+
+    /// <summary>Fights against bosses they know, less three for every try against a new one.</summary>
+    public int Rested { get; set; }
+
     /// <summary>Lost fights against the next boss since the last win.</summary>
     public int Stuck { get; set; }
 

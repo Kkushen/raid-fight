@@ -124,6 +124,33 @@ public class WorldTests(ITestOutputHelper output)
         Assert.Contains(Enumerable.Range(0, games), i => ours[i, rounds - 1] > theirs[i, rounds - 1]);
     }
 
+    [Fact]
+    public void AStuckGuildTriesOtherPeople()
+    {
+        Guild g = New(7);
+        g.Kills.Clear();
+        foreach (Role role in new[] { Role.Tank, Role.Healer, Role.Melee, Role.Ranged })
+        {
+            Member m = g.Pool.First(m => m.Role == role);
+            g.Pool.Remove(m);
+            m.InParty = false;
+            g.Members.Add(m);
+        }
+        var parties = new HashSet<string>();
+        for (int n = 0; n < 10; n++)
+        {
+            g.Finish(g.Begin(Encounters.Brannoch, n)); // walked out at once
+            Manager.Tend(g);
+            Assert.Equal((n + 1, "", 5), (g.Lost, g.Warning, g.Party.Count()));
+            if (n > 0) parties.Add(string.Join(",", g.Party.Select(m => m.Id).Order()));
+        }
+        Assert.True(parties.Count >= 4);
+        Win(g);
+        Assert.Equal((0, 0), (g.Lost, g.Rested));
+        Win(g);
+        Assert.Equal((0, 1), (g.Lost, g.Rested));
+    }
+
     /// <summary>Five raiders become twenty: two halls, and people to fill them.</summary>
     [Fact]
     public void AGuildGrowsIntoARaid()
