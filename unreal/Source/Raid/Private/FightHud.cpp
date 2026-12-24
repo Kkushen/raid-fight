@@ -1,5 +1,6 @@
 #include "FightHud.h"
 
+#include "LoungeGame.h"
 #include "LoungeParts.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
@@ -412,6 +413,7 @@ void AFightHud::DrawEnd()
 		EndedAt = Clock;
 		bBooked = Director->IsGuild() && FGuild::Report(Report, Finished);
 		if (bBooked) After = FGuild::Members();
+		bNext = bBooked && Rules->State.Won && ALoungeGame::NextOf(Director->Whom(), Director->Hardness()) != INDEX_NONE;
 		const TArray<RfRound> Rounds = bBooked ? FGuild::Rounds() : TArray<RfRound>();
 		if (Rounds.Num() && Rounds.Last().Won) // what the other guild did in the same time
 		{
@@ -518,11 +520,13 @@ void AFightHud::DrawEnd()
 		float Down = 276;
 		for (int32 i = 0; i < Falls.Num() && Down < 780; i++) Down = DrawFall(Falls[i], Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
 	}
-	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
-	for (int32 i = 0; i < 2; i++)
+	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Next, TEXT("N"), TEXT("Next boss") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
+	const int32 Many = bNext ? 3 : 2;
+	for (int32 i = 0, At = 0; i < 3; i++)
 	{
+		if (Offers[i].What == EButton::Next && !bNext) continue;
 		constexpr float W = 300, H = 60;
-		const float X = Middle + (i ? 15 : -W - 15), Top = 996, First = Wide(Offers[i].Key, 10) + 14, Long = First + 14 + HeadWide(Offers[i].Text, 24), Left = X + (W - Long) / 2;
+		const float X = Middle + (At++ - Many / 2.f) * (W + 30) + 15, Top = 996, First = Wide(Offers[i].Key, 10) + 14, Long = First + 14 + HeadWide(Offers[i].Text, 24), Left = X + (W - Long) / 2;
 		const FBox2D Where(FVector2D(X, Top) * Unit, FVector2D(X + W, Top + H) * Unit);
 		const bool bOver = Where.IsInside(Leader->Mouse);
 		Press(X, Top, W, H, FString(), bOver);

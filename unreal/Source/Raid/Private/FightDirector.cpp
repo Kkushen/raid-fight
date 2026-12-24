@@ -22,7 +22,7 @@ namespace
 	constexpr float Metre = 100;
 
 	/** How large a boss stands next to the raid. Whoever is slim and fights with a blade must not hide the arena. */
-	float SizeOf(const FString& Boss) { return Boss == TEXT("dorn") || Boss == TEXT("krag") ? 1.6f : Boss == TEXT("ordane") ? 1.9f : Boss == TEXT("osric") ? 1.3f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
+	float SizeOf(const FString& Boss) { return Boss == TEXT("dorn") || Boss == TEXT("krag") ? 1.6f : Boss == TEXT("ordane") || Boss == TEXT("lisbeth") ? 1.9f : Boss == TEXT("osric") ? 1.3f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") ? 1.7f : 2.3f; }
 
 	/** The floor speaks one language: red and purple are bad, whatever they are made of. Green is where to stand. */
 	FLinearColor Danger(int32 School)
@@ -67,6 +67,7 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	const bool bBrannoch = BossName == TEXT("brannoch");
 	bLesson = bBrannoch && Fight->State.Teaches; // whoever has beaten him gets the whole fight
 	BossName_ = BossName;
+	Grade = Difficulty;
 	if (bBrannoch || BossName == TEXT("gorrum")) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
@@ -387,10 +388,10 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source) Source->Swing();
 				if (Source && Fx && Source->Wears().Moves.Contains(TEXT("shot"))) Fx->Flash(TEXT("shot"), Source, FRotator(0, Source->Heading(), 0));
 				break;
-			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); } break;
+			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); if (Fx && Target && Spell == TEXT("grasp")) Fx->Rope(Source, Target, Event.Duration, FLinearColor(0.20f, 0.95f, 0.90f)); } break;
 			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); if (!Source->Waits(Spell)) Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } } break;
-			case EHappening::CastCancelled: if (Source) { Source->EndCast(Spell, false); Source->Soar(false); if (Fx) Fx->Scatter(Source); } break;
-			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) { Target->EndCast(Spell, false); Target->Act(TEXT("kicked")); } break;
+			case EHappening::CastCancelled: if (Source) { if (Fx) Fx->Unrope(Source); Source->EndCast(Spell, false); Source->Soar(false); if (Fx) Fx->Scatter(Source); } break;
+			case EHappening::Interrupted: if (Source) Source->Act(TEXT("kick")); if (Target) { if (Fx) Fx->Unrope(Target); Target->EndCast(Spell, false); Target->Act(TEXT("kicked")); } break;
 			case EHappening::Taunt: if (Source) Source->Act(TEXT("taunt")); break;
 			case EHappening::Defensive:
 				if (!Source) break;
@@ -399,6 +400,9 @@ void AFightDirector::Step(bool bQuiet)
 				if (const RfUnit* Who = Fight->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Event.Source; }); Who && Fx) Fx->Begin(*(TEXT("defence:") + FRules::Text(Who->Kind)), Source, Event.Duration);
 				break;
 			case EHappening::HazardSpawn:
+				if (Spell == TEXT("sweeping_light"))
+					if (AFighter* Her = Find(BossId))
+						if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; })) { Her->StartCast(TEXT("shines"), 10, Event.School); Running.Add(BossId, Zone->ExpiresAt); }
 				if (Spell == TEXT("stampede") && Source) { Running.Remove(Event.Source); Source->StartCast(TEXT("aims"), Event.Duration, Event.School); if (Fx) Fx->Cast(TEXT("aims"), Source); }
 				break;
 			case EHappening::Leap:
@@ -624,6 +628,35 @@ void AFightDirector::MarkZones()
 		}
 		Mark->bSeen = true;
 		if (FRules::Text(Zone.Spell) == TEXT("stampede")) Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Radius < Fight->State.ArenaRadius * 1.9f ? Safe : Danger(Zone.School)); // green: he will run into Dorn
+		const bool bShines = FRules::Text(Zone.Spell) == TEXT("sweeping_light");
+		if (bShines)
+			if (const AFighter* Her = Find(BossId)) if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())
+			{
+				const FVector Way(Zone.DirX, Zone.DirY, 0), From = Her->Chest() + Way * 40;
+				Fx->Ray(Zone.Id + 1, From, FVector(Zone.X * Metre, Zone.Y * Metre, 70) + Way * FMath::Min(Zone.Radius, Fight->State.ArenaRadius * 1.6f) * Metre, FLinearColor(0.45f, 1, 0.85f), Zone.Impacted ? 0.75f : 0.08f);
+			}
+		if (Zone.Turns != 0 && (bShines || !Zone.Impacted)) // which way will it turn?
+		{
+			if (!Mark->Sweep)
+			{
+				Mark->Sweep = GetWorld()->SpawnActor<ADecalActor>();
+				UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(ZonePaint, Mark->Sweep);
+				Paint->SetScalarParameterValue(TEXT("Shape"), 1);
+				Mark->Sweep->GetDecal()->SetDecalMaterial(Paint);
+			}
+			const float Part = FMath::Frac(Now * 0.8f), Far = FMath::Min(Zone.Radius, Fight->State.ArenaRadius);
+			Mark->Sweep->SetActorLocationAndRotation(FVector(Zone.X, Zone.Y, 0) * Metre, FQuat(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)) + FMath::Sign(Zone.Turns) * (4 + 50 * Part), 0)) * FQuat(FRotator(-90, 0, 0)));
+			Mark->Sweep->GetDecal()->DecalSize = FVector(120, Far * Metre, Far * Metre);
+			Mark->Sweep->GetDecal()->MarkRenderStateDirty();
+			if (UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Mark->Sweep->GetDecal()->GetDecalMaterial()))
+			{
+				Paint->SetVectorParameterValue(TEXT("Colour"), Danger(Zone.School) * (1 - Part) * 1.4f);
+				Paint->SetScalarParameterValue(TEXT("HalfAngle"), 0.07f);
+				Paint->SetScalarParameterValue(TEXT("Metres"), Far);
+				Paint->SetScalarParameterValue(TEXT("Fill"), 1);
+			}
+		}
+		else if (Mark->Sweep) { Mark->Sweep->Destroy(); Mark->Sweep = nullptr; }
 		if (FRules::Text(Zone.Spell) == TEXT("soul_harvest") && !Zone.Impacted)
 		{
 			if (!Mark->Owner) if (const RfAura* Mine = Fight->Auras.FindByPredicate([](const RfAura& A) { return FRules::Text(A.Id) == TEXT("soulless"); })) Mark->Owner = Mine->Unit;
@@ -670,5 +703,5 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
 	}
 	for (auto It = Zones.CreateIterator(); It; ++It)
-		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) { if (It->Value.bLay) Break(*It->Value.Rock); It->Value.Rock->Destroy(); } if (It->Value.Floor) It->Value.Floor->Destroy(); It.RemoveCurrent(); }
+		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) { if (It->Value.bLay) Break(*It->Value.Rock); It->Value.Rock->Destroy(); } if (It->Value.Floor) It->Value.Floor->Destroy(); if (It->Value.Sweep) It->Value.Sweep->Destroy(); It.RemoveCurrent(); }
 }

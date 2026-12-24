@@ -28,7 +28,7 @@ enum class EButton : int32
 	Option,                                                    // the answers to a choice, up to four
 	LastOption = Option + 3,
 	Pause, Lead, Options,
-	Again, Leave, Abandon,                                     // once it is over, or before
+	Again, Next, Leave, Abandon,                               // once it is over, or before
 	Meter,                                                     // damage, healing, taken, kicks
 	LastMeter = Meter + 3,
 	Arranged, Unmoved,                                         // everything has its place, or gets the old one back

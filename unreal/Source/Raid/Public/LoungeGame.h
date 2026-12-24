@@ -43,6 +43,10 @@ public:
 	void Light(EPlace What, bool bOn);
 	/** A little above it, for its name. */
 	FVector Above(EPlace What) const;
+	/** The arena, with this boss from the war table. */
+	static void GoTo(const UObject* From, int32 Which, int32 In);
+	/** The one after him on the war table, or INDEX_NONE if there is none or he cannot be fought yet. */
+	static int32 NextOf(const FString& Id, int32 In);
 	/** Leaves for the raid. */
 	void SetOut();
 
@@ -106,7 +110,7 @@ public:
 	struct FGoal { const TCHAR* Id; int32 Size; };
 	/** "Somebody, the Something" */
 	static FString Called(int32 Which);
-	static const FGoal Bosses[13]; // the last one is no boss but the training yard
+	static const FGoal Bosses[14]; // the last one is no boss but the training yard
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }

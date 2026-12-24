@@ -29,6 +29,7 @@ struct FZoneMark
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Paint;
 	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> Rock; // on its way through the air, or lying there for good
 	UPROPERTY(Transient) TObjectPtr<ADecalActor> Floor;     // everything else, if this is the only safe place
+	UPROPERTY(Transient) TObjectPtr<ADecalActor> Sweep;     // runs ahead of a beam, the way it turns
 	int32 Owner = 0;                                        // whose soul it is
 	float Leaves = 0;                                       // seconds it stays in his hand
 	FVector From = FVector::ZeroVector;
@@ -72,6 +73,8 @@ public:
 	/** What fell, once the fight is won. */
 	const TArray<RfItem>& Drops() const { return Fallen; }
 	bool IsGuild() const { return bOurs; }
+	const FString& Whom() const { return BossName_; }
+	int32 Hardness() const { return Grade; }
 
 	const FRules* Rules() const { return Fight.Get(); }
 	const AFighter* Boss() const;
@@ -153,6 +156,7 @@ private:
 	double Wide(float Size) const;
 	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> InHand;
 	FString BossName_;
+	int32 Grade = 0;            // how difficult
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Boulder;
 	int32 Raiders = 0, BossId = 0, Phase = 0;
 	TArray<RfItem> Fallen;

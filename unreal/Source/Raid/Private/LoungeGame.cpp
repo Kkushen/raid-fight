@@ -40,8 +40,8 @@ namespace
 
 namespace { int32 LastBoss = 0, LastDifficulty = 0; } // chosen on the war table, for the next evening
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[13] = {
-	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("brothers"), 5 }, { TEXT("osric"), 5 }, { TEXT("halvard"), 5 },
+const ALoungeGame::FGoal ALoungeGame::Bosses[14] = {
+	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("lisbeth"), 5 }, { TEXT("brothers"), 5 }, { TEXT("osric"), 5 }, { TEXT("halvard"), 5 },
 	{ TEXT("morvane"), 20 }, { TEXT("ysolde"), 20 }, { TEXT("gravemaw"), 20 }, { TEXT("voltharax"), 20 }, { TEXT("dummy"), 1 } };
 
 FString ALoungeGame::Called(int32 Which)
@@ -191,18 +191,35 @@ EPlace ALoungeGame::PlaceOf(int32 Id) const
 	return Index == INDEX_NONE ? EPlace::Nothing : (EPlace)((int32)EPlace::Raider + Index);
 }
 
+void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
+{
+	LastBoss = Which;
+	LastDifficulty = In;
+	const RfTown Now = FGuild::Town();
+	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Which].Id, Bosses[Which].Size > 5 ? Now.RaidSize : Now.PartySize, In));
+}
+
+int32 ALoungeGame::NextOf(const FString& Id, int32 In)
+{
+	constexpr int32 All = UE_ARRAY_COUNT(Bosses);
+	int32 Next = 0;
+	while (Next < All && Id != Bosses[Next].Id) Next++;
+	if (Next + 1 >= All || Bosses[Next + 1].Size != Bosses[Next].Size) return INDEX_NONE; // from the parties to the raid it takes a look at the line-up
+	Next++;
+	for (const RfRung& One : FGuild::Ladder()) if (One.Difficulty == In && FRules::Text(One.Boss) == Bosses[Next].Id) return One.Locked ? INDEX_NONE : Next;
+	return INDEX_NONE;
+}
+
 void ALoungeGame::SetOut()
 {
 	if (bLeaving || !Closed().IsEmpty()) return;
 	bLeaving = true;
-	LastBoss = Boss;
-	LastDifficulty = Difficulty;
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->PlayerCameraManager->StartCameraFade(0, 1, 0.7f, FLinearColor::Black, false, true);
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
 		if (Bosses[Boss].Size == 1) { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
-		UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Boss].Id, Bosses[Boss].Size > 5 ? Town.RaidSize : Town.PartySize, Difficulty));
+		GoTo(this, Boss, Difficulty);
 	}), 0.75f, false);
 }
 

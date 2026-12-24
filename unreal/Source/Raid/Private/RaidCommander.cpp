@@ -9,6 +9,7 @@
 #include "FightHud.h"
 #include "FightKeys.h"
 #include "Kismet/GameplayStatics.h"
+#include "LoungeGame.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Options.h"
 #include "RaidGame.h"
@@ -215,6 +216,7 @@ void ARaidCommander::Buttons(float Seconds)
 	{
 		Placing = EButton::None;
 		if (WasInputKeyJustPressed(EKeys::Enter)) Press(EButton::Again);
+		else if (WasInputKeyJustPressed(EKeys::N)) Press(EButton::Next);
 		else if (WasInputKeyJustPressed(EKeys::BackSpace)) Press(EButton::Leave);
 		return;
 	}
@@ -249,6 +251,12 @@ void ARaidCommander::Press(EButton What)
 		What = EButton::Leave;
 	}
 	if (What == EButton::Again) { SetPause(false); ConsoleCommand(TEXT("RestartLevel")); return; }
+	if (What == EButton::Next)
+	{
+		const int32 Then = Director->IsGuild() && Director->Rules()->State.Won ? ALoungeGame::NextOf(Director->Whom(), Director->Hardness()) : INDEX_NONE;
+		if (Then != INDEX_NONE) { SetPause(false); ALoungeGame::GoTo(this, Then, Director->Hardness()); }
+		return;
+	}
 	if (What == EButton::Leave) { SetPause(false); UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); return; }
 	if (!Knows(What)) { if (AFightHud* Hud = Screen()) Hud->Hint(Director->IsLesson() ? TEXT("You will not need that here") : TEXT("Hidden. Press O to bring all buttons back")); return; }
 	if (Card)
