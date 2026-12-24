@@ -60,6 +60,7 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("scorch"), { { C("Cast"), 0.13f }, { C("portal_blast_fast"), 0.28f } } },
 			{ C("draw_breath"), {}, C("Recall"), 0.8f, 4.0f },
 			{ C("combustion"), { { C("RMB_Cast"), 0.40f, 1.4f, 1.2f } } },
+			{ C("torn_space"), { { C("Torn_Space"), 0.15f, 0, 1.2f } } },
 			{ C("kick"), { { C("Primary_Attack_C_Medium"), 0.13f } } },
 			{ C("defence"), { { C("Torn_Space"), 0.20f } } } } },
 		{ C("Sparrow"), { // her clips begin with the arrow leaving, then she reaches for the next

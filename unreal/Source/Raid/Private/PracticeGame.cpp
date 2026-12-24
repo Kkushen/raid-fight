@@ -46,6 +46,12 @@ void APracticeGame::BeginPlay()
 	Targets = FMath::Clamp(Targets, 1, Many);
 	FParse::Value(Line, TEXT("-View="), View);
 	Bring(FMath::Max(0, Classes.IndexOfByPredicate([&](const RfClass& C) { return FRules::Text(C.Id) == Who; })));
+	if (FString Knows; FParse::Value(Line, TEXT("-Knows="), Knows)) // a talent, and the spell it teaches
+	{
+		for (const RfTalent& Talent : Talents) if (FRules::Text(Talent.Id) == Knows) Chosen.Add(Talent.Id);
+		Start();
+		if (FString Spell; FParse::Value(Line, TEXT("-Spell="), Spell)) Does = Actions.IndexOfByPredicate([&](const RfAction& A) { return FRules::Text(A.Id) == Spell; });
+	}
 	if (FParse::Param(Line, TEXT("Again"))) Repeat(true);
 	if (Does == -1) Rotate(true);
 	else if (Does >= 0) Do(Does);

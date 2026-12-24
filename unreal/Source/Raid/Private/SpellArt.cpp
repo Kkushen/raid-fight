@@ -78,6 +78,7 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("scorch"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 0.6f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.6f },
 		{ .Spell = TEXT("draw_breath"), .Colour = Fire, .Rune = 2.2f },
 		{ .Spell = TEXT("combustion"), .Colour = Fire, .Self = MAGMA("P_Grux_Magma_Ultimate_Cast"), .SelfSize = 0.8f, .Rune = 1.5f, .Strength = 0.6f, .bLasts = true },
+		{ .Spell = TEXT("torn_space"), .Colour = Violet, .Self = GIDEON("Portal/FX/P_Portal_Teleport_Enter") },
 		// the hunter
 		{ .Spell = TEXT("quick_shot"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.6f, .Shaft = SHAFT, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
 		{ .Spell = TEXT("rapid_fire"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.6f, .Shaft = SHAFT, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
@@ -174,6 +175,13 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("bog_leap"), .Colour = Venom, .Ground = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .GroundSize = 2.6f },
 		{ .Spell = TEXT("mire_takes"), .Colour = Venom, .Self = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .SelfSize = 2.4f, .Rune = 3.2f, .bStays = true },
 		{ .Spell = TEXT("phase:nettle"), .Colour = Venom, .Self = ZINX("Ultimate/FX/P_Zinx_Ultimate_Shield_LateActivate"), .SelfSize = 2 },
+		// what talents add
+		{ .Spell = TEXT("battle_cry"), .Colour = Steel, .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("follow_me"), .Colour = Steel, .Rune = 0.9f, .Strength = 0.5f, .bLasts = true },
+		{ .Spell = TEXT("wings_for_all"), .Colour = Dawn, .Rune = 0.9f, .Strength = 0.5f, .bLasts = true },
+		{ .Spell = TEXT("repair_kit"), .Colour = FLinearColor(0.25f, 1, 0.22f), .Rune = 8, .Strength = 0.35f, .bStays = true, .bLasts = true },
+		{ .Spell = TEXT("coral_shell"), .Colour = Water, .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
+		{ .Spell = TEXT("beacon"), .Colour = Dawn, .Hit = GOLD_HIT, .HitSize = 0.6f },
 		// what everybody has once: their own defence
 		{ .Spell = TEXT("defence:dawnguard"), .Colour = Gold, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("defence:wildkeeper"), .Colour = FLinearColor(0.45f, 0.8f, 0.15f), .Ground = LEAVES, .Shell = 1.15f, .Strength = 0.15f, .bLasts = true },
