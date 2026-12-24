@@ -17,6 +17,7 @@ def rgb(h):
     f=lambda x:(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4)
     return tuple(f(int(h[i:i+2],16)/255) for i in(0,2,4))+(1,)
 def mat(name,base,metal=0.,rough=.4,worn=None,dirt=None,bump=.25,scale=6,emit=None,power=0,trans=0,ior=1.45,streak=(1,1,1),coat=0):
+    power*=.4 # a hint of light, not a lamp
     m=bpy.data.materials.new(name); m.use_nodes=True; t=m.node_tree; n=t.nodes; l=t.links
     b=n['Principled BSDF']; b.inputs['Metallic'].default_value=metal; b.inputs['Roughness'].default_value=rough
     b.inputs['Transmission Weight'].default_value=trans; b.inputs['IOR'].default_value=ior; b.inputs['Coat Weight'].default_value=coat

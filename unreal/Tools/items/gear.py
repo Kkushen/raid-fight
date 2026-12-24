@@ -20,7 +20,7 @@ def M(k):
     'leather':lambda:mat(k,rgb('6b4226'),0,.6,rgb('b98a5c'),rgb('2a170c'),.5,14),'darkleather':lambda:mat(k,rgb('33261f'),0,.55,rgb('8a6c54'),rgb('100b08'),.5,14),'hide':lambda:mat(k,rgb('6c6058'),0,.85,rgb('b8aa98'),rgb('241e1a'),1.2,20,streak=(3,3,.7)),'whitehide':lambda:mat(k,rgb('b8bcc4'),0,.85,rgb('ffffff'),rgb('565c6a'),1.2,20,streak=(3,3,.7)),
     'wood':lambda:mat(k,rgb('6a4a30'),0,.66,rgb('b08a60'),rgb('20140c'),.8,4,streak=(5,5,.8)),'darkwood':lambda:mat(k,rgb('3e2c22'),0,.66,rgb('8a6a4c'),rgb('120b07'),.8,4,streak=(5,5,.8)),'moss':lambda:mat(k,rgb('4a5c28'),0,.85,rgb('9ab050'),rgb('161f0c'),1.1,16),'leaf':lambda:mat(k,rgb('4f8a26'),0,.5,rgb('c8f070'),rgb('173008'),.4,8),
     'bone':lambda:mat(k,rgb('d8caa8'),0,.5,rgb('fff6dc'),rgb('77603c'),.5,6,streak=(3,3,1)),'stone':lambda:mat(k,rgb('7c7a78'),0,.85,rgb('c4c0b8'),rgb('2e2d2e'),1.1,7),'slate':lambda:mat(k,rgb('4c5058'),.1,.7,rgb('a0a8b4'),rgb('1c1e24'),1.0,6),
-    'ember':lambda:cracked(k,'33241f','8a6a58','ff5a10',4),'stormy':lambda:cracked(k,'28345e','90a8e0','6f8cff',4,2.6,.04,.6,.4),'soulful':lambda:cracked(k,'2c3a3a','88b0a8','38ffc0',3,2.6,.04,.6,.4),
+    'ember':lambda:cracked(k,'33241f','8a6a58','ff5a10',1.5),'stormy':lambda:cracked(k,'28345e','90a8e0','6f8cff',1.3,2.6,.04,.6,.4),'soulful':lambda:cracked(k,'2c3a3a','88b0a8','38ffc0',1.1,2.6,.04,.6,.4),
     'pearl':lambda:mat(k,rgb('d8cfe0'),.15,.16,rgb('ffffff'),rgb('8c86b0'),.12,3,coat=.6),'coral':lambda:mat(k,rgb('b04a48'),0,.6,rgb('ffb8a0'),rgb('4c1818'),.7,12),'barnacle':lambda:mat(k,rgb('a8b0a0'),0,.8,rgb('f0f4e4'),rgb('3c4a48'),.9,10),'verdigris':lambda:mat(k,rgb('3f7a74'),.7,.5,rgb('d0a070'),rgb('16302e'),.6,6),
     'sole':lambda:mat(k,rgb('1e1815'),0,.75,rgb('4a3a30'),rgb('0c0908'),.4,10),'cork':lambda:mat(k,rgb('a87a4c'),0,.8,None,rgb('5a3a1e'),.7,18),'glass':lambda:mat(k,(.95,.98,1,1),0,.03,None,(.9,.95,1,1),0,4,None,0,1,1.10),'paper':lambda:mat(k,rgb('cdb88c'),0,.8,rgb('f4e6c0'),rgb('6e5430'),.35,5)}
     C1={'cred':('7c1c22','d86a5c'),'cblue':('2c4a78','9cc0f0'),'cwhite':('b8b6c0','ffffff'),'cpurple':('3c2c68','a898e8'),'cgreen':('3c5028','a0b868'),'cblack':('24242c','7c8090'),'cteal':('1f5c62','8ce0dc'),'cgold':('a88440','ffe8b0'),'csoot':('4a3028','b88468'),'cbrown':('5e4630','b89870'),'cice':('88a8c8','f0f8ff'),'cghost':('4a7068','c0f0dc')}
@@ -37,6 +37,8 @@ def th(b): return dict(zip(('A','B','trim','lea','clo','han','e','grow'),T[b]))
 def G(t): return M('gem:'+t['e'])
 def grow(t,at,way,z,rnd,i=0):
     """what grows on things from this boss, z about its length"""
+    if i>1 or t['grow'] in('bolt','ray','rock','rivet','wisp'): return # two at most: the thing itself is what counts
+    z*=.75
     at=V(at); way=V(way).normalized(); k=t['grow']
     if k=='ice': crystal(at,way+V((rnd.uniform(-.3,.3),rnd.uniform(-.4,.1),rnd.uniform(-.2,.4))),z*rnd.uniform(.8,1.5),z*rnd.uniform(.13,.22),M('ice:'+t['e']),seed=i)
     elif k=='shard': crystal(at,way,z*rnd.uniform(.7,1.2),z*.22,M('ember') if i%2 else G(t),5,i,.6)
@@ -370,7 +372,7 @@ def buckle(at,way,r,m):
     n=V(way).normalized(); u=V((0,0,1)); u=(u-n*u.dot(n)).normalized(); s=u.cross(n); c=V(at); w=[c+s*x*r*1.0+u*z*r for x,z in((-1,-.85),(1,-.85),(1,.85),(-1,.85))]; P=[]
     for i in range(4): p,q=w[i],w[(i+1)%4]; P+=[p.lerp(q,k/8) for k in range(8)]
     tube(P,r*.17,M(m),8,close=True); tube([c-s*r*.9,c+s*r*.9],r*.12,M(m),8)
-def boots(t,b,kind):
+def boots(t,b,kind,small=0):
     metal={'ember':'iron','stormy':'steel','soulful':'iron','moss':'leaf'}; A=metal.get(t['A'],t['A']); B=metal.get(t['B'],t['B']); tr={'leaf':'bronze','pearl':'steel'}.get(t['trim'],t['trim']); L=t['lea']; D='darkleather' if L!='darkleather' else 'leather'
     if A in('wood','stone','bone','verdigris','gold','red','bronze','iron','steel','blued','leaf','slate'): pass
     else: A='iron'
@@ -415,11 +417,12 @@ def boots(t,b,kind):
             cuff=M(t['clo'] if t['clo'] in('cwhite','cice') and t['grow'] in('ice','fur') else L); hem=lambda z,a:.05+.07*math.sin(max(0,min(1,(1.34-z)/.42))*pi*.62)+.012*math.sin(a*5+z*3)
             sheath(.86,1.30,cuff,.03,nz=24,thick=.035,bevel=.012,side=s,wave=hem,top=lambda q:.03*math.sin(q*4*pi)); tube([skin(.90,2*pi*k/72,.135,s) for k in range(72)],.018,M(D),8,close=True)
         kit.ROOT=old; r.location=(.52,-.10,0) if s==1 else (-.42,.55,.0); r.rotation_euler=(0,0,math.radians(-52 if s==1 else -64))
+        if small: r.scale=(small,)*3; r.location=(s*.5,-.05,-.98); r.rotation_euler=(0,0,math.radians(14*s))
 def lower(b,kind,rnd):
     t=th(b); tr=t['trim'] if t['trim'] not in('leaf',) else 'moss'
     if kind=='cloth':
         m=M(t['clo']); m2=M({'cwhite':'cblack','cice':'cblue'}.get(t['clo'],'cwhite' if b in('ordane','lisbeth') else 'cblack'))
-        for s in(-1,1): p=spline([(s*.36,0,.7),(s*.46,0,-.2),(s*.5,.04,-1.1),(s*.54,.0,-1.7)],40); tube(p,lambda q:.42-.12*q+.07*math.sin(q*9)**2*q,m2,24,ridge=.05,ridges=6,twist=.3); band((s*.54,0,-1.66),(0,0,1),.36,tr,.07,1); ball((s*.55,-.22,-1.88),.26,M(t['lea']),(1,1.7,.6)); [band((s*.52,.02,-1.2-.12*i),(0,0,1),.355,tr,.02,1) for i in range(3)]
+        boots(t,b,'leather',.62)
         o,R=body([(1.0,.62,.42),(.8,.70,.48),(.3,.92,.62),(-.4,1.12,.76),(-1.05,1.3,.88)],m,.13,12,cut=0)
         tube(ring3(R,.99,.02),.05,M(tr),10,close=True); tube(ring3(R,.04,.05),.13,M(t['lea']),8,.45,close=True); tube(ring3(R,.0,.05),.04,M(tr),8,close=True); tube(ring3(R,.10,.06),.04,M(tr),8,close=True)
         plate([(-.26,.85),(.26,.85),(.30,-.9),(0,-1.3),(-.30,-.9)],M(t['lea']),.04,at=(0,-.76,0),bevel=.02).rotation_euler=(-.22,0,0); edge([(-.24,.8),(.24,.8),(.28,-.88),(0,-1.24),(-.28,-.88)],.035,tr,-.80,1).rotation_euler=(-.22,0,0); boss((0,-.66,.88),.17,t,sides=6)
