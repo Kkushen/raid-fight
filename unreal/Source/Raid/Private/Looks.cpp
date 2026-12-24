@@ -340,7 +340,6 @@ FFighterLook LoadLook(FName Part, bool bFace)
 	{
 		Look.Weapon = TEXT("M16_Weapon");
 		Look.BareIdle = Move(TEXT("Ability_Q_SwordInWorld_Pose"));
-		Look.BareRun = Move(TEXT("Jog_Fwd_noWep"));
 	}
 	CalmCloth(Look.Mesh, Name == TEXT("Kallari") ? TEXT("/Game/ParagonKallari/Characters/Heroes/Kallari/Meshes/Kallari_Physics") : Name == TEXT("Sparrow") ? TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Skins/Tough/Meshes/ToughPhysicsAsset") : nullptr, Name == TEXT("Kallari") ? 8 : 1.5f); // she fights bent over, so hers has to fall harder
 	if (bFace)

@@ -276,7 +276,7 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 			Stay.Stands->PlayAnimation(Clip, Art->Moment < 0);
 			if (Art->Moment >= 0) { Stay.Stands->SetPosition(Art->Moment); Stay.Stands->SetPlayRate(0); }
 		}
-		if (Art->Shows) for (int32 i = 0; i < Shape->GetMaterials().Num(); i++) if (Shape->GetMaterials()[i].MaterialSlotName != Art->Shows) Stay.Stands->ShowMaterialSection(i, i, false, 0);
+		if (Art->Shows) for (int32 i = 0; i < Shape->GetMaterials().Num(); i++) if (Shape->GetMaterials()[i].MaterialSlotName != Art->Shows) Stay.Stands->ShowMaterialSection(i, INDEX_NONE, false, 0);
 	}
 	if (Art->Shell > 0)
 	{

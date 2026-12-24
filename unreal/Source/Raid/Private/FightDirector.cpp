@@ -562,7 +562,7 @@ void AFightDirector::HoldBlade(float Now)
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->SetReceivesDecals(false);
 		for (int32 i = 0; i < Shape->GetMaterials().Num(); i++) // nothing of him but the sword
-			if (Shape->GetMaterials()[i].MaterialSlotName != Him->Wears().Weapon) for (int32 Lod = 0; Lod < Body->GetNumLODs(); Lod++) Body->ShowMaterialSection(i, i, false, Lod);
+			if (Shape->GetMaterials()[i].MaterialSlotName != Him->Wears().Weapon) for (int32 Lod = 0; Lod < Body->GetNumLODs(); Lod++) Body->ShowMaterialSection(i, INDEX_NONE, false, Lod);
 		Body->PlayAnimation(Clip, false);
 		Body->SetPosition(0.6f, false);
 		Body->SetPlayRate(0);
@@ -601,7 +601,8 @@ void AFightDirector::Dig(const FVector& Where)
 	UMaterialInterface* Water = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Hole.M_Hole"));
 	if (!Water) return;
 	FHole& One = Holes.AddDefaulted_GetRef();
-	One.Decal = GetWorld()->SpawnActor<ADecalActor>(FVector(Where.X, Where.Y, 0), FRotator(-90, 0, 0));
+	One.Decal = GetWorld()->SpawnActor<ADecalActor>();
+	One.Decal->SetActorLocationAndRotation(FVector(Where.X, Where.Y, 0), FRotator(-90, 0, 0)); // only now: it comes turned already
 	One.Paint = UMaterialInstanceDynamic::Create(Water, this);
 	One.Paint->SetScalarParameterValue(TEXT("Turn"), FMath::FRandRange(0.f, 6.f));
 	One.Paint->SetScalarParameterValue(TEXT("Open"), 0);

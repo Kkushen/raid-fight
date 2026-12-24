@@ -255,7 +255,7 @@ void AFighter::Disarm(bool bGone)
 	bBare = bGone;
 	const TArray<FSkeletalMaterial>& Parts = Look.Mesh->GetMaterials();
 	for (int32 i = 0; i < Parts.Num(); i++)
-		if (Parts[i].MaterialSlotName == Look.Weapon) for (int32 Lod = 0; Lod < Body->GetNumLODs(); Lod++) Body->ShowMaterialSection(i, i, !bBare, Lod);
+		if (Parts[i].MaterialSlotName == Look.Weapon) for (int32 Lod = 0; Lod < Body->GetNumLODs(); Lod++) Body->ShowMaterialSection(i, INDEX_NONE, !bBare, Lod);
 	if (UFighterAnim* A = Anim()) A->SetGround(bBare && Look.BareIdle ? Look.BareIdle : Look.Idle, bBare && Look.BareRun ? Look.BareRun : Look.Run, Look.Spine, 0);
 }
 
