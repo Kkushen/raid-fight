@@ -26,3 +26,5 @@ unreal/Content/PolyHaven/
 __pycache__/
 # The arena is Epic's sample level with our platform in it, so it stays here. unreal/Tools/make_arena.py builds it
 unreal/Content/Raid/Arena.umap
+
+unreal/Build/
