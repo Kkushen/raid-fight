@@ -119,6 +119,15 @@ void ALoungeHud::Turn(int32 By)
 	Sacking = 0;
 }
 
+void ALoungeHud::Note(float X, float Y, float R)
+{
+	Shine(X, Y, 2.2f * R, Faded(Glint, 0.5f * Shown));
+	Diamond(X, Y, R + 2, Faded(Night, Shown));
+	Diamond(X, Y, R, Faded(Glint, Shown));
+	Fill(X - R * 0.1f, Y - R * 0.55f, R * 0.2f, R * 0.65f, Faded(Night, Shown));
+	Fill(X - R * 0.1f, Y + R * 0.28f, R * 0.2f, R * 0.22f, Faded(Night, Shown));
+}
+
 void ALoungeHud::Stars(int32 Tier, float X, float Y, float R)
 {
 	for (int32 n = 0; n <= FMath::Clamp(Tier, 0, 2); n++)
@@ -154,7 +163,8 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
 	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
 	Stars(Who->Tier, X + 17 * Small, Y + 17 * Small, 9 * Small);
-	if (Who->Undecided && !bNew) { const float In = 16 * Small; Shine(X + Size - In, Y + In, 26 * Small, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - In, Y + In, 12 * Small, Faded(Night, Shown)); Diamond(X + Size - In, Y + In, 9 * Small, Faded(Glint, Shown)); }
+	if (!bNew && TalentsOf(*Who)) Note(X + Size - 17 * Small, Y + 17 * Small, 16 * Small);
+	else if (Who->Undecided && !bNew) { const float In = 16 * Small; Shine(X + Size - In, Y + In, 26 * Small, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - In, Y + In, 12 * Small, Faded(Night, Shown)); Diamond(X + Size - In, Y + In, 9 * Small, Faded(Glint, Shown)); }
 }
 
 void ALoungeHud::DrawRoster()
@@ -528,6 +538,8 @@ void ALoungeHud::DrawTalents(float X, float Y, float W, float H, TFunction<void(
 		FTwig& One = Twigs.Add_GetRef({ FRules::Text(Pick.Name), FRules::Text(Pick.Text), Pick.Row, Pick.Chosen != 0, Pick.Open != 0, Pick.OpensAt, nullptr });
 		if (Do && Count[Pick.Row] > 1) One.Do = [Do, Key = FRules::Text(Pick.Id)] { Do(Key); }; // one by itself is learned without asking
 	}
+	const bool bWaits = Do && Game->Talents.ContainsByPredicate([&](const RfPick& One) { return One.Open && Count[One.Row] > 1 && !Game->Talents.ContainsByPredicate([&](const RfPick& Other) { return Other.Row == One.Row && Other.Chosen; }); });
+	if (bWaits) Say(TEXT("Choose one"), X + W, Y - 50, 14, Faded(Glint, Shown), 1);
 	Tree(Twigs, X, Y, W, H, X);
 }
 

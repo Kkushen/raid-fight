@@ -570,10 +570,19 @@ void ALoungeHud::DrawParty(bool bAll, float X, float Y, float W)
 	{
 		const RfMember& One = Game->Members[Along[n]];
 		const float Middle = X + R + n * Step;
-		const bool bOver = Spot(Middle - Step / 2, Y - 26, Step, 52, [this, bAll, i = Along[n]] { Player->Page = bAll ? 0 : 1; Player->Open((EPlace)((int32)EPlace::Raider + i)); });
+		const bool bOver = Spot(Middle - Step / 2, Y - 26, Step, 52, [this, bAll, i = Along[n]] { if (TalentsOf(Game->Members[i])) Player->bTraining = true; Player->Page = bAll ? 0 : 1; Player->Open((EPlace)((int32)EPlace::Raider + i)); });
 		Face(One.Id, ClassOf(One), Middle, Y, R, bOver ? Glint : ClassColour(ClassOf(One)), false, Shown);
+		if (TalentsOf(One)) Note(Middle + 0.55f * R, Y - 0.6f * R, 0.5f * R);
 		if (bOver) Tip(FRules::Text(One.Name), FString::Printf(TEXT("%ls, level %d, gear +%d"), *Pretty(ClassOf(One)), One.Level, One.Power), Middle - 170, Y - 130);
 	}
+	int32 Open = 0, First = INDEX_NONE;
+	for (const int32 i : Along) if (const int32 Has = TalentsOf(Game->Members[i])) { Open += Has; if (First == INDEX_NONE) First = i; }
+	if (!Open) return;
+	const FString Text = FString::Printf(TEXT("%d %ls to choose"), Open, Open == 1 ? TEXT("talent") : TEXT("talents"));
+	const float Left = X + Along.Num() * Step + 14, Long = Wide(Text, 13);
+	if (Left + Long > X + W) return; // the marks say it as well
+	const bool bOver = Spot(Left - 6, Y - 20, Long + 12, 40, [this, bAll, First] { Player->bTraining = true; Player->Page = bAll ? 0 : 1; Player->Open((EPlace)((int32)EPlace::Raider + First)); });
+	Say(Text, Left, Y - 11, 13, Faded(bOver ? FLinearColor::White : Glint, Shown));
 }
 
 void ALoungeHud::DrawTerms(const RfRung& Rung, bool bAll, float X, float Y, float W)
@@ -663,7 +672,7 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 		const int32 Letters = Fit(Name, 14, Each - 46);
 		Say(Name, Left + 14, Top + 8, Letters, Faded(FLinearColor::White, Shown));
 		Say(FString::FromInt(Who.Level), Left + 22 + Wide(Name, Letters), Top + 9, 13, Faded(Brass, Shown));
-		if (Who.Hired && Who.Undecided) { Shine(Left + Each - 4, Top + 4, 26, Faded(Glint, 0.5f * Shown)); Diamond(Left + Each - 4, Top + 4, 12, Faded(Night, Shown)); Diamond(Left + Each - 4, Top + 4, 9, Faded(Glint, Shown)); }
+		if (Who.Hired && Who.Undecided) Note(Left + Each - 6, Top + 6, 14);
 		if (bSmall)
 		{
 			DrawEyes(Who, Left + 68, Top + 62, 16);

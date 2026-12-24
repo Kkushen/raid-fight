@@ -384,14 +384,23 @@ void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, fl
 		Lines(true); // the way that was chosen
 	}
 	for (int32 Row = 0; Row < Rows.Num(); Row++)
+	{
+		bool bTaken = false, bWaits = Rows[Row].Num() > 1;
+		for (const FTwig* One : Rows[Row]) { bTaken |= One->bOn; bWaits &= One->bOpen && !One->bOn && One->Do; }
+		if (bWaits) // for the player to choose
+		{
+			const float Top = Y + Row * Tall - 7, High = 2 * R + Letters + 20;
+			Fill(X, Top, W, High, Faded(Glint, 0.13f * Shown));
+			Frame(X, Top, W, High, 2, Faded(Glint, Shown));
+		}
 		for (int32 i = 0; i < Rows[Row].Num(); i++)
 		{
 			const FTwig& One = *Rows[Row][i];
 			const float At = Along(Row, i), Top = Y + Row * Tall, Each = FMath::Min(W / Rows[Row].Num(), 170.f), High = 2 * R + Letters + 8;
 			const bool bCan = One.bOpen && One.Do, bOver = Over(At - Each / 2, Top, Each, High);
 			if (bCan) Spot(At - Each / 2, Top, Each, High, One.Do);
-			const float Lit = Shown * (One.bOn || bOver ? 1 : One.bOpen ? 0.75f : 0.35f);
-			Gem(At, Top + R, R, One.Name, One.bOn ? Glint : bOver && bCan ? Brass : Bronze, One.bOn, Lit);
+			const float Lit = Shown * (One.bOn || bOver || bWaits ? 1 : One.bOpen && !bTaken ? 0.75f : 0.35f); // what was not chosen steps back
+			Gem(At, Top + R, R, One.Name, One.bOn || (bWaits && bOver) ? Glint : bWaits || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
 			Say(One.Name, At, Top + 2 * R + 2, Fit(One.Name, Letters, Each - 8), Faded(One.bOn ? Glint : White, Lit), 0.5f);
 			if (!One.bOpen && !i) // from which level on
 			{
@@ -400,6 +409,7 @@ void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, fl
 			}
 			if (bOver) Tip(One.Name, One.Text, TipX - 360, Top);
 		}
+	}
 }
 
 void APaintedHud::Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit, float Strength)
