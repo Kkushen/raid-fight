@@ -76,7 +76,7 @@ public static class Manager
         for (int n = 2; n <= g.Groups; n++)
             if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.LeadersForHire.Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
         if (complete && g.Gold >= Prices.ForDrill(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
-            foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= Prices.ForDrill(m.Drills) + KeepsGold && g.Drill(m, "awareness")) break;
+            foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= Prices.ForDrill(m.Drills) + KeepsGold && g.Drill(m, "rotation")) break;
     }
 
     private static int Wants(Guild g) => g.RaidSize == 0 ? 8 : Math.Max(g.RaidSize + Spare, g.Groups * Guild.PartySize);
@@ -90,7 +90,7 @@ public static class Manager
             bool full = g.Members.Count >= Wants(g);
             Role needs = g.Scarcest();
             Member? Weakest(Role role) => g.Members.Where(m => (m.InParty || m.InRaid) && Same(m.Role, role)).MinBy(Guild.Value);
-            Member? recruit = g.Applicants.Where(a => g.Gold >= Prices.ForHiring(a) + (full ? KeepsGold : 0) && (!full || Weakest(a.Role) is not Member worst || Guild.Value(a) > Guild.Value(worst) * 1.03f))
+            Member? recruit = g.Applicants.Where(a => Guild.TierOf(a.Def) >= g.Picky && g.Gold >= Prices.ForHiring(a) + (full ? KeepsGold : 0) && (!full || Weakest(a.Role) is not Member worst || Guild.Value(a) > Guild.Value(worst) * 1.03f))
                 .OrderByDescending(a => !full && Same(a.Role, needs)).ThenByDescending(Guild.Value).FirstOrDefault();
             if (recruit is null) break;
             if (full && g.Members.Where(m => !m.InParty && !m.InRaid).MinBy(Guild.Value) is Member goes) g.LetGo(goes);

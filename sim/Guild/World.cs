@@ -11,7 +11,7 @@ public sealed record RaceStep(int Ours, int Theirs, string Boss, Difficulty Diff
 /// </summary>
 public sealed partial class Guild
 {
-    public const int PoolSize = 160, OnTheBoard = 5;
+    public const int PoolSize = 160, OnTheBoard = 5, StarsStay = 3;
 
     private Guild? _host;                         // the player's guild, for a rival
 
@@ -29,6 +29,9 @@ public sealed partial class Guild
 
     /// <summary>Who beat a boss first, by boss and difficulty: the player or the rival.</summary>
     public Dictionary<string, bool> WeWereFirst { get; set; } = [];
+
+    /// <summary>For a guild that nobody plays: the worst tier it hires. 0 takes whoever is cheap and is large early, 2 waits for stars.</summary>
+    public int Picky { get; set; }
 
     /// <summary>Lost fights against the next boss since the last win.</summary>
     public int Stuck { get; set; }
@@ -68,7 +71,7 @@ public sealed partial class Guild
         foreach (ClassDef cls in Classes.All)
             for (int n = there.GetValueOrDefault(cls.Id); n < share; n++)
             {
-                Member m = Hire(Roster.Newcomer(rng, cls, (rng.NextSingle() - 0.5f) * 0.4f, taken));
+                Member m = Hire(Roster.Newcomer(rng, cls, taken));
                 m.Xp = Math.Max((int)(usual * Eagerness(m)), Prices.XpAt(rng.Next(4) == 0 ? 2 : 1)); // one of four knows a little already
                 m.InParty = false;
                 LearnTheGiven(m);
@@ -80,15 +83,16 @@ public sealed partial class Guild
     /// <summary>People without a guild learn too, the disciplined ones most: this share of what a raider of the player gets from a fight.</summary>
     private static float Eagerness(Member m) => 0.35f + 0.55f * m.Def.Personality.Discipline;
 
-    /// <summary>New faces on the board. Whoever nobody wanted goes back into the pool.</summary>
+    /// <summary>New faces on the board. Whoever nobody wanted goes back into the pool, but stars give the guild some time to save up for them.</summary>
     private void LookForRecruits()
     {
         Random rng = Dice();
         List<Member> pool = World.Pool, before = Applicants;
-        Applicants = [];
-        for (int i = 0; i < OnTheBoard; i++)
+        Applicants = [.. before.Where(m => --m.Stays > 0)];
+        List<Role[]> places = [.. Enumerable.Range(0, OnTheBoard).Select(i => Seeks is Role wish && i < 3 ? new[] { wish } : i == 0 ? [Role.Tank] : i == 1 ? [Role.Healer] : [Role.Melee, Role.Ranged])];
+        foreach (Member m in Applicants) places.RemoveAt(Math.Max(0, places.FindIndex(p => p.Contains(m.Role))));
+        foreach (Role[] roles in places)
         {
-            Role[] roles = Seeks is Role wish && i < 3 ? [wish] : i == 0 ? [Role.Tank] : i == 1 ? [Role.Healer] : [Role.Melee, Role.Ranged];
             Member[] fit = [.. pool.Where(m => roles.Contains(m.Role))];
             if (fit.Length == 0) fit = [.. pool];
             if (fit.Length == 0) break;
@@ -97,9 +101,10 @@ public sealed partial class Guild
             if (others.Length > 0) fit = others;
             Member who = fit[rng.Next(fit.Length)];
             pool.Remove(who);
+            who.Stays = TierOf(who.Def) == 2 ? StarsStay : 1;
             Applicants.Add(who);
         }
-        pool.AddRange(before); // only now, so that they do not come right back
+        pool.AddRange(before.Except(Applicants)); // only now, so that they do not come right back
         HandOutOutfits();
     }
 
@@ -126,7 +131,7 @@ public sealed partial class Guild
     {
         Random rng = Dice();
         var (name, motto, attention) = Contenders[rng.Next(Contenders.Length)];
-        var r = new Guild { Name = name, Motto = motto, Seed = rng.Next(), Weekly = false, Version = Newest, Gold = Prices.Start, _host = this };
+        var r = new Guild { Name = name, Motto = motto, Seed = rng.Next(), Weekly = false, Version = Newest, Gold = Prices.Start, Picky = attention >= 0.6f ? 1 : 0, _host = this };
         Rival = r;
         foreach (Role[] roles in new Role[][] { [Role.Tank], [Role.Healer], [Role.Melee], [Role.Ranged], [Role.Melee, Role.Ranged] })
         {

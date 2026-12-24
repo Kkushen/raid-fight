@@ -18,6 +18,7 @@ public sealed partial class Fight
     private static readonly Vector2 Anchor = new(0, -2); // where the boss is fought
 
     private readonly Random _rng;
+    private readonly int _seed;
     private readonly Dictionary<string, Unit> _byId = new();
     private readonly SizeTuning _tuning;
     private int _tick;
@@ -45,6 +46,7 @@ public sealed partial class Fight
     public Fight(int seed, EncounterDef encounter, IEnumerable<RaiderDef> raid, bool waits = false)
     {
         _rng = new Random(seed);
+        _seed = seed;
         _chatter = new Random(seed ^ 0x5EED);
         Encounter = encounter;
 
@@ -78,11 +80,11 @@ public sealed partial class Fight
         kit = Skills.Trained(kit, def.Ranks);
         var raider = new Raider
         {
-            Id = def.Id, Name = def.Name, Def = def, Index = index, MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
+            Id = def.Id, Name = def.Name, Def = def, Index = index, Dice = new Random(_seed * 397 + index), MaxHp = def.MaxHp * def.Power, Hp = def.MaxHp * def.Power,
             Power = def.Power, DamageDoneMod = def.Power * gains.Damage, HealingDoneMod = def.Power * gains.Healing, Gains = gains,
             Crit = def.Stats.Crit / 100f, Toughness = (1f - def.Stats.Toughness / 100f) * gains.Taken, DamageTakenMod = (1f - def.Stats.Toughness / 100f) * gains.Taken,
             Class = cls, Fuel = cls.Resource == Resource.None ? 0f : cls.StartsWith,
-            ComesBack = cls.ComesBack + (cls.Resource == Resource.Mana ? def.Stats.ManaPerSecond : 0f) + gains.Fuel, MostCharges = Math.Max(cls.MostCharges, kit.Max(s => s.Spends)),
+            ComesBack = cls.ComesBack * (cls.Resource is Resource.Mana or Resource.None ? 1f : Habits.WastesLess(def.Personality)) + (cls.Resource == Resource.Mana ? def.Stats.ManaPerSecond : 0f) + gains.Fuel, MostCharges = Math.Max(cls.MostCharges, kit.Max(s => s.Spends)),
             Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = special, Morale = def.Morale, Potions = def.Potions,
         };
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");

@@ -26,6 +26,8 @@ public sealed class Member
     public bool InRaid { get; set; }              // comes along to raids, whether or not they are in the party
     public int Outfit { get; set; } = -1;         // which look of their class they wear: 0 is the usual one. -1 until they got one
 
+    public int Stays { get; set; }                // on the board: gone after so many wins
+
     public string Trait { get; set; } = "";       // see Traits.cs
 
     [JsonIgnore] public string Id => Def.Id;
@@ -182,7 +184,7 @@ public sealed partial class Guild
         RaiderDef now = Array.Find(Roster.Starting, r => r.Id == m.Id) ?? m.Def;
         if (Classes.All.Concat(Drafts.All).FirstOrDefault(c => c.Id == now.Class) is not ClassDef cls) return false;
         string[] known = [.. cls.Tree.Take(OpenRows(m, cls)).SelectMany(row => row).Select(t => t.Id)];
-        m.Def = now with { Role = cls.Role, Personality = m.Def.Personality, Bonds = m.Def.Bonds, Talents = [.. m.Def.Talents.Where(known.Contains)] };
+        m.Def = now with { Role = cls.Role, Personality = m.Def.Personality.Complete ? m.Def.Personality : Roster.Completed(m.Def), Bonds = m.Def.Bonds, Talents = [.. m.Def.Talents.Where(known.Contains)] };
         LearnTheGiven(m);
         DropForgottenRanks(m);
         return true;
@@ -194,7 +196,12 @@ public sealed partial class Guild
     private static int WageFor(RaiderDef d) => (int)(12 + 22 * MathF.Pow(Rating(d), 2f));
 
     /// <summary>How well somebody plays, 0..1. Greed cuts both ways, so it is left out.</summary>
-    public static float Rating(RaiderDef d) => Math.Clamp(d.Personality.Awareness * 0.45f + d.Personality.Composure * 0.25f + d.Personality.Discipline * 0.3f, 0f, 1f);
+    public static float Rating(RaiderDef d) => d.Personality is var p
+        ? Math.Clamp(p.Rotation * 0.35f + p.Footwork * 0.25f + p.Awareness * 0.2f + p.Composure * 0.08f + p.Discipline * 0.12f, 0f, 1f) : 0f;
+
+    /// <summary>The same as a word: 0 weak, 1 solid, 2 a star.</summary>
+    public static int TierOf(RaiderDef d) => Rating(d) switch { < 0.5f => 0, < 0.7f => 1, _ => 2 };
+    public static readonly string[] Tiers = ["Weak", "Solid", "Star"];
 
     public Member? Find(string? id) => Members.Find(m => m.Id == id);
     private void Tell(NewsKind kind, string text) { Log.Insert(0, new News(Week, kind, text)); if (Log.Count > 60) Log.RemoveAt(60); }

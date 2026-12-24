@@ -16,8 +16,11 @@ extern "C" {
 // Trait is the name of the one thing that sets them apart from others of their class, and TraitText what it does.
 // InRaid 1: comes along to raids. That is separate from the party, which fights the bosses made for five.
 // Group is the party they are in: 1 the player's (the same as InParty), 2 or more another one, 0 none. See RfGroup.
+// Tier is how good a player they are, whatever they wear: 0 weak, 1 solid, 2 a star. TierName is the word for it. Rotation is how well they play their
+// class and Footwork how well they move, both 0 to 100, and 60 is usual. The lines "rotation" and "footwork" of rf_guild_stats say what that means.
+// Stays, for recruits: they are gone from the board after so many wins.
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Toughness, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Tier, TierName, Rotation, Footwork, Stays; } RfMember;
 
 // Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 toughness, 3 spirit, and Amount how much.
 // Kind, for weapons: 1 shield (with sword or mace), 2 two-hander, 3 blades (a pair), 4 bow, 5 staff; otherwise 0. Armour is plate for strength,

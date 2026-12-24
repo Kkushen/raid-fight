@@ -6,23 +6,23 @@ public static class Prices
     // ---- coming in ------------------------------------------------------------------------------------
 
     public const int Start = 40;
-    public static int ForWinning(int stage) => 10 + 10 * stage;
+    public static int ForWinning(int stage) => 5 + 5 * stage;
 
     /// <summary>For the guild that beats a boss before the other one does, on top of the usual gold. The second gets nothing.</summary>
-    public static int Bounty(int stage) => 20 + 10 * stage;
+    public static int Bounty(int stage) => 10 + 10 * stage;
 
     /// <summary>How much a fight is still worth to somebody who is so many stages further: all of it at their own stage, half one below, then nothing.</summary>
     public static float Worth(int ahead) => ahead <= 0 ? 1f : ahead == 1 ? 0.5f : 0f;
 
     public static int ForMany(int raiders) => Math.Max(1, raiders / Guild.PartySize); // ten raiders earn twice as much as five
-    public static int ForSelling(Item i) => 5 * i.Level + (i.Bonus != Bonus.None || i.Boon != Quirk.None ? 5 : 0);
+    public static int ForSelling(Item i) => 5 + 5 * (i.Level / 3); // little, or old gear would pay for everything
 
     /// <summary>What a quest pays, by how much work it is and which boss it is about.</summary>
-    public static int ForQuest(QuestKind kind, int stage) => 5 * (int)MathF.Round((1f + 0.5f * (stage - 1)) * kind switch
+    public static int ForQuest(QuestKind kind, int stage) => 5 * (int)MathF.Round((1f + 0.25f * (stage - 1)) * kind switch
     {
-        QuestKind.Kicks or QuestKind.Star => 4f,
-        QuestKind.Wins or QuestKind.Reach => 5f,
-        _ => 6f,
+        QuestKind.Kicks or QuestKind.Star => 3f,
+        QuestKind.Wins or QuestKind.Reach => 4f,
+        _ => 5f,
     });
 
     private const int PaysFor = 6;
@@ -35,7 +35,10 @@ public static class Prices
     public const int Stew = 15, Potions = 20, Salts = 25, Ale = 20;
     public static int ForItem(Item i) => 50 * i.Level + (i.Bonus != Bonus.None || i.Boon != Quirk.None ? 20 : 0);
     public static int ForDrill(int before) => 30 + 15 * before;
-    public static int ForHiring(Member m) => 5 * (int)MathF.Round(7f + 12f * Guild.Rating(m.Def) + Guild.LevelOf(m));
+
+    /// <summary>A star costs as much as four or five weak raiders, a solid one as much as two.</summary>
+    public static int ForHiring(Member m) => 5 * (int)MathF.Round(5f + 110f * MathF.Pow(Guild.Rating(m.Def), 4f) + Guild.LevelOf(m));
+
 
     /// <summary>What a co-leader wants once, 20 to about 200, and then of the gold for every win, in percent. Losing costs nothing.</summary>
     public static int ForLeader(LeadSkill s) => 5 * (int)MathF.Round(3f + 50f * MathF.Pow(WorthOf(s), 3f));

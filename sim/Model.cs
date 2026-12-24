@@ -9,7 +9,22 @@ public sealed record Personality(
     float Awareness,   // how quickly they notice danger
     float Greed,       // how far they push a cast before moving
     float Composure,   // resists stress; low composure picks worse escapes
-    float Discipline); // how fast they follow your orders
+    float Discipline) // how fast they follow your orders
+{
+    /// <summary>What a usual raider has, and everybody of whom nothing else is known, such as people from old saves.</summary>
+    public const float Usual = 0.6f;
+
+    private readonly float _rotation, _footwork;
+
+    /// <summary>False for people from saves that are older than the two habits below.</summary>
+    internal bool Complete => _rotation > 0f && _footwork > 0f;
+
+    /// <summary>How well they play their class: the right spell, without gaps, and cooldowns as soon as they are back.</summary>
+    public float Rotation { get => _rotation > 0f ? _rotation : Usual; init => _rotation = value; }
+
+    /// <summary>How well they move: short ways, back to work at once, no needless steps.</summary>
+    public float Footwork { get => _footwork > 0f ? _footwork : Usual; init => _footwork = value; }
+}
 
 /// <summary>How one raider feels about another: -1 bitter rivals, 1 best friends. Applies both ways unless the other says otherwise.</summary>
 public readonly record struct Bond(string OtherId, float Value);
@@ -161,6 +176,9 @@ public sealed class Raider : Unit
     public int Dispels { get; internal set; }
     public float DamageTaken { get; internal set; }
     public float NextActionAt { get; set; }
+    internal Random Dice { get; init; } = Random.Shared; // for their own slips, so that these change nobody else's luck
+    internal bool Slips { get; set; }            // will press the wrong button next
+    internal float DriftsUntil { get; set; }     // steps away from the enemy for no reason
     public string? FocusId { get; set; }
     public float DamageDone { get; set; }
     public float HealingDone { get; set; }

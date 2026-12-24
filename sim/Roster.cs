@@ -6,23 +6,23 @@ public static class Roster
     /// <summary>Five familiar faces from Dungeon Manager, each with their own way of playing badly.</summary>
     public static readonly RaiderDef[] Starting =
     [
-        new("varedan", "Varedan", "dawnguard", Role.Tank, 150f, new(0.75f, 0.3f, 0.85f, 0.9f))
+        new("varedan", "Varedan", "dawnguard", Role.Tank, 150f, new(0.75f, 0.3f, 0.85f, 0.9f) { Rotation = 0.6f, Footwork = 0.55f })
         {
             Temper = "Rock", Talents = ["dawnguard_oath", "dawnguard_answer", "dawnguard_edge", "dawnguard_braced", "dawnguard_thick", "dawnguard_warm"], Bonds = [new("mythmaster", 0.7f), new("wurstbrot", 0.4f)],
         },
-        new("mythmaster", "Mythmaster", "wildkeeper", Role.Healer, 100f, new(0.8f, 0.35f, 0.6f, 0.8f))
+        new("mythmaster", "Mythmaster", "wildkeeper", Role.Healer, 100f, new(0.8f, 0.35f, 0.6f, 0.8f) { Rotation = 0.7f, Footwork = 0.65f })
         {
             Temper = "Perfectionist", Talents = ["wildkeeper_green", "wildkeeper_germinate", "wildkeeper_sap", "wildkeeper_swiftmend", "wildkeeper_buds", "wildkeeper_roots"], Bonds = [new("cruella", -0.4f)],
         },
-        new("wurstbrot", "Wurstbrot", "shadowblade", Role.Melee, 90f, new(0.4f, 0.65f, 0.7f, 0.45f))
+        new("wurstbrot", "Wurstbrot", "shadowblade", Role.Melee, 90f, new(0.4f, 0.65f, 0.7f, 0.45f) { Rotation = 0.5f, Footwork = 0.5f })
         {
             Temper = "Brawler", Talents = ["shadowblade_keen", "shadowblade_deep", "shadowblade_stab", "shadowblade_smoke", "shadowblade_cold", "shadowblade_marked"], Bonds = [new("yolofant", 0.8f)],
         },
-        new("cruella", "Cruella", "pyromancer", Role.Ranged, 100f, new(0.7f, 0.95f, 0.55f, 0.35f))
+        new("cruella", "Cruella", "pyromancer", Role.Ranged, 100f, new(0.7f, 0.95f, 0.55f, 0.35f) { Rotation = 0.75f, Footwork = 0.45f })
         {
             Temper = "Diva", Talents = ["pyromancer_heat", "pyromancer_fourth", "pyromancer_hands", "pyromancer_steps", "pyromancer_fuel", "pyromancer_long"], Bonds = [new("yolofant", -0.7f)],
         },
-        new("yolofant", "Yolofant", "ranger", Role.Ranged, 90f, new(0.5f, 0.5f, 0.2f, 0.7f))
+        new("yolofant", "Yolofant", "ranger", Role.Ranged, 90f, new(0.5f, 0.5f, 0.2f, 0.7f) { Rotation = 0.5f, Footwork = 0.7f })
         {
             Temper = "Nervous wreck", Talents = ["ranger_aim", "ranger_steady", "ranger_arrows", "ranger_jump", "ranger_eye", "ranger_mark"],
         },
@@ -74,7 +74,30 @@ public static class Roster
     ];
 
     /// <summary>Somebody of this class for the pool of raiders, untalented yet.</summary>
-    internal static RaiderDef Newcomer(Random rng, ClassDef cls, float skill, HashSet<string> taken) => Person(cls, FreeName(rng, taken, [.. Names, .. MoreNames]), skill, 0f, rng) with { Talents = [] };
+    internal static RaiderDef Newcomer(Random rng, ClassDef cls, HashSet<string> taken)
+    {
+        float good = Quality(rng);
+        RaiderDef who = Person(cls, FreeName(rng, taken, [.. Names, .. MoreNames]), (good - Personality.Usual) * 0.6f, 0f, rng);
+        return who with { Talents = [], Personality = Practised(who.Personality, good, rng) };
+    }
+
+    /// <summary>Most are all right, a good few are bad, and one of five is really good.</summary>
+    private static float Quality(Random rng) => rng.NextSingle() switch { < 0.35f => 0.32f, < 0.8f => 0.58f, _ => 0.87f };
+
+    /// <summary>How well they play their class and how well they move. Nobody is equally good at both.</summary>
+    private static Personality Practised(Personality p, float good, Random rng)
+    {
+        float Around() => Math.Clamp(good + (rng.NextSingle() - 0.5f) * 0.24f, 0.1f, 1f);
+        return p with { Rotation = Around(), Footwork = Around() };
+    }
+
+    /// <summary>For people from before that was known about anybody. The same person always turns out the same.</summary>
+    internal static Personality Completed(RaiderDef who)
+    {
+        if (Array.Find(Starting, r => r.Id == who.Id) is RaiderDef old) return who.Personality with { Rotation = old.Personality.Rotation, Footwork = old.Personality.Footwork };
+        var rng = new Random(who.Id.Aggregate(17, (sum, c) => unchecked(sum * 31 + c)));
+        return Practised(who.Personality, Quality(rng), rng);
+    }
 
     /// <summary>A raid of 1 to 40 with sensible roles, different people, talents, friendships and rivalries. Same seed, same raid.</summary>
     public static RaiderDef[] Generate(int seed, int size)
