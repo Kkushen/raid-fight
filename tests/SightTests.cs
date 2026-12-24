@@ -148,6 +148,17 @@ public class SightTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AvoidableDamageIsPartOfWhatTheyTook()
+    {
+        float avoidable = 0f;
+        foreach (EncounterDef e in FiveBosses.All)
+            for (int seed = 0; seed < 8; seed++)
+                Sim.Run(new Fight(seed, e, Roster.Starting), f => Assert.All(f.Raiders, r => Assert.True(r.AvoidableTaken <= r.DamageTaken + 0.01f, $"{e.Id}: {r.AvoidableTaken} of {r.DamageTaken}")))
+                    .Raiders.ForEach(r => avoidable += r.AvoidableTaken);
+        Assert.True(avoidable > 0f);
+    }
+
+    [Fact]
     public void EveryBossHasAStoryAndAPreview()
     {
         foreach (EncounterDef e in FiveBosses.All.Concat(Encounters.All))
