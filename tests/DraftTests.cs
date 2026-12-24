@@ -447,7 +447,7 @@ public class DraftTests
             if (x.Events.Any(e => e.Kind == EventKind.Damage && e.SourceId == "me" && e.Text == "Storm Cut"))
             {
                 cuts++;
-                Assert.Contains(x.Events, e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == hurt.Id && MathF.Abs(e.Amount - 11f) < 0.01f);
+                Assert.Contains(x.Events, e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == hurt.Id && MathF.Abs(e.Amount - 13f) < 0.01f);
             }
         }, 60f);
         Assert.True(cuts > 15, $"{cuts} cuts");

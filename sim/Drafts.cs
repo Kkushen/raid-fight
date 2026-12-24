@@ -578,15 +578,15 @@ public static class Drafts
 
     // ---- Stormkeeper ----------------------------------------------------------------------
 
-    private static readonly SpellDef Spark = new("spark", "Storm Cut", Storm, Range: 30f, Amount: 11f) { IsHeal = true, Aim = Aim.Group };
+    private static readonly SpellDef Spark = new("spark", "Storm Cut", Storm, Range: 30f, Amount: 13f) { IsHeal = true, Aim = Aim.Group };
     private static readonly SpellDef BladeReturn = new("blade_return", "Blade Return", Storm, Range: 10f, Amount: 8f) { IsHeal = true, Aim = Aim.Group, Targets = 40 };
 
     private static readonly ClassDef Stormkeeper = new("stormkeeper", "Stormkeeper", Role.Healer, 120f, "Heals with his sword: every cut mends the one who needs it most.",
     [
         new("eye_of_the_storm", "Eye of the Storm", Storm, 4f, 90f, Close, 6f)
-            { Aim = Aim.Blast, Radius = 8f, TickEvery = 1f, Use = Use.Wounds, Crowd = 3, Below = 0.65f, Then = new("eye_rain", "Eye of the Storm", Storm, Range: 14f, Amount: 3f) { IsHeal = true, Aim = Aim.Group, Targets = 40 } },
+            { Aim = Aim.Blast, Radius = 8f, TickEvery = 1f, Use = Use.Wounds, Crowd = 3, Below = 0.65f, Then = new("eye_rain", "Eye of the Storm", Storm, Range: 14f, Amount: 2f) { IsHeal = true, Aim = Aim.Group, Targets = 40 } },
         new("storm_shield", "Storm Shield", Storm, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.Rescue, Quick = true, Aura = new("storm_shield", "Storm Shield", Storm, 6f) { DamageTaken = 0.7f } },
-        new("planted_blade", "Planted Blade", Storm, 0f, 20f)
+        new("planted_blade", "Planted Blade", Storm, 0f, 24f)
             { IsHeal = true, Cost = 4f, Aim = Aim.Self, Use = Use.Wounds, Crowd = 2, Below = 0.85f, Aura = new("planted_blade", "Planted Blade", Storm, 8f) { TickEvery = 1f, TickAmount = 2f, Pool = 8f, EndsWith = BladeReturn } },
         new("storm_cut", "Storm Cut", Storm, 0f, 0f, Close, 8f) { Cost = 1f, Then = Spark },
     ],
@@ -596,8 +596,8 @@ public static class Drafts
                 new Gain { Damage = 1.04f, Healing = 1.04f }),
         ],
         [
-            new("stormkeeper_twin", "Forked Spark", "Storm Cut heals the two most hurt for 8 each.",
-                new Tweak("storm_cut", s => s with { Then = Spark with { Targets = 2, Amount = 8f } })),
+            new("stormkeeper_twin", "Forked Spark", "Storm Cut heals the two most hurt for 9 each.",
+                new Tweak("storm_cut", s => s with { Then = Spark with { Targets = 2, Amount = 9f } })),
             new("stormkeeper_deep", "Deep Roots", "Planted Blade stands for 12 seconds.",
                 new Tweak("planted_blade", s => s with { Aura = s.Aura! with { Duration = 12f } })),
         ],
