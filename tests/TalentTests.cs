@@ -30,7 +30,7 @@ public class TalentTests
         {
             for (int seed = 0; seed < 60; seed++)
             {
-                RaiderDef[] raid = Roster.Generate(seed, 10).Select(r => r with { Talents = [], Power = 1.6f }).ToArray();
+                RaiderDef[] raid = Roster.Generate(seed, 10).Select(r => r with { Talents = [], Power = 2f }).ToArray();
                 int at = Array.FindIndex(raid, r => r.Role == x.Class.Role);
                 raid[at] = raid[at] with { Class = x.Class.Id, MaxHp = x.Class.MaxHp };
                 EncounterDef boss = Encounters.All[seed % Encounters.All.Length];
