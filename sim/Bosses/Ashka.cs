@@ -17,8 +17,8 @@ public static class Ashka
         Speed = 3.6f, Reach = 1.8f, MeleeDamage = 7f, SwingEvery = 1.4f, Scale = 0.5f, Fixates = true, Hunts = true, Spurs = Fury,
     };
 
-    public static readonly EncounterDef Boss = new("ashka", "Ashka, Mother of the Pack", "She Has Lost Count of Yours", "frost",
-        new("ashka", "Ashka, Mother of the Pack", "wolf", 2625f)
+    public static readonly EncounterDef Boss = new("ashka", "Grenna, Pack Mother", "The high pass", "frost",
+        new("ashka", "Grenna, Pack Mother", "wolf", 2625f)
         {
             Speed = 4.2f, Reach = 3.4f, MeleeDamage = 10f, SwingEvery = 2.2f, Scale = 1.1f,
             Abilities =
@@ -29,14 +29,14 @@ public static class Ashka
             ],
         })
     {
-        Intro = "She has never lost a child. She has lost count of yours.",
-        Story = "Hunters took one of Ashka's pups for a rich man's garden. They found the garden the next morning, and the rich man in several places. Since then no caravan crosses the pass after dark. She does not hunt for food. She counts her young every night, and as long as one is missing she keeps looking.",
+        Intro = "She hunts with her young. The pups come when she calls.",
+        Story = "Trappers took one of Grenna's pups and sold it. She killed them, and then every caravan that used the pass. Eleven are missing since autumn.",
         Briefing =
         [
             "Pounce: a ring under somebody, then she lands on it. Call Dodge.",
             "From 75%, The Pack: her pups hunt one raider. Call Adds, so that your tank grabs them quickly, then send everybody at them. While they live, she gets stronger.",
         ],
-        Phases = [new(0.75f, "Ashka calls her pups!"), new(0.3f, "Ashka smells blood!") { Pace = 0.85f }],
+        Phases = [new(0.75f, "Grenna calls her pups!"), new(0.3f, "Grenna smells blood!") { Pace = 0.85f }],
         EnrageAt = 420f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,

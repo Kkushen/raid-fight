@@ -13,7 +13,7 @@ public static class Halvard
     /// <summary>Ice around one raider, who can do nothing until the others have broken it.</summary>
     private static readonly EnemyDef Coffin = new("coffin", "Cold Coffin", "ice_coffin", 80f) { Still = true, Reach = 1.6f };
 
-    public static readonly EncounterDef Boss = new("halvard", "Halvard, King Under the Ice", "He Says Your Name First", "frost",
+    public static readonly EncounterDef Boss = new("halvard", "Halvard, King Under the Ice", "The frozen lake", "frost",
         new("halvard", "Halvard, King Under the Ice", "ice_king", 2625f)
         {
             Speed = 3f, Reach = 3.2f, MeleeDamage = 11f, SwingEvery = 2f, Scale = 1.1f,
@@ -28,8 +28,8 @@ public static class Halvard
             ],
         })
     {
-        Intro = "He says your name before he fires. He was raised well.",
-        Story = "King Halvard walked onto the frozen lake to face an army alone, and the ice took both of them. A hundred winters later he climbed out, with frost in his beard, a gun from one of the drowned and perfect manners. He asks every visitor for their name. He keeps the coffins ready, because a guest should never have to wait.",
+        Intro = "He names a raider, and then he shoots.",
+        Story = "Halvard met an invading army on the frozen lake, and the ice broke under both sides. He came out a hundred winters later with a dead man's gun. He freezes whoever crosses the lake and leaves them standing there.",
         Briefing =
         [
             "Cold Coffin: ice closes around one raider. Call Adds, then send everybody at the ice.",

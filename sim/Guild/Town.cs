@@ -35,18 +35,16 @@ public sealed partial class Guild
     {
         if (Version < 2)
         {
-            foreach (Member m in Members)
-            {
-                m.Xp = m.Kills * Prices.XpForWinning(1); // their old wins count
-                m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, m.Wears))];
-            }
-            Unclaimed = [.. Unclaimed.Select(i => Loot.Renewed(i, null))];
+            foreach (Member m in Members) m.Xp = m.Kills * Prices.XpForWinning(1); // their old wins count
             Gold += Prices.Start;
         }
+        foreach (Member m in Members) m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, m.Wears))];
+        Unclaimed = [.. Unclaimed.Select(i => Loot.Renewed(i, null))];
         MeetTheFive();
         if (Version < 2) OpenTown();
         Version = Newest;
         Quests.RemoveAll(q => q.Boss != "" && FiveBosses.IndexOf(q.Boss) < 0);
+        Quests = [.. Quests.Select(q => q.Boss == "" || q.Who != "" ? q : q with { About = Short(Encounters.Get(q.Boss)) + (q.About.IndexOf(" (") is int at and >= 0 ? q.About[at..] : "") })]; // bosses change their names
         FillTheBoard();
         HandOutOutfits();
         HandOutTraits();

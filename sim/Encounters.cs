@@ -15,8 +15,8 @@ public static class Encounters
     /// The first boss anybody meets, for five. Every mechanic winds up slowly, has the floor to itself and one call that
     /// answers it, and each part of the fight adds one. A mistake hurts, it does not end the evening.
     /// </summary>
-    public static readonly EncounterDef Brannoch = new("brannoch", "Brannoch, the Gatebreaker", "Every Raid Starts Somewhere", "stone",
-        new("brannoch", "Brannoch, the Gatebreaker", "brute", 2625f)
+    public static readonly EncounterDef Brannoch = new("brannoch", "Brannoch, Gatebreaker", "The valley gate", "stone",
+        new("brannoch", "Brannoch, Gatebreaker", "brute", 2625f)
         {
             Speed = 2.4f, Reach = 3.8f, MeleeDamage = 10.5f, SwingEvery = 2.6f,
             Abilities =
@@ -39,8 +39,8 @@ public static class Encounters
             ],
         })
     {
-        Intro = "He has been knocking on doors since before there were doors.",
-        Story = "Every raiding guild has a story about the day it lost to Brannoch. He guards nothing and wants nothing. He simply cannot see a closed gate without hitting it, and the valley's insurance no longer pays. The guild hall keeps him on the list because he is slow, loud and honest: he shows you what he is about to do, and then he does it.",
+        Intro = "Slow and strong. He hits what stands in front of him.",
+        Story = "Brannoch broke the valley gate in one night and killed the six guards who held it. He has stayed in the ruins since, and the road is closed. The valley pays for his head.",
         Briefing =
         [
             "Boulder Toss: a rock lands on somebody. Call Dodge while it is coming.",
@@ -67,8 +67,8 @@ public static class Encounters
         Speed = 3.4f, MeleeDamage = 6f, Scale = 0.45f,
     };
 
-    public static readonly EncounterDef Morvane = new("morvane", "Morvane, the Ashbound", "Warden of the Cinder Gate", "ember",
-        new("morvane", "Morvane, the Ashbound", "golem", 2510f)
+    public static readonly EncounterDef Morvane = new("morvane", "Torrick, Gate Warden", "The cinder gate", "ember",
+        new("morvane", "Torrick, Gate Warden", "golem", 2510f)
         {
             Speed = 3f, Reach = 4.2f, MeleeDamage = 13.5f, SwingEvery = 1.9f,
             Abilities =
@@ -96,8 +96,8 @@ public static class Encounters
             ],
         })
     {
-        Intro = "The gate remembers every footstep. It has burned most of them.",
-        Story = "Morvane was built to keep the Cinder Gate shut from the outside. Then the masons died, the orders stopped, and the fire behind the gate began to talk to him. He is still on duty. He has only changed his mind about which side he is on. The cinderlings that crawl out of him were once his tools.",
+        Intro = "He burns from the inside, and he still guards the gate.",
+        Story = "Masons built Torrick to guard the cinder gate, and a fire got into him. He burned the garrison in their beds. The fire is still going, and pieces of it crawl out of him.",
         Briefing =
         [
             "Soul Scorch burns everybody. Kick it.",
@@ -109,7 +109,7 @@ public static class Encounters
         [
             new(0.68f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8))] },
             new(0.4f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8))] },
-            new(0.25f, "Morvane burns brighter!") { Pace = 0.75f },
+            new(0.25f, "Torrick burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,
         Tuning = [new(2f, 1.74f, 0.81f, 0.93f), new(2.74f, 2.18f, 1.57f, 0.99f), new(7.11f, 1.81f, 1.84f, 1.13f), new(13.51f, 1.81f, 1.84f, 1.13f)],
@@ -128,8 +128,8 @@ public static class Encounters
     private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
     private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
-    public static readonly EncounterDef Ysolde = new("ysolde", "Ysolde, the Hoarfrost Queen", "She Who Outlasts", "frost",
-        new("ysolde", "Ysolde, the Hoarfrost Queen", "witch", 2500f)
+    public static readonly EncounterDef Ysolde = new("ysolde", "Hedda, Queen of Coldwater", "Coldwater hall", "frost",
+        new("ysolde", "Hedda, Queen of Coldwater", "witch", 2500f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 12f, SwingEvery = 1.7f,
             Abilities =
@@ -170,8 +170,8 @@ public static class Encounters
             ],
         })
     {
-        Intro = "Come in. Close the door. You are letting the cold out.",
-        Story = "Ysolde married into a warm country and never forgave it. She outlived her husband, then his kingdom, then the summer. The court still stands in her hall, exactly as it stood on the last evening, under a hand's width of ice. She likes company. It keeps so well.",
+        Intro = "The hall froze with her in it. She is still alive.",
+        Story = "Hedda let the winter into her own hall when her enemies came through the door. It killed them, and it killed her people too. The ice has reached the farms below, and it gets further every week.",
         Briefing =
         [
             "Rime Brand bursts around whoever carries it. Marked raiders run out, or call Spread.",
@@ -183,7 +183,7 @@ public static class Encounters
         Phases =
         [
             new(0.6f, "The windows burst. Winter comes in!"),
-            new(0.25f, "Ysolde stops being polite!") { Pace = 0.8f },
+            new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,
         Tuning = [new(2.1f, 1.24f, 0.6f, 0.74f), new(3.41f, 1.64f, 2.16f, 0.68f), new(8.01f, 1.81f, 1.94f, 1.5f), new(15.22f, 1.81f, 1.94f, 1.5f)],
@@ -210,8 +210,8 @@ public static class Encounters
 
     private static readonly AuraDef Crushed = new("crushed", "Crushed Armor", Physical, 10f) { Harmful = true, DamageTaken = 1.2f };
 
-    public static readonly EncounterDef Gravemaw = new("gravemaw", "Gravemaw, the Bone Colossus", "Every Grave at Once", "crypt",
-        new("gravemaw", "Gravemaw, the Bone Colossus", "colossus", 2500f)
+    public static readonly EncounterDef Gravemaw = new("gravemaw", "Barrow, Dead of Hollow Hill", "The plague pits of Hollow Hill", "crypt",
+        new("gravemaw", "Barrow, Dead of Hollow Hill", "colossus", 2500f)
         {
             Speed = 2.6f, Reach = 5f, MeleeDamage = 15.5f, SwingEvery = 2.3f, Scale = 1.3f,
             Abilities =
@@ -240,8 +240,8 @@ public static class Encounters
             ],
         })
     {
-        Intro = "It does not hate you. It is only collecting.",
-        Story = "After the plague there were more dead than graves, and the gravediggers of Hollow Hill started to stack them. Nobody knows who said the wrong word over the pile. What got up has a hundred hands and one idea: nobody should lie alone. It has been fetching the rest ever since.",
+        Intro = "Hundreds of plague dead in one body.",
+        Story = "The plague filled the pits at Hollow Hill, and the dead were never buried properly. Now they walk as one body. It takes the living from the farms and adds them to itself.",
         Briefing =
         [
             "Bonecrusher nearly kills a tank. Call a defensive.",
@@ -253,7 +253,7 @@ public static class Encounters
         Phases =
         [
             new(0.5f, "The floor gives up its dead!") { Pace = 0.9f },
-            new(0.2f, "Gravemaw begins to come apart!") { Pace = 0.75f },
+            new(0.2f, "Barrow begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,
         Tuning = [new(1.37f, 1.73f, 0.85f, 0.65f), new(3.01f, 1.23f, 1.69f, 1.32f), new(6.28f, 1.61f, 0.85f, 1.44f), new(11.93f, 1.61f, 0.85f, 1.44f)],
@@ -263,8 +263,8 @@ public static class Encounters
 
     private static readonly AuraDef StaticCharge = new("static_charge", "Static Charge", Storm, 22f) { Harmful = true, MaxStacks = 7, DamageTaken = 1.15f };
 
-    public static readonly EncounterDef Voltharax = new("voltharax", "Voltharax, the Hollow Storm", "What the Sky Threw Away", "storm",
-        new("voltharax", "Voltharax, the Hollow Storm", "drake", 2438f)
+    public static readonly EncounterDef Voltharax = new("voltharax", "Skerry, Storm Drake", "The broken coast", "storm",
+        new("voltharax", "Skerry, Storm Drake", "drake", 2438f)
         {
             Speed = 3.4f, Reach = 4.4f, MeleeDamage = 11f, SwingEvery = 1.6f, Scale = 1.15f,
             Abilities =
@@ -307,11 +307,11 @@ public static class Encounters
             ],
         })
     {
-        Intro = "The storm had a heart once. This is what grew around the hole.",
-        Story = "The sky over the Broken Coast once had a dragon in it, and sailors steered by her. Somebody shot her down for the bounty and sold the heart. The storm stayed, and it has been looking for something to beat in its chest again. Lightning rods, church bells and paladins have all been tried.",
+        Intro = "An old drake, badly hurt, with a storm around her.",
+        Story = "Hunters put a harpoon through Skerry's chest, and she lived. The storm has not left the coast since. She has sunk eleven ships and burned the harbour they came from.",
         Briefing =
         [
-            "Static Charge piles up on the tank. Swap tanks before it gets silly.",
+            "Static Charge piles up on the tank. Swap tanks before it kills them.",
             "Arc Sweep turns around the boss. Walk ahead of it, not through it.",
             "Thunder Ring rolls outward with three gaps. Stand in a gap.",
             "Tempest Call hits everybody. Kick it.",

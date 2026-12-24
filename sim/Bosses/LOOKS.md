@@ -4,7 +4,7 @@ For the bosses for five. Clip names come from the files under `unreal/Content/Pa
 yet, so the timing within a clip still has to be found. An unknown boss shows up as Grux until `Looks.cpp` knows it.
 "Zone" is the ring on the ground, which the rules send as a zone with the same id.
 
-## Ashka (`ashka`, model `wolf`; pups `pup`, model `wolf_pup`)
+## Grenna (`ashka`, model `wolf`; pups `pup`, model `wolf_pup`)
 
 Hero: Shinbi's spirit wolf, `Shinbi/Shinbi_Wolf/Meshes/Shinbi_Wolf`, about three times as big. The pups are the same wolf, small.
 
@@ -45,7 +45,7 @@ Hero: Zinx, `ParagonZinx`, outfit BattleQueen.
 | Phase 1, phase 2 | `Ability_Ultimate` | |
 | Death | `Death_Front` | |
 
-## Ordane (`ordane`, model `temple_guard`)
+## Aldith (`ordane`, model `temple_guard`)
 
 Hero: Muriel, `ParagonMuriel`, outfit Black.
 

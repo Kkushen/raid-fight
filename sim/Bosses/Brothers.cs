@@ -13,7 +13,7 @@ public static class Brothers
 {
     internal static readonly EnemyDef Krag = new("krag", "Krag", "krag", 1f) { Speed = 5f, Reach = 3f, Scale = 1f, Twin = true };
 
-    public static readonly EncounterDef Boss = new("brothers", "Krag and Dorn", "Somebody Told Them About Brannoch", "stone",
+    public static readonly EncounterDef Boss = new("brothers", "Krag and Dorn", "The north road", "stone",
         new("dorn", "Krag and Dorn", "dorn", 2625f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 10.5f, SwingEvery = 2f,
@@ -27,8 +27,8 @@ public static class Brothers
             ],
         })
     {
-        Intro = "Somebody told them about Brannoch.",
-        Story = "Dorn hits things. Krag runs into things. Together they broke every bridge toll and tavern door in three counties, and were happy. Then somebody told them that a certain Brannoch was the strongest of all. They have set out to correct this, and they practise on whoever is on the road. Krag has never learned to stop.",
+        Intro = "Two brothers. Dorn hits, and Krag runs people down.",
+        Story = "Krag and Dorn rob the north road. They beat the toll keepers to death and hung them from their own gate. Dorn holds people down, and Krag runs them over.",
         Briefing =
         [
             "Four Strikes: Dorn hits the tank four times in a row. Call Brace.",

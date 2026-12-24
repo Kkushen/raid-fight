@@ -8,8 +8,8 @@ using static School;
 /// </summary>
 public static class Ordane
 {
-    public static readonly EncounterDef Boss = new("ordane", "Ordane, the Last Temple Guard", "Nobody Told Her", "storm",
-        new("ordane", "Ordane, the Last Temple Guard", "temple_guard", 2625f)
+    public static readonly EncounterDef Boss = new("ordane", "Aldith, Temple Guard", "The ruined temple", "storm",
+        new("ordane", "Aldith, Temple Guard", "temple_guard", 2625f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 11f, SwingEvery = 2f, Scale = 1.05f,
             Abilities =
@@ -23,15 +23,15 @@ public static class Ordane
             ],
         })
     {
-        Intro = "The temple fell long ago. Nobody told her.",
-        Story = "Ordane swore to hold the temple until the last prayer was said. The priests ran, the roof came down, and the last prayer was interrupted. So she holds. Pilgrims, looters and rescuers all look the same to her: people without an appointment. She fights by the old rules and expects you to know them.",
+        Intro = "She holds the temple alone, and lets nobody in.",
+        Story = "The priests ran when the temple burned, and Aldith stayed at her post. She has held it alone for years. She kills looters and pilgrims alike.",
         Briefing =
         [
             "Halo: light hits everybody. Call Brace.",
             "From 75%, Judgement: she comes down on one raider. Call Gather, then Stack on the marked one.",
             "From 40%, Holy Ground burns around her. Call Dodge, or tell them to get out.",
         ],
-        Phases = [new(0.75f, "Ordane spreads her wings!"), new(0.4f, "The temple floor begins to glow!")],
+        Phases = [new(0.75f, "Aldith spreads her wings!"), new(0.4f, "The temple floor begins to glow!")],
         EnrageAt = 420f,
         Hardnesses = [1f, 1.15f, 1.22f],
         Asks = false,
