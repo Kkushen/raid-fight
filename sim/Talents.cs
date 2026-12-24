@@ -43,6 +43,22 @@ public sealed record Learn(SpellDef Spell, string? Before = null) : Perk
     }
 }
 
+/// <summary>Plain numbers that are always on.</summary>
+public sealed record Gain : Perk
+{
+    public float Damage { get; init; } = 1f;
+    public float Healing { get; init; } = 1f;
+    public float Taken { get; init; } = 1f;      // of a hit, what is left
+    public float Speed { get; init; } = 1f;
+    public float Fuel { get; init; }             // more of what they pay with, every second
+    public float Rage { get; init; }             // more for every hit they take
+
+    internal Gain With(Gain o) => new()
+    {
+        Damage = Damage * o.Damage, Healing = Healing * o.Healing, Taken = Taken * o.Taken, Speed = Speed * o.Speed, Fuel = Fuel + o.Fuel, Rage = Rage + o.Rage,
+    };
+}
+
 public sealed record Habit(Quirk Quirk) : Perk
 {
     internal override Quirk Grants => Quirk;
@@ -58,14 +74,15 @@ public static class Talents
         if (chosen.Count == 0) return (cls.Kit, cls.Quirks);
         var kit = new List<SpellDef>(cls.Kit);
         Quirk quirks = cls.Quirks;
-        foreach (string id in chosen)
+        Perk[] perks = [.. chosen.SelectMany(id => cls.Talent(id).Perks).OrderBy(p => p is not Learn)]; // first the new spells, so that others can change them
+        foreach (Perk perk in perks)
         {
-            foreach (Perk perk in cls.Talent(id).Perks)
-            {
-                perk.Shape(kit);
-                quirks |= perk.Grants;
-            }
+            perk.Shape(kit);
+            quirks |= perk.Grants;
         }
         return (kit.ToArray(), quirks);
     }
+
+    internal static Gain Gains(ClassDef cls, IReadOnlyList<string> chosen) =>
+        chosen.SelectMany(id => cls.Talent(id).Perks).OfType<Gain>().Aggregate(new Gain(), (a, b) => a.With(b));
 }

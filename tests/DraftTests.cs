@@ -29,8 +29,7 @@ public class DraftTests
         Assert.All(Drafts.All, c =>
         {
             Assert.InRange(c.Kit.Length, 3, 7);
-            Assert.Equal(3, c.Tree.Length);
-            Assert.All(c.Tree, row => Assert.Equal(2, row.Length));
+            Assert.Equal([1, 2, 1, 3, 1, 2], c.Tree.Select(row => row.Length));
             Assert.Same(c, Classes.Get(c.Id));
         });
         ClassDef[] both = [.. Classes.All, .. Drafts.All];
@@ -389,7 +388,7 @@ public class DraftTests
     // ---- Painbearer -----------------------------------------------------------------------
 
     [Fact]
-    public void ABondCarriesAFifthOfTheDamageToHim()
+    public void ABondCarriesPartOfTheDamageToHim()
     {
         BossAbility hit = new(new SpellDef("rain", "Rain", School.Fire, 0.1f), 2f, 2f) { OnFinish = [new HitRaid("Rain", School.Fire, 20f)] };
         int shared = 0;
@@ -402,7 +401,7 @@ public class DraftTests
                 FightEvent hurt = f.Events.FirstOrDefault(e => e.Kind == EventKind.Damage && e.TargetId == r.Id && e.Text == "Rain");
                 if (hurt.Amount <= 0f || f.Time < r.DefensiveUntil || f.Time < f.Get("me").DefensiveUntil || f.Get("me").Auras.Count > 0) continue;
                 shared++;
-                Assert.Contains(f.Events, e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Bond" && MathF.Abs(e.Amount - hurt.Amount / 4f) < 0.1f);
+                Assert.Contains(f.Events, e => e.Kind == EventKind.Damage && e.TargetId == "me" && e.Text == "Bond" && MathF.Abs(e.Amount - hurt.Amount * 0.15f / 0.85f) < 0.1f);
             }
         }, 60f);
         Assert.True(shared > 5);
