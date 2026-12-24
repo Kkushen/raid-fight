@@ -652,6 +652,27 @@ winter_court snowing
 boss/halvard king ice+gold
 boss/coffin coffin ice
 back/halvard snowflake-1
+shield_of_the_four_hundred edged-shield iron+ice
+sword_they_let_him_keep broadsword steel+gold
+ice-chipped_blades crossed-swords ice+leather
+bow_of_the_far_shore high-shot wood+ice
+standard_of_the_drowned tattered-banner ice+wood
+cuirass_full_of_lake breastplate iron+ice
+scout's_frozen_coat pirate-coat leather+ice
+robes_of_the_field_chaplain robe ice+leather
+marching_greaves greaves iron+leather
+leathers_of_the_rear_guard leather-boot leather+iron
+leggings_of_thin_ice skirt ice+leather
+ring_of_the_lost_regiment diamond-ring iron+ice
+band_of_the_last_order ring ice+gold
+four_hundredth_coin two-coins gold
+whistle_for_drowned_men whistle steel+gold
+the_drowned drowning
+thunderclap thunder-struck
+blade_ward bolt-shield
+boss/edric black-knight-helm iron+ice
+boss/drowned drowning ice
+back/edric sword-in-stone
 look/shield round-shield steel+gold
 look/twohander battle-axe steel+wood
 look/blades crossed-swords steel+leather@30
