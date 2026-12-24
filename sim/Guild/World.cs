@@ -116,7 +116,7 @@ public sealed partial class Guild
     [JsonIgnore] public int Beaten => Ladder.Count(e => Kills.ContainsKey(KeyOf(e)));
 
     /// <summary>Bosses with rules but no figure in the game yet. Nobody can fight them, so they do not count for the race either. Take one out once it can be seen.</summary>
-    private static readonly string[] Unseen = ["lisbeth"];
+    private static readonly string[] Unseen = [];
 
     /// <summary>All bosses of the small guild in the order in which somebody sensible fights them.</summary>
     public static readonly EncounterDef[] Ladder = [.. Enum.GetValues<Difficulty>().SelectMany(d => FiveBosses.All.Concat(Encounters.All).Where(e => !Unseen.Contains(e.Id)).Select(e => e.At(d)))];

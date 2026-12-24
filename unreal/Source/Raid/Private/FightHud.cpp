@@ -1,5 +1,6 @@
 #include "FightHud.h"
 
+#include "LoungeParts.h"
 #include "Engine/Canvas.h"
 #include "Engine/World.h"
 #include "FightDirector.h"
@@ -369,8 +370,43 @@ void AFightHud::DrawHUD()
 	Rules = nullptr;
 }
 
+void AFightHud::DrawHandout(int32 Which, float X, float Y, float W, float H)
+{
+	const RfItem& Item = Director->Drops()[Which];
+	if (const FString* Whose = Dealt.Find(Which))
+	{
+		const FString Text = Whose->IsEmpty() ? FString(TEXT("Sold")) : *Whose;
+		const float Left = X + W / 2 - Wide(Text, 13) / 2;
+		Symbol(TEXT("key/packed"), Left - 8, Y + H / 2, 22, Faded(Better, Shown));
+		Say(Text, Left + 10, Y + H / 2 - 13, 13, Faded(White, Shown));
+		return;
+	}
+	const TPair<int32, int32>* Fit1 = Fits.Find(Which);
+	if (!Fit1)
+	{
+		const TArray<RfGain> Gains = FGuild::Gains(FRules::Text(Item.Id));
+		const int32 Best = Lounge::BestOf(Gains);
+		Fit1 = &Fits.Add(Which, { Best, Best == INDEX_NONE ? 0 : Gains[Best].Gain });
+	}
+	if (Fit1->Value > 0 && After.IsValidIndex(Fit1->Key))
+	{
+		const FString Name = FRules::Text(After[Fit1->Key].Name);
+		const bool bOver = Spot(X, Y, W, H, [this, Which, Name, What = FRules::Text(Item.Id), Whom = FRules::Text(After[Fit1->Key].Id)]
+		{
+			if (!FGuild::Give(What, Whom)) return;
+			Dealt.Add(Which, Name);
+			Fits.Reset(); // the others are worth something else now
+		});
+		Press(X, Y, W, H, TEXT("Give to ") + Name, bOver);
+		return;
+	}
+	const bool bOver = Spot(X, Y, W, H, [this, Which, What = FRules::Text(Item.Id)] { if (FGuild::Sell(What)) Dealt.Add(Which, FString()); });
+	Priced(X, Y, W, H, TEXT("Sell"), Item.Price, bOver);
+}
+
 void AFightHud::DrawEnd()
 {
+	Spots.Reset();
 	if (EndedAt < 0) // the director has booked it by now
 	{
 		EndedAt = Clock;
@@ -434,9 +470,14 @@ void AFightHud::DrawEnd()
 	{
 		constexpr float W = 236, H = 278, Gap = 24;
 		Shown = In(0.4f);
-		for (int32 i = 0; i < Drops.Num(); i++) ItemCard(Drops[i], Middle - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), Y + 20 * (1 - Shown), W, H, false);
+		for (int32 i = 0; i < Drops.Num(); i++)
+		{
+			const float X = Middle - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), Top = Y + 20 * (1 - Shown);
+			ItemCard(Drops[i], X, Top, W, H, false);
+			if (bBooked) DrawHandout(i, X, Top + H + 10, W, 42);
+		}
 		Shown = 1;
-		Y += H + 34;
+		Y += H + (bBooked ? 76 : 34);
 	}
 	if (Finished.Num())
 	{

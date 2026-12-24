@@ -27,7 +27,7 @@ typedef struct RfUnit {
 // Shape: 0 circle, 1 cone, 2 ring, 3 line. Lengths are in metres.
 typedef struct RfZone {
 	int32_t Id, Spell, Shape, School, Impacted, Soak, SoakNeeded, SoakInside, Gaps;
-	float X, Y, DirX, DirY, Radius, InnerRadius, HalfAngle, HalfWidth, SpawnedAt, ImpactAt, ExpiresAt;
+	float X, Y, DirX, DirY, Radius, InnerRadius, HalfAngle, HalfWidth, SpawnedAt, ImpactAt, ExpiresAt, Turns; // Turns: radians a second, above 0 from x to y
 } RfZone;
 
 // The event Called: Source is raid or coleader, Text the call, Duration the seconds until
