@@ -305,7 +305,7 @@ void ARaidCommander::Press(EButton What)
 		if (Then != INDEX_NONE) { SetPause(false); ALoungeGame::GoTo(this, Then, Director->Hardness()); }
 		return;
 	}
-	if (What == EButton::Leave) { SetPause(false); UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); return; }
+	if (What == EButton::Leave) { SetPause(false); ALoungeGame::GoHome(this); return; }
 	if (What == EButton::Interrupt) What = EButton::Kick; // one button for both: a warning before the cast, an order during it
 	if (!Knows(What))
 	{

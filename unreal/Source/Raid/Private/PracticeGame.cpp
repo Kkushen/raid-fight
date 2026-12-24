@@ -6,7 +6,7 @@
 #include "FightDirector.h"
 #include "Fighter.h"
 #include "GameFramework/WorldSettings.h"
-#include "Kismet/GameplayStatics.h"
+#include "LoungeGame.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -224,7 +224,7 @@ void APracticePlayer::PlayerTick(float Seconds)
 	if (AFightCamera* Eye = Cast<AFightCamera>(GetPawn()); Eye && IsInputKeyDown(EKeys::RightMouseButton)) { Eye->Turn((Mouse - TurnFrom) * 0.18); TurnFrom = Mouse; }
 	if (WasInputKeyJustPressed(EKeys::Tab)) bCompares = !bCompares;
 	if (WasInputKeyJustPressed(EKeys::Escape)) bCompares = false;
-	if (WasInputKeyJustPressed(EKeys::BackSpace)) { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); return; }
+	if (WasInputKeyJustPressed(EKeys::BackSpace)) { ALoungeGame::GoHome(this); return; }
 	const int32 Heroes = Game->Classes.Num();
 	if (WasInputKeyJustPressed(EKeys::Q)) Game->Bring((Game->Hero + Heroes - 1) % Heroes);
 	if (WasInputKeyJustPressed(EKeys::E)) Game->Bring((Game->Hero + 1) % Heroes);
@@ -275,7 +275,7 @@ void APracticeHud::DrawNav()
 	X = NavTab(X, Player->bCompares ? TEXT("Tab") : TEXT(""), TEXT("Training"), !Player->bCompares, [this] { Player->bCompares = false; });
 	NavTab(X, Player->bCompares ? TEXT("") : TEXT("Tab"), TEXT("Compare"), Player->bCompares, [this] { Player->bCompares = true; });
 	X = NavTab(Across - 40, TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
-	NavTab(X, TEXT("Back"), TEXT("Lounge"), false, [this] { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Lounge")); }, true);
+	NavTab(X, TEXT("Back"), TEXT("Lounge"), false, [this] { ALoungeGame::GoHome(this); }, true);
 }
 
 float APracticeHud::Key(float X, float Y, const TCHAR* Letter, const FString& Name, bool bOn, TFunction<void()> Do)

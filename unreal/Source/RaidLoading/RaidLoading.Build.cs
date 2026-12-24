@@ -7,6 +7,7 @@ public class RaidLoading : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bUseUnity = false;
-		PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "MoviePlayer", "Slate", "SlateCore" });
+		PublicDependencyModuleNames.Add("Core");
+		PrivateDependencyModuleNames.AddRange(new[] { "CoreUObject", "Engine", "ImageCore", "MoviePlayer", "Slate", "SlateCore" });
 	}
 }

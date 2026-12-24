@@ -73,6 +73,8 @@ public:
 	FVector Above(EPlace What) const;
 	/** The arena, with this boss from the war table. */
 	static void GoTo(const UObject* From, int32 Which, int32 In);
+	/** Back into the lounge from wherever this is. */
+	static void GoHome(const UObject* From);
 	/** The one after him on the war table, or INDEX_NONE if there is none or he cannot be fought yet. */
 	static int32 NextOf(const FString& Id, int32 In);
 	/** Leaves for the raid. */

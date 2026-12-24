@@ -15,6 +15,7 @@
 #include "Looks.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Options.h"
+#include "RaidLoading.h"
 #include "Rules.h"
 #include "TimerManager.h"
 
@@ -244,6 +245,23 @@ TArray<int32> ALoungeGame::LastSupplies() const
 	return Which;
 }
 
+/** Tells the loading screen where it goes. Name can be "Somebody, the Something". */
+static void Announce(const FString& Name, const TCHAR* Symbol)
+{
+	constexpr int32 Size = 190;
+	FString First = Name, Second;
+	Name.Split(TEXT(", "), &First, &Second);
+	if (Second.Len()) Second[0] = FChar::ToUpper(Second[0]);
+	const auto* Rounds = Drawing(Symbol);
+	RaidLoading::Announce(First, Second, Rounds ? Covered(*Rounds, Size) : TArray<float>(), Size);
+}
+
+void ALoungeGame::GoHome(const UObject* From)
+{
+	Announce(FRules::Text(FGuild::Town().Name), TEXT("key/banner"));
+	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Lounge"));
+}
+
 void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 {
 	LastBoss = Which;
@@ -256,6 +274,7 @@ void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 	for (const RfOffer& Offer : FGuild::Offers()) if (Offer.Bought) Packed.Add(FRules::Text(Offer.Id));
 	if (Packed.Num()) GConfig->SetString(LineUpPart, TEXT("Supplies"), *FString::Join(Packed, TEXT(" ")), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
+	Announce(Called(Which), *(FString(TEXT("boss/")) + Bosses[Which].Id));
 	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Which].Id, Bosses[Which].Size > 5 ? Now.RaidSize : Now.PartySize, In));
 }
 
@@ -279,13 +298,13 @@ void ALoungeGame::SetOut()
 {
 	if (bLeaving || !Closed().IsEmpty()) return;
 	bLeaving = true;
-	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->PlayerCameraManager->StartCameraFade(0, 1, 0.7f, FLinearColor::Black, false, true);
+	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->PlayerCameraManager->StartCameraFade(0, 1, 0.18f, FLinearColor::Black, false, true);
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
-		if (Bosses[Boss].Size == 1) { UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
+		if (Bosses[Boss].Size == 1) { Announce(Called(Boss), TEXT("order/8")); UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
 		GoTo(this, Boss, Difficulty);
-	}), 0.75f, false);
+	}), 0.2f, false);
 }
 
 // ---- the player ----
