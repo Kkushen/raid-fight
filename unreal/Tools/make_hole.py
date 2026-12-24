@@ -11,14 +11,16 @@ T = k.node(unreal.MaterialExpressionTime)
 Open = k.node(unreal.MaterialExpressionScalarParameter, parameter_name='Open', default_value=1)
 Turn = k.node(unreal.MaterialExpressionScalarParameter, parameter_name='Turn', default_value=0)
 SHAPE = """
-float2 p = (UV - 0.5) * 2; float r = length(p), a = atan2(p.y, p.x) + Turn;
+float2 p = (float2(U, V) - 0.5) * 2; float r = length(p), a = atan2(p.y, p.x) + Turn;
 float saw = 0.5 + 0.5 * sin(a * 5 + sin(a * 2 + Turn) * 2), fine = frac(sin(floor(a * 3.5 + 40) * 91.7 + Turn) * 437.5);
 float edge = (0.44 + 0.10 * saw + 0.09 * fine) * Open;
 float hole = smoothstep(0.02, -0.02, r - edge);
 float rim = smoothstep(0.13, 0.0, abs(r - edge - 0.04)) * step(edge - 0.05, r);
 float k = frac(a * 1.4324 + 0.13 * sin(r * 17 + Turn)), line_ = smoothstep(0.045, 0.0, abs(k - 0.5) * r) * step(edge, r) * smoothstep(0.98 * Open, 0.5 * Open, r);
 """
-args = dict(UV=UV, Open=Open, Turn=Turn)
+ends = [k.node(unreal.MaterialExpressionComponentMask, r=i == 0, g=i == 1, b=False, a=False) for i in (0, 1)]
+for one in ends: lib.connect_material_expressions(UV, "", one, "")
+args = dict(U=ends[0], V=ends[1], Open=Open, Turn=Turn)
 k.out(k.code(SHAPE + 'return lerp(float3(0.75, 0.88, 0.95), float3(0.004, 0.018, 0.028), hole);', 3, **args), unreal.MaterialProperty.MP_BASE_COLOR)
 k.out(k.code(SHAPE + 'return hole * float3(0.0, 0.05, 0.08) * (0.6 + 0.4 * sin(r * 26 - T * 5)) + rim * float3(0.10, 0.26, 0.36);', 3, T=T, **args), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 k.out(k.code(SHAPE + 'return lerp(0.55, 0.05, hole);', 1, **args), unreal.MaterialProperty.MP_ROUGHNESS)

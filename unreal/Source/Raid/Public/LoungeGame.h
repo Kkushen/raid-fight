@@ -108,7 +108,7 @@ public:
 	static FString Called(int32 Which);
 	/** Where this boss is among Bosses, or INDEX_NONE. */
 	static int32 PlaceOnTable(const FString& Id);
-	static const FGoal Bosses[14]; // the last one is no boss but the training yard
+	static const FGoal Bosses[15]; // the last one is no boss but the training yard
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }
