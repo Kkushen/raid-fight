@@ -865,4 +865,18 @@ void ALoungeHud::DrawHUD()
 	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);
+	MeetTheRest();
+}
+
+void ALoungeHud::MeetTheRest()
+{
+	const UBackstage* Behind = UBackstage::Of(this);
+	if (Player->Mouse != LastMouse || Player->Opened != EPlace::Nothing) { LastMouse = Player->Mouse; QuietSince = GetWorld()->GetTimeSeconds(); }
+	if (!Behind || !Behind->IsIdle() || GetWorld()->GetTimeSeconds() < QuietSince + 3) return;
+	static const TArray<FName> All = RaiderLooks();
+	static int32 Next = 0; // each once
+	if (!All.IsValidIndex(Next)) return;
+	const int32 Id = -5000 - Next;
+	Meet(Id, All[Next]);
+	if (HasMet(Id)) Next++;
 }

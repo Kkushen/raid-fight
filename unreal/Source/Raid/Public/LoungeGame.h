@@ -206,6 +206,11 @@ class RAID_API ALoungeHud : public APaintedHud
 
 public:
 	virtual void DrawHUD() override;
+
+	/** While nobody does anything: portraits of all the looks nobody has seen yet, so the recruits of tomorrow already have theirs. */
+	void MeetTheRest();
+	FVector2D LastMouse = FVector2D::ZeroVector;
+	float QuietSince = 0;
 	/** The usual thing for what the mouse is on, without a detour: a raider changes sides, and a piece goes to whoever gains most. */
 	void Quick(const FVector2D& Pixel);
 	/** The next raider on the roster, or the one before. */

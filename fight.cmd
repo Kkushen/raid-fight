@@ -6,4 +6,4 @@ if "%BOSS%"=="" set BOSS=brannoch
 set SIZE=%2
 if "%SIZE%"=="" if "%BOSS%"=="brannoch" set SIZE=5
 if "%SIZE%"=="" set SIZE=20
-start "" "D:\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" "%~dp0unreal\RaidFight.uproject" /Game/Raid/Arena -game -windowed -ResX=1920 -ResY=1080 -FightGuild -FightBoss=%BOSS% -FightSize=%SIZE% -ExecCmds="DisableAllScreenMessages"
+call "%~dp0game.cmd" /Game/Raid/Arena -FightGuild -FightBoss=%BOSS% -FightSize=%SIZE%

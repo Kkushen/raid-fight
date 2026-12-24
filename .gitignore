@@ -28,3 +28,4 @@ __pycache__/
 unreal/Content/Raid/Arena.umap
 
 unreal/Build/
+unreal/Packed*/
