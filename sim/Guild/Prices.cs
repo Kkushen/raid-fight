@@ -23,7 +23,7 @@ public static class Prices
     public const int Stew = 15, Potions = 20, Salts = 25, Ale = 20;
     public static int ForItem(Item i) => 50 * i.Level + (i.Bonus != Bonus.None || i.Boon != Quirk.None ? 20 : 0);
     public static int ForDrill(int before) => 30 + 15 * before;
-    public static int ForHiring(Member m) => 5 * (int)MathF.Round(8f + 12f * Guild.Rating(m.Def));
+    public static int ForHiring(Member m) => 5 * (int)MathF.Round(7f + 12f * Guild.Rating(m.Def) + Guild.LevelOf(m));
 
     /// <summary>What a co-leader wants once, 20 to about 200, and then of the gold for every win, in percent. Losing costs nothing.</summary>
     public static int ForLeader(LeadSkill s) => 5 * (int)MathF.Round(3f + 50f * MathF.Pow(WorthOf(s), 3f));
@@ -35,8 +35,10 @@ public static class Prices
     public const int MostLevels = 10, MostDrills = 6;
     public const float DrillGives = 0.05f, DrillsUpTo = 0.95f;
 
-    /// <summary>The level from which each row of talents is open.</summary>
-    public static readonly int[] RowsOpenAt = [2, 4, 6];
+    private static readonly int[] ThreeRowsOpenAt = [2, 4, 6], SixRowsOpenAt = [2, 3, 4, 6, 8, 10];
+
+    /// <summary>The level from which each row of a talent tree is open.</summary>
+    public static int[] RowsOpenAt(int rows) => rows <= 3 ? ThreeRowsOpenAt : SixRowsOpenAt;
 
     public static int XpForWinning(int lootLevel) => 8 + 2 * lootLevel;
     public static int XpForLosing(float bossHealthLeft) => (int)MathF.Round(4f * (1f - bossHealthLeft));

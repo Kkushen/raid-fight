@@ -19,7 +19,7 @@ public sealed record CoLead(string Id, string Name, string Temper, LeadSkill Ski
     [JsonIgnore] public int Fee => Prices.ForLeader(Skill);
     [JsonIgnore] public int Share => Prices.ShareOf(Skill); // percent
     [JsonIgnore] public int Level => Prices.LevelAt(Xp).Level;
-    [JsonIgnore] public int OpenRows => Prices.RowsOpenAt.Count(at => Level >= at);
+    [JsonIgnore] public int OpenRows => Prices.RowsOpenAt(Tree.Length).Count(at => Level >= at);
 
     /// <summary>Rows of talents that are open and have none chosen.</summary>
     [JsonIgnore] public int Undecided => Tree.Take(OpenRows).Count(row => !row.Any(t => Talents.Contains(t.Id)));
@@ -135,7 +135,7 @@ public sealed partial class Guild
     {
         Random rng = Dice();
         CoLead? waiting = Kills.Values.Sum() % GoodOnesWait == 0 ? null : LeadersForHire.Find(l => Array.Exists(LeaderKinds, k => k.Good && k.Temper == l.Temper));
-        HashSet<string> taken = [.. Members.Concat(Applicants).Select(m => m.Name), CoLeader?.Name ?? "", waiting?.Name ?? "", .. BossNames];
+        HashSet<string> taken = World.Known();
         LeadersForHire = [Somebody(false), waiting ?? Somebody(true)];
 
         CoLead Somebody(bool good)

@@ -58,6 +58,24 @@ public static class Roster
         "Ylva", "Yorick", "Zadok", "Zenzi", "Zilla", "Zwiebel",
     ];
 
+    /// <summary>For the many who look for a guild in the small game. Kept apart, so that seeded raids stay what they are.</summary>
+    private static readonly string[] MoreNames =
+    [
+        "Aelis", "Agnar", "Alrik", "Amara", "Anselm", "Arvid", "Asta", "Badger", "Balder", "Barnaby", "Bavaria", "Beatrix", "Benno", "Biscuit", "Bjarne", "Blaubart",
+        "Bosse", "Brezel", "Brie", "Caspar", "Celeste", "Chugs", "Clovis", "Cosima", "Critney", "Damaris", "Darius", "Ditmar", "Drizzle", "Eberhard", "Eirik", "Elric",
+        "Emmerich", "Enid", "Esker", "Fabian", "Faelan", "Fergus", "Finja", "Flicker", "Freya", "Frieda", "Gandolf", "Garrick", "Gisela", "Gnocchi", "Goose", "Greta",
+        "Gunnar", "Halla", "Hanno", "Harald", "Heidrun", "Hobb", "Holger", "Ida", "Imke", "Ingrid", "Isbert", "Ivo", "Jasper", "Jette", "Jorik", "Kasimir",
+        "Katla", "Keela", "Knut", "Konrad", "Kragen", "Lagertha", "Leif", "Lenka", "Leopold", "Liesel", "Linnea", "Lootje", "Ludo", "Maelis", "Malte", "Mandrake",
+        "Marlow", "Mathis", "Meatball", "Merle", "Mina", "Morten", "Muffin", "Nadja", "Nemo", "Nestor", "Njord", "Noodle", "Odette", "Olaf", "Oskar", "Otis",
+        "Palina", "Pepper", "Petra", "Pickle", "Pretzel", "Quentin", "Ragnar", "Rasmus", "Rhea", "Rika", "Roderick", "Rosalind", "Ruben", "Rufus", "Saga", "Sander",
+        "Schorsch", "Selim", "Sigrid", "Silas", "Solveig", "Spud", "Stellan", "Svea", "Tabitha", "Talia", "Tarek", "Teodor", "Tjark", "Toffel", "Torben", "Torvi",
+        "Trudi", "Tuck", "Udo", "Ulrike", "Uwe", "Valka", "Veit", "Veronika", "Vidar", "Volker", "Waltraud", "Wendel", "Wiebke", "Wido", "Wolfram", "Yannick",
+        "Ygritta", "Yusuf", "Zacharias", "Zelda", "Ziggy", "Zora",
+    ];
+
+    /// <summary>Somebody of this class for the pool of raiders, untalented yet.</summary>
+    internal static RaiderDef Newcomer(Random rng, ClassDef cls, float skill, HashSet<string> taken) => Person(cls, FreeName(rng, taken, [.. Names, .. MoreNames]), skill, 0f, rng) with { Talents = [] };
+
     /// <summary>A raid of 1 to 40 with sensible roles, different people, talents, friendships and rivalries. Same seed, same raid.</summary>
     public static RaiderDef[] Generate(int seed, int size)
     {
@@ -100,10 +118,11 @@ public static class Roster
     }
 
     /// <summary>A name that is not in <paramref name="taken"/> yet. It is afterwards.</summary>
-    internal static string FreeName(Random rng, HashSet<string> taken)
+    internal static string FreeName(Random rng, HashSet<string> taken, string[]? names = null)
     {
-        string[] free = Names.Where(n => !taken.Contains(n)).ToArray();
-        string name = free.Length > 0 ? free[rng.Next(free.Length)] : $"{Names[rng.Next(Names.Length)]} {taken.Count}";
+        names ??= Names;
+        string[] free = names.Where(n => !taken.Contains(n)).ToArray();
+        string name = free.Length > 0 ? free[rng.Next(free.Length)] : $"{names[rng.Next(names.Length)]} {taken.Count}";
         taken.Add(name);
         return name;
     }

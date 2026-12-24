@@ -12,7 +12,7 @@ public sealed record Offer(string Id, string Name, string Text, int Price);
 public sealed partial class Guild
 {
     public const int PartySize = 5, MostRaiders = 10;
-    private const int Newest = 2, OnTheShelf = 3, Looking = 3;
+    private const int Newest = 2, OnTheShelf = 3;
 
     /// <summary>Which rules the save was written by. 0 is from before levels and gold.</summary>
     public int Version { get; set; }
@@ -84,39 +84,7 @@ public sealed partial class Guild
         return fight;
     }
 
-    private void LookForRecruits()
-    {
-        Random rng = Dice();
-        HashSet<string> taken = [.. Members.Select(m => m.Name), CoLeader?.Name ?? "", .. BossNames];
-        int level = Math.Max(1, (int)Members.Average(m => LevelOf(m)) - 1);
-        Applicants = [.. Enumerable.Range(0, Looking).Select(i =>
-        {
-            Role role = i == 0 ? Role.Tank + rng.Next(2) : rng.Next(3) switch { 0 => Role.Melee, 1 => Role.Ranged, _ => (Role)rng.Next(4) };
-            Member m = Hire(SomebodyElse(rng, role, taken) with { Talents = [] });
-            m.Xp = Prices.XpAt(level);
-            m.InParty = false;
-            return m;
-        })];
-        HandOutOutfits();
-        HandOutTraits();
-    }
-
     private static IEnumerable<string> BossNames => FiveBosses.All.Concat(Encounters.All).Select(e => e.Name.Split(',')[0]).Concat(["Dorn", "Krag"]);
-
-    /// <summary>A stranger who plays differently from everybody of their class in the guild. Some are simply better than others, and cost more.</summary>
-    private RaiderDef SomebodyElse(Random rng, Role role, HashSet<string> taken)
-    {
-        RaiderDef? best = null;
-        float most = -1f;
-        for (int tries = 0; tries < 8 && most < Distinct; tries++)
-        {
-            RaiderDef one = Roster.Stranger(rng, role, (rng.NextSingle() - 0.5f) * 0.4f, [.. taken]);
-            float apart = Members.Where(m => m.Def.Class == one.Class).Select(m => Apart(m.Def, one)).DefaultIfEmpty(1f).Min();
-            if (apart > most) (best, most) = (one, apart);
-        }
-        taken.Add(best!.Name);
-        return best;
-    }
 
     private const float Distinct = 0.4f;
 
@@ -128,16 +96,18 @@ public sealed partial class Guild
         return a.Temper == b.Temper ? apart * 0.5f : apart;
     }
 
-    /// <summary>Everybody has one trait, and no two of a class share theirs while there are others left.</summary>
+    /// <summary>Everybody has one trait, and those of a class share theirs only when there are no others left.</summary>
     private void HandOutTraits()
     {
-        Member[] all = [.. Members, .. Applicants];
+        Member[] all = [.. World.Everybody()];
         Random? rng = null;
         foreach (Member m in all.Where(m => m.Born is null))
         {
             if (Trait.Of(m.Id) is string own) { m.Trait = own; continue; }
-            Trait[] fit = [.. Trait.All.Where(t => t.Suits(m.Def))], free = [.. fit.Where(t => all.All(o => o.Trait != t.Id || o.Def.Class != m.Def.Class))];
-            Trait[] from = free.Length > 0 ? free : fit;
+            Trait[] fit = [.. Trait.All.Where(t => t.Suits(m.Def))];
+            int Have(Trait t) => all.Count(o => o.Trait == t.Id && o.Def.Class == m.Def.Class);
+            int fewest = fit.Min(Have);
+            Trait[] from = [.. fit.Where(t => Have(t) == fewest)];
             m.Trait = from[(rng ??= Dice()).Next(from.Length)].Id;
         }
     }
@@ -146,8 +116,8 @@ public sealed partial class Guild
     private void HandOutOutfits()
     {
         Member[] all = [.. Members, .. Applicants];
-        foreach (Member m in all)
-            while (m.Outfit < 0 || all.Any(o => o != m && o.Def.Class == m.Def.Class && o.Outfit == m.Outfit)) m.Outfit++;
+        for (int i = 0; i < all.Length; i++) // whoever was here first keeps theirs
+            while (all[i].Outfit < 0 || all.Take(i).Any(o => o.Def.Class == all[i].Def.Class && o.Outfit == all[i].Outfit)) all[i].Outfit++;
     }
 
     public bool HireOne(Member applicant)
@@ -167,6 +137,9 @@ public sealed partial class Guild
     {
         if (Members.Count <= PartySize || !Members.Contains(m)) return false;
         Dismiss(m);
+        m.Def = m.Def with { Bonds = [] };
+        (m.Gear, m.InParty) = ([], false);
+        World.Pool.Add(m);
         if (Party.Count() < PartySize && Members.Find(o => !o.InParty) is Member next) next.InParty = true;
         FillTheBoard();
         return true;
@@ -179,14 +152,22 @@ public sealed partial class Guild
     /// <summary>One for every level gained, less what was spent.</summary>
     public static int PointsOf(Member m) => LevelOf(m) - 1 - m.Ranks.Values.Sum();
 
-    private int OpenRows(Member m) => Weekly ? 3 : Prices.RowsOpenAt.Count(at => LevelOf(m) >= at);
+    private int OpenRows(Member m) => OpenRows(m, Classes.Get(m.Def.Class));
+    private int OpenRows(Member m, ClassDef cls) => Weekly ? cls.Tree.Length : Prices.RowsOpenAt(cls.Tree.Length).Count(at => LevelOf(m) >= at);
+
+    /// <summary>Open rows with a single talent leave nothing to choose, so it is simply theirs.</summary>
+    private void LearnTheGiven(Member m)
+    {
+        string[] given = [.. Classes.Get(m.Def.Class).Tree.Take(OpenRows(m)).Where(row => row.Length == 1 && !m.Def.Talents.Contains(row[0].Id)).Select(row => row[0].Id)];
+        if (given.Length > 0) m.Def = m.Def with { Talents = [.. m.Def.Talents, .. given] };
+    }
 
     /// <summary>Things to decide for this raider: free skill points, and open rows without a talent.</summary>
     public int Undecided(Member m)
     {
         TalentDef[][] tree = Classes.Get(m.Def.Class).Tree;
         int trainable = Kit(m).Where(Skills.CanTrain).Sum(s => Skills.MostRanks - m.Ranks.GetValueOrDefault(s.Id));
-        return Math.Min(PointsOf(m), trainable) + tree.Take(OpenRows(m)).Count(row => !row.Any(t => m.Def.Talents.Contains(t.Id)));
+        return Math.Min(PointsOf(m), trainable) + tree.Take(OpenRows(m)).Count(row => row.Length > 1 && !row.Any(t => m.Def.Talents.Contains(t.Id)));
     }
 
     /// <summary>The spells they have with their talents, untrained.</summary>
@@ -299,7 +280,9 @@ public sealed partial class Guild
         {
             int before = LevelOf(m);
             m.Xp += (int)MathF.Round((fight.Find(m.Id) is Raider ? xp : xp / 2) * (m.Born?.Learns ?? 1f));
-            if (LevelOf(m) > before) levelUps.Add(m);
+            if (LevelOf(m) == before) continue;
+            levelUps.Add(m);
+            LearnTheGiven(m);
         }
         CoLead? led = fight.CoLeader is null ? null : CoLeader;
         if (led is not null)
@@ -318,6 +301,7 @@ public sealed partial class Guild
         }
         List<Quest> quests = CheckQuests(fight);
         if (report.Won) { Restock(); LookForRecruits(); LookForLeaders(); }
-        return report with { Gold = gold, Shared = shared, Xp = xp, LevelUps = levelUps, Quests = quests };
+        report = report with { Gold = gold, Shared = shared, Xp = xp, LevelUps = levelUps, Quests = quests };
+        return this == World ? MeanwhileElsewhere(report) : report;
     }
 }

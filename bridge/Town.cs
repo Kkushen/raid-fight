@@ -100,7 +100,7 @@ public static unsafe partial class Exports
             int n = 0;
             for (int row = 0; row < CoLead.Tree.Length; row++)
                 foreach (LeadTalent t in CoLead.Tree[row])
-                    if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(t.Text), Row = row, Chosen = who.Talents.Contains(t.Id) ? 1 : 0, Open = row < who.OpenRows ? 1 : 0, OpensAt = Prices.RowsOpenAt[row] };
+                    if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(t.Text), Row = row, Chosen = who.Talents.Contains(t.Id) ? 1 : 0, Open = row < who.OpenRows ? 1 : 0, OpensAt = Prices.RowsOpenAt(CoLead.Tree.Length)[row] };
             return n;
         }
         catch (Exception e) { return Fail(e); }
@@ -134,7 +134,7 @@ public static unsafe partial class Exports
         return n;
     }
 
-    private static Member WhoOrApplicant(byte* id) => Ours.Find(Read(id)) ?? Applying(id);
+    private static Member Anybody(byte* id) => Ours.Find(Read(id)) ?? Ours.Rival?.Find(Read(id)) ?? Applying(id);
     private static Member Applying(byte* id) => Ours.Applicants.Find(a => a.Id == Read(id)) ?? throw new ArgumentException($"Nobody called \"{Read(id)}\" is looking for a guild.");
 
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_town", CallConvs = [typeof(CallConvCdecl)])]
@@ -175,7 +175,7 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            foreach (StatLine l in Sheet.Of(WhoOrApplicant(member))) if (n < room) into[n++] = Line(l);
+            foreach (StatLine l in Sheet.Of(Anybody(member))) if (n < room) into[n++] = Line(l);
             return n;
         }
         catch (Exception e) { return Fail(e); }
@@ -186,7 +186,7 @@ public static unsafe partial class Exports
     {
         try
         {
-            Member m = WhoOrApplicant(member);
+            Member m = Anybody(member);
             ClassDef cls = Classes.Get(m.Def.Class);
             int n = 0;
             foreach (SpellDef s in Guild.Kit(m))
@@ -210,11 +210,12 @@ public static unsafe partial class Exports
     {
         try
         {
-            Member m = WhoOrApplicant(member);
+            Member m = Anybody(member);
             int n = 0, row = 0, level = Guild.LevelOf(m);
-            foreach (TalentDef[] choices in Classes.Get(m.Def.Class).Tree)
+            TalentDef[][] tree = Classes.Get(m.Def.Class).Tree;
+            foreach (TalentDef[] choices in tree)
             {
-                int at = Prices.RowsOpenAt[row];
+                int at = Prices.RowsOpenAt(tree.Length)[row];
                 foreach (TalentDef t in choices)
                     if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(t.Text), Row = row, Chosen = m.Def.Talents.Contains(t.Id) ? 1 : 0, Open = level >= at ? 1 : 0, OpensAt = at };
                 row++;
