@@ -110,3 +110,32 @@ Hero: Revenant, `ParagonRevenant`, outfit FrostKing. A Revenant in the raid has 
 | `cold_coffin` cast 1.8 s | `E_Ability` | a block of ice around the raider with the aura `frozen`, for as long as the enemy `ice_coffin` lives. It needs a model of its own (any ice mesh); it never moves or strikes. Shards when it breaks |
 | `winter_court` cast 4 s | `R_Ability_Targeting_Loop`, then `R_Ability` | frost runs over the whole floor |
 | Death | `Death_Backward` | |
+
+## Edric (`edric`, model `drowned_champion`; his soldiers are enemies, model `drowned`)
+
+Hero: Kwang, outfit `Kwang/Frostwalker`. Soldiers: the same body in `Kwang/Albino`, about 0.75 of a raider's size, no lightning. Place: the far shore of the frozen lake.
+
+| Move | Clip | Effect |
+| --- | --- | --- |
+| Idle, swing | `PrimaryAttack_A_Slow` to `PrimaryAttack_D_Slow` | |
+| `the_drowned` (calls six soldiers) | `Emote_RallyUp` | each soldier climbs out of a hole in the ice |
+| `planted_blade` | `Ability_R_Intro`, then `Ability_R`: the sword goes into the ground at 0.45 s | the zone is a circle around the sword, 7 m wide from its centre on normal and 9 m from heroic on, so take its radius from the zone. It warns for 3 s, then burns for 14 s |
+| While the zone exists | he fights on without the sword | the sword stands in the ice at the zone's centre until the zone is gone, then `Ability_Q_Catch` |
+| Aura `blade_ward` on him | | a shell of blue light around him, with a thread to the sword. He takes almost no damage while it is up, so the moment it goes out has to be easy to see |
+| `thunderclap`, from 35% | `Ability_RMB_NoSword` while the sword is in the ice, otherwise `Ability_RMB`: it strikes at 0.48 s | lightning on everybody at once |
+| Death | `Death_Bwd` | |
+
+## What changes from heroic on
+
+| Boss | Change | To draw |
+| --- | --- | --- |
+| Brannoch | two boulders at once | nothing new |
+| Grenna | three pups | nothing new |
+| Gorrum | Earthshaker takes 4.6 s, not 6 s | the clip has to follow the cast time |
+| Nettle | three seeds | nothing new |
+| Aldith | Judgement needs all five | the number on the zone |
+| Lisbeth | the beam turns faster | follows the zone |
+| Krag and Dorn | Krag comes almost at once | nothing new |
+| Osric | two souls float at once | a thread from each soul to its own owner |
+| Edric | a wider circle | the zone's radius |
+| Halvard | the last two shots are both `last_shot` | two marks may stand out at once |

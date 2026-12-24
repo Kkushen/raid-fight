@@ -38,7 +38,8 @@ public static class Ashka
         ],
         Phases = [new(0.75f, "Grenna calls her pups!"), new(0.3f, "Grenna smells blood!") { Pace = 0.85f }],
         EnrageAt = 130f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 3.25f, 4.7f],
+        Harder = b => b.Change("the_pack", "Heroic, The Pack: three pups come instead of two.", a => a.Its<Summon>(s => s with { Count = new(3, 6, 10, 12) })),
         Asks = false,
         Teaches =
         [

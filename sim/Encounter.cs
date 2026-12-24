@@ -88,17 +88,37 @@ public sealed record EncounterDef(string Id, string Name, string Title, string T
     public EncounterDef At(Difficulty difficulty)
     {
         float hard = Hardnesses[(int)difficulty], mistakes = 1f + 0.04f * (int)difficulty;
-        return this with
+        EncounterDef boss = difficulty > Difficulty.Normal && Difficulty == Difficulty.Normal && Harder is not null ? Harder(this) : this;
+        return boss with
         {
             Difficulty = difficulty, Hardness = hard,
             Tuning = Tuning.Select(t => new SizeTuning(t.Health * hard, t.Mechanics * hard * mistakes, t.Attrition * hard, t.Tank * hard)).ToArray(),
         };
     }
 
+    /// <summary>What he does differently from heroic on: one mechanic that is new or changed, and the line that says so.</summary>
+    internal Func<EncounterDef, EncounterDef>? Harder { get; init; }
+
+    /// <summary>The same boss with one of his abilities changed, wherever it comes up, and one more line in the briefing.</summary>
+    internal EncounterDef Change(string spellId, string says, Func<BossAbility, BossAbility> how) => this with
+    {
+        Boss = Boss with { Abilities = [.. Boss.Abilities.Select(a => a.Spell.Id == spellId ? how(a) : a)] },
+        Briefing = [.. Briefing, says],
+    };
+
     /// <summary>How much harder normal, heroic and mythic are.</summary>
     public float[] Hardnesses { get; init; } = [1f, 1.4f, 1.9f];
     /// <summary>For 5, 10, 20 and 40 raiders.</summary>
     public SizeTuning[] Tuning { get; init; } = [new(1f, 1f, 1f, 1f), new(1.9f, 1f, 1.2f, 1.2f), new(4.2f, 1f, 1.3f, 1.4f), new(8.5f, 1f, 1.4f, 1.5f)];
+}
+
+internal static class Change
+{
+    /// <summary>The same ability, with every piece of this kind changed.</summary>
+    public static BossAbility Its<T>(this BossAbility a, Func<T, T> how) where T : Piece => a with
+    {
+        OnStart = [.. a.OnStart.Select(p => p is T t ? how(t) : p)], OnFinish = [.. a.OnFinish.Select(p => p is T t ? how(t) : p)],
+    };
 }
 
 // ---- pieces -----------------------------------------------------------------------------------
@@ -141,6 +161,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public float MissDamage { get; init; }
     public AuraDef? Mark { get; init; }          // shown on whoever it is placed on
     public AuraDef? Leaves { get; init; }        // on everybody it hits, except whoever carries it
+    public AuraDef? Shelters { get; init; }      // on the boss, as long as he stands in it
     public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
     public bool Dazzles { get; init; }           // a turning beam that strikes whoever it passes once, and is hard to read
     public bool Rock { get; init; }              // what falls stays there, and one can hide behind it, until a quake breaks it
@@ -209,6 +230,7 @@ public sealed partial class Fight
         StepNamed();
         MeltEmptyCages();
         StepOpening();
+        StepShelter();
         while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
             PhaseDef phase = Encounter.Phases[_phase++];
@@ -349,7 +371,7 @@ public sealed partial class Fight
             SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
             Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
-            NoticedAt = noticed, Rock = z.Rock, Dazzles = z.Dazzles, Leaves = z.Leaves,
+            NoticedAt = noticed, Rock = z.Rock, Dazzles = z.Dazzles, Leaves = z.Leaves, Shelters = z.Shelters,
         };
         Hazards.Add(h);
         if (z.Lands) TakeOff(by, h);
@@ -410,7 +432,7 @@ public sealed partial class Fight
         return n;
     }
 
-    /// <summary>Everybody is wanted somewhere, and this raider is not there yet: in the light that all have to share, or behind a rock.</summary>
+    /// <summary>(Nearly) everybody is wanted somewhere, and this raider is not there yet: in the light that all have to share, as long as too few are in it, or behind a rock.</summary>
     public bool IsMissing(Raider r)
     {
         if (!r.Alive) return false;
@@ -419,9 +441,11 @@ public sealed partial class Fight
         bool wanted = false;
         foreach (Hazard h in Hazards)
         {
-            if (!h.Soak || h.Impacted || !(h.Cover || h.SoakNeeded >= alive)) continue;
+            if (!h.Soak || h.Impacted || !(h.Cover || h.SoakNeeded * 5 >= alive * 4)) continue; // four of five are as good as everybody
             if (h.Contains(r.Pos)) return false;
-            wanted = true;
+            int there = 0;
+            foreach (Raider o in Raiders) if (o.Alive && h.Contains(o.Pos)) there++;
+            if (h.Cover || there < Math.Min(h.SoakNeeded, alive)) wanted = true;
         }
         return wanted;
     }

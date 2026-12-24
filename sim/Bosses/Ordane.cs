@@ -33,7 +33,8 @@ public static class Ordane
         ],
         Phases = [new(0.75f, "Aldith spreads her wings!"), new(0.4f, "The temple floor begins to glow!")],
         EnrageAt = 135f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 2.2f, 2.8f],
+        Harder = b => b.Change("judgement", "Heroic, Judgement: it takes all five to share it. Nobody may stay away.", a => a.Its<Zone>(z => z with { SoakNeeded = new(5, 10, 18, 34) })),
         Asks = false,
         Teaches =
         [
@@ -47,7 +48,7 @@ public static class Ordane
         Holds = 9f,
         OnFinish = [new Zone("judgement", "Judgement", Holy, HazardShape.Circle, 4.2f)
         {
-            Place = Place.Carried, Delay = 6f, Damage = 78f, MissDamage = 22f, Soak = true, SoakNeeded = new(5, 8, 15, 30), Lands = true,
+            Place = Place.Carried, Delay = 6f, Damage = 78f, MissDamage = 22f, Soak = true, SoakNeeded = new(4, 8, 15, 30), Lands = true,
             Mark = new("judged", "Judged", Holy, 6f) { Harmful = true },
         }],
     };

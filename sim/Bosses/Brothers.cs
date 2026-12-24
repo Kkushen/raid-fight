@@ -37,7 +37,8 @@ public static class Brothers
         ],
         Phases = [new(0.75f, "Krag has seen enough!") { OnEnter = [new Join(Krag)] }, new(0.35f, "The brothers are furious!") { Pace = 0.9f }],
         EnrageAt = 139f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 2.1f, 2.7f],
+        Harder = b => b.Change("stampede", "Heroic, Stampede: Krag does not wait. He comes almost at once, and charges from then on.", a => a) with { Phases = [b.Phases[0] with { BelowHealth = 0.95f }, .. b.Phases[1..]] },
         Asks = false,
         Teaches =
         [

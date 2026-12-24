@@ -33,7 +33,8 @@ public static class Lisbeth
         ],
         Phases = [new(0.75f, "Lisbeth lights her lantern!"), new(0.4f, "Lisbeth begins to sing!")],
         EnrageAt = 123f,
-        Hardnesses = [1f, 1.15f, 1.22f],
+        Hardnesses = [1f, 2.4f, 3.3f],
+        Harder = b => b.Change("sweeping_light", "Heroic, Sweeping Light: the beam turns faster.", a => a.Its<Zone>(z => z with { TurnRate = 0.6f })),
         Asks = false,
         Teaches =
         [
