@@ -97,7 +97,7 @@ public static class Loot
         new("brannoch", ["Shield of the Broken Gate", "Battering Beam", "Hinge-Iron Blades", "Gatewatch Bow", "Branch from the Broken Gate"], ["Gatekeeper's Breastplate", "Doorman's Leathers", "Vest of Patched Banners"],
             ["Greaves That Held the Door", "Climber's Breeches", "Leggings of the Long Walk"], ["Door Knocker Ring", "Band of the First Watch"],
             [("Last Nail of the Gate", Quirk.CheatDeath), ("Brannoch's Lost Voice", Quirk.QuickKick)]),
-        new("morvane", ["Ashen Bulwark", "Gatebreaker", "Morvane's Claws", "Cinderstring", "Smouldering Branch"], ["Ashbound Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
+        new("morvane", ["Ashen Bulwark", "Gatebreaker", "Torrick's Claws", "Cinderstring", "Smouldering Branch"], ["Gate Warden's Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
             ["Slagwalker Greaves", "Coalrunner Leathers", "Emberthread Leggings"], ["Cinderwatch Signet", "Ring of Falling Sparks"],
             [("Still-Warm Cinder", Quirk.Vampiric), ("Ember of Second Chances", Quirk.CheatDeath)]),
         new("ysolde", ["Frozen Aegis", "Shatterline", "Icicles of the Queen", "Winter's Reach", "Staff of the Frozen Hymn"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
@@ -138,13 +138,15 @@ public static class Loot
         _ => $"{item.Main switch { MainStat.Strength => "plate", MainStat.Agility => "leather", _ => "cloth" }}_{(item.Slot == Slot.Upper ? "upper" : "lower")}",
     };
 
-    /// <summary>A weapon from a save older than the kinds: it becomes the one from the same boss that its owner can use.</summary>
+    /// <summary>An item from an older save, with the boss's name of today. A weapon older than the kinds becomes the one from the same boss that its owner can use.</summary>
     internal static Item Renewed(Item item, Wearer? owner)
     {
+        // The first word of a boss's old name is still his id.
+        EncounterDef? from = FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Name == item.From) ?? FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Id == (item.From ?? "").Split(',')[0].ToLowerInvariant());
+        item = item with { From = from?.Name ?? item.From, Name = item.Name switch { "Morvane's Claws" => "Torrick's Claws", "Ashbound Breastplate" => "Gate Warden's Breastplate", _ => item.Name } };
         if (item.Slot != Slot.Weapon || item.Kind != WeaponKind.None) return item;
         WeaponKind kind = owner is Wearer w && w.Main == item.Main ? w.Weapon : item.Main switch { MainStat.Strength => WeaponKind.Shield, MainStat.Agility => WeaponKind.Blades, _ => WeaponKind.Staff };
-        string? boss = FiveBosses.All.Concat(Encounters.All).FirstOrDefault(e => e.Name == item.From)?.Id;
-        return item with { Kind = kind, Name = Every.FirstOrDefault(s => s.Boss == boss)?.Weapons[(int)kind - 1] ?? item.Name };
+        return item with { Kind = kind, Name = Every.FirstOrDefault(s => s.Boss == from?.Id)?.Weapons[(int)kind - 1] ?? item.Name };
     }
 
     /// <summary>What a full set of this gear is worth.</summary>

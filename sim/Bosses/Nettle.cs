@@ -8,7 +8,7 @@ using static School;
 /// </summary>
 public static class Nettle
 {
-    public static readonly EncounterDef Boss = new("nettle", "Nettle, Queen of the Mire", "Everything Grows Here", "crypt",
+    public static readonly EncounterDef Boss = new("nettle", "Nettle, Queen of the Mire", "The mire", "crypt",
         new("nettle", "Nettle, Queen of the Mire", "mire_queen", 2625f)
         {
             Speed = 3.4f, Reach = 3.2f, MeleeDamage = 10f, SwingEvery = 1.9f,
@@ -23,8 +23,8 @@ public static class Nettle
             ],
         })
     {
-        Intro = "Everything grows here. Especially on you.",
-        Story = "The village by the mire asked its herb woman for a harvest that would never fail. Nettle kept her word. The wheat came through the floors, then through the beds, then through the villagers. She is proud of them all and waters them daily. She would love to show you where you could stand.",
+        Intro = "Her roots are under the whole village.",
+        Story = "Nettle was the herb woman of a village by the mire. When the harvest failed she fed the fields with blood, and the fields wanted more. Nobody lives there now. The roots grow through the houses.",
         Briefing =
         [
             "Bitter Brew heals her. Call Kick, then interrupt her.",

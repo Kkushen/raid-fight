@@ -363,3 +363,63 @@ void APaintedHud::Painting(int32 Id, const FString& Class, float X, float Y, flo
 	Mist(X, Y, Size, Size, ClassColour(Class), Strength);
 	Relic(TEXT("class/") + Class, X + Size / 2, Y + Size * 0.42f, Size * 0.6f, Strength);
 }
+
+void APaintedHud::Medal(int32 Id, const FString& Boss, float X, float Y, float R, bool bLit)
+{
+	const TArray<FColor>* Shot = ShotOf(Id);
+	const FColor Of = ClassColour(Boss).ToFColorSRGB();
+	const float Out = R * Unit, Half = FMath::CeilToFloat(Out * 1.4f), Band = Out * 0.15f, Side = Out * 2.24f; // of the picture
+	const int32 Size = FMath::RoundToInt(Half * 2);
+	UTexture2D* Picture = Painted(FString::Printf(TEXT("medal %d %.1f %d %d"), Id, Out, bLit, Shot != nullptr), Size, Size, [&](float PX, float PY)
+	{
+		const float DX = PX - Half, DY = PY - Half, Far = FMath::Sqrt(DX * DX + DY * DY), Disc = FMath::Clamp(Out - Far + 0.5f, 0.f, 1.f), Deep = Out - Far;
+		FVector3f Colour(0, 0, 0);
+		float Alpha = 0.8f * (1 - FMath::SmoothStep(Out * 0.92f, Out * 1.25f, FMath::Sqrt(FMath::Square(DX - Out * 0.06f) + FMath::Square(DY - Out * 0.1f)))); // the shadow
+		auto Over1 = [&](const FVector3f& New, float Part)
+		{
+			const float All = Part + Alpha * (1 - Part);
+			if (All > 0) Colour = (New * Part + Colour * (Alpha * (1 - Part))) / All;
+			Alpha = All;
+		};
+		Over1(FVector3f(Of.R, Of.G, Of.B) * ((bLit ? 0.62f : 0.42f) * FMath::Clamp(1.1f - Far / Out * 0.8f, 0.f, 1.f)) + FVector3f(10, 10, 12), Disc);
+		if (Deep < Band && Deep > -1)
+		{
+			// a round rim, lit from the upper left
+			const float Part = FMath::Clamp(Deep / Band, 0.02f, 0.98f), Slope = FMath::Cos(Part * UE_PI), Up = Far > 0 ? (-DX * 0.5f - DY * 0.85f) / Far : 0;
+			Over1((bLit ? FVector3f(214, 166, 102) : FVector3f(104, 100, 100)) * FMath::Clamp(0.62f + Up * Slope * 0.75f, 0.06f, 1.6f), Disc);
+		}
+		else if (Deep >= Band) Colour = Colour * FMath::Clamp((Deep - Band) / (Out * 0.08f) + 0.35f, 0.f, 1.f);
+		if (!Shot) return FColor(FMath::Clamp(FMath::RoundToInt(Colour.X), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Y), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Z), 0, 255), FMath::RoundToInt(Alpha * 255));
+		// inside the ring below, and free above it
+		const float U = (DX + Side / 2) / Side, V = (DY + Side * 0.56f) / Side;
+		float Free = DY < -Out * 0.45f ? FMath::Clamp((Out * 0.96f - FMath::Abs(DX)) / 2, 0.f, 1.f) : FMath::Clamp(Out - Band - Far + 0.5f, 0.f, 1.f);
+		Free *= FMath::Clamp(FMath::Min3(U, 1 - U, V) / 0.04f, 0.f, 1.f);
+		if (Free > 0 && V < 1)
+		{
+			const FVector4f Is = Near(*Shot, U * Kept, V * Kept, Kept / Side);
+			const float There = Is.W / 255;
+			if (There > 0) Over1(FVector3f(Is.X, Is.Y, Is.Z) / There * ((bLit ? 1.12f : 0.95f) * (1 - 0.5f * FMath::Clamp(DY / Out, 0.f, 1.f))), There * Free);
+		}
+		return FColor(FMath::Clamp(FMath::RoundToInt(Colour.X), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Y), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Z), 0, 255), FMath::RoundToInt(Alpha * 255));
+	});
+	Stamp(Picture, FVector2D(FMath::RoundToDouble(X * Unit) - Half, FMath::RoundToDouble(Y * Unit) - Half), FVector2D(Size), FLinearColor(1, 1, 1, Shown));
+	if (!Shot) Relic(TEXT("boss/") + Boss, X, Y, R * 1.1f, Shown, TEXT("boss/other"));
+}
+
+void APaintedHud::Figure(int32 Id, const FString& Boss, float X, float Y, float Size)
+{
+	const TArray<FColor>* Shot = ShotOf(Id);
+	const FLinearColor Of = ClassColour(Boss);
+	Shine(X + Size / 2, Y + Size * 0.45f, Size * 0.62f, Faded(Of, 0.30f * Shown));
+	if (!Shot) { Relic(TEXT("boss/") + Boss, X + Size * 0.55f, Y + Size * 0.5f, Size * 0.5f, Shown, TEXT("boss/other")); return; }
+	const int32 Pixels = FMath::RoundToInt(Size * Unit);
+	Stamp(Painted(FString::Printf(TEXT("figure %d %d"), Id, Pixels), Pixels, Pixels, [&](float PX, float PY)
+	{
+		const float U = PX / Pixels, V = PY / Pixels;
+		const FVector4f Is = Near(*Shot, U * Kept, V * Kept, (float)Kept / Pixels);
+		const float There = Is.W / 255, Free = FMath::SmoothStep(0.f, 0.22f, U) * FMath::SmoothStep(0.f, 0.06f, 1 - U) * FMath::SmoothStep(0.f, 0.04f, V) * FMath::SmoothStep(0.f, 0.34f, 0.92f - V);
+		if (There <= 0) return FColor(0, 0, 0, 0);
+		auto To = [&](float Value) { return (uint8)FMath::Clamp(FMath::RoundToInt(Value / There * 1.08f), 0, 255); };
+		return FColor(To(Is.X), To(Is.Y), To(Is.Z), FMath::RoundToInt(255 * There * Free));
+	}), Snap(X, Y), FVector2D(Pixels), FLinearColor(1, 1, 1, Shown));
+}

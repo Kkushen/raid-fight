@@ -664,6 +664,17 @@ key/stall swap-bag
 key/lock padlock
 key/rage shouting
 key/hush silenced
+key/leader laurel-crown
+lead/attention binoculars
+lead/late stopwatch
+lead/off bullseye
+lead/cool megaphone
+stopwatch pocket-watch
+quick_tongue talk
+eyes_open all-seeing-eye
+lookout watchtower
+calm_voice meditation
+seen_it_all owl
 key/packed check-mark
 key/swap cycle
 key/xp laurels

@@ -8,8 +8,8 @@ using static School;
 /// </summary>
 public static class Lisbeth
 {
-    public static readonly EncounterDef Boss = new("lisbeth", "Lisbeth, the Drowned Voice", "She Keeps Her Audience", "crypt",
-        new("lisbeth", "Lisbeth, the Drowned Voice", "drowned_voice", 2625f)
+    public static readonly EncounterDef Boss = new("lisbeth", "Lisbeth, Ferry Singer", "The river crossing", "crypt",
+        new("lisbeth", "Lisbeth, Ferry Singer", "drowned_voice", 2625f)
         {
             Speed = 3f, Reach = 3.2f, MeleeDamage = 10.5f, SwingEvery = 1.8f,
             Abilities =
@@ -23,8 +23,8 @@ public static class Lisbeth
             ],
         })
     {
-        Intro = "She only wanted an audience. Now she keeps one.",
-        Story = "Lisbeth sang on the ferry for coins until the night it went down with everybody on board. They say she kept singing so that the others would not be afraid. The river never gave the ferry back. On still nights a lantern goes around and around on the water, and whoever follows it takes a seat.",
+        Intro = "She drowned with the ferry. People still hear her.",
+        Story = "Lisbeth sang on the river ferry until it sank with forty people on board. She came back up, and the others did not. Boats that follow her lantern at night are found empty.",
         Briefing =
         [
             "Grasp: a thread pulls one raider to her. Call Kick, then interrupt her before they arrive.",

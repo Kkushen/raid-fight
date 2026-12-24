@@ -68,10 +68,13 @@ typedef struct RfQuest { int32_t Id, Name, Text, Gold, Counts, Done, Goal; } RfQ
 // What the merchant always has. Bought: it is packed for the next fight and cannot be bought twice.
 typedef struct RfOffer { int32_t Id, Name, Text, Price, Bought; } RfOffer;
 
-// Somebody who makes calls next to the player. Fee is paid once, Share is percent of the gold for each win. Text describes them in two or three
-// sentences. Best and Blind are calls, as in RfTimer: what they have an eye for and what they miss. Attention: 0 to 1, the share of things
-// they call. Late: seconds they are slower. Off: seconds their calls miss the best moment. Comes 0: hired, but stays home.
-typedef struct RfLeader { int32_t Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; float Attention, Late, Off; } RfLeader;
+// Somebody who leads the raid for the player: calls, orders and positions. Fee is paid once, Share is percent of the gold for each win, and
+// neither grows when they learn something. Text describes them in a few sentences. Best and Blind are calls, as in RfTimer: what they have an eye
+// for and what they miss. Blind is the same as Best when they miss nothing in particular, so do not show it then. Attention: 0 to 1, the share of
+// things they react to. Late: seconds they are slower. Off: seconds their calls miss the best moment. Cool: how much rage their calls cost, 1 is
+// normal and less is better. All of them with drills and talents. Comes 0: hired, but stays home. Xp of XpNext to the next Level, and XpNext is 0
+// at the highest. Undecided: open rows of talents without a choice.
+typedef struct RfLeader { int32_t Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; float Attention, Late, Off, Cool; int32_t Level, Xp, XpNext, Undecided; } RfLeader;
 
 typedef int32_t (*rf_guild_town_t)(RfTown* Into);
 // Answers 1, or 0 if there was no fight since the game started.
@@ -103,12 +106,20 @@ typedef int32_t (*rf_guild_recruits_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_hire_t)(const char* Recruit);
 // For good. Their gear stays. Answers 0 if only five are left.
 typedef int32_t (*rf_guild_dismiss_t)(const char* Member);
-// The hired one first, if there is one, then those for hire. New ones after every win.
+// The hired one first, if there is one, then a cheap one and a good one for hire. A new cheap one after every win, a new good one after every third.
+// The hired one stays.
 typedef int32_t (*rf_guild_leaders_t)(RfLeader* Into, int32_t Room);
 // Replaces whoever led before, and nobody gets a fee back.
 typedef int32_t (*rf_guild_leader_hire_t)(const char* Leader);
 // 1: comes along to fights. 0: stays home and takes no share.
 typedef int32_t (*rf_guild_leader_comes_t)(int32_t Comes);
+// Like rf_guild_stats and rf_guild_talents, for an RfLeader.Id. They work for those for hire too, but only the hired one can learn.
+typedef int32_t (*rf_guild_leader_stats_t)(const char* Leader, RfStat* Into, int32_t Room);
+typedef int32_t (*rf_guild_leader_talents_t)(const char* Leader, RfPick* Into, int32_t Room);
+// Pays for a drill of the hired one. Habit is an RfStat.Id with a DrillPrice.
+typedef int32_t (*rf_guild_leader_drill_t)(const char* Habit);
+// Chooses a talent for the hired one instead of the other one in its row, or drops it if it was chosen. Free.
+typedef int32_t (*rf_guild_leader_learn_t)(const char* Talent);
 
 #ifdef __cplusplus
 }

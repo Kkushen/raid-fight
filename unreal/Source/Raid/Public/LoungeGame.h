@@ -60,6 +60,7 @@ public:
 	void Changed() { Reread(); Gather(); }
 	/** Who this is about to read: stats, spells and talents. */
 	void Study(const RfMember& Of);
+	void Study(const RfLeader& Of);
 	/** What the merchant has: first the items on the shelf, then the supplies. */
 	void Look(int32 InWanted) { Wanted = InWanted; Reread(); }
 
@@ -88,7 +89,10 @@ public:
 
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
-	struct FGoal { const TCHAR* Id; const TCHAR* Name; const TCHAR* Note; int32 Size; };
+	int32 Leading = 0;          // the co-leader whose sheet is open there instead, or 0
+	struct FGoal { const TCHAR* Id; int32 Size; };
+	/** "Somebody, the Something" */
+	static FString Called(int32 Which);
 	static const FGoal Bosses[10]; // the last one is no boss but the training yard
 
 protected:
@@ -158,6 +162,10 @@ private:
 	void DrawSheet(const RfMember& Who, bool bRecruit);
 	void DrawCharacter(const RfMember& Who, bool bRecruit, float In, float Room);
 	void DrawTraining(const RfMember& Who, bool bRecruit, float In, float Room);
+	/** One line of somebody's sheet. Part is how full its bar is, or -1 without one. Do pays for a drill, and without it there is no button. */
+	void DrawStat(const RfStat& Stat, const FString& Drawn, float X, float Y, float W, float Part, const FLinearColor& Bar, TFunction<void()> Do);
+	/** Rows of two. Do chooses one, and without it they can only be looked at. */
+	void DrawTalents(float X, float Y, float W, float Tall, TFunction<void(const FString&)> Do);
 	void DrawMerchant();
 	void DrawQuests();
 	/** Everybody in a row with what this item would mean for them. Answers who would gain most. */
@@ -171,6 +179,9 @@ private:
 	void DrawBriefing(float X, float Y, float W);
 	/** Whoever leads next to the player, and who could. */
 	void DrawLeaders(float X, float Y, float W, float H);
+	void DrawLeader(const RfLeader& Who);
+	/** The two calls somebody sees best and hardly ever. */
+	void DrawEyes(const RfLeader& Who, float X, float Y, float R);
 	void DrawChest();
 	void DrawEmpty(const FString& Symbol, const FString& Text);
 	void DrawNames();

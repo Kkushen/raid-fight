@@ -31,6 +31,9 @@ namespace Paints
 }
 
 /** What every screen of the game is drawn with. Places and sizes are for a screen 1080 lines high. */
+/** What a plate is for. */
+enum class EIron : uint8 { Dull, Chosen, Button, Coal, Page, Beam, Key, Hollow, Rim };
+
 UCLASS(Abstract, Transient)
 class RAID_API APaintedHud : public AHUD
 {
@@ -58,6 +61,8 @@ protected:
 	virtual void StartArranging() {}
 	/** Call first in DrawHUD. */
 	void Measure();
+	/** Whether everything looks like worn iron, as in the lounge, or flat and calm, as over a fight. */
+	bool bIron = false;
 	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
 	void Outline(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour);
 	void Bar(float X, float Y, float W, float H, float Part, const FLinearColor& Colour);
@@ -78,6 +83,19 @@ protected:
 	void Shape(TConstArrayView<FVector2D> Corners, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
 	/** Around X and Y, and R to every corner. */
 	void Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
+	/** A sheet of metal with a raised, worn rim and a shadow. Rim gives it another colour. The corners go clockwise, without dents. */
+	void Iron(TConstArrayView<FVector2D> Corners, EIron Kind, const FLinearColor& Rim, float Strength);
+	/** The same with its corners cut off, or with bPoints, with a point at both ends. */
+	void Iron(float X, float Y, float W, float H, float Cut, EIron Kind, const FLinearColor& Rim = FLinearColor::Transparent, float Strength = 1, bool bPoints = false);
+	void Rivet(float X, float Y, float R);
+	/** A boss in a round frame, and the head stands out over its top. Meet them first. */
+	void Medal(int32 Id, const FString& Boss, float X, float Y, float R, bool bLit);
+	/** The same one large, without a frame and fading out below and on the left. */
+	void Figure(int32 Id, const FString& Boss, float X, float Y, float Size);
+	/** Iron all over the screen. */
+	void Wall();
+	/** A large sign cut into a page, hardly to be seen. */
+	void Carve(const FString& Name, float X, float Y, float Size, float Strength = 1);
 	/** Black, with a gold or coloured edge and something white inside. Classes and bosses get their Crest. */
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** Gets the picture of whoever wears this, once for every look and for as long as the game runs. Call it in every frame until everybody has one.
@@ -108,12 +126,14 @@ protected:
 	void Molten(float X, float Y, float W, float H, const FLinearColor& Colour);
 	/** An item in its mist, without a frame. */
 	void Treasure(const RfItem& Item, float X, float Y, float W, float H, float Size);
+	/** A painting such as "Items/brannoch_shield", cut to this shape or to a diamond in it. False if there is none. */
+	bool Picture(const FString& File, float X, float Y, float W, float H, float Strength = 1, bool bDiamond = false);
 	/** The sign of "class/ranger" or "boss/ashka": enamel in their colour, with back/ranger pressed into it, and what they stand for on top. */
 	void Crest(const FString& Name, float X, float Y, float R, bool bLit = false, float Strength = 1);
 	/** Capitals, for headings, buttons and big numbers. Y is where the letters begin, Size how high a line is in units. */
 	void Head(const FString& Text, float X, float Y, float Size, const FLinearColor& Colour, float Align = 0, bool bWide = true);
 	float HeadWide(const FString& Text, float Size, bool bWide = true) const;
-	/** "Brannoch, the Gatebreaker" in two. */
+	/** "Somebody, the Something" in two. */
 	static void Halves(const FString& Name, FString& First, FString& Second);
 	/** A thin bar, and what would come on top. Changes below zero eat into it. */
 	void Thin(float X, float Y, float W, float Part, const FLinearColor& Colour, float More = 0, float H = 4);
@@ -177,7 +197,7 @@ private:
 	/** A white picture of this many pixels, worked out once: How gives how much of a pixel is covered. */
 	UTexture2D* Made(const FString& Name, int32 W, int32 H, TFunctionRef<float(float X, float Y)> How);
 	/** The same with colours. */
-	UTexture2D* Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How);
+	UTexture2D* Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How, bool bMany = false); // bMany: on all cores, so How only reads
 	void Stamp(UTexture2D* Picture, const FVector2D& At, const FVector2D& Size, const FLinearColor& Colour);
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Pictures;
 

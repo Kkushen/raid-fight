@@ -92,6 +92,7 @@ public sealed partial class Fight
 
     public void Step()
     {
+        if (_second is not null) { _seen.Clear(); _seen.AddRange(Events); }
         Events.Clear();
         if (Over) return;
         _tick++;

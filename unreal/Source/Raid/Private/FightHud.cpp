@@ -361,6 +361,7 @@ void AFightHud::DrawHUD()
 		Diamond(At.X, At.Y, 32, Glint, 2.5f);
 		Symbol(FString::Printf(TEXT("%ls/%d"), ActOf(Taken) < 5 ? TEXT("call") : TEXT("order"), ActOf(Taken)), At.X, At.Y, 33, FLinearColor::White);
 	}
+	bIron = Rules->State.Over != 0; // the end is a page like those of the lounge
 	if (Rules->State.Over) DrawEnd();
 	else if (Leader->bArranges) DrawParts();
 	DrawTip();
@@ -436,8 +437,7 @@ void AFightHud::DrawEnd()
 		{
 			const FString Name = FRules::Text(Finished[i].Name);
 			const float X = Middle - (Finished.Num() * (W + 20) - 20) / 2 + i * (W + 20);
-			Fill(X, Y, W, 56, Faded(Plate, Lit));
-			Frame(X, Y, W, 56, 1.5f, Faded(Brass, Lit));
+			Iron(X, Y, W, 56, 8, EIron::Dull, Brass, Lit);
 			Symbol(TEXT("key/packed"), X + 30, Y + 28, 28, Faded(Better, Lit));
 			const float Costs = 30 + Wide(FString::FromInt(Finished[i].Gold), 14) + 26;
 			Say(Name, X + 56, Y + 15, Fit(Name, 14, W - 70 - Costs), Faded(FLinearColor::White, Lit));
@@ -1268,7 +1268,7 @@ void AFightHud::DrawOverHeads()
 		if (!Who || !Above(Who, 40, At)) continue;
 		const float W = Wide(Bubble.Text, 11) + 20, Part = FMath::Min(1.f, FMath::Min(Bubble.Age * 8, (2.6f - Bubble.Age) * 3));
 		FBox2D Where(FVector2D(At.X - W / 2, At.Y - 26), FVector2D(At.X + W / 2, At.Y));
-		Where = Where.ShiftBy(FVector2D(FMath::Min(0.0, Across - 384 - Where.Max.X), 0)); // not over the lists on the right
+		Where = Where.ShiftBy(FVector2D(FMath::Min(0.0, Across - 416 - Where.Max.X), 0)); // not over the lists on the right
 		for (const FBox2D& Other : Taken) if (Where.Intersect(Other)) Where = Where.ShiftBy(FVector2D(0, Other.Min.Y - Where.Max.Y - 4));
 		Taken.Add(Where);
 		Fill(Where.Min.X, Where.Min.Y, W, 26, Faded(Night, 0.88f * Part));

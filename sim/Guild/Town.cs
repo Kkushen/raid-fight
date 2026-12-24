@@ -35,21 +35,22 @@ public sealed partial class Guild
     {
         if (Version < 2)
         {
-            foreach (Member m in Members)
-            {
-                m.Xp = m.Kills * Prices.XpForWinning(1); // their old wins count
-                m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, m.Wears))];
-            }
-            Unclaimed = [.. Unclaimed.Select(i => Loot.Renewed(i, null))];
+            foreach (Member m in Members) m.Xp = m.Kills * Prices.XpForWinning(1); // their old wins count
             Gold += Prices.Start;
         }
+        foreach (Member m in Members) m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, m.Wears))];
+        Unclaimed = [.. Unclaimed.Select(i => Loot.Renewed(i, null))];
         MeetTheFive();
         if (Version < 2) OpenTown();
         Version = Newest;
         Quests.RemoveAll(q => q.Boss != "" && FiveBosses.IndexOf(q.Boss) < 0);
+        Quests = [.. Quests.Select(q => q.Boss == "" || q.Who != "" ? q : q with { About = Short(Encounters.Get(q.Boss)) + (q.About.IndexOf(" (") is int at and >= 0 ? q.About[at..] : "") })]; // bosses change their names
         FillTheBoard();
         HandOutOutfits();
         HandOutTraits();
+        static CoLead Voiced(CoLead l) => l.Skill.Cool > 0f ? l : l with { Skill = l.Skill with { Cool = 1f } }; // saves from before that was a thing
+        CoLeader = CoLeader is null ? null : Voiced(CoLeader);
+        LeadersForHire = [.. LeadersForHire.Select(Voiced)];
         if (LeadersForHire.Count == 0) LookForLeaders();
     }
 
@@ -78,7 +79,7 @@ public sealed partial class Guild
     public Fight Begin(EncounterDef boss, int seed, bool waits = false)
     {
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
-        var fight = new Fight(seed, boss, Party.Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeaderComes ? CoLeader?.Skill : null };
+        var fight = new Fight(seed, boss, Party.Select(m => m.ForTheFight()).Select(d => d with { Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeaderComes ? CoLeader?.Leads : null };
         if (Supplies.Contains("salts")) fight.BringSalts();
         return fight;
     }
@@ -300,10 +301,17 @@ public sealed partial class Guild
             m.Xp += (int)MathF.Round((fight.Find(m.Id) is Raider ? xp : xp / 2) * (m.Born?.Learns ?? 1f));
             if (LevelOf(m) > before) levelUps.Add(m);
         }
+        CoLead? led = fight.CoLeader is null ? null : CoLeader;
+        if (led is not null)
+        {
+            int before = led.Level;
+            led.Xp += xp;
+            if (led.Level > before) Tell(NewsKind.Good, $"{led.Name} is now level {led.Level} as a leader.");
+        }
         if (report.Won)
         {
             gold = (int)(Prices.ForWinning(loot) * (report.FirstKill ? Prices.FirstKill : 1f));
-            if (fight.CoLeader is LeadSkill lead) gold -= shared = gold * Prices.ShareOf(lead) / 100;
+            if (led is not null) gold -= shared = gold * led.Share / 100;
             Gold += gold;
             Fastest[key] = MathF.Min(Fastest.GetValueOrDefault(key, float.MaxValue), fight.Time - fight.PulledAt);
             if (report.FirstKill) Tell(NewsKind.Good, $"{Label(report.Boss)} is beaten for the first time!");

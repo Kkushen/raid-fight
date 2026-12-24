@@ -217,6 +217,7 @@ void APaintedHud::Molten(float X, float Y, float W, float H, const FLinearColor&
 
 void APaintedHud::Treasure(const RfItem& Item, float X, float Y, float W, float H, float Size)
 {
+	if (Picture(TEXT("Items/") + Filed(FRules::Text(Item.Name)), X, Y, W, H, Shown)) return;
 	Mist(X, Y, W, H, QualityColour(Item.Quality), Shown);
 	// what nobody has drawn yet at least looks like something its class would carry
 	FString Boss, Kind;

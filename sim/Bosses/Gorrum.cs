@@ -9,8 +9,8 @@ using static School;
 /// </summary>
 public static class Gorrum
 {
-    public static readonly EncounterDef Boss = new("gorrum", "Gorrum, the Quarry King", "Eats Most Things", "stone",
-        new("gorrum", "Gorrum, the Quarry King", "quarry_king", 2625f)
+    public static readonly EncounterDef Boss = new("gorrum", "Gorrum, Quarry King", "The stone quarry", "stone",
+        new("gorrum", "Gorrum, Quarry King", "quarry_king", 2625f)
         {
             Speed = 2.6f, Reach = 4f, MeleeDamage = 10.5f, SwingEvery = 2.4f, Scale = 1.2f,
             Abilities =
@@ -24,8 +24,8 @@ public static class Gorrum
             ],
         })
     {
-        Intro = "He throws away what he cannot eat. He can eat most things.",
-        Story = "The quarry paid well until the workers dug into something that was asleep. Gorrum ate the crane first, then the carts, then the contract. He calls himself king because nobody has come back to argue. The good stone is still down there, and he throws the bad stone at anyone who asks.",
+        Intro = "He throws rocks as big as carts.",
+        Story = "The quarrymen dug into the cave where Gorrum slept. He killed the day shift, and nobody has gone down since. The bodies are still there.",
         Briefing =
         [
             "Rock Throw: a rock lands on somebody and stays there. Call Dodge. Nobody can shoot or heal through a rock.",
