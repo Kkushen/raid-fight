@@ -26,7 +26,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `sim/Guild/` | What lasts between fights. `Guild.cs` people and saving, `Results.cs` what a fight leaves behind, `Town.cs` levels, quests and shop, `Items.cs` loot, `Prices.cs` every number of the economy, `World.cs` the pool of raiders and the rival, `Manager.cs` how the rival plays, `Machine.cs` what its leader says |
 | `bridge/` | The C functions, `rf_...`, and the headers Unreal reads: `RaidRules.h` (fight), `GuildRules.h` (guild), `PracticeRules.h` (training yard) |
 | `tests/` | xunit tests. They also check that the numbers in `bridge/` and `unreal/` match those in `sim/` |
-| `tools/` | Scripts for building, and `balance/`, which prints what every class does against dummies |
+| `tools/` | Scripts for building, `balance/`, which prints what every class does against dummies, and `playtest/`, which plays fights and guilds by the thousand |
 | `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `Looks.cpp` and `BossLooks.cpp` say who looks like what, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `PaintedHud.cpp` what every screen is drawn with |
 | `unreal/Source/RaidLoading/` | The loading screen |
 | `unreal/Interface/` | Fonts, pictures of items and spells, `symbols.txt` with the drawn symbols. Plain files, read while the game runs |
@@ -40,6 +40,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | Check the rules, on any system with .NET 8 | `dotnet test tests -c Release` (about a minute) |
 | Run some of the tests | `dotnet test tests -c Release --filter FiveBossTests` |
 | See what the classes do | `tools\balance.cmd`, or `tools\balance.cmd ranger` for one with its talents |
+| Play whole guilds and thousands of fights by script | `dotnet run --project tools/playtest -c Release -- careers`, or `factors`, `classes`, `talents`, `reflexes`, `leaders`. Each takes about a minute |
 | Put changed rules into Unreal | `tools\rules.cmd` |
 | Put changed code, rules or interface into the packed game (2 minutes) | Commit, then `tools\update.cmd`, after `tools\rules.cmd` if the rules changed |
 | Pack everything (26 minutes, only when levels, materials, models or the plugins in `RaidFight.uproject` change. Without it the packed game does not start after a change of plugins) | `tools\pack.cmd` |
@@ -47,7 +48,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 
 ## What is not in the repository
 
-`sim/`, `bridge/`, `tests/` and `tools/balance/` are complete: with .NET 8 all rules can be read, changed and tested on any system. To build and see the game takes a Windows PC with Unreal 5.9 (the scripts expect it in `D:\UE_5.9`), .NET 8, the Visual Studio C++ tools, and these, which git ignores:
+`sim/`, `bridge/`, `tests/`, `tools/balance/` and `tools/playtest/` are complete: with .NET 8 all rules can be read, changed and tested on any system. To build and see the game takes a Windows PC with Unreal 5.9 (the scripts expect it in `D:\UE_5.9`), .NET 8, the Visual Studio C++ tools, and these, which git ignores:
 
 | Under `unreal/` | What it is | Where it comes from |
 |---|---|---|

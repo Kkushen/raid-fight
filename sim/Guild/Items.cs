@@ -209,7 +209,7 @@ public static class Loot
         Quirk.QuickKick => "Interrupts twice as often, and from afar.",
         Quirk.KillRush => "An enemy's death readies all their spells.",
         Quirk.HealingDefense => "Their defensive also heals them.",
-        Quirk.Fleet => "Runs 30% faster.",
+        Quirk.Fleet => "Runs 20% faster.",
         Quirk.QuickDefense => "Their defensive is ready in half the time.",
         _ => "",
     };

@@ -10,7 +10,7 @@ public enum Quirk
     QuickKick = 1 << 3,        // interrupts twice as often, from afar, and watches for casts unasked
     HealingDefense = 1 << 5,   // their defensive heals them for 35%
     Overflow = 1 << 6,         // healing past full becomes a shield
-    Fleet = 1 << 8,            // runs 30% faster
+    Fleet = 1 << 8,            // runs 20% faster
     Unshaken = 1 << 9,         // stress never climbs past 30%
     KillRush = 1 << 10,        // an enemy's death readies all their cooldowns
     QuickDefense = 1 << 13,    // defensive is ready again in half the time

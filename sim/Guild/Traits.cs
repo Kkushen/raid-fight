@@ -11,7 +11,7 @@ public sealed record Trait(string Id, string Name, string Text)
     [
         new("sharp", "Sharp Eyes", "4% more crit.") { Stats = new(4, 0, 0) },
         new("tough", "Thick Skin", "3% more health.") { Stats = new(0, 2, 0) },
-        new("feet", "Quick Feet", "Runs 30% faster.") { Boon = Quirk.Fleet },
+        new("feet", "Quick Feet", "Runs 20% faster.") { Boon = Quirk.Fleet },
         new("calm", "Nerves of Rope", "Stress never climbs past 30%.") { Boon = Quirk.Unshaken },
         new("kick", "Fast Kick", "Interrupts twice as often, from afar, and watches for casts unasked.") { Boon = Quirk.QuickKick },
         new("wind", "Second Wind", "Their defensive also heals them for 35% of their health.") { Boon = Quirk.HealingDefense },

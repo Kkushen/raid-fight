@@ -11,8 +11,8 @@ internal static class Revenant
     [
         new("shadow_form", "Shadow Form", Shadow, 0f, 60f) { Aim = Aim.Self, Quick = true, Lights = 4, Aura = new("shadow_form", "Shadow Form", Shadow, 8f) { DamageDone = 1.3f } },
         new("soul_mark", "Soul Mark", Shadow, 0f, 30f) { Quick = true, Aura = new("soul_mark", "Soul Mark", Shadow, 8f) { Harmful = true, Grudge = 1.5f } },
-        new("last_soul", "Last Soul", Shadow, 0f, 0f, 28f, 20f) { Spends = 1, Last = true, Gift = 0.15f, ProjectileSpeed = 34f },
-        new("soul_bolt", "Soul Bolt", Shadow, 0f, 0f, 28f, 9f) { Spends = 1, Gift = 0.15f, ProjectileSpeed = 34f },
+        new("last_soul", "Last Soul", Shadow, 0f, 0f, 28f, 20f) { Spends = 1, Last = true, Gift = 0.1f, ProjectileSpeed = 34f },
+        new("soul_bolt", "Soul Bolt", Shadow, 0f, 0f, 28f, 9f) { Spends = 1, Gift = 0.1f, ProjectileSpeed = 34f },
         new("gather_souls", "Gather Souls", Shadow, 2f) { Aim = Aim.Self, Use = Use.Empty, Mobile = true, Lights = 4 },
     ],
     [
@@ -31,8 +31,8 @@ internal static class Revenant
                 new Tweak("soul_bolt", s => s with { Amount = 9.5f })),
         ],
         [
-            new("revenant_gift", "Dark Gift", "35% of the damage from his souls heals the most hurt ally.",
-                Bolts(s => s with { Gift = 0.35f })),
+            new("revenant_gift", "Dark Gift", "25% of the damage from his souls heals the most hurt ally.",
+                Bolts(s => s with { Gift = 0.25f })),
             new("revenant_restless", "Restless", "Ghost Step is ready again in half the time.",
                 new Habit(Quirk.QuickDefense)),
             new("revenant_undying", "Undying", "Once per fight he survives a killing blow.",
