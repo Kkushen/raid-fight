@@ -62,4 +62,51 @@ public class StuckTests(ITestOutputHelper output)
         foreach (string s in all) output.WriteLine(s);
         Assert.Empty(all);
     }
+
+    /// <summary>Three times about within a second, on the run: they cannot decide which way to go. It looked like shaking.</summary>
+    [Theory, InlineData("lisbeth"), InlineData("ysolde"), InlineData("gravemaw"), InlineData("voltharax")]
+    public void NobodyRunsToAndFro(string id)
+    {
+        const int seeds = 30;
+        EncounterDef boss = Encounters.Get(id);
+        int stage = Stages.Of(boss), shaking = 0;
+        double minutes = 0;
+        object gate = new();
+        Parallel.For(0, seeds, seed =>
+        {
+            var f = new Fight(seed, boss, Encounters.IsRaid(boss) ? Party.Ten(stage, stage - 1, seed) : Party.AnyFive(stage, stage - 1, seed));
+            var leader = new Leader(seed);
+            var was = new Dictionary<string, Vector2>();
+            var way = new Dictionary<string, (Vector2 Way, float At)>();
+            var turns = new Dictionary<string, List<float>>();
+            int times = 0;
+            double walked = 0;
+            while (!f.Over && f.Time < 400f)
+            {
+                f.Step();
+                leader.Lead(f);
+                foreach (Raider r in f.Raiders)
+                {
+                    if (!r.Alive || !f.Engaged) { was.Remove(r.Id); continue; }
+                    walked += 0.05 / 60;
+                    if (was.TryGetValue(r.Id, out Vector2 from) && Vector2.Distance(from, r.Pos) is > 0.05f and < 0.6f)
+                    {
+                        Vector2 now = Vector2.Normalize(r.Pos - from);
+                        if (way.TryGetValue(r.Id, out var before) && f.Time - before.At < 0.6f && Vector2.Dot(before.Way, now) < -0.3f)
+                        {
+                            if (!turns.TryGetValue(r.Id, out var at)) turns[r.Id] = at = [];
+                            at.RemoveAll(t => t < f.Time - 1f);
+                            at.Add(f.Time);
+                            if (at.Count >= 3) { times++; at.Clear(); }
+                        }
+                        way[r.Id] = (now, f.Time);
+                    }
+                    was[r.Id] = r.Pos;
+                }
+            }
+            lock (gate) (shaking, minutes) = (shaking + times, minutes + walked);
+        });
+        output.WriteLine($"{id}: {shaking} times in {minutes:0} minutes of all raiders together");
+        Assert.True(shaking / minutes < 0.2, $"{id}: {shaking} times in {minutes:0} minutes"); // it was 0.4 to 1.2, and is below 0.1
+    }
 }

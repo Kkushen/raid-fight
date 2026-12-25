@@ -170,21 +170,29 @@ public sealed partial class Fight
         }
         Vector2 way = step - r.Pos;
         float dist = way.Length();
+        if (dist > 0.01f && !insist && r.Duty is null && RanFrom(r, r.Pos + way * MathF.Min(1f, 0.7f / dist)))
+        {
+            r.Moving = false;
+            return true;
+        }
         if (dist > 0.01f && Burning(r, r.Pos + way * MathF.Min(1f, 1.2f / dist)) is { Shape: not HazardShape.Circle })
         {
             way *= 1.2f / dist;
-            float side = r.Index % 2 == 0 ? 1f : -1f;
+            bool chosen = Time < r.DetourUntil;
+            float side = chosen ? r.DetourSide : r.Index % 2 == 0 ? 1f : -1f;
             foreach (float turn in Detours)
             {
+                if (chosen && turn < 0f) continue; // it was the other way a moment ago: between two fires they would run to and fro
                 Vector2 around = r.Pos + Geometry.Rotate(way, turn * side);
                 if (Burning(r, around) is not null) continue;
+                (r.DetourSide, r.DetourUntil) = (MathF.Sign(turn) * side, Time + 0.8f);
                 RunTo(r, around, SpeedOf(r), 0.01f);
                 return false;
             }
-            if (!insist)
+            if (chosen || !insist)
             {
                 r.Moving = false;
-                return true;
+                return !insist; // with an order they only wait
             }
         }
         if (step == spot) return RunTo(r, spot, SpeedOf(r), tolerance);
@@ -193,6 +201,18 @@ public sealed partial class Fight
     }
 
     private static readonly float[] Detours = [0.7f, -0.7f, 1.4f, -1.4f];
+
+    /// <summary>Nobody goes back into what they have just run out of. They wait at its edge until it is over.</summary>
+    private bool RanFrom(Raider r, Vector2 spot)
+    {
+        if (Stubborn(r)) return false;
+        foreach (Hazard h in Hazards)
+        {
+            float noticed = h.NoticedAt[r.Index];
+            if (noticed >= 0f && Time >= noticed && Fears(r, h) && h.Threatens(spot, Margin) && !h.Threatens(r.Pos, Margin)) return true;
+        }
+        return false;
+    }
 
     private bool Burns(Raider r, Hazard h) => Fears(r, h) && (h.Impacted || h.ImpactAt - Time < 0.6f);
 
@@ -360,7 +380,7 @@ public sealed partial class Fight
             return false;
         }
         Vector2 spot = h.Soak ? ClampToArena(h.Center + r.DutySpot) : r.DutySpot;
-        if (h.Soak && h.Follow is not null && h.Contains(r.Pos, -0.4f) && !r.Moving) return false;
+        if (h.Soak && h.Contains(r.Pos, -0.4f) && !r.Moving) return false; // in a crowd people push each other. Nobody steps back for that
         if (SpotIsDangerous(r, spot)) return false;
         return !Walk(r, spot, 0.3f);
     }
@@ -557,7 +577,8 @@ public sealed partial class Fight
     private void DoJob(Raider r)
     {
         Enemy target = PickEnemy(r);
-        bool settled = r.Duty is not null || Time < r.FormationUntil || Time < r.HoldUntil || Time < r.TangledUntil;
+        // Healers who have just found somebody heal from there first, before they look for a better place.
+        bool settled = r.Duty is not null || r.CircleWay != 0f || Time < r.SearchUntil || Time < r.FormationUntil || Time < r.HoldUntil || Time < r.TangledUntil;
         if (settled) r.Astray = true;
         else if (TakePosition(r, target))
         {

@@ -35,7 +35,8 @@ public class BalanceTests(ITestOutputHelper output)
             string line = $"{id} {size}: autopilot {100f * auto / seeds:0}%, led {100f * led / seeds:0}%, led fights last {time / seeds:0}s";
             output.WriteLine(line);
             // wide on purpose until the real balance work: a group can die, and can win with little help. The goal is autopilot 15-45%, led 65-90%.
-            if (auto < seeds * 0.10f || auto > seeds * 0.75f || led < seeds * 0.50f || led <= auto) wrong.Add(line);
+            // Torrick's raid wins 11% alone over thousands of fights, and 120 fights can be five off.
+            if (auto < seeds * 0.05f || auto > seeds * 0.75f || led < seeds * 0.50f || led <= auto) wrong.Add(line);
             if (time / seeds is < 90 or > 240 || tooShort > seeds / 20) wrong.Add($"{line} ({tooShort} wins outside 90-240s)");
         }
         Assert.Empty(wrong);

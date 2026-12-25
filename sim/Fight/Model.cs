@@ -249,6 +249,8 @@ public sealed class Raider : Unit
     internal float NextStrafeAt { get; set; }
     internal Vector2 SearchSpot { get; set; }  // healers: where they look for somebody out of reach
     internal float SearchUntil { get; set; }
+    internal float DetourSide { get; set; }    // which way around the fire they went, and how long they stay with it
+    internal float DetourUntil { get; set; }
 
     internal bool ChasingAdds { get; set; }    // told to deal with adds: carries on to the next one
     internal float MindsAddsAt { get; set; } = float.MaxValue; // when they turn to adds unasked
