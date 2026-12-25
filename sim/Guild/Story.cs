@@ -12,6 +12,9 @@ public static class Story
     /// <summary>The healer of the twenty, who wrote their report.</summary>
     public const string Writer = "Marit";
 
+    /// <summary>The end. It is in the news like every other piece, and the lounge also gives it a page of its own, once.</summary>
+    public const string End = "last_ride";
+
     /// <summary>One piece. It is told once this boss is beaten, at this difficulty or a higher one. Parts are read from top to bottom.</summary>
     public sealed record Chapter(string Id, string Boss, Difficulty Difficulty, NewsKind Kind, params string[] Parts);
 
@@ -53,7 +56,7 @@ public static class Story
         ByMachine("comes_along", "gravemaw", Difficulty.Heroic, "I would like to come along on the last ride. I don't need a seat. I will be quiet, and only say how many seconds are left."),
 
         // ---- the last ride ----
-        Told("last_ride", "voltharax", Difficulty.Heroic,
+        Told(End, "voltharax", Difficulty.Heroic,
             "The last ride leaves in the morning. All twenty seats are taken{0}. Your knee is worse than last time. You go anyway.",
             "Past the coast something asks what it can do for you. Nobody says a word. You have practised that.",
             "The twenty are still at it, on the same try as ever. You get one, and you call it. Forty people move when you say \"move\". They win, and whoever has won doesn't need another try.",
@@ -79,7 +82,26 @@ public sealed partial class Guild
         Story.Chapter? next = Story.Chapters.Take(far + 1).FirstOrDefault(c => !StoryTold.Contains(c.Id));
         if (next is null) return;
         StoryTold.Add(next.Id);
-        foreach (string part in next.Parts.Reverse()) Tell(next.Kind, string.Format(part, Own is Member own ? $", and {own.Name} has the one by the door" : "")); // the newest stands on top
+        foreach (string part in Written(next).Reverse()) Tell(next.Kind, part); // the newest stands on top
+    }
+
+    /// <summary>With the name of the player's own raider, if there is one.</summary>
+    private string[] Written(Story.Chapter c) => [.. c.Parts.Select(part => string.Format(part, Own is Member own ? $", and {own.Name} has the one by the door" : ""))];
+
+    /// <summary>The player has read the end on its page.</summary>
+    public bool EndRead { get; set; }
+
+    /// <summary>What the page of the end says, from top to bottom.</summary>
+    public string[] Ending() => Written(Array.Find(Story.Chapters, c => c.Id == Story.End)!);
+
+    /// <summary>The end was told, and its page is still to be shown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool EndWaits => !EndRead && StoryTold.Contains(Story.End);
+
+    /// <summary>Puts the page away for good. False if there was none to read.</summary>
+    public bool ReadTheEnd()
+    {
+        if (!EndWaits) return false;
+        return EndRead = true;
     }
 
     private bool HasBeaten(string boss, Difficulty atLeast) => Array.Exists(Ladder, e => e.Id == boss && e.Difficulty >= atLeast && Kills.ContainsKey(KeyOf(e)));

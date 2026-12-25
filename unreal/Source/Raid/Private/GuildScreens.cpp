@@ -23,6 +23,7 @@ void ALoungeGame::Reread()
 	Ladder = FGuild::Ladder();
 	Rounds = FGuild::Rounds();
 	News = FGuild::News();
+	if (Ending.IsEmpty()) Ending = FGuild::Ending();
 	Theirs = FGuild::RivalMembers();
 	Studied = 0;
 	Worn.Reset();

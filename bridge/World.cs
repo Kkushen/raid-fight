@@ -131,4 +131,23 @@ public static unsafe partial class Exports
         }
         catch (Exception e) { return Fail(e); }
     }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_ending", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildEnding(RfNews* into, int room, int anyway)
+    {
+        try
+        {
+            int n = 0;
+            if (anyway != 0 || Ours.EndWaits) foreach (string part in Ours.Ending()) if (n < room) into[n++] = new RfNews { Text = Number(part) };
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_end_read", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildEndRead()
+    {
+        try { return Did(Ours.ReadTheEnd()); }
+        catch (Exception e) { return Fail(e); }
+    }
 }
