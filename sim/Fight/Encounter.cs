@@ -249,7 +249,6 @@ public sealed partial class Fight
                 if (a.FromPhase == _phase) Boss.AbilityReadyAt[i] = Time + a.First;
             }
             foreach (Piece piece in phase.OnEnter) piece.Run(this, Boss);
-            ReleaseSpecials();
         }
         if (Time >= _nextRageAt)
         {

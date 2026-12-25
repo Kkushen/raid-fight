@@ -35,7 +35,7 @@ The training yard is the last entry on the war table: one hero against dummies t
 | Click a special on the right | That raider uses it as soon as possible. With somebody else selected, protective ones go to them |
 | J, K | Everybody uses their special now; everybody saves it for your call, or stops saving |
 | U, or click a fallen raider | Bring them back. Two per fight with 20 raiders, and one returns after 150 seconds |
-| 1 to 4 when the game slows down | Decide for the raid. You have 10 seconds |
+| 1 to 4 when the game slows down | Decide whom to bring back when many are down, or who takes the hammer. Once in a fight at most. You have 10 seconds |
 | 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. Kick (also Q) warns them before a cast, and during it sends somebody to interrupt. The hill on each timer shows when a call works best for your raid |
 | Z | Bloodlust: 20% haste for everybody, once per fight. Before the pull it is only set, and goes off with the first blow |
 | Escape or O, Move anything | Takes the fight screen apart: drag every part where you want it. Right click puts one back, Reset all of them |

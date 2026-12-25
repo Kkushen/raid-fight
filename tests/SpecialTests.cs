@@ -58,29 +58,34 @@ public class SpecialTests
         Assert.True(f.RaiseBackAt > f.Time);
     }
 
-    [Fact]
-    public void ChoicesComeUpAndDoWhatTheySay()
+    /// <summary>Time slows once in a fight at most, not in every fight, and what is chosen happens.</summary>
+    [Theory, InlineData(10), InlineData(20)]
+    public void ChoicesAreRareAndDoWhatTheySay(int size)
     {
-        var seen = new HashSet<string>();
-        for (int seed = 0; seed < 40; seed++)
+        int fights = 0, asked = 0, raised = 0;
+        for (int seed = 0; seed < 25; seed++)
         foreach (string boss in Encounters.Raids.Select(e => e.Id))
         {
-            var f = new Fight(seed, Encounters.Get(boss), Roster.Generate(seed, 20));
-            float last = -100f;
-            Sim.Run(f, x =>
+            int here = 0;
+            string? chosen = null;
+            var lead = new Leader(seed);
+            Sim.Run(new Fight(seed, Encounters.Get(boss), size == 10 ? Party.Ten(Stages.Of(Encounters.Get(boss)), Stages.Of(Encounters.Get(boss)) - 1, seed) : Roster.Generate(seed, size)), x =>
             {
-                if (seed >= 35) foreach (Raider r in x.Raiders) r.Stress = 0.8f; // a raid that is falling apart, which few line-ups do by themselves
+                lead.Lead(x);
+                if (x.Events.Any(e => e.Kind == EventKind.Raised && e.TargetId == chosen)) (raised, chosen) = (raised + 1, null);
                 if (x.Offer is not Choice c) return;
-                Assert.True(x.Time - last > 20f, "they come too fast");
-                last = x.Time;
-                seen.Add(c.Id);
+                here++;
                 Assert.InRange(c.Options.Length, 2, 4);
-                Assert.True(x.Choose(seed % c.Options.Length));
+                Assert.Equal("raise", c.Id);
+                chosen = x.Raiders.First(r => !r.Alive && c.Options[0].Name.EndsWith(r.Name)).Id;
+                Assert.True(x.Choose(0));
                 Assert.False(x.Choose(0));
             }, 600f);
-            Assert.True(f.Over);
+            Assert.True(here <= 1, $"{boss} asked {here} times");
+            (fights, asked) = (fights + 1, asked + here);
         }
-        Assert.Equal(new[] { "adds", "finish", "low", "phase", "raise", "tank" }, seen.Order());
+        Assert.InRange(asked, fights / 10, fights * 3 / 4);
+        Assert.True(raised > asked / 2, $"{raised} of {asked} came back");
     }
 
     [Fact]

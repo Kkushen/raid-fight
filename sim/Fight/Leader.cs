@@ -24,6 +24,7 @@ public sealed class Leader
     private float _swapPlannedUntil, _shellSeen = -1f, _fireSeenAt = -100f;
     private float _keepsQuietUntil;
     private bool _burst;
+    private int _down;
     private string? _answering;
 
     public Leader(int seed) : this(seed, null) { }
@@ -65,6 +66,7 @@ public sealed class Leader
         WatchHarm(f);
         _calls.Watch(f, kind => Call(f, kind));
         WatchOffer(f);
+        WatchFallen(f);
         if (!_burst && f.BurstReadyAt <= f.Time && f.Boss.HpFraction < _burstsAt)
         {
             _burst = true;
@@ -123,7 +125,7 @@ public sealed class Leader
     {
         if (f.Offer is not Choice offer || offer.Id == _answering) return;
         bool toll = offer.Id == "last_toll";
-        int wise = toll || offer.Id == "finish" ? 1 : 0; // everybody shares the hammer, and nobody stops dodging because he is almost down
+        int wise = toll ? 1 : 0; // everybody shares the hammer
         if (_skill is null)
         {
             if (!toll) return;
@@ -135,6 +137,14 @@ public sealed class Leader
             _answering = offer.Id;
             f.Choose(_rng.NextDouble() < _skill.Attention ? wise : _rng.Next(offer.Options.Length));
         }
+    }
+
+    /// <summary>A co-leader sees to it that somebody comes back: even a poor one notices who is on the floor. The Autopilot leaves that to the player.</summary>
+    private void WatchFallen(Fight f)
+    {
+        int down = f.Raiders.Count(r => !r.Alive);
+        if (_skill is not null && down > _down) Plan(f, null, 2f, g => { if (g.Offer is null && g.Missed().FirstOrDefault() is Raider first) Say(g, new Order(Groups.Everyone, OrderKind.Raise, TargetId: first.Id)); }, certain: true);
+        _down = down;
     }
 
     private void WatchCast(Fight f, Enemy e)
