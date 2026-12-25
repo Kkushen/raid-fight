@@ -172,7 +172,7 @@ public sealed partial class Fight
             if (lead > (r.Moving ? 1.7f : 1.1f)) return false;
         }
         float radius = Math.Clamp(d.Length(), Boss.Reach, CircleRadius);
-        MoveToward(r, beam.Center + Geometry.Rotate(Geometry.DirectionOr(d, new Vector2(0, 1)), r.CircleWay * 0.35f) * radius, SpeedOf(r), 0.01f);
+        RunTo(r, beam.Center + Geometry.Rotate(Geometry.DirectionOr(d, new Vector2(0, 1)), r.CircleWay * 0.35f) * radius, SpeedOf(r), 0.01f);
         return true;
     }
 
@@ -212,13 +212,31 @@ public sealed partial class Fight
         return true;
     }
 
-    /// <summary>The same place, or the nearest one beside the rock that lies on it.</summary>
-    private Vector2 BesideRocks(Vector2 spot)
+    /// <summary>The same place, or the nearest one beside the rock that lies on it, and on no other rock.</summary>
+    /// <param name="from">Whoever goes there: of two places about as near, the one on their side.</param>
+    private Vector2 BesideRocks(Vector2 spot, Vector2? from = null)
     {
         const float room = RockSize + 0.7f;
+        if (!IsOnRock(spot, room)) return spot;
+        Vector2 best = spot;
+        float nearest = float.MaxValue;
         foreach (Hazard rock in _rocks)
-            if (Vector2.DistanceSquared(spot, rock.Center) < room * room) spot = rock.Center + Geometry.DirectionOr(spot - rock.Center, new Vector2(1, 0)) * room;
-        return spot;
+        {
+            Vector2 way = Geometry.DirectionOr(spot - rock.Center, new Vector2(1, 0)) * room;
+            for (int i = 0; i < 16; i++)
+            {
+                Vector2 there = rock.Center + Geometry.Rotate(way, i * MathF.Tau / 16f);
+                float far = Vector2.Distance(there, spot) + (from is Vector2 f ? 0.5f * Vector2.Distance(there, f) : 0f);
+                if (far < nearest && there.LengthSquared() < ArenaRadius * ArenaRadius && !IsOnRock(there, room - 0.05f)) (best, nearest) = (there, far);
+            }
+        }
+        return best;
+    }
+
+    private bool IsOnRock(Vector2 spot, float room)
+    {
+        foreach (Hazard rock in _rocks) if (Vector2.DistanceSquared(spot, rock.Center) < room * room) return true;
+        return false;
     }
 
     /// <summary>From there, or from the nearest place around the target, somebody can reach it with a spell.</summary>
@@ -298,17 +316,19 @@ public sealed partial class Fight
         if (Roll() < 0.5f) Say(r, Moment.Moving);
     }
 
-    /// <summary>Nobody walks through a rock, or stands in one.</summary>
-    private void WalkAroundRocks()
+    /// <summary>Nobody stands in a rock, wherever it came down or they were thrown. The way around is in <see cref="RunTo"/>.</summary>
+    private void StepOutOfRocks()
     {
-        foreach (Hazard rock in _rocks)
         foreach (Raider r in Raiders)
         {
-            Vector2 d = r.Pos - rock.Center;
-            if (!r.Alive || d.LengthSquared() >= RockSize * RockSize || Time < r.KnockedUntil) continue;
-            float side = d.X * r.Facing.Y - d.Y * r.Facing.X >= 0f ? 0.06f : -0.06f; // the shorter way around
-            if (rock.Center.Length() + RockSize > ArenaRadius - 0.5f) side = d.X * -rock.Center.Y + d.Y * rock.Center.X >= 0f ? 0.06f : -0.06f; // no way through at the wall
-            r.Pos = ClampToArena(rock.Center + Geometry.Rotate(Geometry.DirectionOr(d, new Vector2(1, 0)), r.Moving ? side : 0f) * RockSize);
+            if (!r.Alive || Time < r.KnockedUntil || !IsOnRock(r.Pos, RockSize - 0.01f)) continue;
+            foreach (Hazard rock in _rocks)
+            {
+                Vector2 d = r.Pos - rock.Center;
+                if (d.LengthSquared() < RockSize * RockSize) r.Pos = rock.Center + Geometry.DirectionOr(d, new Vector2(1, 0)) * RockSize;
+            }
+            // Between two of them, or at the wall.
+            if (IsOnRock(r.Pos, RockSize - 0.01f) || r.Pos.LengthSquared() > ArenaRadius * ArenaRadius) r.Pos = BesideRocks(r.Pos);
         }
     }
 
