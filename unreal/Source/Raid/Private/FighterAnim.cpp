@@ -17,7 +17,7 @@ struct FFighterProxy : FAnimInstanceProxy
 	const UAnimSequenceBase* Idle = nullptr;
 	const UAnimSequenceBase* Run = nullptr;
 	double IdleTime = 0, RunTime = 0;
-	float Running = 0, Low = 0, Howl = 0, Ghost = 1, Twist = 0;
+	float Running = 0, Low = 0, Howl = 0, Ghost = 1, Twist = 0, Lean = 0;
 	FName Spine;
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	TArray<float> UpperBody;      // 1 for bones above the hips, by compact index
@@ -29,7 +29,7 @@ struct FFighterProxy : FAnimInstanceProxy
 		const UFighterAnim* From = CastChecked<UFighterAnim>(Instance);
 		if (Spine != From->Spine) BonesSerial = MAX_uint16;
 		Idle = From->Idle; Run = From->Run; IdleTime = From->IdleTime; RunTime = From->RunTime;
-		Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost; Twist = From->Twist;
+		Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost; Twist = From->Twist; Lean = From->Lean;
 	}
 
 	virtual bool Evaluate(FPoseContext& Output) override
@@ -78,7 +78,7 @@ struct FFighterProxy : FAnimInstanceProxy
 				FAnimationRuntime::BlendTwoPosesTogetherPerBone(FAnimationPoseData(Base), FAnimationPoseData(Other), Weights, Into);
 			}
 		}
-		if (FMath::Abs(Twist) > 0.5f && !Spine.IsNone()) Turn(Output, Spine, 0, Twist);
+		if (FMath::Abs(Twist) + FMath::Abs(Lean) > 0.5f && !Spine.IsNone()) Turn(Output, Spine, Lean, Twist);
 		if (!Idle) // a spirit. Its clips fade it out at both ends, which nobody wants in the middle of a fight
 		{
 			if (Howl > 0)

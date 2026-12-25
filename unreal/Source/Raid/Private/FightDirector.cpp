@@ -421,7 +421,7 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source) Source->Swing();
 				if (Source && Fx && Source->Wears().Moves.Contains(TEXT("shot"))) Fx->Flash(TEXT("shot"), Source, FRotator(0, Source->Heading(), 0));
 				break;
-			case EHappening::CastStart: if (Source) { Source->Aim(Target); Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); if (Fx && Target && Spell == TEXT("grasp")) Fx->Rope(Source, Target, Event.Duration, FLinearColor(0.20f, 0.95f, 0.90f)); } break;
+			case EHappening::CastStart: if (Source) { Source->Aim(Target, ArtOf(Spell) && ArtOf(Spell)->Shoots()); Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); if (Fx && Target && Spell == TEXT("grasp")) Fx->Rope(Source, Target, Event.Duration, FLinearColor(0.20f, 0.95f, 0.90f)); } break;
 			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); if (!Source->Waits(Spell)) Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } }
 				if (Fx && Source && Spell == TEXT("thunderclap")) // out of the sky, on everybody
 				{

@@ -46,7 +46,8 @@ public:
 	static bool CanMove(EButton What);
 	/** On another button the two change places. The keys stay where they are, so they change hands. An empty place on the main bar takes it, and anywhere else sends it home. */
 	void Drop(EButton What, EButton On);
-	static constexpr int32 Least = 5, Most = 10;
+	static constexpr int32 Least = 5;
+	static constexpr int32 Most = 10; // on a line of its own, or the editor build refuses it
 	/** How many places the main bar has. */
 	int32 Main() const { return Long; }
 	/** New places take the buttons that have the next numbers as their keys, and what stood on those that go returns to the squares. */

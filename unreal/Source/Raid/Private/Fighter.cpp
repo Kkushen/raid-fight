@@ -49,6 +49,7 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 		return;
 	}
 	Tall = Look.Mesh ? Look.Mesh->GetBounds().BoxExtent.Z * 2 * Look.Scale * Scale : 180;
+	Thick = Look.Mesh ? FMath::Clamp(Look.Mesh->GetBounds().BoxExtent.Y * 0.6f * Look.Scale * Scale, Tall * 0.08f, Tall * 0.26f) : 20;
 	if (Look.Stuff && Look.Mesh) Haunt();
 	NextSwing = FMath::RandHelper(FMath::Max(1, Look.Swings.Num()));
 	if (UFighterAnim* A = Anim()) A->SetGround(Look.Idle, Look.Run, Look.Spine, FMath::FRandRange(0.0, 3.0));
@@ -85,6 +86,20 @@ FVector AFighter::Hand() const { if (!Look.Launcher.IsNone() && Body->DoesSocket
 void AFighter::StopGlow() { if (Glow) Glow->DeactivateSystem(); if (OtherGlow) OtherGlow->DeactivateSystem(); Glow = OtherGlow = nullptr; }
 FVector AFighter::Chest() const { return GetActorLocation() + FVector(0, 0, Tall * 0.62f); }
 
+FVector AFighter::Heart() const
+{
+	for (const TCHAR* Bone : { TEXT("spine_03"), TEXT("spine_02"), TEXT("j_spine_2") }) if (Look.Mesh && Body->DoesSocketExist(Bone)) return Body->GetSocketLocation(Bone);
+	return Chest();
+}
+
+FVector AFighter::Bow(const FVector& To) const { const FVector At = GetActorLocation(); return At + (To - At).GetSafeNormal2D() * Tall * 0.35 + FVector(0, 0, Tall * 0.76); }
+
+FVector AFighter::Skin(const FVector& From) const
+{
+	const FVector To = Heart(), Way = To - From;
+	return To - Way.GetSafeNormal() * FMath::Min(Thick, Way.Size() * 0.3);
+}
+
 void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bInMoving)
 {
 	Before = Now;
@@ -114,9 +129,9 @@ void AFighter::Show(float Between, float Seconds)
 	const bool bHops = HopTook < HopLasts;
 	const bool bRuns = bMoving && Pace > 60 && !bHops;
 	UFighterAnim* Moves = Anim();
-	const AFighter* Enemy = bRaider && bRuns && !bDown && Moves && Moves->IsActing() ? Aims.Get() : nullptr;
+	const AFighter* Enemy = bRaider && (bRuns || bShoots) && !bDown && Moves && Moves->IsActing() ? Aims.Get() : nullptr;
 	const FVector2D ToEnemy = Enemy ? FVector2D(Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal() : FVector2D::ZeroVector;
-	const bool bBackwards = FVector2D::DotProduct((Now - Before).GetSafeNormal(), ToEnemy) < -0.35;
+	const bool bBackwards = bRuns && FVector2D::DotProduct((Now - Before).GetSafeNormal(), ToEnemy) < -0.35;
 	const FVector2D Way = GlanceLeft > 0 ? Glancing : bRuns ? (bBackwards ? Before - Now : Now - Before) : Facing;
 	FRotator Turn = GetActorRotation();
 	if (!bDown && !Way.IsNearlyZero())
@@ -127,6 +142,8 @@ void AFighter::Show(float Between, float Seconds)
 	GlanceLeft -= Seconds;
 	const float Off = ToEnemy.IsNearlyZero() ? 0 : FMath::FindDeltaAngleDegrees(Turn.Yaw - Look.Yaw, FMath::RadiansToDegrees(FMath::Atan2(ToEnemy.Y, ToEnemy.X)));
 	Twist = FMath::FInterpTo(Twist, FMath::Clamp(Off, -80.f, 80.f), Seconds, 12);
+	const FVector Reach = Enemy && bShoots ? Enemy->Heart() - (GetActorLocation() + FVector(0, 0, Tall * 0.65f)) : FVector::ZeroVector;
+	Lean = FMath::FInterpTo(Lean, FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Reach.Z, FMath::Max(1.0, Reach.Size2D()))), -30.0, 30.0), Seconds, 10);
 	if (const float Large = FMath::FInterpConstantTo(Swelled, SwellTo, Seconds, 0.08f); Large != Swelled) { SetActorScale3D(GetActorScale3D() * (Large / Swelled)); Swelled = Large; }
 	Hovering = FMath::FInterpTo(Hovering, bDown ? 0.f : Look.Hovers * GetActorScale3D().X, Seconds, 4);
 	float Up = Hovering;
@@ -165,7 +182,7 @@ void AFighter::Show(float Between, float Seconds)
 	for (UBladeTrail* One : Trails) One->Move(Seconds, TrailLeft > 0 && !bBare);
 	if (UFighterAnim* A = Moves)
 	{
-		A->SetTwist(Twist);
+		A->SetTwist(Twist, Lean);
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
 		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f) * (bBackwards ? -1 : 1));
 	}

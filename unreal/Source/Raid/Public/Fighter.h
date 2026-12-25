@@ -94,7 +94,7 @@ public:
 	void EndCast(FName Spell, bool bReleased);
 	bool IsCasting() const { return bCasting; }
 	/** Whom the next move is meant for. Whoever runs while they do it turns their upper body there, or runs backwards. */
-	void Aim(const AFighter* At) { Aims = At == this ? nullptr : At; }
+	void Aim(const AFighter* At, bool bInShoots) { Aims = At == this ? nullptr : At; bShoots = bInShoots; }
 	/** Turns to somebody else for a moment, whatever the rules say. */
 	void Glance(const FVector& At, float Seconds);
 	/** Cannot move a finger. */
@@ -128,6 +128,12 @@ public:
 	FVector Hand() const;
 	/** Chest height, for spells and names. */
 	FVector Chest() const;
+	/** Where their chest is in the pose they are in, for whoever aims at them. */
+	FVector Heart() const;
+	/** Where an arrow for that place leaves the bow, even if the arms are not up yet. */
+	FVector Bow(const FVector& To) const;
+	/** Where a shot from there meets their body. */
+	FVector Skin(const FVector& From) const;
 	float Height() const { return Tall; }
 	/** The way they look, in degrees. */
 	float Heading() const { return GetActorRotation().Yaw - Look.Yaw; }
@@ -150,7 +156,8 @@ private:
 	void EndTrail() { TrailLeft = 0; }
 	UPROPERTY(Transient) TArray<TObjectPtr<class UBladeTrail>> Trails;
 	TWeakObjectPtr<const AFighter> Aims;
-	float Twist = 0; // of the upper body, in degrees
+	bool bShoots = false; // the move sends something flying
+	float Twist = 0, Lean = 0; // of the upper body, in degrees: to the side, and up
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;
 	float Swelled = 1, SwellTo = 1;
@@ -162,7 +169,7 @@ private:
 
 	FVector2D Shown = FVector2D::ZeroVector; // where they were drawn last
 	FVector2D Before = FVector2D::ZeroVector, Now = FVector2D::ZeroVector, Facing = FVector2D(1, 0);
-	float Pace = 0, Tall = 180;
+	float Pace = 0, Tall = 180, Thick = 20; // from the middle of the chest to the front
 	int32 NextSwing = 0;
 	bool bMoving = false, bDown = false, bCasting = false;
 };

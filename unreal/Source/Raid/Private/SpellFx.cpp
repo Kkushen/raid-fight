@@ -216,8 +216,11 @@ void USpellFx::Shoot(FName Spell, int32 School, const AFighter* By, const AFight
 {
 	if (!By || !Target) return;
 	const FSpellArt* Art = ArtOf(Spell);
-	if (Art && Art->bMuzzle) Flash(Spell, By, (Target->Chest() - By->Hand()).Rotation());
-	Launch(Spell, School, By->Hand(), Target, Takes);
+	if (Art && Art->bMuzzle) Flash(Spell, By, (Target->Heart() - By->Hand()).Rotation());
+	FVector From = By->Hand();
+	if (Art && Art->Shaft) From = By->Bow(Target->Heart());
+	else From.Z = FMath::Max(From.Z, By->GetActorLocation().Z + By->Height() * 0.6); // the hand may still hang down when the rules let it go
+	Launch(Spell, School, From, Target, Takes);
 }
 
 void USpellFx::Fire(FName Spell, const AFighter* By, const AFighter* Target)
@@ -226,7 +229,7 @@ void USpellFx::Fire(FName Spell, const AFighter* By, const AFighter* Target)
 	const FSpellArt* Art = ArtOf(Spell);
 	if (!Stay || !Art || !Target) return;
 	Stay->Heading = (Target->GetActorLocation() - Stay->Where).Rotation().Yaw;
-	Burst(Art->Hit, Target->Chest(), Art->HitSize);
+	Burst(Art->Hit, Target->Skin(Stay->Where), Art->HitSize);
 	Launch(Spell, 0, Stay->Where + FVector(0, 0, Art->Barrel * 100) + FRotator(0, Stay->Heading, 0).Vector() * 60, Target, 0.18f);
 }
 
@@ -237,7 +240,7 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 	if (!bOwn && (!Schools.IsValidIndex(School) || !Schools[School].Missile)) return nullptr;
 	FSpellFlight& Flight = Flights.AddDefaulted_GetRef();
 	Flight.From = From;
-	Flight.To = Target->Chest();
+	Flight.To = Target->Skin(From);
 	Flight.Target = Target;
 	Flight.Takes = FMath::Max(0.05f, Takes);
 	Flight.School = School;
@@ -411,13 +414,14 @@ void USpellFx::Tick(float Seconds)
 		FSpellFlight& Flight = Flights[i];
 		Flight.Gone += Seconds;
 		FVector Feet = Flight.To * FVector(1, 1, 0);
-		if (const AFighter* Fighter = ::Cast<AFighter>(Flight.Target.Get())) { Flight.To = Fighter->Chest(); Feet = Fighter->GetActorLocation(); }
+		if (const AFighter* Fighter = ::Cast<AFighter>(Flight.Target.Get())) { Flight.To = Fighter->Skin(Flight.From); Feet = Fighter->GetActorLocation(); }
 		const float Part = FMath::Min(1.f, Flight.Gone / Flight.Takes);
 		FVector At = FMath::Lerp(Flight.From, Flight.To, (double)Part);
-		At.Z += FMath::Sin(Part * PI) * FVector::Dist(Flight.From, Flight.To) * 0.05f;
-		const FRotator Way = (Flight.To - Flight.From).Rotation();
-		if (Flight.Missile) Flight.Missile->SetWorldLocationAndRotation(At, Way);
 		const FSpellArt* Art = ArtOf(Flight.Spell);
+		const float High = Art && Art->Missile == EMissile::Arrow ? 0 : 0.02f * FVector::Dist(Flight.From, Flight.To); // an arrow flies straight
+		At.Z += FMath::Sin(Part * PI) * High;
+		const FRotator Way = (Flight.To - Flight.From + FVector(0, 0, FMath::Cos(Part * PI) * PI * High)).Rotation();
+		if (Flight.Missile) Flight.Missile->SetWorldLocationAndRotation(At, Way);
 		if (Flight.Body.Mesh) Flight.Body.Mesh->SetWorldLocationAndRotation(At, Art && Art->Missile == EMissile::Disc ? FRotator(0, Clock * 1400, 18) : Way);
 		if (Flight.Shaft) Flight.Shaft->SetWorldLocationAndRotation(At, FRotationMatrix::MakeFromZ(Way.Vector()).ToQuat());
 		if (Flight.Tail.Mesh) // a cone points up, and here it has to point back

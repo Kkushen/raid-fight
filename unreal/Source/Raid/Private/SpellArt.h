@@ -37,6 +37,8 @@ struct FSpellArt
 	float StandsSize = 1, Barrel = 1.5f; // how high it shoots from
 	bool bWings = false;             // their wings open for as long
 	bool bAloft = false;             // they rise into the air while they cast it
+	/** Something leaves their hands and flies. */
+	bool Shoots() const { return Missile != EMissile::None || Flies || Shaft; }
 	bool bWhip = false;              // a whip of light reaches whoever it is for
 	bool bMuzzle = false;            // Self comes out of the weapon with the missile
 	bool bWall = false;              // only the front of it

@@ -38,7 +38,7 @@ public:
 	void Fade(float From, float To, float Seconds) { Ghost = From; GhostTo = To; GhostSpeed = FMath::Abs(To - From) / FMath::Max(0.05f, Seconds); }
 	void SetPace(float InPace, float InRunRate) { Pace = InPace; RunRate = InRunRate; }
 	/** Turns everything above the hips to the side, in degrees. */
-	void SetTwist(float InTwist) { Twist = InTwist; }
+	void SetTwist(float Side, float Up) { Twist = Side; Lean = Up; }
 
 	/** With bLoop it goes on until StopAction, with bHold it stays in its last pose. Until, if given, is where in the clip it ends. */
 	void PlayAction(UAnimSequenceBase* Clip, float Rate = 1, bool bLoop = false, bool bHold = false, double From = 0, double Until = 0);
@@ -72,7 +72,7 @@ private:
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	FName Spine;
 	double IdleTime = 0, RunTime = 0;
-	float Pace = 0, RunRate = 1, Running = 0, Twist = 0;
+	float Pace = 0, RunRate = 1, Running = 0, Twist = 0, Lean = 0;
 	float Low = 0, Howl = 0, Ghost = 1, GhostTo = 1, GhostSpeed = 0;
 	bool bLow = false, bHowl = false;
 };
