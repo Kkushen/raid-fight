@@ -16,7 +16,7 @@ struct FFighterClip
 	float HitRate = 0, Age = 0;  // Age is in seconds since it began
 	double Sway = 0;             // a held pose moves this far back and forth in its clip, so that nobody freezes
 	float Held = 0;              // seconds since it came to its last pose
-	bool bLoop = false, bHold = false, bLegsFree = false, bLeaving = false;
+	bool bLoop = false, bHold = false, bLegsFree = false, bLeaving = false, bFront = false;
 };
 
 /**
@@ -37,11 +37,13 @@ public:
 	/** Fades a spirit in or out. Only shows on materials that know "Opacity". */
 	void Fade(float From, float To, float Seconds) { Ghost = From; GhostTo = To; GhostSpeed = FMath::Abs(To - From) / FMath::Max(0.05f, Seconds); }
 	void SetPace(float InPace, float InRunRate) { Pace = InPace; RunRate = InRunRate; }
+	/** Turns everything above the hips to the side, in degrees. */
+	void SetTwist(float InTwist) { Twist = InTwist; }
 
 	/** With bLoop it goes on until StopAction, with bHold it stays in its last pose. Until, if given, is where in the clip it ends. */
 	void PlayAction(UAnimSequenceBase* Clip, float Rate = 1, bool bLoop = false, bool bHold = false, double From = 0, double Until = 0);
-	/** The same for a blow: its swing back takes this many seconds at most, and what does not fit in even at a run is left out. */
-	void PlayBlow(UAnimSequenceBase* Clip, float Rate, double Hit, double Until, float WindUp);
+	/** The same for a blow: its swing back takes this many seconds at most, and what does not fit in even at a run is left out. With bFront the hips never turn away. */
+	void PlayBlow(UAnimSequenceBase* Clip, float Rate, double Hit, double Until, float WindUp, bool bFront = false);
 	/** The gesture of a cast. It begins after Delay, so that the blow before it can be seen. From To on it is held, or without To it goes round and round. */
 	void PlayCharge(UAnimSequenceBase* Clip, float Rate, double From, double To, float Delay);
 	/** Seconds since the blow that is playing began. Large if there is none. */
@@ -70,7 +72,7 @@ private:
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	FName Spine;
 	double IdleTime = 0, RunTime = 0;
-	float Pace = 0, RunRate = 1, Running = 0;
+	float Pace = 0, RunRate = 1, Running = 0, Twist = 0;
 	float Low = 0, Howl = 0, Ghost = 1, GhostTo = 1, GhostSpeed = 0;
 	bool bLow = false, bHowl = false;
 };
