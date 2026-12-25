@@ -74,6 +74,10 @@ public:
 	AFighter();
 	void Dress(const FFighterLook& InLook, float Scale);
 	const FFighterLook& Wears() const { return Look; }
+	/** From when the rules say now until a blow lands on the screen. */
+	static constexpr float WindUp = 0.22f;
+	/** A raider casts one spell after the other and at the speed of a person. What a boss does lasts as long as the cast, because it warns people. */
+	bool bRaider = false;
 
 	/** Where the rules put them, once per step. */
 	void Place(const FVector2D& Where, const FVector2D& Facing, bool bMoving);
@@ -151,6 +155,7 @@ private:
 	float TrailLeft = 0, HopTook = 0, HopLasts = 0, HopHigh = 0;
 	TMap<FName, int32> NextBlow; // which blow comes next
 
+	FVector2D Shown = FVector2D::ZeroVector; // where they were drawn last
 	FVector2D Before = FVector2D::ZeroVector, Now = FVector2D::ZeroVector, Facing = FVector2D(1, 0);
 	float Pace = 0, Tall = 180;
 	int32 NextSwing = 0;
