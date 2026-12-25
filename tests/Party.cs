@@ -34,7 +34,7 @@ public static class Party
     })];
 
     /// <summary>What bosses of that stage really carry, as it falls, on four of the five slots. No trinkets, so no reflexes either.</summary>
-    private static Item[] Worn(RaiderDef r, int stage, Random rng)
+    public static Item[] Worn(RaiderDef r, int stage, Random rng)
     {
         if (stage == 0) return [];
         string[] bosses = Stages.All.First(s => s.Number == stage).Bosses.Select(b => b.Id).ToArray();

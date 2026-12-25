@@ -45,6 +45,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | Put changed code, rules or interface into the packed game (2 minutes) | Commit, then `tools\update.cmd`, after `tools\rules.cmd` if the rules changed |
 | Pack everything (26 minutes, only when levels, materials, models or the plugins in `RaidFight.uproject` change. Without it the packed game does not start after a change of plugins) | `tools\pack.cmd` |
 | Play | `play.cmd`. It opens the packed game and says so if that is missing or older than the last commit |
+| Try a raid boss without playing up to it | `test.cmd`, or `test.cmd hedda` (`new` behind it starts over). A guild of its own that is as strong as the boss is made for, or one with 20 raiders. The player's guild and settings stay as they are. After changes to classes, items or bosses make the guilds again: `dotnet run --project tools/playtest -c Release -- testguild` |
 
 ## What is not in the repository
 
@@ -93,7 +94,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 
 ## How to add an item
 
-Items are rolled, not written one by one. A boss's `Drops` holds the names: five weapons (shield, two-hander, blades, bow, staff), three upper and three lower pieces (plate, leather, cloth), two rings, two trinkets.
+Items are rolled, not written one by one. A boss's `Drops` holds the names: five weapons (shield, two-hander, blades, bow, staff), three upper and three lower pieces (plate, leather, cloth), two rings, two trinkets. Trinkets are epic, and the merchant never sells those.
 `sim/Guild/Items.cs` decides level, stats and how many drop. For the picture add the name to `unreal/Tools/items/names.py` and model it in Blender, see the README there. Without a picture the game draws a symbol.
 
 ## Where to change other things
