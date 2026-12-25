@@ -40,6 +40,7 @@ public sealed partial class Guild
         Home++;
         FillRaid();
         Tell(NewsKind.Good, $"Command likes what it sees. The guild moves into a {next.Name}. There is room for {next.Room} raiders, for raids of {next.RaidSize}, and for {next.Groups} groups at once.");
+        if (this == World) Tell(NewsKind.Info, Home == 1 ? "The Longhouse belonged to the twenty. There are still names on the hooks by the door, and nobody takes them down." : "There is a table with twenty chairs in the Great Hall. For the first time you have enough people for all of them.");
         if (_host is not null) World.Tell(NewsKind.Race, $"{Name} moved into a {next.Name}.");
         return true;
     }

@@ -45,6 +45,18 @@ public sealed record Quest(string Id, QuestKind Kind, int Goal, int Gold)
         _ => $"Bring {About} down to {Goal}% health.",
     };
 
+    /// <summary>What Command says when it pays.</summary>
+    internal string Thanks => Kind switch
+    {
+        QuestKind.Wins => "Command files it under results.",
+        QuestKind.Flawless => "Somebody at Command had already written the letters, and is glad to throw them away.",
+        QuestKind.Swift => "The bell rang in an empty room.",
+        QuestKind.Kicks => "Command enjoyed the quiet.",
+        QuestKind.Tidy => "The cleaners send their regards.",
+        QuestKind.Star => "The song has three verses, and two of them rhyme.",
+        _ => "Command has read it, and wants to know how it ends.",
+    };
+
     private string Where => Least > 1 ? $" at stage {Least} or above" : "";
 
     /// <summary>The quest after this fight, and whether that finished it. Those that are not about one boss need one who still pays.</summary>
@@ -158,7 +170,7 @@ public sealed partial class Guild
         {
             Quests.Remove(q);
             Gold += q.Gold;
-            Tell(NewsKind.Good, $"\"{q.Name}\" is done: {q.Gold} gold.");
+            Tell(NewsKind.Good, $"\"{q.Name}\" is done: {q.Gold} gold. {q.Thanks}");
         }
         return finished;
     }

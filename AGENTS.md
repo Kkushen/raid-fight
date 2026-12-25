@@ -8,7 +8,7 @@ Before you draw anything on a screen, read [docs/interface.md](docs/interface.md
 The player leads a raid and does not play a hero. Raiders fight a boss on their own judgement, with good and bad habits, and the player gives orders and calls.
 Between fights there is a guild: raiders, gear, levels, quests, a shop, a rival guild.
 
-The story: twenty heroes beat every monster in the land and did not come back from the last ride. There is one more, with twenty seats. Until then the recruits train on copies of the bosses the twenty beat, and an AI, the Machine, leads the rival guild and wants the seats too. New texts have to fit that.
+The story: twenty heroes beat every monster in the land and did not come back from the last ride. There is one more, with twenty seats. Until then the recruits train on copies of the bosses the twenty beat, and an AI, the Machine, leads the rival guild and wants the seats too. What is behind it, and how it ends, is at the top of `sim/Guild/Story.cs`. New texts have to fit that.
 
 All rules are C# without any engine code. Unreal 5.9 only shows what the rules say and passes orders back.
 
@@ -23,7 +23,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `sim/Fight/` | One fight. `Fight.cs` holds the state and the step, `Raiders.cs` how raiders think, `Paths.cs` their way around rocks and fire, `Combat.cs` damage and healing, `Hazards.cs` danger on the ground, `Orders.cs`, `Calls.cs` and `Commands.cs` what the player says, `Encounter.cs` the pieces a boss is made of |
 | `sim/Bosses/` | One file per boss. `Stages.cs` is the order in which they are met, `Encounters.cs` the lists made from it, `BossMoves.cs` moves that several bosses share |
 | `sim/Classes/` | One file per class. `Classes.cs` is the list, `Spells.cs`, `Talents.cs` and `Skills.cs` the pieces |
-| `sim/Guild/` | What lasts between fights. `Guild.cs` people and saving, `Results.cs` what a fight leaves behind, `Town.cs` levels, quests and shop, `Items.cs` loot, `Prices.cs` every number of the economy, `World.cs` the pool of raiders and the rival, `Manager.cs` how the rival plays, `Machine.cs` what its leader says |
+| `sim/Guild/` | What lasts between fights. `Guild.cs` people and saving, `Results.cs` what a fight leaves behind, `Town.cs` levels, quests and shop, `Items.cs` loot, `Prices.cs` every number of the economy, `World.cs` the pool of raiders and the rival, `Manager.cs` how the rival plays, `Machine.cs` what its leader says, `Story.cs` the story that is told in the news |
 | `bridge/` | The C functions, `rf_...`, and the headers Unreal reads: `RaidRules.h` (fight), `GuildRules.h` (guild), `PracticeRules.h` (training yard) |
 | `tests/` | xunit tests. They also check that the numbers in `bridge/` and `unreal/` match those in `sim/` |
 | `tools/` | Scripts for building, `balance/`, which prints what every class does against dummies, and `playtest/`, which plays fights and guilds by the thousand |
@@ -106,6 +106,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 | The three halls, how many raiders fit in, how big a raid is | `sim/Guild/Halls.cs` |
 | The lounge | `unreal/Tools/hub/hub.py` is the room in Blender, `looks.py` its materials and lights, `screens.py` the pictures on its screens. Then `hub/import_hub.py` and `make_lounge.py` in the editor. Each says at the top how to run it, and the packed game needs `tools\pack.cmd` |
 | How habits turn into seconds | `sim/Fight/Habits.cs` |
+| The story: the twenty's report, the last ride, the end | `sim/Guild/Story.cs`. What a boss once did is `Story` in its own file |
 | What raiders say | `sim/Fight/Callouts.cs` |
 
 ## Looking at the game from the command line
