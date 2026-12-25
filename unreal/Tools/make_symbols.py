@@ -140,7 +140,6 @@ great_canopy linden-leaf
 thornbloom thorny-vine
 deep_roots plant-roots
 deep_poison poison
-quick_hands stiletto
 smoke_trail smoke-bomb
 marked_for_death death-note
 long_dance hooded-assassin
@@ -152,7 +151,6 @@ long_burn wildfires
 ricochet bouncing-spring
 steady_hands on-target
 killer's_eye semi-closed-eye
-field_dressing bandage-roll
 hunter's_mark targeting
 full_quiver quiver
 arc_sweep spinning-blades
@@ -309,7 +307,6 @@ bond linked-rings
 safe_circle magic-shield
 wide_shoulders shoulder-armor
 strong_bond crossed-chains
-giant_stride boot-stomp
 great_circle encirclement
 no_regrets broken-heart
 big_belly fat

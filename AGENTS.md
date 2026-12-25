@@ -39,7 +39,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | See what the classes do | `tools\balance.cmd`, or `tools\balance.cmd ranger` for one with its talents |
 | Put changed rules into Unreal | `tools\rules.cmd` |
 | Put changed code, rules or interface into the packed game (2 minutes) | Commit, then `tools\update.cmd`, after `tools\rules.cmd` if the rules changed |
-| Pack everything (26 minutes, only when levels, materials or models change) | `tools\pack.cmd` |
+| Pack everything (26 minutes, only when levels, materials, models or the plugins in `RaidFight.uproject` change. Without it the packed game does not start after a change of plugins) | `tools\pack.cmd` |
 | Play | `play.cmd`. It opens the packed game and says so if that is missing or older than the last commit |
 
 The `.cmd` files need Windows and expect Unreal 5.9 in `D:\UE_5.9`. The figures are Epic's free Paragon packs, which may not be passed on and are not in here. `unreal/Tools/make_arena.py` names them.

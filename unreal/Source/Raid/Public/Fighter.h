@@ -113,7 +113,6 @@ public:
 	void Pounce(FName Spell, float Seconds);
 	/** Without their weapon, which is somewhere else. Moves called "x_bare" take the place of "x". */
 	void Disarm(bool bGone);
-	bool IsBare() const { return bBare; }
 	/** Comes out of nowhere, if they are that kind. */
 	void Appear();
 	void Hurt();

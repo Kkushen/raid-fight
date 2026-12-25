@@ -36,7 +36,7 @@ def art(name,kind,col,seed,src='.'):
     out=bg*(1-al[...,None])+o*al[...,None]
     out=np.where(out>.7,.7+.3*np.tanh((out-.7)/.3),out)
     im=Image.fromarray((np.clip(out,0,1)*255).astype('uint8')); return im.filter(ImageFilter.UnsharpMask(1.6,70,2))
-KIND=dict(stew='wood',potions='blood',salts='moon',ale='wood',old='wood',brannoch='fang',morvane='blood',ysolde='ice',gravemaw='rot',voltharax='moon',ashka='moon',gorrum='wood',halvard='ice',edric='ice',ordane='wood',osric='rot',brothers='blood',nettle='wood',lisbeth='moon')
+KIND=dict(stew='wood',potions='blood',salts='moon',ale='wood',brannoch='fang',morvane='blood',ysolde='ice',gravemaw='rot',voltharax='moon',ashka='moon',gorrum='wood',halvard='ice',edric='ice',ordane='wood',osric='rot',brothers='blood',nettle='wood',lisbeth='moon')
 def known():
     """name of the file: engraving and light, by the boss it comes from"""
     src=(pathlib.Path(__file__).parent/'gear.py').read_text(); ns={}; i=src.index('SETS=['); exec(src[i:src.index('def filed')],ns)

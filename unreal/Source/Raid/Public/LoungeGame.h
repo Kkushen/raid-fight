@@ -259,8 +259,6 @@ private:
 	int32 FirstOf() const { return FMath::Max(0, Game->Members.IndexOfByPredicate([this](const RfMember& One) { return Comes(One); })); }
 	/** Where a party goes and who leads it: everything there is to choose from in one row. */
 	void DrawOrders(int32 Page, float Y);
-	/** The hired one who leads this party, or null. */
-	const RfLeader* LeaderOf(int32 Page) const { return Game->Leaders.FindByPredicate([Page](const RfLeader& One) { return One.Hired && One.Group == Page; }); }
 	void DrawWar();
 	/** The hall, the news, and the other guild. In GuildPage.cpp. */
 	void DrawGuild();
