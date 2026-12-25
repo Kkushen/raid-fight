@@ -106,6 +106,7 @@ public class RaidMoveTests(ITestOutputHelper output)
         {
             foreach (FightEvent e in f.Events.Where(e => e is { Kind: EventKind.Soaked, Text: "harpoon" }))
             {
+                if (!f.Boss.Alive) continue; // she can die in the same step
                 bool down = f.Boss.FindAura("dazed") is not null;
                 Assert.Equal(e.Amount >= 4, down);
                 if (down) pulled++; else missed++;
