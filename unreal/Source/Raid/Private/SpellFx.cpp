@@ -137,7 +137,15 @@ UFXSystemComponent* USpellFx::Spawn(UFXSystemAsset* What, const FTransform& Wher
 		}
 		return Made;
 	}
-	return UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), ::Cast<UParticleSystem>(What), Where, !bKeep, bKeep ? EPSCPoolMethod::ManualRelease : EPSCPoolMethod::AutoRelease);
+	return Pooled(::Cast<UParticleSystem>(What), Where, bKeep);
+}
+
+UParticleSystemComponent* USpellFx::Pooled(UParticleSystem* What, const FTransform& Where, bool bKeep)
+{
+	UParticleSystemComponent* Made = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), What, Where, !bKeep, bKeep ? EPSCPoolMethod::ManualRelease : EPSCPoolMethod::AutoRelease);
+	// The engine forgets that one from the pool has its shaders already, complains about it, and the game stands still while it writes that down
+	if (Made && !Made->GetPSOPrecacheComponentData().IsPSOPrecacheCalled()) Made->PrecachePSOs();
+	return Made;
 }
 
 void USpellFx::Dye(UFXSystemComponent* What, const FLinearColor& Colour)
@@ -312,7 +320,7 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 	Flight.Takes = FMath::Max(0.05f, Takes);
 	Flight.School = School;
 	Flight.Spell = Spell;
-	if (!bOwn) { Flight.Missile = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Schools[School].Missile, FTransform(Flight.From), false, EPSCPoolMethod::ManualRelease); return &Flight; }
+	if (!bOwn) { Flight.Missile = Pooled(Schools[School].Missile, FTransform(Flight.From), true); return &Flight; }
 	const FRotator Way = (Flight.To - From).Rotation();
 	if (UFXSystemAsset* Goes = Find(Art->Flies)) Flight.Missile = Spawn(Goes, FTransform(Way, From, FVector(Art->FliesSize)), Art->Colour, true);
 	if (Art->Shaft)
@@ -499,7 +507,7 @@ void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const
 		One->Light = bMist ? Body(SkullShape(), Colour) : Take(Ball, OrbPaint, Colour); // without the mist it is only the end of a thread
 		if (One->Light.Paint && !bMist) One->Light.Paint->SetScalarParameterValue(TEXT("Power"), 2.2f);
 		if (UParticleSystem* Mist = !bMist ? nullptr : ::Cast<UParticleSystem>(Find(Souls)))
-			One->Mist = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Mist, FTransform(Where), false, EPSCPoolMethod::ManualRelease);
+			One->Mist = Pooled(Mist, FTransform(Where), true);
 	}
 	One->Spot = Where + FVector(0, 0, 14 * FMath::Sin(Clock * 2.6));
 	One->Takes = One->Age + 0.3f; // it fades once nobody asks for it any more

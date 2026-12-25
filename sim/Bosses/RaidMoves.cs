@@ -5,7 +5,7 @@ namespace RaidFight.Sim;
 // What a boss can do that makes the raid work together: ice to break, a hunt to end, fire to leave, graves to fill, a chain to pull.
 
 /// <summary>Closes the caster in ice worth a share of its health. While it holds, nobody can interrupt the cast. Goes on OnStart.</summary>
-public sealed record Shell(AuraDef Ice, float Share, string Breaks) : Piece
+public sealed record Shell(AuraDef Ice, float Share, string Closes, string Breaks) : Piece
 {
     internal override void Run(Fight fight, Enemy by) => fight.CloseUp(this, by);
 }
@@ -28,6 +28,7 @@ public sealed partial class Fight
         Aura ice = ApplyAura(by, s.Ice with { Duration = by.CastEndsAt - Time }, by);
         ice.AbsorbLeft = by.MaxHp * s.Share;
         RefreshMods(by);
+        Emit(EventKind.Phase, by.Id, text: s.Closes); // or they save their kicks and wonder
     }
 
     private void StepShell()

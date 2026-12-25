@@ -206,6 +206,7 @@ private:
 	void Burst(const TCHAR* What, const FVector& Where, float Size, const FLinearColor& Colour);
 	/** One effect in the world, old kind or new. bKeep: somebody gives it back later. */
 	UFXSystemComponent* Spawn(UFXSystemAsset* What, const FTransform& Where, const FLinearColor& Colour, bool bKeep);
+	UParticleSystemComponent* Pooled(UParticleSystem* What, const FTransform& Where, bool bKeep);
 	/** Gives an effect the colour of the spell. Only the new kind can do that. */
 	void Dye(UFXSystemComponent* What, const FLinearColor& Colour);
 	FSpellGlow Body(const struct FSpellShape& Shape, const FLinearColor& Colour);
