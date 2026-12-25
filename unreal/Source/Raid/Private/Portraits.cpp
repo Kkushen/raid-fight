@@ -16,6 +16,7 @@
 #include "FightDirector.h"
 #include "Fighter.h"
 #include "Looks.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -136,7 +137,7 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 		if (const AFighter* Sits = Sitter->Who.Get(); Sits && !Sitter->Tries && Time < Sitter->From + 5) // hair without its textures is a helmet
 		{
 			TArray<UTexture*> Worn;
-			Sits->Body->GetUsedTextures(Worn, EMaterialQualityLevel::Num);
+			Sits->Body->GetUsedTextures(Worn, GetCurrentMaterialQualityLevelChecked());
 			if (Worn.ContainsByPredicate([](UTexture* One) { UTexture2D* Is = Cast<UTexture2D>(One); return Is && Is->IsStreamable() && !Is->IsFullyStreamedIn(); })) return;
 		}
 		if (InFocus != Key)
