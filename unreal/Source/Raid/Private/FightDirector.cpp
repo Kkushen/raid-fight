@@ -1,6 +1,5 @@
 #include "FightDirector.h"
 
-#include "PipelineStateCache.h"
 #include "Backstage.h"
 #include "BossLooks.h"
 #include "Components/DecalComponent.h"
@@ -80,21 +79,6 @@ AFightDirector::AFightDirector()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-/** The first fight after an update has thousands of shaders to prepare. Behind the loading screen nobody minds, in the fight they are stutters. Later the graphics driver knows them and this takes no time. */
-static void AwaitShaders()
-{
-	constexpr double Longest = 6, Stuck = 1;
-	const double Began = FPlatformTime::Seconds();
-	const uint32 First = PipelineStateCache::NumActivePrecacheRequests();
-	uint32 Left = First;
-	for (double Moved = Began; Left > 0 && FPlatformTime::Seconds() - Began < Longest && FPlatformTime::Seconds() - Moved < Stuck;)
-	{
-		FPlatformProcess::Sleep(0.01f);
-		if (const uint32 Now = PipelineStateCache::NumActivePrecacheRequests(); Now != Left) { Left = Now; Moved = FPlatformTime::Seconds(); }
-	}
-	UE_LOGF(LogTemp, Display, "LogRaid waited %.2f s for shaders, %d of %d are left", FPlatformTime::Seconds() - Began, (int32)Left, (int32)First);
-}
-
 bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, float StartAt, bool bWaits, int32 Difficulty, bool bGuild)
 {
 	bOurs = bGuild;
@@ -123,7 +107,6 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	FindPortal();
 	bPlaces = bGuild && bWaits && !bLead && !bLesson;
 	if (bPlaces) RecallPlaces();
-	AwaitShaders();
 	return true;
 }
 
