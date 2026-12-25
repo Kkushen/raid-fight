@@ -85,7 +85,7 @@ public sealed partial class Fight
             Crit = def.Stats.Crit / 100f, Quickness = 1f + def.Stats.Haste / 100f, Toughness = gains.Taken, DamageTakenMod = gains.Taken,
             Class = cls, Fuel = cls.Resource == Resource.None ? 0f : cls.StartsWith,
             ComesBack = cls.ComesBack * (cls.Resource is Resource.Mana or Resource.None ? 1f : Habits.WastesLess(def.Personality)) + (cls.Resource == Resource.Mana ? def.Stats.ManaPerSecond : 0f) + gains.Fuel, MostCharges = Math.Max(cls.MostCharges, kit.Max(s => s.Spends)),
-            Kit = kit, Quirks = quirks | def.Boons, KitReadyAt = new float[kit.Length], Special = special, Morale = def.Morale, Potions = def.Potions,
+            Kit = kit, Quirks = quirks | def.Boons, Undying = quirks.HasFlag(Quirk.CheatDeath), KitReadyAt = new float[kit.Length], Special = special, Morale = def.Morale, Potions = def.Potions,
         };
         RefreshMods(raider);
         if (!_byId.TryAdd(def.Id, raider)) throw new ArgumentException($"Two raiders share the id '{def.Id}'.");

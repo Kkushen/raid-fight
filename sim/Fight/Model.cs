@@ -215,6 +215,7 @@ public sealed class Raider : Unit
     internal float[] KitReadyAt { get; init; } = [];
     internal int CastIndex { get; set; } = -1;   // what they are casting, in the kit
     internal bool CheatedDeath { get; set; }
+    internal bool Undying { get; init; }        // survives a killing blow by a talent, not by a trinket
     internal float IncomingHeal { get; set; }
     internal float CastHealAmount { get; set; }
 

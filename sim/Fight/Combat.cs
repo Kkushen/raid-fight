@@ -719,10 +719,15 @@ public sealed partial class Fight
         return best;
     }
 
+    /// <summary>How many raiders trinkets save from a killing blow in one fight. Without a limit, a raid in which everybody wears one hardly ever loses.</summary>
+    public const int SavedByTrinkets = 2;
+    private int _savedByTrinkets;
+
     private void Die(Unit unit)
     {
-        if (unit is Raider { CheatedDeath: false } stubborn && stubborn.Has(Quirk.CheatDeath))
+        if (unit is Raider { CheatedDeath: false } stubborn && stubborn.Has(Quirk.CheatDeath) && (stubborn.Undying || _savedByTrinkets < SavedByTrinkets))
         {
+            if (!stubborn.Undying) _savedByTrinkets++;
             stubborn.CheatedDeath = true;
             stubborn.Hp = stubborn.MaxHp * 0.25f;
             stubborn.DefensiveUntil = MathF.Max(stubborn.DefensiveUntil, Time + 2f);
