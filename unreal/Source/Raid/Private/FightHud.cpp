@@ -506,15 +506,16 @@ void AFightHud::DrawEnd()
 	}
 	if (bBooked && Report.First) Line = TEXT("First kill   ") + Line;
 	Say(Line, Middle, 212, 15, White, 0.5f);
+	FString Below = Meanwhile;
 	if (!bWon && Falls.Num()) // what most of them died of, so that the next try can go differently
 	{
 		TMap<FString, int32> Causes;
 		for (const FFall& Fall : Falls) if (Fall.Hits.Num()) Causes.FindOrAdd(FRules::Text(Fall.Hits.Last().What))++;
 		Causes.ValueSort([](int32 A, int32 B) { return A > B; });
 		if (const auto Worst = Causes.CreateConstIterator(); Worst && Worst->Value * 3 >= Falls.Num())
-			Say(FString::Printf(TEXT("%ls killed %d of %d"), *Worst->Key, Worst->Value, Director->RaidSize()), Middle, 238, 15, Glint, 0.5f);
+			Below = FString::Printf(TEXT("%ls killed %d of %d."), *Worst->Key, Worst->Value, Director->RaidSize()) + (Meanwhile.IsEmpty() ? FString() : TEXT("   ") + Meanwhile);
 	}
-	else if (!Meanwhile.IsEmpty()) Say(Meanwhile, Middle, 238, 12, Faded(Grey, In(0.8f)), 0.5f, false);
+	if (!Below.IsEmpty()) Say(Below, Middle, 238, 12, Faded(bWon || Below == Meanwhile ? Grey : White, In(0.8f)), 0.5f, false);
 
 	float Y = 270;
 	const bool bLow = Drops.Num() > 3 || (bBooked && Drops.Num() && Director->RaidSize() > 5); // much loot takes the whole width, so who did what goes below it, on both sides of the rest
@@ -1579,21 +1580,7 @@ void AFightHud::DrawNews()
 	const FVector2D Loud = ShiftOf(EPart::Shout), By = ShiftOf(EPart::News);
 	const float Centre = Across / 2 + Loud.X;
 	if (Hush > 0) { Fade(0, 0, Across, 220, Hex(TEXT("b01808"), 0.7f * Hush), true); Fade(0, 860, Across, 220, Hex(TEXT("b01808"), 0.7f * Hush)); }
-	const RfUnit* Boss = Rules->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss && U.Alive && U.Casting && U.CanStop; });
-	if (Boss && Hush <= 0 && !Rules->State.Over && !Rules->IsSilent() && !Director->bLead) // louder than any other news: one cast that gets through can cost the raid
-	{
-		// Once nobody has a kick left, bracing is what helps.
-		const float Now = Rules->State.Time, Beat = 0.75f + 0.25f * FMath::Sin(Clock * 12);
-		const bool bAny = Rules->Units.ContainsByPredicate([Now](const RfUnit& U) { return U.Role < RoleBoss && U.Role != RoleHealer && U.Alive && U.InterruptAt <= Now; });
-		const EButton What = bAny ? EButton::Kick : EButton::Brace;
-		const FString Word = Acts[ActOf(What)].Name, Key = KeyFor(What);
-		const float Size = 52, Long = HeadWide(Word, Size), Cap = Wide(Key, 10) + 14, X = Centre - (66 + Long + 18 + Cap) / 2, Y = 204 + Loud.Y;
-		Shine(Centre, Y + 24, 150, Faded(Acts[ActOf(What)].Colour, 0.35f * Beat));
-		Symbol(bAny ? TEXT("call/2") : TEXT("call/1"), X + 26, Y + 22, 52, FLinearColor::White);
-		Head(Word, X + 66, Y, Size, Faded(Glint, Beat));
-		KeyBox(X + 66 + Long + 18, Y + 12, Key, Glint);
-	}
-	else if (Shout.Age < 1.8f) Head(Shout.Text, Centre, 206 + Loud.Y - 12 * FMath::Clamp(Shout.Age, 0.f, 1.f), 46, Faded(FMath::Lerp(Shout.Colour, FLinearColor::White, 0.25f), (1.8f - Shout.Age) * 3), 0.5f);
+	if (Shout.Age < 1.8f) Head(Shout.Text, Centre, 206 + Loud.Y - 12 * FMath::Clamp(Shout.Age, 0.f, 1.f), 46, Faded(FMath::Lerp(Shout.Colour, FLinearColor::White, 0.25f), (1.8f - Shout.Age) * 3), 0.5f);
 	if (Verdict.Age < 1.8f) Say(Verdict.Text, Centre, 262 + Loud.Y, 14, Faded(Verdict.Colour, (1.8f - Verdict.Age) * 3), 0.5f);
 	if (OtherShout.Age < 2.4f) Head(OtherShout.Text, Centre, 300 + Loud.Y, 20, Faded(FMath::Lerp(OtherShout.Colour, FLinearColor::White, 0.35f), (2.4f - OtherShout.Age) * 3), 0.5f);
 	float Y = 878 + By.Y;

@@ -74,10 +74,6 @@ public static class Ysolde
             "Below 60% she closes herself in ice for the Hymn of the Hall. Nobody can kick her through it: keep big spells to break the ice, then kick.",
             "Below 60% Whiteout freezes everything far from her. Come in close.",
         ],
-        Teaches =
-        [
-            new("glacial_hymn", "The one to kick: Glacial Hymn", "Her song freezes the whole raid, and the cold stays for a long time. Call Kick now so that they are ready, and press it again while she sings.", CallKind.Kick),
-        ],
         Phases =
         [
             new(0.6f, "The windows burst. Winter comes in!"),
