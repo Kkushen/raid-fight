@@ -5,12 +5,20 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/Pawn.h"
+#include "HandPlayer.h"
 #include "LookGame.generated.h"
 
 class ASkeletalMeshActor;
 class UCameraComponent;
 
-/** Shows every character with every outfit and every animation. Start it with look.cmd. */
+/** Only there so that scripts can press keys here too. */
+UCLASS()
+class RAID_API ALookPlayer : public AHandPlayer
+{
+	GENERATED_BODY()
+};
+
+/** Shows every character with every outfit and every animation. Opens from the training yard. */
 UCLASS(Transient)
 class RAID_API ALookGame : public AGameModeBase
 {
@@ -19,6 +27,7 @@ class RAID_API ALookGame : public AGameModeBase
 public:
 	ALookGame();
 	virtual void BeginPlay() override;
+	static void Open(const UObject* From);
 	/** Every row an animation, every column a moment of it. */
 	void LayOut(const FString& Sheet);
 	void LineUp(const FString& Line);

@@ -6,6 +6,7 @@
 #include "FightDirector.h"
 #include "Fighter.h"
 #include "GameFramework/WorldSettings.h"
+#include "LookGame.h"
 #include "LoungeGame.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -225,6 +226,7 @@ void APracticePlayer::PlayerTick(float Seconds)
 	if (WasInputKeyJustPressed(EKeys::Tab)) bCompares = !bCompares;
 	if (WasInputKeyJustPressed(EKeys::Escape)) bCompares = false;
 	if (WasInputKeyJustPressed(EKeys::BackSpace)) { ALoungeGame::GoHome(this); return; }
+	if (WasInputKeyJustPressed(EKeys::F)) { ALookGame::Open(this); return; }
 	const int32 Heroes = Game->Classes.Num();
 	if (WasInputKeyJustPressed(EKeys::Q)) Game->Bring((Game->Hero + Heroes - 1) % Heroes);
 	if (WasInputKeyJustPressed(EKeys::E)) Game->Bring((Game->Hero + 1) % Heroes);
@@ -273,7 +275,8 @@ void APracticeHud::DrawNav()
 	Strip();
 	float X = 40;
 	X = NavTab(X, Player->bCompares ? TEXT("Tab") : TEXT(""), TEXT("Training"), !Player->bCompares, [this] { Player->bCompares = false; });
-	NavTab(X, Player->bCompares ? TEXT("") : TEXT("Tab"), TEXT("Compare"), Player->bCompares, [this] { Player->bCompares = true; });
+	X = NavTab(X, Player->bCompares ? TEXT("") : TEXT("Tab"), TEXT("Compare"), Player->bCompares, [this] { Player->bCompares = true; });
+	NavTab(X, TEXT("F"), TEXT("Figures"), false, [this] { ALookGame::Open(this); });
 	X = NavTab(Across - 40, TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
 	NavTab(X, TEXT("Back"), TEXT("Lounge"), false, [this] { ALoungeGame::GoHome(this); }, true);
 }

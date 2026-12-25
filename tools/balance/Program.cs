@@ -1,7 +1,7 @@
 using RaidFight.Sim;
 
-// balance.cmd            every class against 1, 3 and 5 dummies
-// balance.cmd ranger     one class: each spell, and what each talent changes
+// tools\balance.cmd            every class against 1, 3 and 5 dummies
+// tools\balance.cmd ranger     one class: each spell, and what each talent changes
 if (args.Length == 0)
 {
     Console.WriteLine($"{"a second",-14}{"1 target",20}{"3 targets",20}{"5 targets",20}");

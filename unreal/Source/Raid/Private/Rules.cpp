@@ -110,12 +110,12 @@ namespace
 			const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("ThirdParty/RaidRules/RaidRules.dll"));
 			// never unloaded: the .NET runtime inside cannot be started twice
 			void* Dll = FPlatformProcess::GetDllHandle(*Path);
-			if (!Dll) { UE_LOGF(LogRules, Error, "The rules are missing: %ls. Run rules.cmd.", *Path); return; }
+			if (!Dll) { UE_LOGF(LogRules, Error, "The rules are missing: %ls. Run tools/rules.cmd.", *Path); return; }
 			bReady = true;
 			auto Find = [&](auto& Into, const TCHAR* Name)
 			{
 				Into = reinterpret_cast<std::remove_reference_t<decltype(Into)>>(FPlatformProcess::GetDllExport(Dll, Name));
-				if (!Into) { bReady = false; UE_LOGF(LogRules, Error, "The rules have no %ls. Run rules.cmd.", Name); }
+				if (!Into) { bReady = false; UE_LOGF(LogRules, Error, "The rules have no %ls. Run tools/rules.cmd.", Name); }
 			};
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events")); Find(Auras, TEXT("rf_auras"));
