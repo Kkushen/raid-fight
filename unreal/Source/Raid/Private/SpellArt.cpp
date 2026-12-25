@@ -39,11 +39,15 @@
 namespace
 {
 	const FSpellShape Comet = { MODEL("Flame"), 0.9f, 1, true }, Lance = { MODEL("Ice"), 0.7f, 0, false, true }, Seed = { MODEL("Seed"), 1.6f, 0.4f, false, true }, Blossom = { MODEL("Blossom"), 0.6f, 0, false, true }, Star = { MODEL("Star"), 1.2f },
-		Skull = { MODEL("Skull"), 0, 1 }, Wave = { MODEL("Water"), 1.1f, 0.7f, true }, Glob = { MODEL("Venom"), 0.8f, 0.8f, true }, Thorn = { MODEL("Thorn"), 2.2f, 0, false, true }, Axe = { MODEL("Axe"), 0, 0, false, true }, Shield = { MODEL("Shield"), 0, 0, false, true }, Gem = { MODEL("Gem"), 0, 0, false, true };
+		Skull = { MODEL("Skull"), 0, 1 }, Wave = { MODEL("Water"), 1.1f, 0.7f, true }, Glob = { MODEL("Venom"), 0.8f, 0.8f, true }, Thorn = { MODEL("Thorn"), 2.2f, 0, false, true }, Axe = { MODEL("Axe"), 0, 0, false, true }, Shield = { MODEL("Shield"), 0, 0, false, true }, Gem = { MODEL("Gem"), 0, 0, false, true },
+		Crag = { MODEL("Crag"), 0, 0, false, true }, Thicket = { MODEL("Thicket"), 0, 0, false, true }, Chain = { MODEL("Chain"), 0, 0, false, true }, Harpoon = { MODEL("Harpoon"), 0, 0, false, true };
 }
 
 const FSpellShape& GemShape() { return Gem; }
 const FSpellShape& SkullShape() { return Skull; }
+const FSpellShape& ThicketShape() { return Thicket; }
+const FSpellShape& ChainShape() { return Chain; }
+const FSpellShape& HarpoonShape() { return Harpoon; }
 
 const TArray<FSpellArt>& AllArt()
 {
@@ -221,6 +225,14 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("judged"), .Colour = Gold, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_Incoming"), .Rune = 1.6f, .bLasts = true },
 		{ .Spell = TEXT("holy_ground"), .Colour = Gold, .Self = ANGEL("ConsGround/FX/P_ConsGround_Cast"), .SelfSize = 2 },
 		{ .Spell = TEXT("phase:ordane"), .Colour = Gold, .Self = ANGEL("Ultimate/FX/P_FortuneReverse_Flare"), .SelfSize = 1.6f },
+		{ .Spell = TEXT("ice_armour"), .Colour = Ice, .Self = AURORA("Ultimate/FX/P_Aurora_Ultimate_InitialBlast"), .Shell = 2.1f, .Strength = 0.35f, .Around = &Crag, .AroundSize = 2.1f, .bLasts = true },
+		{ .Spell = TEXT("armour_breaks"), .Colour = Ice, .Self = AURORA("Leap/FX/P_Aurora_Decoy_Explode_Fragments"), .SelfSize = 2.6f, .Rune = 5 },
+		{ .Spell = TEXT("last_hymn"), .Colour = Ice, .Self = AURORA("Ultimate/FX/P_Aurora_Ultimate_Explode"), .SelfSize = 2.2f, .Rune = 24 },
+		{ .Spell = TEXT("stoked"), .Colour = Fire, .Rune = 2.6f, .Strength = 0.7f, .Wears = { { SPELLS("Aura_Fire"), TEXT(""), 1.6f } }, .bLasts = true },
+		{ .Spell = TEXT("harpoon"), .Colour = Volt, .Ground = STORM("LightStrike/FX/P_LightStrikeImpact"), .GroundSize = 1.6f, .Self = GRUX("Ultimate/FX/P_Execute_Roar_Shockwave") },
+		{ .Spell = TEXT("blood_scent"), .Colour = Blood, .Self = GRUX("Ultimate/FX/P_Execute_Roar_Shockwave"), .SelfSize = 0.8f, .Rune = 5, .Strength = 0.8f },
+		{ .Spell = TEXT("hunted"), .Colour = FLinearColor(1, 0.05f, 0.05f), .Rune = 1.6f, .bLasts = true },
+		{ .Spell = TEXT("thorns"), .Colour = Green, .Ground = LEAVES, .GroundSize = 1.4f },
 		// what talents add
 		{ .Spell = TEXT("battle_cry"), .Colour = Steel, .Shell = 1.1f, .Strength = 0.15f, .bLasts = true },
 		{ .Spell = TEXT("follow_me"), .Colour = Steel, .Rune = 0.9f, .Strength = 0.5f, .bLasts = true },

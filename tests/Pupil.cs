@@ -34,6 +34,7 @@ public static class Pupil
             foreach (FightEvent e in f.Events)
             {
                 if (e is { Kind: EventKind.AuraApplied, Text: "last_shot" } && forgets != "four_shots") due.Add((f.Time + e.Duration - 1.8f, g => g.Issue(new Order(e.TargetId!, OrderKind.Defensive))));
+                if (e is { Kind: EventKind.AuraApplied, Text: "hunted" } && forgets != "blood_scent") due.Add((f.Time + 1f, g => g.Issue(new Order(g.Raiders.First(r => r.Role == Role.Tank).Id, OrderKind.Taunt, TargetId: g.Boss.Id))));
                 if (e.Kind == EventKind.AddSpawn && forgets != "the_pack") due.Add((f.Time + 1.2f, g => g.Issue(new Order(Groups.Everyone, OrderKind.Focus, TargetId: e.SourceId))));
                 if (e.Kind != EventKind.HazardSpawn || f.Hazards.Find(h => h.Id == e.HazardId) is not Hazard zone || zone.SpellId == forgets) continue;
                 if (zone.SpellId == "soul_harvest") due.Add((f.Time + 1f, g =>

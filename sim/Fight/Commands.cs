@@ -70,7 +70,7 @@ public sealed partial class Fight
                 Vector2 held = _holdAt;
                 DragTo(order.Point);
                 bool burns = Burns(r, WhereToHoldTheBoss(Boss, Boss.Reach - 0.4f));
-                DragTo(OutOfShelter(order.Point, held + (order.Point - held) * exact + new Vector2(wobble, -wobble) * 2f));
+                DragTo(OutOfHisFire(order.Point, OutOfShelter(order.Point, held + (order.Point - held) * exact + new Vector2(wobble, -wobble) * 2f)));
                 return burns ? (false, Moment.InTheFire) : (true, Moment.Moving);
 
             case OrderKind.Shift when Beam() is Hazard beam:

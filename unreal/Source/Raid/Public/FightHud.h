@@ -155,6 +155,7 @@ private:
 	int32 Meter = 0;                // damage, healing, taken, kicks, or -1: folded away
 	int32 LostOf = 0;
 	float Lost = 1;                 // the health of the boss a moment ago
+	float ShieldWas = 0;            // the most that what protects the boss could take
 	TMap<int32, float> Spoke, Said; // who spoke when, and which words
 	float Spoken = -100;
 

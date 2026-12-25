@@ -337,7 +337,13 @@ public sealed partial class Fight
     internal void Tangle(Vines v, Enemy by)
     {
         const float airtime = 0.6f;
-        Vector2 heap = ClampToArena(by.Pos + Geometry.Rotate(by.Facing, (Roll() < 0.5f ? 1f : -1f) * 0.7f) * (by.Reach + 4.5f));
+        float side = Roll() < 0.5f ? 0.7f : -0.7f;
+        Vector2 heap = default;
+        foreach (float turn in new[] { side, -side, 3f * side, -3f * side }) // not where thorns already grow, if there is another place
+        {
+            heap = ClampToArena(by.Pos + Geometry.Rotate(by.Facing, turn) * (by.Reach + 4.5f));
+            if (!Hazards.Exists(h => h.Impacted && h.BurnPerSecond > 0f && h.Contains(heap, 1.5f))) break;
+        }
         int i = 0;
         foreach (Raider r in Raiders)
         {

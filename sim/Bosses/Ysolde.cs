@@ -10,12 +10,18 @@ public static class Ysolde
     private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
     private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
+    private static readonly AuraDef IceArmour = new("ice_armour", "Ice Armour", Frost, 12f);
+
     public static readonly EncounterDef Boss = new("ysolde", "Hedda, Queen of Coldwater", "Coldwater hall",
         new("ysolde", "Hedda, Queen of Coldwater", 2760f)
         {
             Speed = 3.2f, Reach = 3.4f, MeleeDamage = 12f, SwingEvery = 1.7f,
             Abilities =
             [
+                new(new("last_hymn", "Hymn of the Hall", Frost, 12f) { Interruptible = true, Danger = Danger.RaidHit }, 14f, 62f)
+                {
+                    FromPhase = 1, Holds = 4f, OnStart = [new Shell(IceArmour, 0.05f, "The ice around her breaks. Stop her!")], OnFinish = [new HitRaid("Hymn of the Hall", Frost, 40f) { Aura = Chill }],
+                },
                 new(new("glacial_hymn", "Glacial Hymn", Frost, 3f) { Interruptible = true, Danger = Danger.RaidHit }, 24f, 26f)
                 {
                     OnFinish = [new HitRaid("Glacial Hymn", Frost, 30f) { Aura = Chill }],
@@ -65,6 +71,7 @@ public static class Ysolde
             "Shatterline sends walls of ice at people. Step sideways.",
             "Cold Coffin freezes people in blocks of ice, far apart. Break them out, those who reach far first.",
             "Glacial Hymn chills everybody for a long time. Kick it, or dispel the worst.",
+            "Below 60% she closes herself in ice for the Hymn of the Hall. Nobody can kick her through it: keep big spells to break the ice, then kick.",
             "Below 60% Whiteout freezes everything far from her. Come in close.",
         ],
         Phases =
@@ -74,7 +81,7 @@ public static class Ysolde
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 2.8f, 3.6f],
-        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.8f, 3.6f, 3.6f, 1.47f), new(9f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
+        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.7f, 3.55f, 3.5f, 1.45f), new(9f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
         Drops = new(["Frozen Aegis", "Shatterline", "Icicles of the Queen", "Winter's Reach", "Staff of the Frozen Hymn"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
             ["Rimeforged Greaves", "Thin-Ice Leathers", "Snowdrift Leggings"], ["Hoarfrost Band", "Ring of the Long Night"],
             [("Tear That Never Thawed", Quirk.Unshaken), ("Whisper of the Hymn", Quirk.QuickKick)]),

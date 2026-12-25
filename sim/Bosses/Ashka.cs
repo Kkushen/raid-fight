@@ -27,6 +27,7 @@ public static class Ashka
                 Pounce(9f, 28f) with { UntilPhase = 0 },
                 ThePack(8f, 40f) with { FromPhase = 1 },
                 Pounce(26f, 40f) with { FromPhase = 1 },
+                BloodScent with { FromPhase = 2 },
             ],
         })
     {
@@ -36,6 +37,7 @@ public static class Ashka
         [
             "Pounce: a ring under somebody, then she lands on it. Call Dodge.",
             "From 75%, The Pack: her pups hunt one raider. Call Adds, so that your tank grabs them quickly, then send everybody at them. While they live, she gets stronger.",
+            "From 30%, Blood Scent: she leaves the tank for whoever is hurt most. Call Brace, then order your tank to taunt her back.",
         ],
         Phases = [new(0.75f, "Grenna calls her pups!"), new(0.3f, "Grenna smells blood!") { Pace = 0.85f }],
         EnrageAt = 130f,
@@ -56,6 +58,11 @@ public static class Ashka
     {
         Holds = 9f,
         OnFinish = [new Zone("pounce", "Pounce", Physical, HazardShape.Circle, 4.2f) { Target = TargetRule.Nearby, Delay = 2.8f, Damage = 34f, Lands = true }],
+    };
+
+    private static BossAbility BloodScent => new(new("blood_scent", "Blood Scent", Physical, 1.6f), 17f, 40f)
+    {
+        Holds = 8.5f, OnFinish = [new Hunt(new("hunted", "Hunted", Physical, 9f) { Harmful = true })],
     };
 
     private static BossAbility ThePack(float first, float every) => new(new("the_pack", "The Pack", Physical, 2f), first, every)

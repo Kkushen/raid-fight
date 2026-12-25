@@ -162,6 +162,13 @@ dark_mending heart-drop
 discharge lightning-storm
 falling_embers burning-embers
 glacial_hymn sing
+hymn_of_the_hall sing
+ice_armour ice-shield
+stoked fire-silhouette
+the_harpoon harpoon-chain
+blood_scent direwolf
+hunted wolf-head
+thorns thorny-vine
 grave_pact death-note
 grave_wind wind-slap
 great_roar screaming

@@ -723,6 +723,7 @@ void AFightHud::DrawBoss(const RfUnit& Boss)
 	}
 	Head(FString::Printf(TEXT("%d:%02d"), Gone / 60, Gone % 60), ClockEnd, Y - 31, 24, Rages > 0 && Gone >= Rages ? Hurt : White, 1, false);
 	for (int32 n = 0; n < Boss.Poison; n++) Diamond(NameAt + 6 + n * 18, Y + H + 18, 6, Hex(TEXT("7fe04a"))); // venom of the rogues
+	ShieldWas = Boss.Shield > 0 ? FMath::Max(ShieldWas, Boss.Shield) : 0;
 	if (!Boss.Casting || Boss.CastEnd <= Boss.CastStart) return;
 	const float Beat = 0.6f + 0.4f * FMath::Sin(Clock * 12), CW = 420, CX = (Across - CW) / 2 + 50 + By.X, CY = 146 + By.Y;
 	const FString Cast = FRules::Text(Boss.Casting);
@@ -731,6 +732,7 @@ void AFightHud::DrawBoss(const RfUnit& Boss)
 	Slant(CX, CY - 20, CW, 40, Faded(Night, 0.88f));
 	Say(Name, CX + 44, CY - 15, 14, FLinearColor::White);
 	Thin(CX + 30, CY + 13, CW - 50, (Now - Boss.CastStart) / (Boss.CastEnd - Boss.CastStart), Boss.CanStop ? Hex(TEXT("5aa9ff")) : Hurt, 0, 5);
+	if (ShieldWas > 0) Thin(CX + 30, CY - 27, CW - 50, Boss.Shield / ShieldWas, FLinearColor::White, 0, 5); // it has to break before anybody can kick
 	if (Boss.CanStop) Diamond(CX, CY, 34, Faded(Glint, Beat), 0, 16);
 	Diamond(CX, CY, 34, Boss.CanStop ? Hex(TEXT("1d4f86")) : Hex(TEXT("a8481c")));
 	Diamond(CX, CY, 34, Boss.CanStop ? Glint : Brass, 2);

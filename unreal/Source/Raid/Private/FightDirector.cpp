@@ -529,6 +529,7 @@ void AFightDirector::Step(bool bQuiet)
 				if (Spell == TEXT("dazed") && Target) Target->EndCast(Spell, false);
 				if (Spell == TEXT("frozen")) { Frozen.Remove(Event.Target); if (Target) Target->Freeze(false); }
 				if (Target && Fx) Fx->End(Spell, Target);
+				if (Target && Fx && Spell == TEXT("ice_armour") && !Target->IsDown()) { Fx->Cast(TEXT("armour_breaks"), Target); Quake = FMath::Max(Quake, 0.4f); }
 				if (Target && Fx && Spell == TEXT("blade_ward") && !Target->IsDown()) { Fx->Cast(TEXT("ward_breaks"), Target); Quake = FMath::Max(Quake, 0.4f); }
 				break;
 			case EHappening::Launch:
@@ -803,6 +804,20 @@ void AFightDirector::MarkZones()
 		}
 		Mark->bSeen = true;
 		if (FRules::Text(Zone.Spell) == TEXT("stampede")) Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Radius < Fight->State.ArenaRadius * 1.9f ? Safe : Danger(Zone.School)); // green: he will run into Dorn
+		USpellFx* Props = GetWorld()->GetSubsystem<USpellFx>();
+		if (Props && Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("thorns")) // they shoot up, and wither at the end
+		{
+			const float Up = FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp((Now - Zone.ImpactAt) / 0.4f, 0.f, 1.f), 3.f) * FMath::Clamp((Zone.ExpiresAt - Now) / 0.6f, 0.f, 1.f);
+			Props->Stand(Zone.Id * 64, ThicketShape(), FTransform(FRotator(0, Zone.Id * 77, 0), FVector(Zone.X, Zone.Y, 0) * Metre, FVector(Zone.Radius, Zone.Radius, Zone.Radius * 0.8f * FMath::Max(0.01f, Up))), FLinearColor(0.25f, 1, 0.22f));
+		}
+		if (const AFighter* Her = Props && !Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("harpoon") ? Find(BossId) : nullptr) // from her chest to where they have to pull
+		{
+			constexpr float Long = 2.4f;
+			const FLinearColor Storm(0.28f, 0.60f, 1);
+			const FVector Spot(Zone.X * Metre, Zone.Y * Metre, 12), Wound = Her->Heart(), Way = (Spot - Wound).GetSafeNormal();
+			Props->Stand(Zone.Id * 64 + 40, HarpoonShape(), FTransform((-Way).Rotation(), Wound + Way * 65 * Long, FVector(Long)), Storm);
+			Props->Chain(Zone.Id * 64, Wound + Way * 122 * Long, Spot, Storm);
+		}
 		const bool bShines = FRules::Text(Zone.Spell) == TEXT("sweeping_light");
 		if (bShines)
 			if (const AFighter* Her = Find(BossId)) if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())

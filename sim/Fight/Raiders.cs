@@ -427,7 +427,7 @@ public sealed partial class Fight
         float ready = 0f;
         foreach (Enemy e in Enemies)
         {
-            if (!e.Alive || e.Casting is not { Interruptible: true } || Time - e.CastStartedAt < (keen ? 1.2f : 1.8f) - 0.5f * (ready = Prepared(r, CallKind.Kick))) continue;
+            if (!e.Alive || !e.CanStop || Time - e.CastStartedAt < (keen ? 1.2f : 1.8f) - 0.5f * (ready = Prepared(r, CallKind.Kick))) continue;
             // On their own they only sometimes catch it, and late. In a crowd everybody waits for somebody else.
             if (Roll() < r.Def.Personality.Awareness * (keen ? 0.15f : 0.048f) * (1f + 2f * ready) / _kickers && TryInterrupt(r)) Say(r, Moment.Kicked);
             return;
@@ -485,12 +485,12 @@ public sealed partial class Fight
 
     private bool TryInterrupt(Raider r, Enemy? wanted = null)
     {
-        Enemy? target = wanted is { Alive: true, Casting.Interruptible: true } ? wanted : null;
+        Enemy? target = wanted is { Alive: true, CanStop: true } ? wanted : null;
         if (target is null)
         {
             foreach (Enemy e in Enemies)
             {
-                if (!e.Alive || e.Casting is not { Interruptible: true } || !CanInterrupt(r, e)) continue;
+                if (!e.Alive || !e.CanStop || !CanInterrupt(r, e)) continue;
                 if (target is null || e.Id == r.FocusId) target = e;
             }
         }
@@ -528,7 +528,7 @@ public sealed partial class Fight
         {
             if (!e.Alive || e.Target == r || !e.Def.Minds || e.Def.Twin || e.Target is null) continue;
             float chance;
-            if (e.Target.Role != Role.Tank) chance = alert * (e.IsBoss ? 0.08f : 0.02f * (1f + 8f * Prepared(r, CallKind.Adds)));
+            if (e.Target.Role != Role.Tank) chance = alert * (e.IsBoss ? Time < _huntUntil ? 0.006f * (1f + 8f * Prepared(r, CallKind.Brace)) : 0.08f : 0.02f * (1f + 8f * Prepared(r, CallKind.Adds)));
             else if (e.IsBoss && StacksOn(e.Target) >= StacksOn(r) + 3) chance = alert * r.Def.Personality.Discipline * 0.02f;
             else continue;
             if (Roll() < chance && TryTaunt(r, e))

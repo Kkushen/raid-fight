@@ -265,6 +265,8 @@ public sealed class Enemy : Unit
     public float MeleeDamage { get; init; }
     public float NextSwingAt { get; set; }
     public string? TargetId => Target?.Id;
+    /// <summary>What it casts can be interrupted right now: not while a shell protects it.</summary>
+    public bool CanStop => Casting is { Interruptible: true } && Shield <= 0f;
 
     internal Raider? Target { get; set; }
     internal float[] Anger { get; init; } = []; // helpers: how much each raider hurt it

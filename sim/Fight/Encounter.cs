@@ -164,6 +164,10 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public AuraDef? Shelters { get; init; }      // on the boss, as long as he stands in it
     public bool Lands { get; init; }             // the caster jumps, and comes down on it as it goes off
     public bool Dazzles { get; init; }           // a turning beam that strikes whoever it passes once, and is hard to read
+    public AuraDef? Feeds { get; init; }         // on the boss, again and again while he stands in it, and it stays with him
+    public Zone? Sprouts { get; init; }          // stays where this one burst
+    public EnemyDef? Rises { get; init; }        // comes out of a soak that too few stood in
+    public string Opens { get; init; } = "";     // enough in the soak, and the boss lies open. What is said then
     public bool Rock { get; init; }              // what falls stays there, and one can hide behind it, until a quake breaks it
 
     internal override void Run(Fight fight, Enemy by) => fight.DropZones(this, by);
@@ -231,6 +235,9 @@ public sealed partial class Fight
         MeltEmptyCages();
         StepOpening();
         StepShelter();
+        StepShell();
+        StepHunt();
+        StepFires();
         while (_phase < Encounter.Phases.Length && Boss.HpFraction < Encounter.Phases[_phase].BelowHealth)
         {
             PhaseDef phase = Encounter.Phases[_phase++];
@@ -372,8 +379,10 @@ public sealed partial class Fight
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
             Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
             NoticedAt = noticed, Rock = z.Rock, Dazzles = z.Dazzles, Leaves = z.Leaves, Shelters = z.Shelters,
+            Feeds = z.Feeds, Sprouts = z.Sprouts, Rises = z.Rises, Opens = z.Opens, Among = z.Count[Tier],
         };
         Hazards.Add(h);
+        NoticeFire(h);
         if (z.Lands) TakeOff(by, h);
         Emit(EventKind.HazardSpawn, by.Id, carrier?.Id, h.Name, duration: h.ImpactAt - Time, hazard: h.Id, school: h.School);
     }
@@ -416,6 +425,7 @@ public sealed partial class Fight
                 else if (h.Dazzles) Glare(h);
                 else if (!h.Expanding) Impact(h);
                 if (h.Rock) SetDown(h);
+                if (h.Sprouts is not null) Sprout(h);
                 if (h.Aims is not null) Rush(h);
             }
             else if (h.Expanding) Sweep(h);
@@ -500,6 +510,8 @@ public sealed partial class Fight
             if (hit > 0f) Hurt(r, hit, Boss, h.Name, h.School);
         }
         if (punishment > 0f) BlameTheEmptySoak(h);
+        if (inside < h.SoakNeeded && h.Rises is not null) Rise(h);
+        if (inside >= h.SoakNeeded && h.Opens.Length > 0) PullDown(h);
     }
 
     internal void HitEverybody(HitRaid hit, Enemy by)

@@ -39,6 +39,8 @@ struct FSpellArt
 	float Rune = 0;                  // a circle on the ground for as long as it lasts
 	float Shell = 0;                 // a dome of light for as long as it lasts
 	float Strength = 1;              // how bright those two are
+	const FSpellShape* Around = nullptr; // grows out of the ground around them for as long as it lasts
+	float AroundSize = 1;            // how far from the middle it stands
 	TArray<FWorn> Wears;             // on whoever casts it or has it, for as long as it lasts
 	const TCHAR* Stands = nullptr;   // a body that stays where it was cast
 	const TCHAR* Moves = nullptr;    // its clip
@@ -60,6 +62,9 @@ struct FSpellArt
 /** One of the things the tables use, for lights that belong to no spell. */
 const FSpellShape& GemShape();
 const FSpellShape& SkullShape();
+const FSpellShape& ThicketShape();
+const FSpellShape& ChainShape();
+const FSpellShape& HarpoonShape();
 
 /** Null if a spell has nothing of its own; then its school decides. */
 const FSpellArt* ArtOf(FName Spell);
