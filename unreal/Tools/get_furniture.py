@@ -1,9 +1,9 @@
-# Downloads the furniture of the lounge from polyhaven.com (CC0), 2k, checked against the listed md5. From the main folder:
+# Downloads the furniture and surfaces of the lounge from polyhaven.com (CC0), 2k, checked against the listed md5. From the main folder:
 #   python unreal/Tools/get_furniture.py fetch/polyhaven
 import hashlib, json, os, sys, urllib.request
 OUT = sys.argv[1]
-MODELS = 'treasure_chest book_encyclopedia_set_01 round_wooden_table_01 WoodenTable_02 gothic_coffee_table ArmChair_01 painted_wooden_bench wooden_stool_02 wooden_bookshelf_worn GothicCabinet_01 wine_barrel_01 brass_candleholders brass_goblets kite_shield antique_estoc wooden_axe_02 lantern_chandelier_01 wooden_lantern_01 seadogs_compass jug_01'.split()
-SURFACES = 'old_wood_floor medieval_blocks_05 dark_wooden_planks quatrefoil_jacquard_fabric'.split()
+MODELS = 'mid_century_lounge_chair modern_wooden_cabinet potted_plant_01 potted_plant_02 bronze_whale_statue steel_frame_shelves_03 book_encyclopedia_set_01 chess_set brass_goblets'.split()
+SURFACES = 'smoked_walnut_veneer flamed_black_veneer herringbone_parquet smooth_concrete_floor granular_concrete brushed_concrete_03 blue_metal_plate brown_leather poly_wool_herringbone'.split()
 def get(url):
     assert url.startswith(('https://api.polyhaven.com/', 'https://dl.polyhaven.org/')), url
     return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'asset-fetch'}), timeout=120).read()

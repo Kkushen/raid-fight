@@ -34,11 +34,11 @@ namespace
 
 	/** Where people of the party like to be: centimetres, then where they look. Between its two places somebody walks in a straight line, so nothing may stand there. */
 	const struct { FVector2D Spots[2], Looks[2]; } Haunts[] = {
-		{ { { -170, -330 }, { -170, -330 } }, { { 0.4f, -1 }, { 0.4f, -1 } } },
-		{ { { -110, 70 }, { -110, 70 } }, { { 1, -0.1f }, { 1, -0.1f } } },
-		{ { { 262, 120 }, { 200, 380 } }, { { 1, -0.35f }, { -0.7f, -0.6f } } },
-		{ { { 130, -300 }, { 130, -300 } }, { { -1, -0.1f }, { -1, -0.1f } } },
-		{ { { -400, 200 }, { -170, 330 } }, { { -1, -0.8f }, { 1, -0.3f } } } };
+		{ { { -225, 60 }, { -225, 60 } }, { { 1, 0.05f }, { 1, 0.05f } } },
+		{ { { 130, 310 }, { -310, 440 } }, { { -0.4f, -1 }, { -0.5f, -1 } } },
+		{ { { 465, 300 }, { 465, 300 } }, { { 0.3f, -1 }, { 0.3f, -1 } } },
+		{ { { -355, 200 }, { -290, 310 } }, { { -0.9f, -0.4f }, { 1, -0.8f } } },
+		{ { { -545, -290 }, { -545, -290 } }, { { -0.55f, -1 }, { -0.55f, -1 } } } };
 }
 
 namespace { int32 LastBoss = 0, LastDifficulty = 0; } // chosen on the war table, for the next evening
@@ -89,7 +89,7 @@ void ALoungeGame::BeginPlay()
 					Thing.Parts.Add(Part);
 					Thing.Room += Part->Bounds.GetBox();
 				}
-		if (UPointLightComponent* Lamp = It->FindComponentByClass<UPointLightComponent>()) Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
+		if (UPointLightComponent* Lamp = It->ActorHasTag(TEXT("Fire")) ? It->FindComponentByClass<UPointLightComponent>() : nullptr) Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
@@ -418,7 +418,7 @@ ALoungeCamera::ALoungeCamera()
 	PrimaryActorTick.bCanEverTick = true;
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
-	Camera->FieldOfView = 58;
+	Camera->FieldOfView = 60;
 }
 
 void ALoungeCamera::Tick(float Seconds)
@@ -432,7 +432,7 @@ void ALoungeCamera::Tick(float Seconds)
 		if (W > 0 && H > 0 && !Player->Mouse.IsZero()) Want = FVector2D(FMath::Clamp(Player->Mouse.X / W, 0.0, 1.0) - 0.5, FMath::Clamp(Player->Mouse.Y / H, 0.0, 1.0) - 0.5);
 	}
 	Lean = FMath::Vector2DInterpTo(Lean, Want, Seconds, 2.5f);
-	const FVector From(Lean.X * 90, 1110 + Lean.Y * 40, 1080), At(Lean.X * 40, -95, 40);
+	const FVector From(Lean.X * 90, 1260 + Lean.Y * 40, 770), At(Lean.X * 40, -100, 105);
 	SetActorLocationAndRotation(From, (At - From).Rotation());
 }
 
