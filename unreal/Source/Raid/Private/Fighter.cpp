@@ -112,7 +112,12 @@ void AFighter::Show(float Between, float Seconds)
 	const FVector2D At = Shown;
 	// feet follow the way somebody runs, otherwise they look where the rules say
 	const bool bHops = HopTook < HopLasts;
-	const FVector2D Way = GlanceLeft > 0 ? Glancing : bMoving && Pace > 60 && !bHops ? (Now - Before) : Facing;
+	const bool bRuns = bMoving && Pace > 60 && !bHops;
+	UFighterAnim* Moves = Anim();
+	const AFighter* Enemy = bRaider && bRuns && !bDown && Moves && Moves->IsActing() ? Aims.Get() : nullptr;
+	const FVector2D ToEnemy = Enemy ? FVector2D(Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal() : FVector2D::ZeroVector;
+	const bool bBackwards = FVector2D::DotProduct((Now - Before).GetSafeNormal(), ToEnemy) < -0.35;
+	const FVector2D Way = GlanceLeft > 0 ? Glancing : bRuns ? (bBackwards ? Before - Now : Now - Before) : Facing;
 	FRotator Turn = GetActorRotation();
 	if (!bDown && !Way.IsNearlyZero())
 	{
@@ -120,6 +125,8 @@ void AFighter::Show(float Between, float Seconds)
 		Turn = FMath::RInterpTo(Turn, Want, Seconds, GlanceLeft > 0 ? 24 : 11);
 	}
 	GlanceLeft -= Seconds;
+	const float Off = ToEnemy.IsNearlyZero() ? 0 : FMath::FindDeltaAngleDegrees(Turn.Yaw - Look.Yaw, FMath::RadiansToDegrees(FMath::Atan2(ToEnemy.Y, ToEnemy.X)));
+	Twist = FMath::FInterpTo(Twist, FMath::Clamp(Off, -80.f, 80.f), Seconds, 12);
 	if (const float Large = FMath::FInterpConstantTo(Swelled, SwellTo, Seconds, 0.08f); Large != Swelled) { SetActorScale3D(GetActorScale3D() * (Large / Swelled)); Swelled = Large; }
 	Hovering = FMath::FInterpTo(Hovering, bDown ? 0.f : Look.Hovers * GetActorScale3D().X, Seconds, 4);
 	float Up = Hovering;
@@ -156,10 +163,11 @@ void AFighter::Show(float Between, float Seconds)
 			Trails.Add(One);
 		}
 	for (UBladeTrail* One : Trails) One->Move(Seconds, TrailLeft > 0 && !bBare);
-	if (UFighterAnim* A = Anim())
+	if (UFighterAnim* A = Moves)
 	{
+		A->SetTwist(Twist);
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
-		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f));
+		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f) * (bBackwards ? -1 : 1));
 	}
 }
 
@@ -184,7 +192,7 @@ bool AFighter::Act(FName Spell)
 	const FFighterMove* Move = Look.Moves.Find(Mine(Spell));
 	if (!A || bDown || !Move || Move->Blows.IsEmpty()) return false;
 	const int32 i = NextBlow.FindOrAdd(Spell)++ % Move->Blows.Num();
-	A->PlayBlow(Move->Blows[i], Move->Rates[i], Move->Hits[i], Move->Untils[i], WindUp);
+	A->PlayBlow(Move->Blows[i], Move->Rates[i], Move->Hits[i], Move->Untils[i], WindUp, Move->Fronts[i]);
 	DrawTrail();
 	return true;
 }

@@ -23,6 +23,7 @@ struct FFighterMove
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Blows; // taken in turn
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Charge;        // while casting. May be missing
 	TArray<float> Hits, Untils, Rates;
+	TArray<bool> Fronts; // see FBlow
 	float From = 0, To = 0;
 };
 
@@ -92,6 +93,8 @@ public:
 	void StartCast(FName Spell, float Seconds, int32 School);
 	void EndCast(FName Spell, bool bReleased);
 	bool IsCasting() const { return bCasting; }
+	/** Whom the next move is meant for. Whoever runs while they do it turns their upper body there, or runs backwards. */
+	void Aim(const AFighter* At) { Aims = At == this ? nullptr : At; }
 	/** Turns to somebody else for a moment, whatever the rules say. */
 	void Glance(const FVector& At, float Seconds);
 	/** Cannot move a finger. */
@@ -146,6 +149,8 @@ private:
 	void DrawTrail() { TrailLeft = 0.42f; }
 	void EndTrail() { TrailLeft = 0; }
 	UPROPERTY(Transient) TArray<TObjectPtr<class UBladeTrail>> Trails;
+	TWeakObjectPtr<const AFighter> Aims;
+	float Twist = 0; // of the upper body, in degrees
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;
 	float Swelled = 1, SwellTo = 1;

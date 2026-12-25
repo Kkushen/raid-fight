@@ -116,6 +116,7 @@ public sealed partial class Fight
         foreach (Raider raider in Raiders)
         {
             if (raider.Alive) StepRaider(raider);
+            if (raider.Alive) LookAhead(raider);
         }
         for (int i = 0; i < Enemies.Count; i++) // a cast may add to the list
         {
@@ -187,6 +188,14 @@ public sealed partial class Fight
         Engaged && p.LengthSquared() > ArenaRadius * ArenaRadius ? Vector2.Normalize(p) * ArenaRadius : p;
 
     private static void Face(Unit who, Vector2 at) => who.Facing = Geometry.DirectionOr(at - who.Pos, who.Facing);
+
+    /// <summary>Whoever stands looks at the one they cast at, and otherwise at the enemy they are busy with. Not only once they act: they would stare after their last run until then.</summary>
+    private void LookAhead(Raider r)
+    {
+        if (r.Moving || r.Raising is not null || Time < r.KnockedUntil || IsLockedUp(r)) return;
+        bool casts = r.Casting is not null || Time - r.CastEndsAt < 0.6f; // a glance at a friend who was healed at once
+        Face(r, casts && r.CastTarget is { Alive: true } target && target != r ? target.Pos : PickEnemy(r).Pos);
+    }
 
     // ---- small helpers --------------------------------------------------------------------
 

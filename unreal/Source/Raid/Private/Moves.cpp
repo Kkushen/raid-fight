@@ -8,10 +8,10 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 		{ C("Greystone"), {
 			{ C("sunstrike"), { { C("Attack_PrimaryA"), 0.38f }, { C("Attack_PrimaryB"), 0.39f }, { C("Attack_PrimaryC"), 0.63f, 0, 1.3f } } },
 			{ C("shield_of_dawn"), { { C("Ability_Q"), 0.20f } } },
-			{ C("hallowed_ground"), { { C("Ultimate_Part1"), 0.50f, 1.6f, 1.25f } } },
+			{ C("hallowed_ground"), { { C("Ultimate_Part1"), 0.50f, 1.6f, 1.25f, true } } },
 			{ C("thrown_light"), { { C("Attack_B_Med"), 0.28f }, { C("Attack_D_Med"), 0.28f } } },
 			{ C("bulwark"), { { C("Deflect_InPlace"), 0.15f } } },
-			{ C("hold_the_dawn"), { { C("Ultimate_Part2"), 0.45f, 2.2f, 1.1f } } },
+			{ C("hold_the_dawn"), { { C("Ultimate_Part2"), 0.45f, 2.2f, 1.1f, true } } },
 			{ C("charge_of_light"), { { C("Ability_R"), 0.75f } } },
 			{ C("taunt"), { { C("Emote_Taunt_SwordPoint_T1"), 0.40f, 1.9f, 1.3f } } },
 			{ C("kick"), { { C("Ability_E"), 0.58f, 0, 1.4f } } },
