@@ -135,20 +135,15 @@ public sealed partial class Fight
         return spots;
     }
 
-    /// <summary>Evenly spaced spots all over the arena, each raider getting one close to where they are.</summary>
+    /// <summary>Evenly spaced spots all over the arena, each raider getting one close to where they are. No mark reaches the next spot, if there is room for that.</summary>
     private Vector2[] SpreadSpots(List<Raider> called)
     {
-        const float room = 4.3f;
-        var free = new List<Vector2>();
-        for (float radius = Boss.Reach + 0.4f; radius < ArenaRadius - 1f || free.Count < called.Count; radius += room)
-        {
-            int around = Math.Max(1, (int)(MathF.Tau * radius / room));
-            for (int i = 0; i < around; i++)
-            {
-                Vector2 spot = Boss.Pos + Geometry.Rotate(new Vector2(0, radius), i * MathF.Tau / around);
-                if (spot.Length() < ArenaRadius || radius > ArenaRadius * 2f) free.Add(ClampToArena(spot));
-            }
-        }
+        const float least = 4.3f;
+        float room = least;
+        foreach (Hazard h in Hazards) if (h.Spread && !h.Impacted) room = MathF.Max(room, h.Radius + 0.9f); // nobody stands exactly on their spot
+        List<Vector2> free = SpotsApart(room);
+        while (free.Count < called.Count && room > least) free = SpotsApart(room = MathF.Max(least, room - 0.2f));
+        for (int i = 0; free.Count < called.Count; i++) free.Add(ClampToArena(Boss.Pos + Around[i % Around.Length] * ArenaRadius * 2f)); // along the wall
         var spots = new Vector2[called.Count];
         for (int pass = 0; pass < 2; pass++) // those who need to be close to the boss choose first
         for (int i = 0; i < called.Count; i++)
@@ -162,6 +157,21 @@ public sealed partial class Fight
             }
             spots[i] = free[best];
             free.RemoveAt(best);
+        }
+        return spots;
+    }
+
+    private List<Vector2> SpotsApart(float room)
+    {
+        var spots = new List<Vector2>();
+        for (float radius = Boss.Reach + 0.4f; radius < ArenaRadius * 2f; radius += room)
+        {
+            int around = Math.Max(1, (int)(MathF.Tau * radius / room));
+            for (int i = 0; i < around; i++)
+            {
+                Vector2 spot = Boss.Pos + Geometry.Rotate(new Vector2(0, radius), i * MathF.Tau / around);
+                if (spot.Length() < ArenaRadius) spots.Add(spot);
+            }
         }
         return spots;
     }

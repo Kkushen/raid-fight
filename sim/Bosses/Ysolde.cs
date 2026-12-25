@@ -6,7 +6,7 @@ using static School;
 /// <summary>Together for one mark, apart for the other.</summary>
 public static class Ysolde
 {
-    private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 4.4f) { Harmful = true };
+    private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 3.8f) { Harmful = true };
     private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
     private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
@@ -39,12 +39,12 @@ public static class Ysolde
                         Place = Place.Carried, Delay = 7f, Damage = 112f, MissDamage = 52f, Soak = true, SoakNeeded = new(3, 7, 15, 30), Mark = SharedWinter,
                     }],
                 },
-                new(new("rime_brand", "Rime Brand", Frost, 1f), 9f, 23f)
+                new(new("rime_brand", "Rime Brand", Frost, 1f), 9f, 31f)
                 {
-                    Holds = 3.5f,
+                    Holds = 2.9f,
                     OnFinish = [new Zone("rime_brand", "Rime Brand", Frost, HazardShape.Circle, 4.6f)
                     {
-                        Place = Place.Carried, Count = new(2, 3, 5, 8), Delay = 4.4f, Damage = 29f, Mark = RimeBrand,
+                        Place = Place.Carried, Count = new(2, 4, 5, 8), Delay = 3.8f, Damage = 24f, Mark = RimeBrand,
                     }],
                 },
                 new(new("shatterline", "Shatterline", Frost, 1.2f), 13f, 12f)

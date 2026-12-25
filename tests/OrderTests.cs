@@ -21,6 +21,20 @@ public class OrderTests
         Assert.True(free.Count(r => NearestNeighbour(f, r) < 2.5f) <= size / 10 + 1);
     }
 
+    /// <summary>Marks differ in size. Whoever spreads because of a big one needs more room than usual.</summary>
+    [Fact]
+    public void SpreadLeavesTheRoomThatTheMarksNeed()
+    {
+        const float reach = 5.6f;
+        var mark = new Zone("mark", "Mark", School.Frost, HazardShape.Circle, reach) { Place = Place.Carried, Count = 3, Delay = 7f, Damage = 1f };
+        Fight f = Sim.Run(new Fight(1, Sim.Boss(Sim.Once(mark)), Sim.Raid(10, Sim.Average)), until: 2.5f);
+        Assert.Contains(f.Hazards, h => h.Spread);
+        f.Issue(new Order(Groups.Everyone, OrderKind.Spread));
+        Sim.Run(f, until: 8f);
+        Raider[] free = f.Raiders.Where(r => r.Id != f.Boss.TargetId).ToArray();
+        Assert.True(free.Average(r => free.Where(o => o != r).Min(o => Vector2.Distance(o.Pos, r.Pos))) > reach);
+    }
+
     [Theory, InlineData(5), InlineData(40)]
     public void StackGathersThemWithoutPilingUpAndThenTheyStay(int size)
     {
