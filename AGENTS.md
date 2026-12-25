@@ -1,6 +1,7 @@
 # Guide for whoever works on the code
 
 Read this first, whether you are a person or a language model. What the game is and how it is played is in [README.md](README.md).
+Before you draw anything on a screen, read [docs/interface.md](docs/interface.md): every part of the interface follows it.
 
 ## The idea in one minute
 

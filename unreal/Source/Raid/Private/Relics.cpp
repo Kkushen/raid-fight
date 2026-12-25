@@ -218,8 +218,9 @@ void APaintedHud::Molten(float X, float Y, float W, float H, const FLinearColor&
 void APaintedHud::Treasure(const RfItem& Item, float X, float Y, float W, float H, float Size)
 {
 	const FString File = TEXT("Items/") + Filed(FRules::Text(Item.Name));
-	if (Picture(File, X, Y, W, H, Shown) || Picture(File + TEXT("_") + FRules::Text(Item.Look), X, Y, W, H, Shown)) return; // some names stand for a different thing in each class
-	Mist(X, Y, W, H, QualityColour(Item.Quality), Shown);
+	const FLinearColor Of = QualityColour(Item.Quality);
+	if (Picture(File, X, Y, W, H, Shown) || Picture(File + TEXT("_") + FRules::Text(Item.Look), X, Y, W, H, Shown)) { Quality(X, Y, W, H, Of, Shown); return; } // some names stand for a different thing in each class
+	Mist(X, Y, W, H, Of, Shown);
 	// what nobody has drawn yet at least looks like something its class would carry
 	FString Boss, Kind;
 	const bool bWeapon = Item.Slot == 0 && Item.Kind && FRules::Text(Item.Look).Split(TEXT("_"), &Boss, &Kind); // "brannoch_shield"

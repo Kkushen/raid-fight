@@ -393,7 +393,7 @@ void APaintedHud::Face(int32 Id, const FString& Class, float X, float Y, float R
 		return Is;
 	});
 	Stamp(Picture, FVector2D(FMath::RoundToDouble(X * Unit) - Half, FMath::RoundToDouble(Y * Unit) - Half), FVector2D(Size), FLinearColor(Strength, Strength, Strength));
-	Diamond(X, Y, R, Faded(bLit ? Glint : Line, Strength), bLit ? 2.5f : 2);
+	Mount(X, Y, R, Line, bLit, Strength);
 }
 
 void APaintedHud::Painting(int32 Id, const FString& Class, float X, float Y, float Size, float Strength)

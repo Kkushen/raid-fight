@@ -388,7 +388,6 @@ void AFightHud::DrawHUD()
 		Diamond(At.X, At.Y, 32, Glint, 2.5f);
 		Symbol(FString::Printf(TEXT("%ls/%d"), ActOf(Taken) < 5 ? TEXT("call") : TEXT("order"), ActOf(Taken)), At.X, At.Y, 33, FLinearColor::White);
 	}
-	bIron = Rules->State.Over != 0; // the end is a page like those of the lounge
 	if (Rules->State.Over) DrawEnd();
 	else if (Leader->bArranges) DrawParts();
 	DrawLoad();
@@ -429,7 +428,7 @@ float AFightHud::DrawTakers(float Y, float Room, const TArray<FString>& Risen)
 		const float X = Across / 2 - (Columns * (W + Gap) - Gap) / 2 + n % Columns * (W + Gap), Top = Y + n / Columns * (H + Gap), Lit = Shown * (Now && !bCan ? 0.4f : 1), In = X + 2 * R + 20, Left = X + W - 8 - In;
 		const FString Class = FRules::Text(Who.Class), Name = FRules::Text(Who.Name);
 		const bool bOver = bCan && Spot(X, Top, W, H, [this, To] { Loot.Give(To); });
-		Iron(X, Top, W, H, 7, bOver ? EIron::Chosen : EIron::Dull, bOver ? Glint : FLinearColor::Transparent, Lit);
+		Slab(X, Top, W, H, 7, bOver ? ESlab::Chosen : ESlab::Dull, bOver ? Glint : FLinearColor::Transparent, Lit);
 		if (bCan) Land(X, Top, W, H, TEXT("loot"), [this, To](int32 Which) { Loot.Pick(Which); Loot.Give(To); });
 		Face(Who.Id, Class, X + R + 10, Top + H / 2, R, ClassColour(Class), false, Lit);
 		const bool bRose = Risen.Contains(FRules::Text(Who.Id));
@@ -483,7 +482,7 @@ void AFightHud::DrawEnd()
 		const float All = FMath::Min(Across - 80, 1840.f), Left = (Across - All) / 2, Half = All * 0.52f;
 		Places.Reset();
 		Shown = 1;
-		Curtain();
+		Wall();
 		DrawHandout(Loot, Left, Half, Left + Half + 40, All - Half - 40, true);
 		Press(Left, 962, 300, 60, TEXT("Back"), Spot(Left, 962, 300, 60, [this] { bHanding = false; }));
 		return;
@@ -554,7 +553,7 @@ void AFightHud::DrawEnd()
 			const float X = Middle - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), Top = Y + 20 * (1 - Shown);
 			const bool bWaits = bBooked && Waits(Drops[i].Id), bOver = bWaits && Spot(X, Top, W, H, [this, Id = Drops[i].Id] { Loot.Pick(Id); });
 			ItemCard(Drops[i], X, Top, W, H, bWaits && Drops[i].Id == Picked);
-			if (bOver) Iron(X, Top, W, H, 12, EIron::Rim, Glint, Shown);
+			if (bOver) Slab(X, Top, W, H, 12, ESlab::Rim, Glint, Shown);
 			if (bWaits) Lift(X, Top, W, H, TEXT("loot"), Drops[i].Id, [this, One = Drops[i]](float MX, float MY) { DrawPiece(One, MX, MY); });
 			if (bBooked) DrawDrop(i, X, Top + H + 4, W, 28);
 		}
@@ -591,7 +590,7 @@ void AFightHud::DrawEnd()
 		{
 			const FString Name = FRules::Text(Finished[i].Name);
 			const float X = Middle - (Finished.Num() * (W + 20) - 20) / 2 + i * (W + 20);
-			Iron(X, Y, W, 56, 8, EIron::Dull, Brass, Lit);
+			Slab(X, Y, W, 56, 8, ESlab::Dull, Brass, Lit);
 			Symbol(TEXT("key/packed"), X + 30, Y + 28, 28, Faded(Better, Lit));
 			const float Costs = 30 + Wide(FString::FromInt(Finished[i].Gold), 14) + 26;
 			Say(Name, X + 56, Y + 15, Fit(Name, 14, W - 70 - Costs), Faded(FLinearColor::White, Lit));
@@ -609,7 +608,7 @@ void AFightHud::DrawEnd()
 			FString First, Second;
 			Halves(FRules::Text(One.Name), First, Second);
 			const float X = Middle - (Others.Num() * (W + 12) - 12) / 2 + i * (W + 12), Line1 = Y + 11;
-			Iron(X, Y, W, H, 7, EIron::Dull, FLinearColor::Transparent, Lit);
+			Slab(X, Y, W, H, 7, ESlab::Dull, FLinearColor::Transparent, Lit);
 			Diamond(X + 24, Y + H / 2, 15, Faded(One.Won ? Brass : Hurt, Lit), 2);
 			Say(FString::FromInt(One.Group), X + 24, Line1, 12, Faded(FLinearColor::White, Lit), 0.5f);
 			float Right = X + W - 12;
@@ -654,9 +653,10 @@ void AFightHud::DrawEnd()
 		const float X = Middle + (At++ - Many / 2.f) * (W + 30) + 15, Top = 996, First = Wide(Offers[i].Key, 10) + 14, Long = First + 14 + HeadWide(Offers[i].Text, 24), Left = X + (W - Long) / 2;
 		const FBox2D Where(FVector2D(X, Top) * Unit, FVector2D(X + W, Top + H) * Unit);
 		const bool bOver = Where.IsInside(Leader->Mouse);
-		Press(X, Top, W, H, FString(), bOver);
-		KeyBox(Left, Top + 18, Offers[i].Key, bOver ? Glint : Brass);
-		Head(Offers[i].Text, Left + First + 14, Top + 22, 24, bOver ? FLinearColor::White : Glint);
+		const bool bMain = Offers[i].What == (bNext ? EButton::Next : EButton::Again);
+		Press(X, Top, W, H, FString(), bOver, true, bMain);
+		KeyBox(Left, Top + 18, Offers[i].Key, bMain ? OnGold : White);
+		Head(Offers[i].Text, Left + First + 14, Top + 22, 24, bMain ? OnGold : bOver ? FLinearColor::White : White);
 		Places.Insert({ Where, Offers[i].What }, 0);
 	}
 }

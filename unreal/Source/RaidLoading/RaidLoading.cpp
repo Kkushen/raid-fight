@@ -57,7 +57,7 @@ namespace
 				const int32 SX = X - Size / 2, SY = Y - Size / 2;
 				const float Drawn = SX >= 0 && SY >= 0 && SX < Size && SY < Size && Sign.IsValidIndex(SY * Size + SX) ? Sign[SY * Size + SX] : 0;
 				const float Gold = FMath::Max(Rim, Hair), Lit = 1.12f - 0.3f * Y / Wide; // from above
-				const float Night[] = { 13, 11, 10 }, Brass[] = { 124, 178, 217 }, Glint[] = { 180, 226, 255 }; // blue first
+				const float Night[] = { 31, 29, 28 }, Brass[] = { 112, 173, 208 }, Glint[] = { 204, 240, 255 }; // blue first
 				uint8* Is = &Pixels[(Y * Wide + X) * 4];
 				for (int32 i = 0; i < 3; i++) Is[i] = (uint8)FMath::Clamp(FMath::Lerp(FMath::Lerp(Night[i], Brass[i] * Lit, Gold), Glint[i] * Lit, Drawn), 0.f, 255.f);
 				Is[3] = (uint8)(255 * In);
@@ -95,15 +95,15 @@ namespace
 			for (const FColor& Pixel : Sign.AsBGRA8()) Covers.Add(Pixel.G / 255.f);
 			if (Sign.SizeX == Sign.SizeY) Next.Sign = Gem(Covers, Sign.SizeX);
 		}
-		if (FPaths::FileExists(File(TEXT("Fonts/Almendra-Bold.ttf"))))
+		if (FPaths::FileExists(File(TEXT("Fonts/Jost-400.ttf"))))
 		{
 			TSharedRef<FStandaloneCompositeFont> Made = MakeShared<FStandaloneCompositeFont>();
-			Made->DefaultTypeface.AppendFont(TEXT("Old"), File(TEXT("Fonts/Almendra-Bold.ttf")), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+			Made->DefaultTypeface.AppendFont(TEXT("Head"), File(TEXT("Fonts/Jost-400.ttf")), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
 			Next.Letters = Made;
 		}
 	}
 
-	/** A wall of iron, a sign, where it goes, and a light that runs along a groove. Everything scales with the height of the window. */
+	/** A dark wall, a sign, where it goes, and a light that runs along a line. The same colours as in docs/interface.md. Everything scales with the height of the window. */
 	class SLoading : public SLeafWidget
 	{
 	public:
@@ -128,13 +128,13 @@ namespace
 			auto Write = [&](const FString& Text, float Y, float High, const FLinearColor& Colour)
 			{
 				const int32 Points = FMath::Max(8, FMath::RoundToInt(High * 0.75f * Unit)); // letters are measured in 72 to an inch, pixels in 96
-				const FSlateFontInfo Font = Look.Letters ? FSlateFontInfo(Look.Letters, Points, TEXT("Old")) : FCoreStyle::GetDefaultFontStyle("Bold", Points);
+				const FSlateFontInfo Font = Look.Letters ? FSlateFontInfo(Look.Letters, Points, TEXT("Head")) : FCoreStyle::GetDefaultFontStyle("Bold", Points);
 				const FVector2f Wide(FSlateApplicationBase::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font));
 				const FVector2f At(FMath::RoundToFloat(Middle - Wide.X / 2), FMath::RoundToFloat(Y * Unit)), Drop(0, FMath::RoundToFloat(3 * Unit));
 				FSlateDrawElement::MakeText(Out, Layer + 3, Room.ToPaintGeometry(Wide, FSlateLayoutTransform(At + Drop)), Text, Font, ESlateDrawEffect::None, Seen(FLinearColor(0, 0, 0, 0.8f)));
 				FSlateDrawElement::MakeText(Out, Layer + 4, Room.ToPaintGeometry(Wide, FSlateLayoutTransform(At)), Text, Font, ESlateDrawEffect::None, Seen(Colour));
 			};
-			const FLinearColor Ember(1, 0.32f, 0.07f), Brass(FColor(0xd9, 0xb2, 0x7c));
+			const FLinearColor Ember(FColor(0xd9, 0xb5, 0x70)), Brass(FColor(0xd0, 0xad, 0x70));
 
 			FSlateDrawElement::MakeBox(Out, Layer, Room.ToPaintGeometry(Size, FSlateLayoutTransform(FVector2f(0, 0))), White, ESlateDrawEffect::None, FLinearColor::Black);
 			if (Here <= 0) return Layer;
@@ -151,19 +151,18 @@ namespace
 				Box(Layer + 3, Middle - R, 400 * Unit - R, 2 * R, 2 * R, FLinearColor::White, Look.Sign.Get());
 			}
 			const float Top = Look.Sign ? 590 : 450;
-			Write(Look.Title, Top, 76, FLinearColor(FColor(0xe8, 0xe9, 0xea)));
-			if (!Look.Second.IsEmpty()) Write(Look.Second, Top + 88, 34, Brass);
+			Write(Look.Title.ToUpper(), Top, 76, FLinearColor(FColor(0xe9, 0xe6, 0xdf)));
+			if (!Look.Second.IsEmpty()) Write(Look.Second.ToUpper(), Top + 88, 34, Brass);
 
-			// a groove, and what glows in it
+			// a line, and what glows on it
 			const float Long = 460 * Unit, Thick = FMath::Max(2.f, FMath::RoundToFloat(3 * Unit)), From = Middle - Long / 2, Y = FMath::RoundToFloat((Top + 170) * Unit);
-			Box(Layer + 2, From, Y, Long, Thick, FLinearColor(0, 0, 0, 0.8f));
-			Box(Layer + 2, From, Y + Thick, Long, 1, FLinearColor(1, 1, 1, 0.13f));
+			Box(Layer + 2, From, Y, Long, Thick, FLinearColor(FColor(0x3d, 0x3e, 0x43)));
 			if (Look.Glow)
 			{
 				const float Light = 200 * Unit, At = From + Beat * Long, Bright = FMath::Min(1.f, 5 * FMath::Min(Beat, 1 - Beat)); // comes up at one end and fades at the other
 				Box(Layer + 3, At - Light / 2, Y + Thick / 2 - 26 * Unit, Light, 52 * Unit, FLinearColor(Ember.R, Ember.G, Ember.B, 0.30f * Bright), Look.Glow.Get());
 				const float Left = FMath::Max(From, At - Light * 0.4f), Right = FMath::Min(From + Long, At + Light * 0.4f);
-				Box(Layer + 4, Left, Y - Thick, Right - Left, 3 * Thick, FLinearColor(1, 0.75f, 0.42f, Bright), Look.Glow.Get());
+				Box(Layer + 4, Left, Y - Thick, Right - Left, 3 * Thick, FLinearColor(1, 0.88f, 0.62f, Bright), Look.Glow.Get());
 			}
 			return Layer + 4;
 		}

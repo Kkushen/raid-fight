@@ -18,25 +18,27 @@ struct RfItem;
 namespace Paints
 {
 	inline const FLinearColor Ink(0.012f, 0.011f, 0.014f, 0.82f), Edge(0.42f, 0.30f, 0.14f, 0.9f), Paper(0.93f, 0.89f, 0.80f), Dim(0.55f, 0.52f, 0.46f), Gold(1, 0.72f, 0.24f), Blood(0.9f, 0.09f, 0.04f);
-	// the style of the screens: near black, thin gold lines, white symbols. As on the web, so what a design shows is what comes out.
+	// the style of the screens: dark grey, gold for what is chosen, painted pictures. See docs/interface.md. As on the web, so what a design shows is what comes out.
 	inline FLinearColor Hex(const TCHAR* Colour, float Alpha = 1) { FLinearColor Is(FColor::FromHex(Colour)); Is.A = Alpha; return Is; }
-	inline const FLinearColor Night = Hex(TEXT("0a0b0d")), Plate = Hex(TEXT("15171a")), White = Hex(TEXT("e8e9ea")), Grey = Hex(TEXT("a3a7ab")), Hair = Hex(TEXT("ffffff"), 0.2f),
-		Brass = Hex(TEXT("d9b27c")), Bronze = Hex(TEXT("8b7350")), Glint = Hex(TEXT("ffe2b4")), Better = Hex(TEXT("5ee04a")), Worse = Hex(TEXT("ff6a4a")), Hurt = Hex(TEXT("d8542c"));
+	inline const FLinearColor Night = Hex(TEXT("141517")), Plate = Hex(TEXT("27282b")), White = Hex(TEXT("e9e6df")), Grey = Hex(TEXT("b0aeaa")), Hair = Hex(TEXT("ffffff"), 0.2f), Brass = Hex(TEXT("d0ad70")), Bronze = Hex(TEXT("8f7850")),
+		Glint = Hex(TEXT("f2ddb0")), Better = Hex(TEXT("79c98a")), Worse = Hex(TEXT("ec7c62")), Hurt = Hex(TEXT("d8542c")), OnGold = Hex(TEXT("211d15")); // the last is for what stands on a gold button
 	inline FLinearColor Faded(FLinearColor Colour, float Part) { Colour.A *= FMath::Clamp(Part, 0.f, 1.f); return Colour; }
 	/** "bone_armor" as "Bone armor". */
 	FString Pretty(const FString& Id);
 	/** The name of a drawing as the file has it: "Twin Stab" is twin_stab. */
 	inline FString Filed(const FString& Text) { return Text.ToLower().Replace(TEXT(" "), TEXT("_")).Replace(TEXT("\u2019"), TEXT("'")); }
+	/** The file with the painting of a spell, or of a sign such as stat/crit. */
+	inline FString PaintingFor(const FString& Name) { return TEXT("Spells/") + Filed(Name).Replace(TEXT("/"), TEXT("_")); }
 	/** The corners of a drawing in unreal/Interface/symbols.txt on a field of 512, and what the thing is made of. Null if there is none. */
 	const TArray<TArray<FVector2f>>* Drawing(const FString& Name, FString* Of = nullptr);
 	/** How much of each pixel lies inside, for a picture of Size by Size. */
 	TArray<float> Covered(const TArray<TArray<FVector2f>>& Rounds, int32 Size);
 }
 
-/** What every screen of the game is drawn with. Places and sizes are for a screen 1080 lines high. */
-/** What a plate is for. */
-enum class EIron : uint8 { Dull, Chosen, Button, Coal, Page, Beam, Key, Hollow, Rim };
+/** What a plate is for: a row or a card, the same when chosen, a button, the one button that matters, a page of its own, the strip on top, a small note, a place for a picture, or only the light around something chosen. */
+enum class ESlab : uint8 { Dull, Chosen, Button, Main, Page, Beam, Key, Hollow, Rim };
 
+/** What every screen of the game is drawn with. Places and sizes are for a screen 1080 lines high. */
 UCLASS(Abstract, Transient)
 class RAID_API APaintedHud : public AHUD
 {
@@ -67,8 +69,6 @@ protected:
 	virtual void StartArranging() {}
 	/** Call first in DrawHUD. */
 	void Measure();
-	/** Whether everything looks like worn iron, as in the lounge, or flat and calm, as over a fight. */
-	bool bIron = false;
 	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
 	void Outline(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour);
 	void Bar(float X, float Y, float W, float H, float Part, const FLinearColor& Colour);
@@ -89,19 +89,20 @@ protected:
 	void Shape(TConstArrayView<FVector2D> Corners, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
 	/** Around X and Y, and R to every corner. */
 	void Diamond(float X, float Y, float R, const FLinearColor& Colour, float Thick = 0, float Glow = 0);
-	/** A sheet of metal with a raised, worn rim and a shadow. Rim gives it another colour. The corners go clockwise, without dents. */
-	void Iron(TConstArrayView<FVector2D> Corners, EIron Kind, const FLinearColor& Rim, float Strength);
-	/** The same with its corners cut off, or with bPoints, with a point at both ends. */
-	void Iron(float X, float Y, float W, float H, float Cut, EIron Kind, const FLinearColor& Rim = FLinearColor::Transparent, float Strength = 1, bool bPoints = false);
-	void Rivet(float X, float Y, float R);
+	/** A plate with cut corners. Rim gives its line another colour. In Slabs.cpp. */
+	void Slab(float X, float Y, float W, float H, float Cut, ESlab Kind, const FLinearColor& Rim = FLinearColor::Transparent, float Strength = 1);
+	/** The edge of a diamond, heavier above and below. bLit is for what is chosen. */
+	void Mount(float X, float Y, float R, const FLinearColor& Line, bool bLit, float Strength = 1);
+	/** Light from below in the colour of an item's quality, over its picture. */
+	void Quality(float X, float Y, float W, float H, const FLinearColor& Colour, float Strength = 1);
+	/** A bar made of small pieces, for how well somebody does something. */
+	void Pieces(float X, float Y, float W, float Part, const FLinearColor& Colour, float H = 7, int32 Count = 20);
 	/** A boss in a round frame, and the head stands out over its top. Meet them first. */
 	void Medal(int32 Id, const FString& Boss, float X, float Y, float R, bool bLit);
 	/** The same one large, without a frame and fading out below and on the left. */
 	void Figure(int32 Id, const FString& Boss, float X, float Y, float Size);
-	/** Iron all over the screen. */
+	/** The ground behind a page, all over the screen. */
 	void Wall();
-	/** A large sign cut into a page, hardly to be seen. */
-	void Carve(const FString& Name, float X, float Y, float Size, float Strength = 1);
 	/** Black, with a gold or coloured edge and something white inside. Classes and bosses get their Crest. */
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** Gets the picture of whoever wears this, once for every look and for as long as the game runs. Call it in every frame until everybody has one.
@@ -123,6 +124,8 @@ protected:
 	void Shine(float X, float Y, float R, const FLinearColor& Colour);
 	/** Fades out upwards, or downwards. */
 	void Fade(float X, float Y, float W, float H, const FLinearColor& Colour, bool bDown = false);
+	/** The painting of a spell, stat, habit, call or order in a small square around X and Y, or its drawing if there is none. */
+	void Tile(const FString& Name, float X, float Y, float Size, const FLinearColor& Line, float Strength = 1, const FString& Else = FString());
 	/** A drawing from unreal/Interface/symbols.txt around X and Y, else the other one. "Twin Stab" finds twin_stab. */
 	void Symbol(const FString& Name, float X, float Y, float Size, const FLinearColor& Colour, const FString& Else = FString());
 	/** A drawing as a thing of metal, wood or bone, lit from the upper left. For gear and classes. In Relics.cpp. */
@@ -152,15 +155,13 @@ protected:
 	float KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour);
 	/** A heading with a line below. */
 	void Section(const FString& Text, float X, float Y, float W);
-	/** The look of a button. */
-	void Press(float X, float Y, float W, float H, const FString& Text, bool bOver, bool bCan = true);
+	/** The look of a button. bMain is for the one that goes on, at most one on a page. */
+	void Press(float X, float Y, float W, float H, const FString& Text, bool bOver, bool bCan = true, bool bMain = false);
 	/** Gold coins and how many. Answers how wide that is. Align as for Say. */
 	float Coins(int32 Count, float X, float Y, int32 Size, const FLinearColor& Colour, float Align = 0);
 	/** A button that costs something, or with Price 0 just a button. */
-	void Priced(float X, float Y, float W, float H, const FString& Text, int32 Price, bool bOver, bool bCan = true);
-	/** Darkens the world behind a full screen. */
-	void Curtain();
-	/** A page of its own on the right, with gold on top. */
+	void Priced(float X, float Y, float W, float H, const FString& Text, int32 Price, bool bOver, bool bCan = true, bool bMain = false);
+	/** A page of its own in a gold frame. */
 	void Sheet(float X, float Y, float W, float H);
 	/** An item as a card. */
 	void ItemCard(const RfItem& Item, float X, float Y, float W, float H, bool bLit);

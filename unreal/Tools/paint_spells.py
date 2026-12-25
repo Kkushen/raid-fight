@@ -1,8 +1,9 @@
 # Paints unreal/Interface/Spells/<name>.jpg, the pictures of spells and talents, from the drawings in symbols.txt:
 # puffed up, lit from the upper left, in the colours of their school and with what the school does to the air around it.
 # The school comes from the rules in sim/. A spell without a picture keeps its plain drawing.
+# So do the calls, orders, stats and habits (call/0 becomes call_0.jpg), with the colours in SIGNS.
 #   pip install pillow numpy
-#   python paint_spells.py [name ...]
+#   python paint_spells.py [name ...]     such as fireball or stat/crit
 import collections
 import math
 import pathlib
@@ -36,6 +37,12 @@ COLOURS = {
 OWN = [('Poison', re.compile('poison|venom|toxic|serpent|leaky_flask')), ('Blood', re.compile('(?<!cold_)blood|crimson|wound|red_mist|eviscerate|deep_cuts|siphon|endless_feast')),
        ('Fire', re.compile('burn|grenade')), ('Storm', re.compile('interrupt')), ('Shadow', re.compile('the_last_toll|vanish'))]
 
+# what is no spell, and what it looks like if not Physical
+SIGNS = re.compile('(call|order|stat|trait|habit|lead)/')
+LIKE = {'call/2': 'Storm', 'call/3': 'Shadow', 'call/4': 'Nature', 'order/5': 'Blood', 'order/7': 'Holy', 'order/8': 'Blood', 'order/21': 'Fire', 'order/22': 'Holy', 'order/23': 'Nature', 'order/24': 'Holy', 'order/26': 'Holy',
+        'stat/haste': 'Storm', 'stat/main/3': 'Arcane', 'stat/spirit': 'Frost', 'stat/power': 'Holy', 'trait/rotation': 'Arcane', 'trait/footwork': 'Nature', 'trait/awareness': 'Holy', 'trait/composure': 'Frost', 'trait/greed': 'Holy',
+        'habit/mood': 'Blood', 'lead/attention': 'Holy', 'lead/late': 'Storm', 'lead/cool': 'Frost'}
+
 Y, X = np.mgrid[0:N, 0:N].astype(np.float32)
 ACROSS, DOWN = X / N - 0.5, Y / N - 0.5
 FAR, TURN = np.hypot(ACROSS, DOWN), np.arctan2(DOWN, ACROSS)
@@ -47,7 +54,8 @@ def drawings():
     for line in (HERE / 'Interface' / 'symbols.txt').read_text(encoding='utf-8').splitlines():
         names, *rounds = line.split('|')
         for name in names.split(' '):
-            if '/' in name or ':' in name: continue  # gear and signs have their own look
+            if (sign := SIGNS.match(name)): name = name.split(':')[0]
+            if ('/' in name or ':' in name) and not sign: continue  # gear and signs have their own look
             found[name] = [list(zip(*[iter(map(int, one.split()))] * 2)) for one in rounds]
     return found
 
@@ -103,12 +111,12 @@ def ramp(values, colours):
 def moved(a, dx, dy): return a[np.clip(Y + dy * PX, 0, N - 1).astype(int), np.clip(X + dx * PX, 0, N - 1).astype(int)]
 
 
-def covered(rounds):
+def covered(rounds, fills):
     fine = N * 3
     mask = Image.new('1', (fine, fine))
     for one in rounds:
         part = Image.new('1', mask.size)
-        ImageDraw.Draw(part).polygon([((x / 512 - 0.5) * FILLS * fine + fine / 2, (y / 512 - 0.5) * FILLS * fine + fine / 2) for x, y in one], fill=1)
+        ImageDraw.Draw(part).polygon([((x / 512 - 0.5) * fills * fine + fine / 2, (y / 512 - 0.5) * fills * fine + fine / 2) for x, y in one], fill=1)
         mask = ImageChops.logical_xor(mask, part)
     return np.asarray(mask.convert('L').resize((N, N), Image.LANCZOS), np.float32) / 255
 
@@ -171,10 +179,10 @@ def air(school, mask, seed, dice, fog, fog2, wx, wy):
     return np.clip((cuts - 0.55) * 4, 0, 1) * np.clip(1.15 - FAR * 2, 0, 1) * 0.7 + blur(mask, 14) * 0.35
 
 
-def paint(name, rounds, school):
+def paint(name, rounds, school, fills=FILLS):
     seed = zlib.crc32(name.encode())
     back, energy, thing = (c.split() for c in COLOURS[school])
-    mask, dice = covered(rounds), random.Random(seed)
+    mask, dice = covered(rounds, fills), random.Random(seed)
     fog, fog2, wx, wy = noise(seed), noise(seed + 1, 5), noise(seed + 2) - 0.5, noise(seed + 3) - 0.5
     even = lambda v: ramp(np.full((N, N), v, np.float32), energy)
 
@@ -216,6 +224,10 @@ def main():
     for name, rounds in all_of_them.items():
         if len(sys.argv) > 1 and name not in sys.argv[1:]: continue
         school = of.get(name) or of.get('?' + name)
+        if (sign := SIGNS.match(name)):
+            fills = FILLS if sign[1] in ('call', 'order') else 0.78  # the others are small squares
+            paint(name, rounds, LIKE.get(name, 'Physical'), fills).save(into / f"{name.replace('/', '_')}.jpg", quality=92, subsampling=0)
+            continue
         if not school: unknown.append(name)
         school = next((own for own, words in OWN if words.search(name)), school or 'Physical')
         paint(name, rounds, school).save(into / f'{name}.jpg', quality=92, subsampling=0)
