@@ -65,6 +65,10 @@ public static class Gravemaw
             "Bonelings chase one person each and cannot be taunted.",
             "Bone Spikes come up under people. Step off.",
         ],
+        Teaches =
+        [
+            new("bonecrusher", "For your tank: Bonecrusher", "This blow nearly kills a tank and crushes their armor. Call Brace now, order a defensive, and let the other tank taunt before the next one.", CallKind.Brace),
+        ],
         Phases =
         [
             new(0.5f, "The floor gives up its dead!") { Pace = 0.9f },
