@@ -45,6 +45,16 @@ namespace
 		bool bStiff = false;            // their cloth does not work in this engine
 	};
 
+	/** The clips for running backwards, to the left and to the right are named like the one for running ahead, more or less. */
+	TArray<FString> SidesOf(const FHero& Hero)
+	{
+		const FString Ahead = Hero.Run ? Hero.Run : TEXT(""), Name = Hero.Name;
+		if (!Ahead.Contains(TEXT("Fwd"))) return {};
+		const bool bShort = Name == TEXT("Fey") || Name == TEXT("Grux") || Name == TEXT("Rampage");
+		const TCHAR* Right = Name == TEXT("Grux") ? TEXT("Rgt") : bShort || Name == TEXT("Yin") ? TEXT("Rt") : TEXT("Right");
+		return { Ahead.Replace(TEXT("Fwd"), TEXT("Bwd")), Ahead.Replace(TEXT("Fwd"), bShort ? TEXT("Lft") : TEXT("Left")), Ahead.Replace(TEXT("Fwd"), Right) };
+	}
+
 	const TArray<FHero>& Heroes()
 	{
 		static const TArray<FHero> All = {
@@ -358,6 +368,8 @@ FFighterLook LoadLook(FName Part, bool bFace)
 		return Look;
 	}
 	Look.Idle = Move(Hero->Idle); Look.Run = Move(Hero->Run); Look.Cast = Move(Hero->Cast); Look.Release = Move(Hero->Release);
+	for (const FString& Side : SidesOf(*Hero)) if (UAnimSequenceBase* Clip = Move(*Side)) Look.Sides.Add(Clip);
+	if (Look.Sides.Num() != 3) Look.Sides.Reset();
 	Look.Slam = Move(Hero->Slam); Look.Flinch = Move(Hero->Flinch); Look.Death = Move(Hero->Death);
 	for (const TCHAR* Swing : Hero->Swings) if (UAnimSequenceBase* Clip = Move(Swing)) Look.Swings.Add(Clip);
 	if (Hero->Rest) Look.Rest = Move(Hero->Rest);

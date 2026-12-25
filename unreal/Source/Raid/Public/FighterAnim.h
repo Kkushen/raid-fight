@@ -29,7 +29,8 @@ class RAID_API UFighterAnim : public UAnimInstance
 	GENERATED_BODY()
 
 public:
-	void SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun, FName InSpine, double Offset);
+	/** Sides: running backwards, to the left and to the right, or nothing. */
+	void SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun, const TArray<TObjectPtr<UAnimSequenceBase>>& InSides, FName InSpine, double Offset);
 	/** For somebody without a clip for standing. They breathe and look around, and Low has them crouch with the head down, ready to jump. */
 	void SetLow(bool bInLow) { bLow = bInLow; }
 	/** Head up, mouth open. */
@@ -37,6 +38,10 @@ public:
 	/** Fades a spirit in or out. Only shows on materials that know "Opacity". */
 	void Fade(float From, float To, float Seconds) { Ghost = From; GhostTo = To; GhostSpeed = FMath::Abs(To - From) / FMath::Max(0.05f, Seconds); }
 	void SetPace(float InPace, float InRunRate) { Pace = InPace; RunRate = InRunRate; }
+	/** Which way they run, seen from where they look: 0 is ahead, 90 to the right. */
+	void SetWay(float InWay) { Way = InWay; }
+	/** They have somewhere to go: a blow that has landed does not play to its end. */
+	void SetHurry(bool bInHurry) { bHurry = bInHurry; }
 	/** Turns everything above the hips to the side, in degrees. */
 	void SetTwist(float Side, float Up) { Twist = Side; Lean = Up; }
 
@@ -62,6 +67,7 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Idle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Run;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Sides;
 	/** Keeps what Actions point at from being collected. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Held;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> NextClip;
@@ -74,5 +80,6 @@ private:
 	double IdleTime = 0, RunTime = 0;
 	float Pace = 0, RunRate = 1, Running = 0, Twist = 0, Lean = 0;
 	float Low = 0, Howl = 0, Ghost = 1, GhostTo = 1, GhostSpeed = 0;
-	bool bLow = false, bHowl = false;
+	float Way = 0, Goes = 0; // Goes follows Way, so that the legs never jump from one step into another
+	bool bLow = false, bHowl = false, bHurry = false;
 };

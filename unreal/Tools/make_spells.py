@@ -1,5 +1,5 @@
-# Builds the paints for spells: M_Shell (a dome of light), M_Rune (a friendly circle on the ground), M_Orb and M_Tail (a missile).
-# Run it inside the Unreal editor.
+# Builds the paints for spells: M_Shell (a dome of light), M_Rune (a friendly circle on the ground), M_Orb and M_Tail (a missile of light), M_Missile (a modelled one).
+# Run it inside the Unreal editor, with names behind it to make only those: missile
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unreal
@@ -95,5 +95,44 @@ def make_blade():
     k.done()
 
 
-for make in (make_shell, make_rune, make_orb, make_tail, make_blade): make()
+def make_missile():
+    k = Paint('M_Missile')   # on the models of Tools/spells: red is how much of the spell's colour, green how bright, blue how dark
+    tune(k.m, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    v, own, T, at = k.node(unreal.MaterialExpressionVertexColor), rgb(colour(k)), k.node(unreal.MaterialExpressionTime), k.node(unreal.MaterialExpressionLocalPosition)
+    solid = number(k, 'Solid', 0)          # 1 is a thing of steel, wood or leaves, 0 is made of fire, water or souls
+    edge = k.node(unreal.MaterialExpressionFresnel, exponent=2.0, base_reflect_fraction=0.0)
+    n = k.node(unreal.MaterialExpressionVertexNormalWS)
+    cloud = k.code(SMOOTH + """
+        float a = atan2(At.z, At.y);
+        CLOUD(c, float2(At.x * 0.055 + T * 5.5, a * 1.6 + At.x * 0.02), 3)      // it streams backwards
+        CLOUD(d, float2(At.x * 0.12 + T * 9, a * 3.2 + 4), 2)
+        return saturate(c * 0.65 + d * 0.35);
+        """, 1, At=at, T=T)
+    body = k.code('return lerp(lerp(float3(0.30, 0.31, 0.34), Colour * Colour * 0.22 + Colour * 0.10, saturate(V.r * 1.4)), float3(0.05, 0.030, 0.018), saturate(V.b * 1.25)) + Colour * 0.02;', 3, V=(v, ''), Colour=own)
+    k.out(k.code('return Body * Solid;', 3, Body=body, Solid=solid), unreal.MaterialProperty.MP_BASE_COLOR)
+    k.out(k.code("""
+        float3 deep = Colour * Colour * 0.22 + Colour * 0.03, mid = Colour * 1.25, hot = pow(Colour, 0.6) * 2.3;
+        float heat = saturate(V.g * 0.85 + (Cloud - 0.5) * 1.5 * (0.35 + 0.65 * V.r) - V.b * 0.25);
+        float3 burn = heat < 0.5 ? lerp(deep, mid, heat * 2) : lerp(mid, hot, (heat - 0.5) * 2);
+        burn = burn * lerp(0.55, 1.1, saturate(N.z * 0.5 + 0.5)) + Colour * Edge * 1.1;
+        burn += pow(saturate(heat * 1.25 - 0.25), 6) * 1.6;              // only the very hottest is white
+        float3 lit = pow(Colour, 0.75) * pow(V.g, 3) * 2.6 + Colour * Edge * 0.35 * V.r;
+        return lerp(burn, lit, Solid) * Power;
+        """, 3, V=(v, ''), Colour=own, Edge=edge, Cloud=cloud, N=n, Solid=solid, Power=number(k, 'Power', 1)), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    k.out(k.code('float far = saturate((-At.x - 12) / 95); return lerp(Cloud + 0.62 - far * 1.05, 1, Solid);', 1, Cloud=cloud, At=at, Solid=solid), unreal.MaterialProperty.MP_OPACITY_MASK)
+    k.out(k.code('return lerp(0.8, lerp(0.22, 0.75, V.b), Solid);', 1, V=(v, ''), Solid=solid), unreal.MaterialProperty.MP_ROUGHNESS)
+    k.out(k.code('return Solid * saturate(1.6 - V.b * 2.4) * (V.r < 0.5 ? 1 : 0.35);', 1, V=(v, ''), Solid=solid), unreal.MaterialProperty.MP_METALLIC)
+    sway = k.code("""
+        float loose = pow(saturate(-At.x / 100), 1.4) * 13 * Wave;              // the further back, the looser
+        return float3(0, sin(T * 19 + At.x * 0.10 + At.z * 0.05), cos(T * 15 + At.x * 0.12 + At.y * 0.05)) * loose;
+        """, 3, At=at, T=T, Wave=number(k, 'Wave', 0))
+    turn = k.node(unreal.MaterialExpressionTransform, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    lib.connect_material_expressions(sway, '', turn, '')
+    k.out(turn, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    k.done()
+
+
+wanted = sys.argv[1:]
+for make in (make_shell, make_rune, make_orb, make_tail, make_blade, make_missile):
+    if not wanted or make.__name__[5:] in wanted: make()
 unreal.log('OUT spells painted')

@@ -152,6 +152,12 @@ private:
 	void FindPortal();
 	void ShowThreat(float Seconds);
 	void ShowEntrance(float Seconds);
+	/** With -FightMoves: how abruptly the raiders turn and how often their feet slide. In the log at the end. */
+	void Watch(float Seconds);
+	struct FWatched { float Heading = 0, Speed = 0; bool bKnown = false; };
+	TMap<int32, FWatched> Watched;
+	int32 Jerks = 0, Whirls = 0, Slides = 0, Runs = 0, Looked = 0;
+	float Worst = 0;
 	FName Wears(int32 Index) const;
 	AFighter* Bring(int32 Index);
 	const FFighterLook& LookFor(FName Part);

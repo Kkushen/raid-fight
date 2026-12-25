@@ -10,6 +10,9 @@
 #include "Engine/World.h"
 #include "Fighter.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "SpellArt.h"
@@ -47,10 +50,10 @@ TArray<FSoftObjectPath> USpellFx::Files()
 	for (const auto& Path : Paths) for (const TCHAR* One : Path) Add(One);
 	for (const FSpellArt& Art : AllArt())
 	{
-		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies, Art.Shaft, Art.Stands, Art.Moves }) Add(What);
+		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies, Art.Shaft, Art.Stands, Art.Moves, Art.Shape ? Art.Shape->Mesh : nullptr }) Add(What);
 		for (const FWorn& Worn : Art.Wears) Add(Worn.What);
 	}
-	for (const TCHAR* What : { Souls, TEXT("/Game/Raid/M_Hole"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001") }) Add(What);
+	for (const TCHAR* What : { Souls, GemShape().Mesh, SkullShape().Mesh, TEXT("/Game/Raid/M_Hole"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001") }) Add(What);
 	return All;
 }
 
@@ -64,7 +67,7 @@ void USpellFx::OnWorldBeginPlay(UWorld& World)
 		Look.Hands = Load(Path[0]); Look.Missile = Load(Path[1]); Look.Hit = Load(Path[2]); Look.Blast = Load(Path[3]);
 	}
 	auto Paint = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Raid/%ls.%ls"), Name, Name)); };
-	ShellPaint = Paint(TEXT("M_Shell")); RunePaint = Paint(TEXT("M_Rune")); OrbPaint = Paint(TEXT("M_Orb")); TailPaint = Paint(TEXT("M_Tail"));
+	ShellPaint = Paint(TEXT("M_Shell")); RunePaint = Paint(TEXT("M_Rune")); OrbPaint = Paint(TEXT("M_Orb")); TailPaint = Paint(TEXT("M_Tail")); BodyPaint = Paint(TEXT("M_Missile"));
 	Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	Tube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
@@ -117,36 +120,97 @@ UParticleSystemComponent* USpellFx::Glow(int32 School, USceneComponent* On, FNam
 	return UCascadeFunctionLibrary::SpawnEmitterAttached(Schools[School].Hands, On, Bone, FVector::ZeroVector, FRotator::ZeroRotator, FVector(1), EAttachLocation::KeepRelativeOffset, true, EPSCPoolMethod::None);
 }
 
-void USpellFx::Burst(UParticleSystem* What, const FVector& Where, float Size)
+UFXSystemComponent* USpellFx::Spawn(UFXSystemAsset* What, const FTransform& Where, const FLinearColor& Colour, bool bKeep)
+{
+	if (UNiagaraSystem* New = ::Cast<UNiagaraSystem>(What))
+	{
+		UNiagaraComponent* Made = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), New, Where.GetLocation(), Where.Rotator(), Where.GetScale3D(), !bKeep, false, bKeep ? ENCPoolMethod::ManualRelease : ENCPoolMethod::AutoRelease);
+		if (!Made) return nullptr;
+		Dye(Made, Colour);
+		Made->SetCustomTimeDilation(bKeep ? 1 : 1.7f); // made for the eye alone. In a fight the ground has to be free again soon
+		Made->Activate(true);
+		if (!bKeep) // what comes back from the pool may still be in the list from the last time
+		{
+			FSpellEnding* Mine = Endings.FindByPredicate([Made](const FSpellEnding& E) { return E.What == Made; });
+			if (!Mine) { Mine = &Endings.AddDefaulted_GetRef(); Mine->What = Made; }
+			Mine->Left = 0.7f;
+		}
+		return Made;
+	}
+	return UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), ::Cast<UParticleSystem>(What), Where, !bKeep, bKeep ? EPSCPoolMethod::ManualRelease : EPSCPoolMethod::AutoRelease);
+}
+
+void USpellFx::Dye(UFXSystemComponent* What, const FLinearColor& Colour)
+{
+	UNiagaraComponent* On = ::Cast<UNiagaraComponent>(What);
+	const UNiagaraSystem* System = On ? On->GetAsset() : nullptr;
+	if (!System) return;
+	FSpellDyes* Mine = Dyes.Find(System);
+	if (!Mine)
+	{
+		Mine = &Dyes.Add(System);
+		TArray<FNiagaraVariable> Knobs;
+		System->GetExposedParameters().GetParameters(Knobs);
+		for (const FNiagaraVariable& Knob : Knobs)
+			if (Knob.GetType() == FNiagaraTypeDefinition::GetColorDef()) Mine->All.Emplace(Knob.GetName(), System->GetExposedParameters().GetParameterValue<FLinearColor>(Knob));
+	}
+	const FVector3f Own = FVector3f(Colour.R, Colour.G, Colour.B).GetSafeNormal();
+	for (const auto& [Name, Was] : Mine->All)
+	{
+		const float Bright = FMath::Max3(Was.R, Was.G, Was.B), Pale = Bright > 0 ? FMath::Min3(Was.R, Was.G, Was.B) / Bright : 0;
+		const bool bFits = (FVector3f(Was.R, Was.G, Was.B).GetSafeNormal() | Own) > 0.9f; // fire that is fire already keeps its yellows and reds
+		FLinearColor Now = bFits ? Was : FMath::Lerp(Colour, FLinearColor::White, Pale * 0.7f) * Bright;
+		Now.A = Was.A;
+		On->SetVariableLinearColor(Name, Now); // always, it may have been another colour the last time
+	}
+}
+
+void USpellFx::Burst(UFXSystemAsset* What, const FVector& Where, float Size, const FLinearColor& Colour)
 {
 	if (!What || Bursts++ >= MostBursts) return;
-	UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), What, FTransform(FRotator::ZeroRotator, Where, FVector(Size)), true, EPSCPoolMethod::AutoRelease);
+	Spawn(What, FTransform(FRotator::ZeroRotator, Where, FVector(Size)), Colour, false);
 }
 
-UParticleSystem* USpellFx::Find(const TCHAR* What)
+FSpellGlow USpellFx::Body(const FSpellShape& Shape, const FLinearColor& Colour)
+{
+	FSpellGlow Made = Take(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%ls.%ls"), Shape.Mesh, *FPaths::GetBaseFilename(Shape.Mesh))), BodyPaint, Colour);
+	if (Made.Paint) { Made.Paint->SetScalarParameterValue(TEXT("Wave"), Shape.Wave); Made.Paint->SetScalarParameterValue(TEXT("Solid"), Shape.bSolid ? 1 : 0); Made.Paint->SetScalarParameterValue(TEXT("Power"), 1); }
+	return Made;
+}
+
+UFXSystemAsset* USpellFx::Find(const TCHAR* What)
 {
 	if (!What) return nullptr;
-	if (const TObjectPtr<UParticleSystem>* Found = Known.Find(What)) return *Found; // also if it is missing: looking for it on the disk again would only cost time
-	return Known.Add(What, Load(What));
+	if (const TObjectPtr<UFXSystemAsset>* Found = Known.Find(What)) return *Found; // also if it is missing: looking for it on the disk again would only cost time
+	return Known.Add(What, Load<UFXSystemAsset>(What));
 }
 
-void USpellFx::Burst(const TCHAR* What, const FVector& Where, float Size) { Burst(Find(What), Where, Size); }
+void USpellFx::Burst(const TCHAR* What, const FVector& Where, float Size, const FLinearColor& Colour) { Burst(Find(What), Where, Size, Colour); }
 
-void USpellFx::PutOn(const FSpellArt& Art, const AFighter* On, TArray<TObjectPtr<UParticleSystemComponent>>& Into)
+void USpellFx::PutOn(const FSpellArt& Art, const AFighter* On, TArray<TObjectPtr<UFXSystemComponent>>& Into)
 {
 	for (const FWorn& One : Art.Wears)
-		if (UParticleSystem* What = Find(One.What))
+		if (UFXSystemAsset* What = Find(One.What))
 		{
-			UParticleSystemComponent* Made = UCascadeFunctionLibrary::SpawnEmitterAttached(What, On->Body, On->Body->DoesSocketExist(One.Where) ? FName(One.Where) : NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, FVector(One.Size), EAttachLocation::KeepRelativeOffset, true, EPSCPoolMethod::None);
+			const FName Where = On->Body->DoesSocketExist(One.Where) ? FName(One.Where) : NAME_None;
+			UFXSystemComponent* Made = nullptr;
+			if (UNiagaraSystem* New = ::Cast<UNiagaraSystem>(What))
+			{
+				UNiagaraComponent* Worn = UNiagaraFunctionLibrary::SpawnSystemAttached(New, On->Body, Where, FVector::ZeroVector, FRotator::ZeroRotator, FVector(One.Size), EAttachLocation::KeepRelativeOffset, true, ENCPoolMethod::None, false);
+				Dye(Worn, Art.Colour);
+				if (Worn) Worn->Activate(true);
+				Made = Worn;
+			}
+			else Made = UCascadeFunctionLibrary::SpawnEmitterAttached(::Cast<UParticleSystem>(What), On->Body, Where, FVector::ZeroVector, FRotator::ZeroRotator, FVector(One.Size), EAttachLocation::KeepRelativeOffset, true, EPSCPoolMethod::None);
 			if (!Made) continue;
 			if (One.bAhead) { Made->SetUsingAbsoluteRotation(true); Made->SetWorldRotation(FRotator(0, On->Heading(), 0)); }
 			Into.Add(Made);
 		}
 }
 
-void USpellFx::TakeOff(TArray<TObjectPtr<UParticleSystemComponent>>& Worn)
+void USpellFx::TakeOff(TArray<TObjectPtr<UFXSystemComponent>>& Worn)
 {
-	for (UParticleSystemComponent* One : Worn) if (One) One->DeactivateSystem(); // it ends by itself and is gone then
+	for (UFXSystemComponent* One : Worn) if (One) One->Deactivate(); // it ends by itself and is gone then
 	Worn.Empty();
 }
 
@@ -157,11 +221,11 @@ void USpellFx::Arrive(FName Spell, int32 School, const FVector& Chest, const FVe
 {
 	const FSpellArt* Art = ArtOf(Spell);
 	if (!Art) { Hit(School, Chest, 0.6f); return; }
-	Burst(Art->Hit, Chest, Art->HitSize);
-	Burst(Art->Ground, Feet + FVector(0, 0, 5), Art->GroundSize);
+	Burst(Art->Hit, Chest, Art->HitSize, Art->Colour);
+	Burst(Art->Ground, Feet + FVector(0, 0, 5), Art->GroundSize, Art->Colour);
 }
 
-void USpellFx::Leave(FName Spell, const FVector& Where) { if (const FSpellArt* Art = ArtOf(Spell)) Burst(Art->Self, Where, Art->SelfSize); }
+void USpellFx::Leave(FName Spell, const FVector& Where) { if (const FSpellArt* Art = ArtOf(Spell)) Burst(Art->Self, Where, Art->SelfSize, Art->Colour); }
 
 void USpellFx::Gather(FName Spell, const AFighter* By, float Seconds)
 {
@@ -171,10 +235,11 @@ void USpellFx::Gather(FName Spell, const AFighter* By, float Seconds)
 	FSpellGather& One = Gathers.AddDefaulted_GetRef();
 	PutOn(*Art, By, One.Worn);
 	One.By = By; One.Takes = Seconds;
-	if (Art->Missile == EMissile::None) return;
-	One.Light = Take(Ball, OrbPaint, Art->Colour);
-	if (One.Light.Paint) One.Light.Paint->SetScalarParameterValue(TEXT("Power"), 1.5f);
-	One.By = By; One.Takes = Seconds; One.Size = Art->Size * (Art->Missile == EMissile::Orb ? 0.34f : 0.16f);
+	if (Art->Missile == EMissile::None || Art->Shaft) return; // an arrow is on the string already
+	One.Shape = Art->Shape;
+	One.Light = One.Shape ? Body(*One.Shape, Art->Colour) : Take(Ball, OrbPaint, Art->Colour);
+	if (One.Light.Paint && !One.Shape) One.Light.Paint->SetScalarParameterValue(TEXT("Power"), 1.5f);
+	One.Size = Art->Size * (One.Shape ? 0.7f : Art->Missile == EMissile::Orb ? 0.34f : 0.16f);
 }
 
 void USpellFx::Scatter(const AFighter* By)
@@ -186,7 +251,7 @@ void USpellFx::Cast(FName Spell, const AFighter* By)
 {
 	const FSpellArt* Art = ArtOf(Spell);
 	if (!Art || !By) return;
-	if (!Art->bMuzzle) Burst(Art->Self, By->GetActorLocation() + FVector(0, 0, 10), Art->SelfSize);
+	if (!Art->bMuzzle) Burst(Art->Self, By->GetActorLocation() + FVector(0, 0, 10), Art->SelfSize, Art->Colour);
 	if (!Art->bLasts && (Art->Rune > 0 || Art->Shell > 0)) Begin(Spell, By, 0.9f);
 }
 
@@ -207,7 +272,7 @@ void USpellFx::Flash(FName Spell, const AFighter* By, const FRotator& Way)
 {
 	const FSpellArt* Art = ArtOf(Spell);
 	if (!Art || !Art->Self || !By) return;
-	if (UParticleSystem* Found = Find(Art->Self)) UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Found, FTransform(Way, By->Hand(), FVector(Art->SelfSize)), true, EPSCPoolMethod::AutoRelease);
+	if (UFXSystemAsset* Found = Find(Art->Self)) Spawn(Found, FTransform(Way, By->Hand(), FVector(Art->SelfSize)), Art->Colour, false);
 }
 
 void USpellFx::Shoot(FName Spell, int32 School, const AFighter* By, const AFighter* Target, float Takes)
@@ -218,7 +283,11 @@ void USpellFx::Shoot(FName Spell, int32 School, const AFighter* By, const AFight
 	FVector From = By->Hand();
 	if (Art && Art->Shaft) From = By->Bow(Target->Heart());
 	else From.Z = FMath::Max(From.Z, By->GetActorLocation().Z + By->Height() * 0.6); // the hand may still hang down when the rules let it go
-	Launch(Spell, School, From, Target, Takes);
+	FSpellFlight* Flight = Launch(Spell, School, From, Target, Takes);
+	if (!Flight || !Art || !Art->Shape) return;
+	Flight->By = By;
+	Flight->Waits = FMath::Min(By->LetsGoIn(), Takes * 0.6f);
+	if (Flight->Missile && Flight->Waits > 0) { Flight->Missile->SetHiddenInGame(true); Flight->Missile->Deactivate(); } // the trail begins with the throw
 }
 
 void USpellFx::Fire(FName Spell, const AFighter* By, const AFighter* Target)
@@ -227,7 +296,7 @@ void USpellFx::Fire(FName Spell, const AFighter* By, const AFighter* Target)
 	const FSpellArt* Art = ArtOf(Spell);
 	if (!Stay || !Art || !Target) return;
 	Stay->Heading = (Target->GetActorLocation() - Stay->Where).Rotation().Yaw;
-	Burst(Art->Hit, Target->Skin(Stay->Where), Art->HitSize);
+	Burst(Art->Hit, Target->Skin(Stay->Where), Art->HitSize, Art->Colour);
 	Launch(Spell, 0, Stay->Where + FVector(0, 0, Art->Barrel * 100) + FRotator(0, Stay->Heading, 0).Vector() * 60, Target, 0.18f);
 }
 
@@ -245,7 +314,7 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 	Flight.Spell = Spell;
 	if (!bOwn) { Flight.Missile = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Schools[School].Missile, FTransform(Flight.From), false, EPSCPoolMethod::ManualRelease); return &Flight; }
 	const FRotator Way = (Flight.To - From).Rotation();
-	if (UParticleSystem* Goes = Find(Art->Flies)) Flight.Missile = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Goes, FTransform(Way, From, FVector(Art->FliesSize)), false, EPSCPoolMethod::ManualRelease);
+	if (UFXSystemAsset* Goes = Find(Art->Flies)) Flight.Missile = Spawn(Goes, FTransform(Way, From, FVector(Art->FliesSize)), Art->Colour, true);
 	if (Art->Shaft)
 	{
 		Flight.Shaft = NewObject<UStaticMeshComponent>(Stage);
@@ -257,12 +326,12 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 		Flight.Shaft->RegisterComponent();
 	}
 	if (Art->Missile == EMissile::None) return &Flight;
-	Flight.Body = Take(Ball, OrbPaint, Art->Colour);
+	Flight.Body = Art->Shape ? Body(*Art->Shape, Art->Colour) : Take(Ball, OrbPaint, Art->Colour);
 	Flight.Tail = Take(Cone, TailPaint, Art->Colour);
-	if (Flight.Body.Paint) Flight.Body.Paint->SetScalarParameterValue(TEXT("Power"), Art->Missile == EMissile::Orb ? 1.5f : 3);
+	if (Flight.Body.Paint && !Art->Shape) Flight.Body.Paint->SetScalarParameterValue(TEXT("Power"), Art->Missile == EMissile::Orb ? 1.5f : 3);
 	const float Size = Art->Size;
-	if (Flight.Body.Mesh) Flight.Body.Mesh->SetWorldScale3D(Art->Missile == EMissile::Arrow ? FVector(1.1, 0.07, 0.07) * Size : Art->Missile == EMissile::Disc ? FVector(0.75, 0.75, 0.14) * Size : FVector(0.34) * Size);
-	if (Flight.Tail.Mesh) Flight.Tail.Mesh->SetWorldScale3D(Art->Missile == EMissile::Arrow ? FVector(0.10, 0.10, 1.9) * Size : Art->Missile == EMissile::Disc ? FVector(0.6, 0.12, 1.4) * Size : FVector(0.32, 0.32, 1.6) * Size);
+	if (Flight.Body.Mesh) Flight.Body.Mesh->SetWorldScale3D(Art->Shape ? FVector(Size) : Art->Missile == EMissile::Arrow ? FVector(1.1, 0.07, 0.07) * Size : Art->Missile == EMissile::Disc ? FVector(0.75, 0.75, 0.14) * Size : FVector(0.34) * Size);
+	if (Flight.Tail.Mesh) Flight.Tail.Mesh->SetWorldScale3D(Art->Missile == EMissile::Arrow ? FVector(0.10, 0.10, 1.9) * Size : Art->Missile == EMissile::Disc ? FVector(0.6, 0.12, 1.4) * Size : FVector(Art->Shape ? 0.22 : 0.32) * FVector(1, 1, Art->Shape ? 9 : 5) * Size);
 	return &Flight;
 }
 
@@ -335,8 +404,8 @@ void USpellFx::Charges(const AFighter* On, int32 Count, const FLinearColor& Colo
 	while (Mine.Lights.Num() > Count) { Give(Mine.Lights.Last()); Mine.Lights.Pop(); }
 	while (Mine.Lights.Num() < Count)
 	{
-		Mine.Lights.Add(Take(Ball, OrbPaint, Colour));
-		if (UStaticMeshComponent* Mesh = Mine.Lights.Last().Mesh) { Mesh->SetWorldScale3D(FVector(0.15)); Mine.Lights.Last().Paint->SetScalarParameterValue(TEXT("Power"), 1.1f); }
+		Mine.Lights.Add(Body(GemShape(), Colour));
+		if (UStaticMeshComponent* Mesh = Mine.Lights.Last().Mesh) Mesh->SetWorldScale3D(FVector(0.24));
 	}
 }
 
@@ -391,14 +460,19 @@ void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const
 		Rope(nullptr, Owner, 1, Colour);
 		One = &Ropes.Last();
 		One->Soul = Id;
-		One->Light = Take(Ball, OrbPaint, Colour);
-		if (One->Light.Paint) One->Light.Paint->SetScalarParameterValue(TEXT("Power"), 2.2f);
-		if (UParticleSystem* Mist = !bMist ? nullptr : Find(Souls))
+		One->Light = bMist ? Body(SkullShape(), Colour) : Take(Ball, OrbPaint, Colour); // without the mist it is only the end of a thread
+		if (One->Light.Paint && !bMist) One->Light.Paint->SetScalarParameterValue(TEXT("Power"), 2.2f);
+		if (UParticleSystem* Mist = !bMist ? nullptr : ::Cast<UParticleSystem>(Find(Souls)))
 			One->Mist = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Mist, FTransform(Where), false, EPSCPoolMethod::ManualRelease);
 	}
 	One->Spot = Where + FVector(0, 0, 14 * FMath::Sin(Clock * 2.6));
 	One->Takes = One->Age + 0.3f; // it fades once nobody asks for it any more
-	if (One->Light.Mesh) { One->Light.Mesh->SetWorldLocation(One->Spot); One->Light.Mesh->SetWorldScale3D(FVector((One->Mist ? 0.42 : 0.26) + 0.05 * FMath::Sin(Clock * 7))); }
+	if (One->Light.Mesh)
+	{
+		One->Light.Mesh->SetWorldLocation(One->Spot);
+		if (bMist) One->Light.Mesh->SetWorldRotation(FRotator(50, Owner ? (Owner->GetActorLocation() - Where).Rotation().Yaw : 0, 0)); // it looks for its body, what is left of it streams down behind
+		One->Light.Mesh->SetWorldScale3D(FVector(bMist ? 1.25 : 0.26 + 0.05 * FMath::Sin(Clock * 7)));
+	}
 	if (One->Mist) One->Mist->SetWorldLocation(One->Spot);
 }
 
@@ -407,20 +481,34 @@ void USpellFx::Tick(float Seconds)
 	Super::Tick(Seconds);
 	Bursts = 0;
 	Clock += Seconds;
+	for (int32 i = Endings.Num() - 1; i >= 0; i--)
+	{
+		if ((Endings[i].Left -= Seconds) > 0) continue;
+		if (UNiagaraComponent* What = ::Cast<UNiagaraComponent>(Endings[i].What.Get())) { What->SetCustomTimeDilation(5); What->Deactivate(); } // the rest of its life goes by quickly
+		Endings.RemoveAtSwap(i);
+	}
 	for (int32 i = Flights.Num() - 1; i >= 0; i--)
 	{
 		FSpellFlight& Flight = Flights[i];
 		Flight.Gone += Seconds;
 		FVector Feet = Flight.To * FVector(1, 1, 0);
 		if (const AFighter* Fighter = ::Cast<AFighter>(Flight.Target.Get())) { Flight.To = Fighter->Skin(Flight.From); Feet = Fighter->GetActorLocation(); }
-		const float Part = FMath::Min(1.f, Flight.Gone / Flight.Takes);
+		const float Formed = Flight.Waits > 0 ? FMath::Min(1.f, Flight.Gone / Flight.Waits) : 1;
+		if (const AFighter* By = Flight.By.Get(); By && Formed < 1) Flight.From = By->Hand();
+		if (Flight.Missile && Formed >= 1 && Flight.Missile->bHiddenInGame) { Flight.Missile->SetWorldLocation(Flight.From); Flight.Missile->SetHiddenInGame(false); Flight.Missile->Activate(true); }
+		const float Part = FMath::Clamp((Flight.Gone - Flight.Waits) / (Flight.Takes - Flight.Waits), 0.f, 1.f);
 		FVector At = FMath::Lerp(Flight.From, Flight.To, (double)Part);
 		const FSpellArt* Art = ArtOf(Flight.Spell);
 		const float High = Art && Art->Missile == EMissile::Arrow ? 0 : 0.02f * FVector::Dist(Flight.From, Flight.To); // an arrow flies straight
 		At.Z += FMath::Sin(Part * PI) * High;
 		const FRotator Way = (Flight.To - Flight.From + FVector(0, 0, FMath::Cos(Part * PI) * PI * High)).Rotation();
 		if (Flight.Missile) Flight.Missile->SetWorldLocationAndRotation(At, Way);
-		if (Flight.Body.Mesh) Flight.Body.Mesh->SetWorldLocationAndRotation(At, Art && Art->Missile == EMissile::Disc ? FRotator(0, Clock * 1400, 18) : Way);
+		if (Flight.Body.Mesh)
+		{
+			const FQuat Turn = Art && Art->Missile == EMissile::Disc ? FRotator(0, Clock * 1400, 18).Quaternion() : Way.Quaternion() * FQuat(FVector::ForwardVector, Art && Art->Shape ? Flight.Gone * Art->Shape->Roll * UE_TWO_PI : 0);
+			Flight.Body.Mesh->SetWorldLocationAndRotation(At, Turn);
+			if (Art && Art->Shape) Flight.Body.Mesh->SetWorldScale3D(FVector(Art->Size * (Formed < 1 ? 0.15f + 0.45f * Formed : FMath::Min(1.f, 0.6f + Part * 2)))); // it grows as it leaves
+		}
 		if (Flight.Shaft) Flight.Shaft->SetWorldLocationAndRotation(At, FRotationMatrix::MakeFromZ(Way.Vector()).ToQuat());
 		if (Flight.Tail.Mesh) // a cone points up, and here it has to point back
 		{
@@ -430,7 +518,7 @@ void USpellFx::Tick(float Seconds)
 			Flight.Tail.Paint->SetScalarParameterValue(TEXT("Power"), 2 * FMath::Min(1.f, Part * 5));
 		}
 		if (Part < 1) continue;
-		if (Flight.Missile) { Flight.Missile->DeactivateSystem(); Flight.Missile->ReleaseToPool(); }
+		if (Flight.Missile) { Flight.Missile->SetHiddenInGame(false); Flight.Missile->Deactivate(); Flight.Missile->ReleaseToPool(); }
 		if (Flight.Shaft) Flight.Shaft->DestroyComponent();
 		Give(Flight.Body); Give(Flight.Tail);
 		Arrive(Flight.Spell, Flight.School, Flight.To, Feet);
@@ -511,6 +599,7 @@ void USpellFx::Tick(float Seconds)
 		if (!By || By->IsDown() || One.Age > One.Takes + 0.5f) { TakeOff(One.Worn); Give(One.Light); Gathers.RemoveAtSwap(i); continue; }
 		if (!One.Light.Mesh) continue;
 		One.Light.Mesh->SetWorldLocation(By->Hand());
+		if (One.Shape) One.Light.Mesh->SetWorldRotation(FRotator(One.Shape->bRises ? -90 : 0, By->Heading(), 0).Quaternion() * FQuat(FVector::ForwardVector, One.Age * FMath::Max(0.4f, One.Shape->Roll) * UE_TWO_PI * 0.5));
 		One.Light.Mesh->SetWorldScale3D(FVector(One.Size * FMath::Min(1.f, 0.2f + 0.8f * One.Age / One.Takes)));
 	}
 	for (auto& Pair : Saved)
@@ -519,5 +608,6 @@ void USpellFx::Tick(float Seconds)
 			{
 				const double Angle = Clock * 1.9 + i * UE_DOUBLE_TWO_PI / Pair.Value.Lights.Num();
 				Mesh->SetWorldLocation(Pair.Key->GetActorLocation() + FVector(FMath::Cos(Angle) * 62, FMath::Sin(Angle) * 62, Pair.Key->Height() * 0.62f + FMath::Sin(Clock * 2.6 + i) * 9));
+				Mesh->SetWorldRotation(FRotator(0, Clock * 80 + i * 70, 0));
 			}
 }

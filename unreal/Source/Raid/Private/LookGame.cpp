@@ -1,20 +1,29 @@
 #include "LookGame.h"
 
+#include "FighterAnim.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraComponent.h"
 #include "CanvasItem.h"
+#include "CascadeFunctionLibrary.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Components/StaticMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Looks.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Particles/ParticleSystem.h"
+#include "SpellArt.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
@@ -58,8 +67,12 @@ void ALookGame::BeginPlay()
 	if (FString Sheet; FParse::Value(FCommandLine::Get(), TEXT("-LookSheet="), Sheet, false)) LayOut(Sheet);
 	// -LookLine=Hero/Skin,Hero/Skin... stands them side by side
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookLine="), Line, false)) LineUp(Line);
+	// -LookRuns=Fey/Plain,Yin/Plain... runs ahead, to the right, backwards and to the left, and halfway between
+	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookRuns="), Line, false)) RunAround(Line);
 	// -LookFx=/Game/Some/Effect,/Game/Other/Effect... sets effects off next to each other, again and again
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookFx="), Line, false)) SetOff(Line);
+	// -LookSpells=fireball,soul_bolt... shows what they throw, in their colour and four times as big
+	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookSpells="), Line, false)) Show(Line);
 	if (FString Shot; FParse::Value(FCommandLine::Get(), TEXT("-LookShot="), Shot))
 	{
 		FTimerHandle Take, Quit;
@@ -120,6 +133,47 @@ void ALookGame::LineUp(const FString& Line)
 	}
 }
 
+void ALookGame::RunAround(const FString& Line)
+{
+	TArray<FString> Parts;
+	Line.ParseIntoArray(Parts, TEXT(","));
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	for (int32 Row = 0; Row < Parts.Num(); Row++)
+		for (int32 i = 0; i < 8; i++)
+		{
+			AFighter* One = GetWorld()->SpawnActor<AFighter>(FVector(0, (i - 3.5f) * 400, 3000 + (Parts.Num() / 2.f - Row - 1) * 270), FRotator(0, 40, 0));
+			One->Dress(LoadLook(*Parts[Row]), 1);
+			if (UFighterAnim* Moves = Cast<UFighterAnim>(One->Body->GetAnimInstance())) { Moves->SetWay(FMath::UnwindDegrees(i * 45.f)); Moves->SetPace(1, 1); }
+		}
+}
+
+void ALookGame::Show(const FString& Line)
+{
+	TArray<FString> Parts;
+	Line.ParseIntoArray(Parts, TEXT(","));
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	SheetFrom = FVector(-2500, 0, 2200);
+	SheetPitch = -40;
+	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Missile.M_Missile"));
+	for (int32 i = 0; i < Parts.Num(); i++)
+	{
+		const FSpellArt* Art = ArtOf(*Parts[i]);
+		if (!Art || !Art->Shape || !Paint) { UE_LOGF(LogTemp, Warning, "LogLooks: %ls throws nothing", *Parts[i]); continue; }
+		AStaticMeshActor* One = GetWorld()->SpawnActor<AStaticMeshActor>(FVector(500 - i / 4 * 480, (i % 4 - 1.5f) * 560, 300), Art->Missile == EMissile::Disc ? FRotator(-35, 0, 0) : FRotator(-15, 125, 0));
+		UStaticMeshComponent* Body = One->GetStaticMeshComponent();
+		Body->SetMobility(EComponentMobility::Movable);
+		Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%ls.%ls"), Art->Shape->Mesh, *FPaths::GetBaseFilename(Art->Shape->Mesh))));
+		Body->SetWorldScale3D(FVector(4));
+		UMaterialInstanceDynamic* Mine = UMaterialInstanceDynamic::Create(Paint, this);
+		Mine->SetVectorParameterValue(TEXT("Colour"), Art->Colour);
+		Mine->SetScalarParameterValue(TEXT("Wave"), Art->Shape->Wave);
+		Mine->SetScalarParameterValue(TEXT("Solid"), Art->Shape->bSolid ? 1 : 0);
+		Body->SetMaterial(0, Mine);
+	}
+}
+
 void ALookGame::SetOff(const FString& Line)
 {
 	TArray<FString> Parts;
@@ -130,15 +184,27 @@ void ALookGame::SetOff(const FString& Line)
 	SheetPitch = -40;
 	float Age = 0.35f;
 	FParse::Value(FCommandLine::Get(), TEXT("-LookAge="), Age);
+	float Size = 1;
+	FParse::Value(FCommandLine::Get(), TEXT("-LookSize="), Size);
 	constexpr int32 Row = 5;
 	for (int32 i = 0; i < Parts.Num(); i++)
 	{
-		UParticleSystem* What = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%ls.%ls"), *Parts[i], *FPaths::GetBaseFilename(Parts[i])));
+		UObject* What = LoadObject<UObject>(nullptr, *FString::Printf(TEXT("%ls.%ls"), *Parts[i], *FPaths::GetBaseFilename(Parts[i])));
 		if (!What) { UE_LOGF(LogTemp, Warning, "LogLooks: no %ls", *Parts[i]); continue; }
 		const FVector Where(900 - i / Row * 620, (i % Row - (Row - 1) / 2.f) * 540, 40);
 		FTimerHandle Again;
 		// the picture is taken after 8 seconds
-		GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this, What, Where] { UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), What, Where); }), 2, true, 8 - Age - 6);
+		GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this, What, Where, Size]
+		{
+			if (UNiagaraSystem* New = Cast<UNiagaraSystem>(What)) UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), New, Where, FRotator::ZeroRotator, FVector(Size));
+			else UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Cast<UParticleSystem>(What), Where, FRotator::ZeroRotator, FVector(Size));
+		}), 2, true, 8 - Age - 6);
+		if (const UNiagaraSystem* New = Cast<UNiagaraSystem>(What))
+		{
+			TArray<FNiagaraVariable> Knobs;
+			New->GetExposedParameters().GetParameters(Knobs);
+			for (const FNiagaraVariable& Knob : Knobs) UE_LOGF(LogTemp, Display, "LogLooks: %ls has %ls (%ls)", *New->GetName(), *Knob.GetName().ToString(), *Knob.GetType().GetName());
+		}
 	}
 }
 

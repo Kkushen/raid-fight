@@ -9,7 +9,7 @@ public class Raid : ModuleRules
 		// each file on its own, so what builds before a commit also builds after it
 		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
-		PrivateDependencyModuleNames.AddRange(new[] { "CascadeRuntime", "ChaosCloth", "ClothingSystemRuntimeCommon", "ClothingSystemRuntimeInterface", "ImageCore", "Projects", "RenderCore", "RHI", "RaidLoading", "Slate", "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new[] { "CascadeRuntime", "ChaosCloth", "ClothingSystemRuntimeCommon", "ClothingSystemRuntimeInterface", "ImageCore", "Niagara", "Projects", "RenderCore", "RHI", "RaidLoading", "Slate", "SlateCore" });
 
 		// The rules of the fight, built from C# by tools/rules.cmd
 		string Rules = Path.Combine(ModuleDirectory, "..", "..", "ThirdParty", "RaidRules");
