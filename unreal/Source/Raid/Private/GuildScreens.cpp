@@ -224,6 +224,14 @@ void ALoungeHud::DrawRoster()
 	if (bMany)
 	{
 		DrawOrders(Page, Top + Heading);
+		if (bRaid) // twenty faces are too many to count
+			for (int32 Job = 0; Job < 4; Job++)
+			{
+				int32 Have = 0;
+				for (const RfMember& One : Game->Members) Have += Comes(One) && One.Role == Job;
+				Symbol(FString::Printf(TEXT("role/%d"), Job), PX + 13 + Job * 80, Top + Heading + 24, 24, Faded(Have ? White : Worse, Shown));
+				Say(FString::FromInt(Have), PX + 34 + Job * 80, Top + Heading + 12, 15, Faded(Have ? White : Worse, Shown));
+			}
 		if (Warning) Say(FRules::Text(Warning), PX, Top + Heading + 54, 13, Faded(Worse, Shown));
 	}
 	Section(bRaid ? TEXT("Not on raids") : bMany ? TEXT("Everybody else") : TEXT("Bench"), PX, LowTop, LW);
@@ -247,9 +255,13 @@ void ALoungeHud::DrawRoster()
 
 	int32 Count[2] = {};
 	auto Seat = [&](bool bIn, int32 At) { return FVector2D(PX + At % Columns * Step, (bIn ? Top + Orders : LowTop) + Heading + At / Columns * Down); };
-	TArray<int32> Order; // whoever is in no party comes first, because those can be taken
-	for (const bool bTaken : { false, true })
-		for (int32 i = 0; i < Game->Members.Num(); i++) if ((!bRaid && Game->Members[i].Group != 0) == bTaken) Order.Add(i);
+	TArray<int32> Order; // whoever is in no party comes first, because those can be taken, then one party after the other. Tanks before healers before the rest
+	for (int32 i = 0; i < Game->Members.Num(); i++) Order.Add(i);
+	Order.StableSort([&](int32 A, int32 B)
+	{
+		auto Rank = [&](const RfMember& One) { return (bRaid ? 0 : One.Group * 10) + One.Role; };
+		return Rank(Game->Members[A]) < Rank(Game->Members[B]);
+	});
 	for (const int32 i : Order)
 	{
 		const RfMember& One = Game->Members[i];

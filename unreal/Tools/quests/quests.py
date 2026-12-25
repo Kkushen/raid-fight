@@ -63,17 +63,20 @@ def silence_please():
     # an eye that is closed, with light still under the lid
     plated(circ(0,.0,.60,48),black,R,F,.085,.02,trim,.024,groove=False,puff=0,sharp=3)
     roll(circ(0,0,.52,60),F,.105,.016,lit,R); [roll([(.40*cos(a),.40*sin(a)),(.50*cos(a),.50*sin(a))],F,.105,.014,lit,R,close=False) for a in [2*pi*k/16 for k in range(16)]]; [roll(circ(.80*sx,.86*sz,.02,8),F,.10,.012,trim,R) for sx in(1,-1) for sz in(0,)]
-    for z in(1,-1): scroll(-.30,z*.86,.52,0,z*1.,F,.095,trim2,R,.014,2); scroll(.30,z*.86,.52,pi,-z*1.,F,.095,trim2,R,.014,2)
-    # two chains across it, and the lock
-    def across(P): chain([V((x,y,z)) for x,y,z in P],.092,main,14)
-    b=-T_-.20
-    for s in(1,-1): across([(-s*1.30,.0,-1.10),(-s*1.14,b+.10,-.96),(-s*.55,b-.03,-.46),(0,b-.10,-.02),(s*.55,b-.03,.46),(s*1.14,b+.10,.96),(s*1.30,.0,1.10)])
+    scroll(-.30,.86,.52,0,1.,F,.095,trim2,R,.014,2); scroll(.30,.86,.52,pi,-1.,F,.095,trim2,R,.014,2)
+    # a chain from each corner, and all four hang on the shackle of the lock
+    b=-T_-.20; Y=b-.22; K=1.05; low=-.55
+    for s in(1,-1):
+        for z0,P in((.62,[(.58,b-.12,.46),(1.14,b+.10,.96),(1.34,0,1.08),(1.12,.52,1.06)]),(.42,[(.66,b-.12,-.36),(1.14,b+.10,-.96),(1.34,0,-1.08),(1.12,.52,-1.06)])):
+            leg=V((s*.22*K,Y,low+z0*K)); P=[V((s*x,y,z)) for x,y,z in P]; d=(P[0]-leg).normalized(); u=(V((0,1,0))-d*d.y).normalized()
+            c=leg+d*.13; sweep([c+d*((.10 if cos(a)>0 else -.10)+.11*cos(a))+u*.115*sin(a) for a in [2*pi*(i+.5)/40 for i in range(40)]],ring2(.036,12),steel,R,'link',close=True,up=d.cross(u),bevel=0,angle=80)
+            chain([c+d*.17]+P,.092,main,14)
     LF=front(b-.16)
     def lock():
-        sweep(curve([(-.21,0,.10),(-.22,0,.40),(-.13,0,.60),(0,0,.66),(.13,0,.60),(.22,0,.40),(.21,0,.10)],10),ring2(.060,14),steel,R,'shackle',bevel=0,angle=80)
+        sweep(curve([(-.22,0,.08),(-.22,0,.40),(-.22,0,.70),(-.14,0,.90),(0,0,.97),(.14,0,.90),(.22,0,.70),(.22,0,.40),(.22,0,.08)],10),ring2(.060,14),steel,R,'shackle',bevel=0,angle=80)
         put_box_((0,0,-.14),(.74,.24,.66),.10,second); f=front(-.12); plated([(-.30,-.40,X),(.30,-.40,X),(.33,.12,X),(0,.20),(-.33,.12,X)],main,R,f,.0,.035,trim,.022,puff=.015,groove=False); [stud(f,x,z,.04,.030,trim) for x in(-.24,.24) for z in(-.33,.07)]
         disc(f,0,-.10,.05,.115,trim); plated(circ(0,-.07,.040,20),black,R,f,.088,.012,None,puff=0,groove=False,sharp=2); plated([(-.018,-.08,X),(.018,-.08,X),(.032,-.17,X),(-.032,-.17,X)],black,R,f,.088,.012,None,puff=0,groove=False,sharp=2)
-    grp(lock,at(0,b-.22,-.10,rz=0,ry=6,s=1.12)); studio(R,'ffb050',turn=(14,-9,24),wide=5.2,aim=(-.04,0,.0))
+    grp(lock,at(0,Y,low,s=K)); studio(R,'ffb050',turn=(14,-9,24),wide=5.2,aim=(-.04,0,.0))
 def a_song():
     # a lute that has been on every road
     light_=wood('spruce','a87c48','dcb880',(9,9,.6)); O=[(.10,.62),(.34,.48),(.66,.02),(.80,-.52),(.66,-1.02),(.30,-1.27),(0,-1.32),(-.30,-1.27),(-.66,-1.02),(-.80,-.52),(-.66,.02),(-.34,.48),(-.10,.62)]
