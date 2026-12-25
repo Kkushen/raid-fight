@@ -724,10 +724,13 @@ public sealed partial class Fight
 
     private const float MostApart = 2.2f;
 
+    /// <summary>How far from its back they stand at most: nobody but a tank goes in front of a boss.</summary>
+    private static float WidestAt(Raider r, Enemy target) => target.IsBoss && r.Role != Role.Tank ? 2.1f : MathF.PI;
+
     /// <summary>The nearest place around it that is not in front of its mouth and not taken, and safe if asked for. Angles count from its back.</summary>
     private float FreeAngle(Raider r, Enemy target, float angle, Vector2 back, bool safe = false)
     {
-        float widest = target.IsBoss && r.Role != Role.Tank ? 2.1f : MathF.PI;
+        float widest = WidestAt(r, target);
         angle = Math.Clamp(angle, -widest, widest);
         float step = 1.2f / target.Reach;
         for (int i = 0; i < (safe ? 24 : 12); i++)
@@ -807,20 +810,27 @@ public sealed partial class Fight
     private Vector2 BackOf(Raider r, Enemy target) =>
         !target.IsBoss ? Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing) : r.Role == Role.Tank ? target.Facing : -target.Facing;
 
-    /// <summary>Those with bad feet lose their place at the enemy now and then, and step out of reach.</summary>
+    /// <summary>Those with bad feet cannot stand still at the enemy. They shuffle to one side, always within reach, and need a moment to get going again.</summary>
     private bool Drifts(Raider r, Enemy target)
     {
         Personality p = r.Def.Personality;
         if (p.Footwork >= Personality.Usual || !r.UpClose || target.Target == r) return false;
         if (Time >= r.NextStrafeAt)
         {
-            r.NextStrafeAt = Time + Habits.StandsStill(p) * (0.6f + 0.8f * r.Dice.NextSingle());
-            r.DriftsUntil = Time + 0.15f + 0.15f * Habits.ExtraSway(p);
+            r.NextStrafeAt = Time + Habits.ShufflesEvery(p) * (0.6f + 0.8f * r.Dice.NextSingle());
+            if (!InMelee(r, target)) return false;
+            Vector2 back = BackOf(r, target);
+            float now = AngleBetween(back, Geometry.DirectionOr(r.Pos - target.Pos, back)), step = (0.7f + 0.2f * Habits.ExtraSway(p)) / target.Reach;
+            float side = r.Dice.Next(2) == 0 ? step : -step;
+            r.SlotAngle = MathF.Abs(now + side) > WidestAt(r, target) ? now - side : now + side;
+            r.DriftsUntil = Time + 1f;
         }
         if (Time >= r.DriftsUntil) return false;
-        Vector2 away = Geometry.DirectionOr(r.Pos - target.Pos, -target.Facing);
-        Vector2 spot = ClampToArena(target.Pos + away * (MeleeReach(target) + 2.5f));
-        return !SpotIsDangerous(r, spot) && !Walk(r, spot, 0.3f);
+        Vector2 spot = target.Pos + Geometry.Rotate(BackOf(r, target), r.SlotAngle) * (target.Reach - 0.4f + r.SlotDepth);
+        if (!SpotIsDangerous(r, spot) && !Walk(r, spot, 0.3f)) return true;
+        r.DriftsUntil = Time;
+        r.NextActionAt = MathF.Max(r.NextActionAt, Time) + Habits.FindsFeet(p); // out of their rhythm
+        return false;
     }
 
     /// <summary>In front of it, so it faces the raid. When it has strayed, on the far side of its place, to drag it back.</summary>

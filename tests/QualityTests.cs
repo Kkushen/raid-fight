@@ -31,6 +31,39 @@ public class QualityTests(ITestOutputHelper output)
         Assert.True(bad < 0.85f * usual && clumsy < 0.97f * usual && good > 1.02f * usual);
     }
 
+    /// <summary>Bad feet show as shuffling at the boss. Nobody runs away from him and back for no reason one can see.</summary>
+    [Fact]
+    public void WeakMeleeStayAtTheBossWhenNothingDrivesThemAway()
+    {
+        int left = 0, shuffled = 0;
+        float calm = 0f;
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var f = new Fight(seed, Encounters.Get(seed % 2 == 0 ? "brannoch" : "lisbeth"), Roster.Starting.Select(r => r.Id != "wurstbrot" ? r
+                : r with { Class = "reaver", Talents = [], Personality = Sim.Average with { Rotation = 0.3f, Footwork = 0.3f } }));
+            var leader = new Leader(seed);
+            Raider weak = f.Get("wurstbrot");
+            bool near = false, moved = false;
+            float quietSince = 0f;
+            while (!f.Over && f.Time < 200f)
+            {
+                f.Step();
+                leader.Lead(f);
+                if (f.Hazards.Count > 0 || f.Boss.Moving || f.Enemies.Count(e => e.Alive) > 1 || !weak.Alive) quietSince = f.Time;
+                bool here = System.Numerics.Vector2.Distance(weak.Pos, f.Boss.Pos) <= f.Boss.Reach + 1.3f;
+                if (f.Time > quietSince + 5f)
+                {
+                    calm += Fight.Dt;
+                    if (near && !here) left++;
+                    if (weak.Moving && !moved) shuffled++;
+                }
+                (near, moved) = (here, weak.Moving);
+            }
+        }
+        output.WriteLine($"in {calm:0} quiet seconds they shuffled {shuffled} times and left {left} times");
+        Assert.True(calm > 300f && shuffled > calm / 20f && left <= 2);
+    }
+
     [Fact]
     public void AFreshGuildAlreadyShowsWhoIsGood()
     {
