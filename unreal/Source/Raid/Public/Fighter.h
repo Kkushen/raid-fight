@@ -40,6 +40,7 @@ struct FFighterLook
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Idle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Rest;    // stands around with nothing to fear. May be missing
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Run;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequenceBase>> Sides; // the same run backwards, to the left and to the right. Empty if there is none
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Cast;    // while a spell is being cast
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Release; // a spell leaves the hand
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Slam;    // the big one
@@ -136,6 +137,9 @@ public:
 	float Height() const { return Tall; }
 	/** The way they look, in degrees. */
 	float Heading() const { return GetActorRotation().Yaw - Look.Yaw; }
+	/** The way their feet run, in degrees, and how fast they really go. For measuring. */
+	float Feet() const { return Heading() + Legs; }
+	FVector2D Going() const { return Drift; }
 
 	UPROPERTY(VisibleAnywhere, Category = "Raid") TObjectPtr<USkeletalMeshComponent> Body;
 
@@ -156,6 +160,12 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<class UBladeTrail>> Trails;
 	TWeakObjectPtr<const AFighter> Aims;
 	bool bShoots = false; // the move sends something flying
+	float Legs = 0;            // the way the feet run, seen from where the body looks
+	FVector2D Drift = FVector2D::ZeroVector; // cm/s
+	float Spin = 0;            // how fast the body turns, in degrees per second
+	float RanFor = 0, AimsFor = 0; // seconds since they set off, and how long they still look at whom their last move was for
+	FVector2D Faced = FVector2D(1, 0); // where they looked before they set off
+	float Turned(float Want, float Quick, float Fastest, float Seconds);
 	float Twist = 0, Lean = 0; // of the upper body, in degrees: to the side, and up
 	FVector2D Glancing = FVector2D::ZeroVector;
 	float GlanceLeft = 0;

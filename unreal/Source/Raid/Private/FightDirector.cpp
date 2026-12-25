@@ -18,7 +18,9 @@
 #include "EngineUtils.h"
 #include "Looks.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
 #include "Rules.h"
 #include "SpellFx.h"
 #include "SpellArt.h"
@@ -215,6 +217,7 @@ void AFightDirector::Clear()
 
 void AFightDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (Looked) UE_LOG(LogTemp, Display, TEXT("MOVES %d looks: %d jerks, %d whirls, fastest %.0f degrees/s, feet slide in %d of %d while running"), Looked, Jerks, Whirls, Worst, Slides, Runs);
 	Fight.Reset();
 	Super::EndPlay(Reason);
 }
@@ -277,8 +280,35 @@ void AFightDirector::Tick(float Seconds)
 	const float Between = Waiting / FRules::StepSeconds;
 	ShowEntrance(Seconds);
 	for (TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters) Pair.Value->Show(Between, Seconds);
+	Watch(Seconds);
 	MarkZones();
 	ShowThreat(Seconds);
+}
+
+void AFightDirector::Watch(float Seconds)
+{
+	static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("FightMoves"));
+	if (!bOn || Seconds <= 0 || !Fight->Engaged()) return;
+	for (const TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters)
+	{
+		const AFighter* Who = Pair.Value;
+		if (!Who->bRaider || Who->IsDown()) continue;
+		FWatched& Last = Watched.FindOrAdd(Pair.Key);
+		const float Speed = FMath::FindDeltaAngleDegrees(Last.Heading, Who->Heading()) / Seconds;
+		if (Last.bKnown)
+		{
+			Looked++;
+			Worst = FMath::Max(Worst, FMath::Abs(Speed));
+			if (FMath::Abs(Speed) > 700) Whirls++;                              // too fast for a person
+			if (FMath::Abs(Speed - Last.Speed) > 250) Jerks++;                  // from one picture to the next
+			if (const FVector2D Way = Who->Going(); Way.Size() > 150)
+			{
+				Runs++;
+				if (FMath::Abs(FMath::FindDeltaAngleDegrees(Who->Feet(), FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)))) > 35) Slides++;
+			}
+		}
+		Last = { Who->Heading(), Speed, true };
+	}
 }
 
 void AFightDirector::ShowEntrance(float Seconds)

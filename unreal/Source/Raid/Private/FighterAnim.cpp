@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr float BlendIn = 0.14f, BlendOut = 0.28f, RunBlend = 0.2f;
+	constexpr float BlendIn = 0.14f, BlendOut = 0.28f, RunBlend = 0.2f, Follows = 0.5f; // Follows: seconds of a blow that are always seen
 	constexpr int32 MostActions = 4;
 }
 
@@ -16,8 +16,9 @@ struct FFighterProxy : FAnimInstanceProxy
 
 	const UAnimSequenceBase* Idle = nullptr;
 	const UAnimSequenceBase* Run = nullptr;
+	const UAnimSequenceBase* Sides[3] = {};
 	double IdleTime = 0, RunTime = 0;
-	float Running = 0, Low = 0, Howl = 0, Ghost = 1, Twist = 0, Lean = 0;
+	float Goes = 0, Running = 0, Low = 0, Howl = 0, Ghost = 1, Twist = 0, Lean = 0;
 	FName Spine;
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	TArray<float> UpperBody;      // 1 for bones above the hips, by compact index
@@ -29,20 +30,21 @@ struct FFighterProxy : FAnimInstanceProxy
 		const UFighterAnim* From = CastChecked<UFighterAnim>(Instance);
 		if (Spine != From->Spine) BonesSerial = MAX_uint16;
 		Idle = From->Idle; Run = From->Run; IdleTime = From->IdleTime; RunTime = From->RunTime;
-		Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost; Twist = From->Twist; Lean = From->Lean;
+		for (int32 i = 0; i < 3; i++) Sides[i] = From->Sides.IsValidIndex(i) ? From->Sides[i] : nullptr;
+		Goes = From->Goes; Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost; Twist = From->Twist; Lean = From->Lean;
 	}
 
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
 		const float Run01 = Run ? FMath::SmoothStep(0.f, 1.f, Running) : 0;
-		if (Run01 >= 1) Sample(Run, RunTime, true, Output);
+		if (Run01 >= 1) SampleRun(Output);
 		else
 		{
 			if (Idle) Sample(Idle, IdleTime, true, Output); else Stand(Output);
 			if (Run01 > 0)
 			{
 				FPoseContext Other(Output);
-				Sample(Run, RunTime, true, Other);
+				SampleRun(Other);
 				FAnimationPoseData Into(Output);
 				FAnimationRuntime::BlendTwoPosesTogetherInPlace(Into, FAnimationPoseData(Other), 1 - Run01);
 			}
@@ -144,6 +146,25 @@ private:
 		Turn(Into, TEXT("j_tail_2"), 0, FMath::Sin(T * 1.4 - 0.8) * 13);
 	}
 
+	/** Two of the four runs, mixed by the way they go. All four set the same foot down at the same part of the clip. */
+	void SampleRun(FPoseContext& Into) const
+	{
+		const float Off = FMath::Abs(Goes);
+		if (!Sides[0] || Off < 3) { Sample(Run, RunTime, true, Into); return; }
+		const UAnimSequenceBase* Side = Sides[Goes < 0 ? 1 : 2];
+		const UAnimSequenceBase* First = Off < 90 ? Run : Side;
+		const UAnimSequenceBase* Second = Off < 90 ? Side : Sides[0];
+		const float Part = (Off < 90 ? Off : Off - 90) / 90;
+		const double Beat = RunTime / FMath::Max(0.01f, Run->GetPlayLength());
+		if (Part > 0.97f) { Sample(Second, Beat * Second->GetPlayLength(), true, Into); return; }
+		Sample(First, Beat * First->GetPlayLength(), true, Into);
+		if (Part < 0.03f) return;
+		FPoseContext Other(Into);
+		Sample(Second, Beat * Second->GetPlayLength(), true, Other);
+		FAnimationPoseData Mixed(Into);
+		FAnimationRuntime::BlendTwoPosesTogetherInPlace(Mixed, FAnimationPoseData(Other), 1 - Part);
+	}
+
 	static void Sample(const UAnimSequenceBase* Clip, double Time, bool bLoop, FPoseContext& Into)
 	{
 		FAnimationPoseData Data(Into);
@@ -196,10 +217,11 @@ private:
 FAnimInstanceProxy* UFighterAnim::CreateAnimInstanceProxy() { return new FFighterProxy(this); }
 void UFighterAnim::DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) { delete InProxy; }
 
-void UFighterAnim::SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun, FName InSpine, double Offset)
+void UFighterAnim::SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun, const TArray<TObjectPtr<UAnimSequenceBase>>& InSides, FName InSpine, double Offset)
 {
 	Idle = InIdle;
 	Run = InRun;
+	Sides = InSides;
 	Spine = InSpine;
 	IdleTime = Offset;   // so a raid does not breathe in step
 	RunTime = Offset * 0.37;
@@ -266,6 +288,7 @@ void UFighterAnim::NativeUpdateAnimation(float Seconds)
 		if (Time < 0) Time += Length; // running backwards
 	};
 	Running = FMath::FInterpConstantTo(Running, Pace, Seconds, 1 / RunBlend);
+	Goes = Running <= 0 ? Way : FMath::UnwindDegrees(Goes + FMath::Clamp(FMath::FindDeltaAngleDegrees(Goes, Way), -800 * Seconds, 800 * Seconds));
 	if (Idle) Forward(IdleTime, Idle, Seconds); else IdleTime += Seconds;
 	Low = FMath::FInterpTo(Low, bLow ? 1.f : 0.f, Seconds, bLow ? 4.f : 12.f);
 	Howl = FMath::FInterpTo(Howl, bHowl ? 1.f : 0.f, Seconds, 4.f);
@@ -301,7 +324,7 @@ void UFighterAnim::NativeUpdateAnimation(float Seconds)
 				if (Action.Time >= End || Action.Held > 0) Action.Held += Seconds;
 				Action.Time = Action.Held > 0 ? End - Action.Sway * (0.5 - 0.5 * FMath::Cos(Action.Held * 3.0)) : Action.Time;
 			}
-			else if (Action.Time >= End - BlendOut * Action.Rate) Action.bLeaving = true;
+			else if (Action.Time >= End - BlendOut * Action.Rate || (bHurry && Action.bLegsFree && Action.Age > Follows)) Action.bLeaving = true;
 		}
 		Action.Weight = FMath::Clamp(Action.Weight + (Action.bLeaving ? -Seconds / BlendOut : Seconds / BlendIn), 0.f, 1.f);
 	}

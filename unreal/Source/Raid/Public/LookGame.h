@@ -32,6 +32,8 @@ public:
 	void LayOut(const FString& Sheet);
 	void LineUp(const FString& Line);
 	void SetOff(const FString& Line);
+	/** Every row a raider, every column a way to run while the body looks the same way. */
+	void RunAround(const FString& Line);
 	float SheetPitch = 0;
 	bool bSheet = false;
 	FVector SheetFrom = FVector(-3900, 0, 3000);

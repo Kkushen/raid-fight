@@ -1,5 +1,6 @@
 #include "LookGame.h"
 
+#include "FighterAnim.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -58,6 +59,8 @@ void ALookGame::BeginPlay()
 	if (FString Sheet; FParse::Value(FCommandLine::Get(), TEXT("-LookSheet="), Sheet, false)) LayOut(Sheet);
 	// -LookLine=Hero/Skin,Hero/Skin... stands them side by side
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookLine="), Line, false)) LineUp(Line);
+	// -LookRuns=Fey/Plain,Yin/Plain... runs ahead, to the right, backwards and to the left, and halfway between
+	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookRuns="), Line, false)) RunAround(Line);
 	// -LookFx=/Game/Some/Effect,/Game/Other/Effect... sets effects off next to each other, again and again
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookFx="), Line, false)) SetOff(Line);
 	if (FString Shot; FParse::Value(FCommandLine::Get(), TEXT("-LookShot="), Shot))
@@ -118,6 +121,21 @@ void ALookGame::LineUp(const FString& Line)
 		SetNumber(Body);
 		if (Look.Mesh && Look.Idle) Body->PlayAnimation(Look.Rest ? Look.Rest : Look.Idle, true);
 	}
+}
+
+void ALookGame::RunAround(const FString& Line)
+{
+	TArray<FString> Parts;
+	Line.ParseIntoArray(Parts, TEXT(","));
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	for (int32 Row = 0; Row < Parts.Num(); Row++)
+		for (int32 i = 0; i < 8; i++)
+		{
+			AFighter* One = GetWorld()->SpawnActor<AFighter>(FVector(0, (i - 3.5f) * 400, 3000 + (Parts.Num() / 2.f - Row - 1) * 270), FRotator(0, 40, 0));
+			One->Dress(LoadLook(*Parts[Row]), 1);
+			if (UFighterAnim* Moves = Cast<UFighterAnim>(One->Body->GetAnimInstance())) { Moves->SetWay(FMath::UnwindDegrees(i * 45.f)); Moves->SetPace(1, 1); }
+		}
 }
 
 void ALookGame::SetOff(const FString& Line)

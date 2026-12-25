@@ -52,7 +52,7 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 	Thick = Look.Mesh ? FMath::Clamp(Look.Mesh->GetBounds().BoxExtent.Y * 0.6f * Look.Scale * Scale, Tall * 0.08f, Tall * 0.26f) : 20;
 	if (Look.Stuff && Look.Mesh) Haunt();
 	NextSwing = FMath::RandHelper(FMath::Max(1, Look.Swings.Num()));
-	if (UFighterAnim* A = Anim()) A->SetGround(Look.Idle, Look.Run, Look.Spine, FMath::FRandRange(0.0, 3.0));
+	if (UFighterAnim* A = Anim()) A->SetGround(Look.Idle, Look.Run, Look.Sides, Look.Spine, FMath::FRandRange(0.0, 3.0));
 }
 
 /** Everything they wear turns into Stuff. It keeps the shape of the face and of the hair. */
@@ -113,8 +113,21 @@ void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bIn
 void AFighter::Snap()
 {
 	Before = Shown = Now;
-	Pace = 0;
+	Faced = Facing;
+	Pace = Spin = 0;
 	SetActorLocationAndRotation(FVector(Now, 0), FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X)) + Look.Yaw, 0));
+}
+
+/** Like a door with a good closer: it gets going, and it arrives without a jerk. */
+float AFighter::Turned(float Want, float Quick, float Fastest, float Seconds)
+{
+	const float Is = Heading();
+	float Off = FMath::FindDeltaAngleDegrees(Want, Is); // from where it wants to be
+	if (FMath::Abs(Off) > 140 && Off * Spin > 0 && FMath::Abs(Spin) > 60) Off -= 360 * FMath::Sign(Off); // almost behind them: they do not change their mind halfway
+	const float Ease = FMath::Exp(-Quick * Seconds), Pull = (Spin + Quick * Off) * Seconds;
+	const float By = (Off + Pull) * Ease - Off;
+	Spin = FMath::Clamp((Spin - Quick * Pull) * Ease, -Fastest, Fastest);
+	return Is + FMath::Clamp(By, -Fastest * Seconds, Fastest * Seconds);
 }
 
 void AFighter::Show(float Between, float Seconds)
@@ -122,25 +135,41 @@ void AFighter::Show(float Between, float Seconds)
 	const FVector2D Exact = FMath::Lerp(Before, Now, (double)Between);
 	// The rules start and stop people from one step to the next. Drawn a little behind, they get going and slow down.
 	constexpr double Furthest = 45;
+	const FVector2D Was = Shown;
 	Shown = FMath::Vector2DInterpTo(Shown, Exact, Seconds, 18);
 	if (const FVector2D Behind = Shown - Exact; Behind.SizeSquared() > Furthest * Furthest) Shown = Exact + Behind.GetSafeNormal() * Furthest;
 	const FVector2D At = Shown;
-	// feet follow the way somebody runs, otherwise they look where the rules say
+	if (Seconds > 0) Drift = (Shown - Was) / Seconds;
 	const bool bHops = HopTook < HopLasts;
 	const bool bRuns = bMoving && Pace > 60 && !bHops;
 	UFighterAnim* Moves = Anim();
-	const AFighter* Enemy = bRaider && (bRuns || bShoots) && !bDown && Moves && Moves->IsActing() ? Aims.Get() : nullptr;
+	auto YawOf = [](const FVector2D& Way) { return (float)FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)); };
+	RanFor = bRuns ? RanFor + Seconds : 0;
+	if (!bMoving) Faced = Facing;
+	AimsFor = Moves && Moves->IsActing() && Moves->Action() != Look.Flinch ? 0.7f : AimsFor - Seconds;
+	const AFighter* Enemy = bRaider && (bRuns || bShoots) && !bDown && AimsFor > 0 ? Aims.Get() : nullptr;
 	const FVector2D ToEnemy = Enemy ? FVector2D(Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal() : FVector2D::ZeroVector;
-	const bool bBackwards = bRuns && FVector2D::DotProduct((Now - Before).GetSafeNormal(), ToEnemy) < -0.35;
-	const FVector2D Way = GlanceLeft > 0 ? Glancing : bRuns ? (bBackwards ? Before - Now : Now - Before) : Facing;
-	FRotator Turn = GetActorRotation();
-	if (!bDown && !Way.IsNearlyZero())
+	// Whoever runs looks ahead. Only a few steps, or a spell on the way, are taken to the side or backwards, with the eyes on the enemy.
+	constexpr float FewSteps = 0.35f;
+	const FVector2D Eyes = !ToEnemy.IsNearlyZero() ? ToEnemy : bRaider && RanFor < FewSteps ? Faced : FVector2D::ZeroVector;
+	bool bBackwards = false;
+	float Want = YawOf(Facing);
+	if (GlanceLeft > 0) Want = YawOf(Glancing);
+	else if (bRuns && !(Now - Before).IsNearlyZero())
 	{
-		const FRotator Want(0, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)) + Look.Yaw, 0);
-		Turn = FMath::RInterpTo(Turn, Want, Seconds, GlanceLeft > 0 ? 24 : 11);
+		Want = YawOf(Now - Before);
+		const float Apart = Eyes.IsNearlyZero() ? 0 : FMath::FindDeltaAngleDegrees(Want, YawOf(Eyes));
+		constexpr float Neck = 45; // so far the upper body turns by itself
+		if (Look.Sides.Num()) { if (FMath::Abs(Apart) > Neck) Want += FMath::Sign(Apart) * (FMath::Abs(Apart) - Neck) * 180 / (180 - Neck); }
+		else if (bBackwards = !ToEnemy.IsNearlyZero() && FMath::Abs(Apart) > 110; bBackwards) Want += 180;
 	}
+	FRotator Turn = GetActorRotation();
+	if (!bDown) Turn = FRotator(0, Turned(Want, GlanceLeft > 0 ? 20 : !bRaider ? 8 : bRuns ? 10 : 14, bRaider ? 620 : 400, Seconds) + Look.Yaw, 0);
 	GlanceLeft -= Seconds;
-	const float Off = ToEnemy.IsNearlyZero() ? 0 : FMath::FindDeltaAngleDegrees(Turn.Yaw - Look.Yaw, FMath::RadiansToDegrees(FMath::Atan2(ToEnemy.Y, ToEnemy.X)));
+	const float Heads = Turn.Yaw - Look.Yaw;
+	Legs = bBackwards ? 180 : Look.Sides.Num() && Drift.Size() > 40 ? FMath::FindDeltaAngleDegrees(Heads, YawOf(Drift)) : 0;
+	// the eyes and shoulders go first, the feet follow
+	const float Off = !ToEnemy.IsNearlyZero() ? FMath::FindDeltaAngleDegrees(Heads, YawOf(ToEnemy)) : bRaider && !bDown ? FMath::Clamp(FMath::FindDeltaAngleDegrees(Heads, bRuns && !Eyes.IsNearlyZero() ? YawOf(Eyes) : Want) * 0.6f, -40.f, 40.f) : 0;
 	Twist = FMath::FInterpTo(Twist, FMath::Clamp(Off, -80.f, 80.f), Seconds, 12);
 	const FVector Reach = Enemy && bShoots ? Enemy->Heart() - (GetActorLocation() + FVector(0, 0, Tall * 0.65f)) : FVector::ZeroVector;
 	Lean = FMath::FInterpTo(Lean, FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Reach.Z, FMath::Max(1.0, Reach.Size2D()))), -30.0, 30.0), Seconds, 10);
@@ -184,7 +213,10 @@ void AFighter::Show(float Between, float Seconds)
 	{
 		A->SetTwist(Twist, Lean);
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
-		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f) * (bBackwards ? -1 : 1));
+		const bool bSteps = !bDown && !bHops && Pace > 40, bShuffles = !bSteps && !bDown && !bHops && Look.Sides.Num() && FMath::Abs(Spin) > 130;
+		A->SetWay(bShuffles ? FMath::Sign(Spin) * 90 : bBackwards ? 0 : Legs); // nobody turns on the spot like a chess piece
+		A->SetPace(bSteps ? 1 : bShuffles ? 0.45f : 0, bShuffles ? 0.9f : FMath::Clamp(Pace / Stride, 0.55f, 1.6f) * (bBackwards ? -1 : 1));
+		A->SetHurry(bRaider && bRuns);
 	}
 }
 
@@ -288,7 +320,7 @@ void AFighter::Disarm(bool bGone)
 	const TArray<FSkeletalMaterial>& Parts = Look.Mesh->GetMaterials();
 	for (int32 i = 0; i < Parts.Num(); i++)
 		if (Parts[i].MaterialSlotName == Look.Weapon) for (int32 Lod = 0; Lod < Body->GetNumLODs(); Lod++) Body->ShowMaterialSection(i, INDEX_NONE, !bBare, Lod);
-	if (UFighterAnim* A = Anim()) A->SetGround(bBare && Look.BareIdle ? Look.BareIdle : Look.Idle, bBare && Look.BareRun ? Look.BareRun : Look.Run, Look.Spine, 0);
+	if (UFighterAnim* A = Anim()) A->SetGround(bBare && Look.BareIdle ? Look.BareIdle : Look.Idle, bBare && Look.BareRun ? Look.BareRun : Look.Run, Look.Sides, Look.Spine, 0);
 }
 
 
