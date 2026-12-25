@@ -35,7 +35,7 @@ for part, tag in dict(Floor=0, Rug=0, Walls=0, Windows=0, Hearth=0, Rack=0, Sofa
     a = model(HUB + part, (0, 0, 0), name=tag or 'Hub', middle=False, shadow=part not in ('Floor', 'Rug', 'Map', 'Far', 'Windows'))
 for p in SAYS['places']: model('/Game/PolyHaven/%s/SM_%s' % (p['name'], p['name']), (p['x'], p['y'], p['z']), p['yaw'], p['size'], 'Furniture')
 x0, y0, z0 = SAYS['fire']
-for i, (x, s) in enumerate(((-1.15, .62), (-.78, .85), (-.36, .72), (.05, 1.0), (.42, .7), (.80, .9), (1.16, .6))): model(PLANE, (x0 + x, y0 + (.08 if i % 2 else -.06), z0 - .06 + s * .52), 0, (.62 * s, 1.04 * s, 1), 'Flame', flame, (90, 0), False, False)
+for i, (x, s) in enumerate(((-.72, .80), (.04, 1.05), (.76, .74))): model(PLANE, (x0 + x, y0 + (.08 if i % 2 else -.06), z0 - .06 + s * .52), 0, (.80 * s, 1.04 * s, 1), 'Flame', flame, (90, 0), False, False)
 
 # ---- light ----
 for l in SAYS['lamps']:

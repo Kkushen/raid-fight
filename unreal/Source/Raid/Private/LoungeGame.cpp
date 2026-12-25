@@ -38,7 +38,17 @@ namespace
 		{ { { 130, 310 }, { -310, 440 } }, { { -0.4f, -1 }, { -0.5f, -1 } } },
 		{ { { 465, 300 }, { 465, 300 } }, { { 0.3f, -1 }, { 0.3f, -1 } } },
 		{ { { -355, 200 }, { -290, 310 } }, { { -0.9f, -0.4f }, { 1, -0.8f } } },
-		{ { { -545, -290 }, { -545, -290 } }, { { -0.55f, -1 }, { -0.55f, -1 } } } };
+		{ { { -545, -290 }, { -545, -290 } }, { { -0.55f, -1 }, { -0.55f, -1 } } },
+		{ { { 249, -384 }, { 249, -384 } }, { { -1, 0 }, { -1, 0 } } } };
+	constexpr int32 Sofa = UE_ARRAY_COUNT(Haunts) - 1; // the last of them
+	constexpr float SofaHeight = 40;
+	/** Who may sit there, the best first. Armour, wings and claws do not go with a sofa. */
+	const TCHAR* const Sitters[] = { TEXT("Gideon/"), TEXT("Aurora/"), TEXT("Countess/"), TEXT("Yin/"), TEXT("Kallari/"), TEXT("Sparrow/") };
+	int32 SitsWell(FName Part)
+	{
+		for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Sitters); i++) if (Part.ToString().StartsWith(Sitters[i])) return i;
+		return MAX_int32;
+	}
 }
 
 namespace { int32 LastBoss = 0, LastDifficulty = 0; } // chosen on the war table, for the next evening
@@ -124,11 +134,15 @@ void ALoungeGame::Gather()
 			Bodies.RemoveAt(i);
 			Guests.RemoveAt(i);
 		}
+	int32 Best = MAX_int32, Sitter = INDEX_NONE;
+	if (!Guests.ContainsByPredicate([](const FGuest& Guest) { return Guest.Spot == Sofa; }))
+		for (const RfMember& One : Members)
+			if (const int32 How = SitsWell(PartOf(One)); One.InParty && How < Best) { Best = How; Sitter = One.Id; }
 	for (const RfMember& One : Members)
 	{
-		if (!One.InParty || Guests.Num() >= (int32)UE_ARRAY_COUNT(Haunts) || Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Id == One.Id; })) continue;
+		if (!One.InParty || Guests.Num() >= Sofa || Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Id == One.Id; })) continue;
 		if (Behind && !Behind->Has(PartOf(One))) { bMissing = true; continue; }
-		int32 Spot = 0;
+		int32 Spot = One.Id == Sitter ? Sofa : 0;
 		while (Guests.ContainsByPredicate([Spot](const FGuest& Guest) { return Guest.Spot == Spot; })) Spot++;
 		AFighter* Body = GetWorld()->SpawnActor<AFighter>();
 		FFighterLook Dress = LoadLook(PartOf(One));
@@ -139,6 +153,7 @@ void ALoungeGame::Gather()
 		Guest.Until = FMath::FRandRange(6.f, 20.f);
 		Body->Place(Guest.Now, Haunts[Spot].Looks[0], false);
 		Body->Snap();
+		if (Spot == Sofa) Body->Sit(SofaHeight);
 		Bodies.Add(Body);
 	}
 }

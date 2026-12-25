@@ -18,7 +18,7 @@ struct FFighterProxy : FAnimInstanceProxy
 	const UAnimSequenceBase* Run = nullptr;
 	const UAnimSequenceBase* Sides[3] = {};
 	double IdleTime = 0, RunTime = 0;
-	float Goes = 0, Running = 0, Low = 0, Howl = 0, Ghost = 1, Twist = 0, Lean = 0;
+	float Goes = 0, Running = 0, Low = 0, Howl = 0, Ghost = 1, Twist = 0, Lean = 0, Seat = 0;
 	FName Spine;
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	TArray<float> UpperBody;      // 1 for bones above the hips, by compact index
@@ -31,7 +31,7 @@ struct FFighterProxy : FAnimInstanceProxy
 		if (Spine != From->Spine) BonesSerial = MAX_uint16;
 		Idle = From->Idle; Run = From->Run; IdleTime = From->IdleTime; RunTime = From->RunTime;
 		for (int32 i = 0; i < 3; i++) Sides[i] = From->Sides.IsValidIndex(i) ? From->Sides[i] : nullptr;
-		Goes = From->Goes; Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost; Twist = From->Twist; Lean = From->Lean;
+		Goes = From->Goes; Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost; Twist = From->Twist; Lean = From->Lean; Seat = From->Seat;
 	}
 
 	virtual bool Evaluate(FPoseContext& Output) override
@@ -81,6 +81,7 @@ struct FFighterProxy : FAnimInstanceProxy
 			}
 		}
 		if (FMath::Abs(Twist) + FMath::Abs(Lean) > 0.5f && !Spine.IsNone()) Turn(Output, Spine, Lean, Twist);
+		if (Seat > 0) Sit(Output);
 		if (!Idle) // a spirit. Its clips fade it out at both ends, which nobody wants in the middle of a fight
 		{
 			if (Howl > 0)
@@ -110,6 +111,74 @@ private:
 		for (FCompactPoseBoneIndex On = Bones.GetParentBoneIndex(Bone); On.IsValid(); On = Bones.GetParentBoneIndex(On)) Above = Into.Pose[On].GetRotation() * Above;
 		const FQuat By = FQuat(FVector::UpVector, FMath::DegreesToRadians(Side)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Up));
 		Into.Pose[Bone].SetRotation((Above.Inverse() * By * Above * Into.Pose[Bone].GetRotation()).GetNormalized());
+	}
+
+	static FCompactPoseBoneIndex Find(const FPoseContext& In, FName Name)
+	{
+		const FBoneContainer& Bones = In.Pose.GetBoneContainer();
+		const int32 Found = Bones.GetPoseBoneIndexForBoneName(Name);
+		return Found == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Found));
+	}
+
+	/** Where a bone is, seen from the whole body. */
+	static FTransform Whole(const FPoseContext& In, FCompactPoseBoneIndex Bone, bool bRest = false)
+	{
+		const FBoneContainer& Bones = In.Pose.GetBoneContainer();
+		FTransform At = FTransform::Identity;
+		for (; Bone.IsValid(); Bone = Bones.GetParentBoneIndex(Bone)) At = At * (bRest ? Bones.GetRefPoseTransform(Bone) : In.Pose[Bone]);
+		return At;
+	}
+
+	/** Gives a bone this turn, seen from the whole body. */
+	static void Set(FPoseContext& Into, FCompactPoseBoneIndex Bone, const FQuat& To)
+	{
+		const FCompactPoseBoneIndex Above = Into.Pose.GetBoneContainer().GetParentBoneIndex(Bone);
+		Into.Pose[Bone].SetRotation((Whole(Into, Above).GetRotation().Inverse() * To).GetNormalized());
+	}
+
+	/** Turns a limb from how it hangs at rest until it points this way, so that knees and elbows never twist. */
+	static void Point(FPoseContext& Into, FCompactPoseBoneIndex Bone, FCompactPoseBoneIndex End, const FVector& Way)
+	{
+		const FTransform From = Whole(Into, Bone, true);
+		Set(Into, Bone, FQuat::FindBetweenVectors(Whole(Into, End, true).GetLocation() - From.GetLocation(), Way) * From.GetRotation());
+	}
+
+	/** On a seat: the hips come down to it, the thighs lie on it, the feet stand flat and the hands rest on the knees. Bodies look along Y. */
+	void Sit(FPoseContext& Into) const
+	{
+		const FCompactPoseBoneIndex Hips = Find(Into, TEXT("pelvis"));
+		if (!Hips.IsValid()) return;
+		Set(Into, Hips, FQuat(FVector::ForwardVector, FMath::DegreesToRadians(12)) * Whole(Into, Hips, true).GetRotation()); // leans back
+		constexpr double Flesh = 9;
+		bool bDown = false;
+		for (const TCHAR* Side : { TEXT("_l"), TEXT("_r") })
+		{
+			auto Of = [&](const TCHAR* Name) { return Find(Into, FName(FString(Name) + Side)); };
+			const FCompactPoseBoneIndex Thigh = Of(TEXT("thigh")), Calf = Of(TEXT("calf")), Foot = Of(TEXT("foot"));
+			if (!Thigh.IsValid() || !Calf.IsValid() || !Foot.IsValid()) return;
+			if (!bDown)
+			{
+				bDown = true;
+				const FCompactPoseBoneIndex Above = Into.Pose.GetBoneContainer().GetParentBoneIndex(Hips);
+				const FVector Is = Whole(Into, Hips).GetLocation();
+				const FVector To(0, 0, Is.Z + Seat + Flesh - Whole(Into, Thigh).GetLocation().Z);
+				Into.Pose[Hips].SetTranslation(Whole(Into, Above).InverseTransformPosition(To));
+			}
+			const FVector Hip = Whole(Into, Thigh).GetLocation(), Ankle = Whole(Into, Foot, true).GetLocation();
+			const double Out = FMath::Sign(Whole(Into, Thigh, true).GetLocation().X);
+			const double Upper = FVector::Distance(Whole(Into, Thigh, true).GetLocation(), Whole(Into, Calf, true).GetLocation());
+			const double Lower = FVector::Distance(Whole(Into, Calf, true).GetLocation(), Ankle);
+			// the knee is where the lower leg ends when the foot stands on the ground, a little ahead of it
+			const double Rise = FMath::Clamp((Ankle.Z + Lower * 0.97 - Hip.Z) / Upper, -0.6, 0.5);
+			Point(Into, Thigh, Calf, FVector(Out * 0.16, FMath::Sqrt(1 - Rise * Rise), Rise));
+			Point(Into, Calf, Foot, FVector(Out * 0.02, 0.22, -1));
+			Set(Into, Foot, Whole(Into, Foot, true).GetRotation());
+			const FCompactPoseBoneIndex Arm = Of(TEXT("upperarm")), Elbow = Of(TEXT("lowerarm")), Hand = Of(TEXT("hand"));
+			if (!Arm.IsValid() || !Elbow.IsValid() || !Hand.IsValid()) continue;
+			Point(Into, Arm, Elbow, FVector(Out * 0.28, 0.30, -1));
+			Point(Into, Elbow, Hand, FVector(-Out * 0.12, 1, -0.30));
+			Set(Into, Hand, Whole(Into, Elbow).GetRotation() * Into.Pose.GetBoneContainer().GetRefPoseTransform(Hand).GetRotation());
+		}
 	}
 
 	/** Turns the hips back as far as they look more than a little to the side of where they look at rest. */
