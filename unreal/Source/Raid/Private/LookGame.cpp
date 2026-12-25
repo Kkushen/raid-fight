@@ -6,6 +6,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraComponent.h"
 #include "CanvasItem.h"
+#include "CascadeFunctionLibrary.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
@@ -15,6 +16,8 @@
 #include "Looks.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Particles/ParticleSystem.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
@@ -148,15 +151,27 @@ void ALookGame::SetOff(const FString& Line)
 	SheetPitch = -40;
 	float Age = 0.35f;
 	FParse::Value(FCommandLine::Get(), TEXT("-LookAge="), Age);
+	float Size = 1;
+	FParse::Value(FCommandLine::Get(), TEXT("-LookSize="), Size);
 	constexpr int32 Row = 5;
 	for (int32 i = 0; i < Parts.Num(); i++)
 	{
-		UParticleSystem* What = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%ls.%ls"), *Parts[i], *FPaths::GetBaseFilename(Parts[i])));
+		UObject* What = LoadObject<UObject>(nullptr, *FString::Printf(TEXT("%ls.%ls"), *Parts[i], *FPaths::GetBaseFilename(Parts[i])));
 		if (!What) { UE_LOGF(LogTemp, Warning, "LogLooks: no %ls", *Parts[i]); continue; }
 		const FVector Where(900 - i / Row * 620, (i % Row - (Row - 1) / 2.f) * 540, 40);
 		FTimerHandle Again;
 		// the picture is taken after 8 seconds
-		GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this, What, Where] { UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), What, Where); }), 2, true, 8 - Age - 6);
+		GetWorldTimerManager().SetTimer(Again, FTimerDelegate::CreateWeakLambda(this, [this, What, Where, Size]
+		{
+			if (UNiagaraSystem* New = Cast<UNiagaraSystem>(What)) UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), New, Where, FRotator::ZeroRotator, FVector(Size));
+			else UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Cast<UParticleSystem>(What), Where, FRotator::ZeroRotator, FVector(Size));
+		}), 2, true, 8 - Age - 6);
+		if (const UNiagaraSystem* New = Cast<UNiagaraSystem>(What))
+		{
+			TArray<FNiagaraVariable> Knobs;
+			New->GetExposedParameters().GetParameters(Knobs);
+			for (const FNiagaraVariable& Knob : Knobs) UE_LOGF(LogTemp, Display, "LogLooks: %ls has %ls (%ls)", *New->GetName(), *Knob.GetName().ToString(), *Knob.GetType().GetName());
+		}
 	}
 }
 
