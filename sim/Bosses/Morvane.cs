@@ -56,10 +56,6 @@ public static class Morvane
             "Cinderlings crawl out twice and go for the soft ones. Switch to them.",
             "When a whole wave of Cinderlings is dead, his fire goes out for eight seconds and he takes double damage. Keep the big spells for it.",
         ],
-        Teaches =
-        [
-            new("scorch", "The one to kick: Soul Scorch", "He is about to burn the whole raid at once, and most of them do not survive it twice. Call Kick now so that they are ready, and press it again while he casts. The more fire he stands in, the worse it gets.", CallKind.Kick),
-        ],
         Phases =
         [
             new(0.68f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8)) { LeavesOpen = "The fire in him goes out!" }] },
