@@ -17,7 +17,7 @@ void ALoungeHud::DrawHall(float X, float Y, float W)
 	const RfTown& Town = Game->Town;
 	auto Card = [&](float Left, float Wide1, const FString& Name, int32 Which, int32 Room, int32 Raid, int32 Parties, bool bHere)
 	{
-		Iron(Left, Y, Wide1, 196, 12, bHere ? EIron::Chosen : EIron::Dull, FLinearColor::Transparent, Shown);
+		Slab(Left, Y, Wide1, 196, 12, bHere ? ESlab::Chosen : ESlab::Dull, FLinearColor::Transparent, Shown);
 		Symbol(FString::Printf(TEXT("hall/%d"), Which), Left + 78, Y + 78, 96, Faded(bHere ? Glint : Grey, Shown));
 		Head(Name, Left + 146, Y + 30, 26, Faded(bHere ? FLinearColor::White : White, Shown));
 		Symbol(TEXT("key/roster"), Left + 158, Y + 84, 24, Faded(Grey, Shown));

@@ -97,7 +97,7 @@ FString FHandout::Step(float Percent, const TCHAR* Of)
 
 void APaintedHud::DrawPiece(const RfItem& Item, float X, float Y)
 {
-	Iron(X - 60, Y - 60, 120, 120, 8, EIron::Hollow, QualityColour(Item.Quality));
+	Slab(X - 60, Y - 60, 120, 120, 8, ESlab::Hollow, QualityColour(Item.Quality));
 	Treasure(Item, X - 56, Y - 56, 112, 112, 100);
 }
 
@@ -106,7 +106,7 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 	// ---- the item ----
 	constexpr float Large = 120, Head0 = Large + 40;
 	const FLinearColor Colour = QualityColour(Item.Quality);
-	Iron(X, Y, Large, Large, 9, EIron::Hollow, Colour, Shown);
+	Slab(X, Y, Large, Large, 9, ESlab::Hollow, Colour, Shown);
 	Treasure(Item, X + 4, Y + 4, Large - 8, Large - 8, Large * 0.84f);
 	const FString Name = FRules::Text(Item.Name);
 	const float Beside = X + Large + 24, Room = W - Large - 24, Long = HeadWide(Name, 28);
@@ -132,7 +132,7 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		const float Left = X + n / Rows * (Wide1 + Gap), Top = Y + Head0 + n % Rows * Step, Middle = Top + Tall / 2;
 		const bool bOver = Spot(Left, Top, Wide1, Tall, [Do, i] { Do(i); }), bOn = i == Chosen;
 		if (Get) Land(Left, Top, Wide1, Tall, Kind, [Get, i](int32 Which) { Get(i, Which); });
-		Iron(Left, Top, Wide1, Tall, 7, bOn ? EIron::Chosen : EIron::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
+		Slab(Left, Top, Wide1, Tall, 7, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
 		Face(Who.Id, Class, Left + R + 10, Middle, R, ClassColour(Class), false, Shown);
 		const bool bHeals = FMath::Abs(Gain.Healing) > FMath::Abs(Gain.Damage);
 		const struct { float Much; const TCHAR* What; } Lines[] = { { bHeals ? Gain.Healing : Gain.Damage, bHeals ? TEXT("healing") : TEXT("damage") }, { Gain.Survival, TEXT("survival") } };
@@ -145,7 +145,7 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		// what would go
 		const float Old = FMath::Min(52.f, Tall - 12), OX = Far - 142 - Old;
 		const RfItem* Has = Of.Worn[i].FindByPredicate([&](const RfItem& One) { return One.Slot == Item.Slot; });
-		Iron(OX, Middle - Old / 2, Old, Old, 5, EIron::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent, Shown);
+		Slab(OX, Middle - Old / 2, Old, Old, 5, ESlab::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent, Shown);
 		if (Has) Treasure(*Has, OX + 3, Middle - Old / 2 + 3, Old - 6, Old - 6, Old * 0.8f);
 		else Symbol(FString::Printf(TEXT("slot/%d"), Item.Slot), OX + Old / 2, Middle, Old * 0.55f, Faded(White, 0.15f * Shown));
 		if (Has && Over(OX, Middle - Old / 2, Old, Old)) Tip(FRules::Text(Has->Name), FGuild::Says(*Has), OX + Old / 2 - 170, Middle + Old / 2 + 8);
@@ -176,12 +176,12 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 		const bool bOn = &One == Now, bOver = Spot(CX, Y, CW, Tall, [&Of, Id = One.Id] { Of.Pick(Id); });
 		ItemCard(One, CX, Y, CW, Tall, bOn);
 		if (bDrag) Lift(CX, Y, CW, Tall, TEXT("loot"), One.Id, [this, One](float MX, float MY) { DrawPiece(One, MX, MY); });
-		if (bOver && !bOn) Iron(CX, Y, CW, Tall, 12, EIron::Rim, Glint, Shown);
+		if (bOver && !bOn) Slab(CX, Y, CW, Tall, 12, ESlab::Rim, Glint, Shown);
 	}
 	if (Of.Chest.IsEmpty()) Say(TEXT("All handed out"), X + W / 2, 420, 18, Faded(Grey, Shown), 0.5f);
 
 	const float Y = 770, Half = (W - Gap) / 2;
-	if (Of.Chest.Num()) Press(X, Y, Half, 66, TEXT("Share evenly"), Spot(X, Y, Half, 66, [&Of] { Of.Share(); }));
+	if (Of.Chest.Num()) Press(X, Y, Half, 66, TEXT("Share evenly"), Spot(X, Y, Half, 66, [&Of] { Of.Share(); }), true, true);
 	if (Of.bUndo) Press(X + Half + Gap, Y, Half, 66, TEXT("Undo"), Spot(X + Half + Gap, Y, Half, 66, [&Of] { Of.Undo(); }));
 	if (!Of.Thanks.IsEmpty()) { Fill(X, Y + 96, 3, 26, Faded(Brass, Shown)); Say(Of.Thanks, X + 16, Y + 97, Fit(Of.Thanks, 13, W - 20), Faded(White, Shown), 0, false); }
 

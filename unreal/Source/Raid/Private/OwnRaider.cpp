@@ -104,7 +104,7 @@ void ALoungeHud::DrawOpening()
 	const float Middle = Across / 2;
 	float Y = 250;
 	for (const TCHAR* Line : Lines) Y = Tell(Line, Middle, Y, Room, 20, Faded(White, Shown), 0.5f) + 30;
-	Press(Middle - 160, Y + 30, 320, 72, TEXT("Begin"), Spot(Middle - 160, Y + 30, 320, 72, [this] { Player->Opened = EPlace::Own; }));
+	Press(Middle - 160, Y + 30, 320, 72, TEXT("Begin"), Spot(Middle - 160, Y + 30, 320, 72, [this] { Player->Opened = EPlace::Own; }), true, true);
 }
 
 void ALoungeHud::DrawOwn()
@@ -129,7 +129,7 @@ void ALoungeHud::DrawOwn()
 		const FString Is = FRules::Text(One.Id), Called = FRules::Text(One.Name);
 		const float X = PX + i % Columns * (Wide1 + Gap), Y = 168 + i / Columns * (Tall + 10);
 		const bool bOn = New.Class == i, bOver = Spot(X, Y, Wide1, Tall, [this, i] { if (Game->Newcomer.Class != i) Game->Newcomer.Become(i, Game->Members); });
-		Iron(X, Y, Wide1, Tall, 8, bOn ? EIron::Chosen : EIron::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
+		Slab(X, Y, Wide1, Tall, 8, bOn ? ESlab::Chosen : ESlab::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
 		Crest(TEXT("class/") + Is, X + Wide1 / 2, Y + 39, 28, bOn, Shown * (bOn || bOver ? 1 : 0.8f));
 		Say(Called, X + Wide1 / 2, Y + Tall - 27, Fit(Called, 12, Wide1 - 14), Faded(bOn || bOver ? FLinearColor::White : White, Shown), 0.5f);
 		Symbol(FString::Printf(TEXT("role/%d"), FMath::Clamp(One.Role, 0, 3)), X + Wide1 - 17, Y + 17, 16, Faded(Grey, Shown));
@@ -146,7 +146,7 @@ void ALoungeHud::DrawOwn()
 		const bool bGone = Number == INDEX_NONE, bOn = New.Look == Number && !bGone;
 		const bool bOver = !bGone && Spot(X, Y, Size, Size, [this, Number] { Game->Newcomer.Look = Number; });
 		Meet(PictureOf(i), CastFor(Class, New.Classes[New.Class].Role, i));
-		Iron(X, Y, Size, Size, 8, EIron::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
+		Slab(X, Y, Size, Size, 8, ESlab::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
 		Painting(PictureOf(i), Class, X + 5, Y + 5, Size - 10, Shown * (bGone ? 0.3f : bOn || bOver ? 1 : 0.8f));
 		if (bGone) Symbol(TEXT("key/lock"), X + Size / 2, Y + Size / 2, 34, Faded(Grey, Shown));
 		if (bGone && Over(X, Y, Size, Size))
@@ -161,8 +161,8 @@ void ALoungeHud::DrawOwn()
 		const FString Called = FRules::Text(One.Name);
 		const float X = PX + i % 4 * (Quarter + Gap), Y = 802 + i / 4 * 70;
 		const bool bOn = New.Trait == One.Id, bOver = Spot(X, Y, Quarter, 60, [this, Is = One.Id] { Game->Newcomer.Trait = Is; });
-		Iron(X, Y, Quarter, 60, 8, bOn ? EIron::Chosen : EIron::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
-		Symbol(Called, X + 34, Y + 30, 30, Faded(bOn ? Glint : White, Shown));
+		Slab(X, Y, Quarter, 60, 8, bOn ? ESlab::Chosen : ESlab::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
+		Tile(Called, X + 32, Y + 30, 36, Bronze, Shown);
 		Say(Called, X + 60, Y + 19, Fit(Called, 14, Quarter - 72), Faded(bOn || bOver ? FLinearColor::White : White, Shown));
 		if (bOver) Tip(Called, FRules::Text(One.Text), X + Quarter / 2 - 170, Y - 96);
 	}
@@ -171,9 +171,9 @@ void ALoungeHud::DrawOwn()
 	const float In = SX + 40, Room = SW - 80, Text = In + 264;
 	Sheet(SX, 118, SW, 920);
 	Shine(In + 118, 276, 260, Faded(Of, 0.3f * Shown));
-	Iron(In, 158, 236, 236, 10, EIron::Hollow, Brass, Shown);
+	Slab(In, 158, 236, 236, 10, ESlab::Hollow, Brass, Shown);
 	Painting(PictureOf(New.Look % Looks), Class, In + 6, 164, 224, Shown);
-	Iron(Text, 158, Room - 264, 68, 8, EIron::Hollow, Brass, Shown);
+	Slab(Text, 158, Room - 264, 68, 8, ESlab::Hollow, Brass, Shown);
 	const bool bNamed = !New.Name.IsEmpty();
 	const float Letters = 36 * (bNamed ? FMath::Min(1.f, (Room - 310) / HeadWide(New.Name, 36, false)) : 1);
 	Head(bNamed ? New.Name : FString(TEXT("Name")), Text + 20, 192 - Letters / 2 + 4, Letters, Faded(bNamed ? FLinearColor::White : Grey, Shown * (bNamed ? 1 : 0.5f)), 0, false);
@@ -184,7 +184,7 @@ void ALoungeHud::DrawOwn()
 	if (const RfTalent* Has = New.Traits.FindByPredicate([&New](const RfTalent& One) { return One.Id == New.Trait; }))
 	{
 		const FString Called = FRules::Text(Has->Name);
-		Symbol(Called, Text + 26, 360, 30, Faded(Glint, Shown));
+		Tile(Called, Text + 26, 360, 44, Bronze, Shown);
 		Say(Called, Text + 62, 337, 14, Faded(Glint, Shown));
 		const FString Means = FRules::Text(Has->Text);
 		Tell(Means, Text + 62, 361, Room - 326, 12, Faded(Grey, Shown));
@@ -199,7 +199,7 @@ void ALoungeHud::DrawOwn()
 		const FString Called = FRules::Text(Stat.Name), Value = FRules::Text(Stat.Value);
 		const float Y = 502 + i * 78, Right = In + Room, Half = Room - 236;
 		const int32 Has = New.Points[i];
-		Symbol(TEXT("trait/") + FRules::Text(Stat.Id), In + 15, Y + 17, 28, Faded(White, Shown));
+		Tile(TEXT("trait/") + FRules::Text(Stat.Id), In + 16, Y + 16, 32, Bronze, Shown);
 		Say(Called, In + 42, Y + 4, 15, Faded(White, Shown), 0, false);
 		Say(Value, In + Half, Y + 4, 15, Faded(FLinearColor::White, Shown), 1);
 		Thin(In, Y + 42, Half, FCString::Atof(*Value) / 100, Faded(White, Shown));
@@ -234,5 +234,5 @@ void ALoungeHud::DrawOwn()
 		Player->Open(EPlace::Roster);
 		for (int32 i = 0; i < Game->Members.Num(); i++) if (Game->Members[i].Own) Player->Opened = (EPlace)((int32)EPlace::Raider + i);
 	});
-	Press(In + Aside + 16, Y, Room - Aside - 16, H, Says, bOver && bCan, bCan);
+	Press(In + Aside + 16, Y, Room - Aside - 16, H, Says, bOver && bCan, bCan, true);
 }

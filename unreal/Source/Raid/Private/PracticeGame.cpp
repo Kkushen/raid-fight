@@ -398,7 +398,7 @@ void APracticeHud::DrawSpells()
 
 void APracticeHud::DrawTable()
 {
-	Curtain();
+	Wall();
 	const float Page = FMath::Min(Across - 80, 1840.f), PX = (Across - Page) / 2, Left = Page * 0.5f - 40, First = PX + Left * 0.40f, BarW = Left * 0.24f, Second = First + Left * 0.32f, Top = 116;
 	auto Best = [](const RfMeasured& M) { return FMath::Max(M.Damage, M.Healing); };
 	auto Dots = [&](float X, float Y) { for (int32 i = 0; i < 3; i++) Diamond(X + i * 16, Y, 5, Faded(Brass, 0.35f + 0.65f * FMath::Square(FMath::Sin(GetWorld()->GetTimeSeconds() * 3 - i * 0.7f)))); }; // still being worked out
