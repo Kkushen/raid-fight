@@ -1,15 +1,16 @@
 # Brings the furniture from polyhaven.com (get_furniture.py) into the project and dresses it for this world:
 # darker, cooler wood, iron and gold, all through one material so that nothing looks like it came from another game.
-import glob, os, re
+import glob, os, re, sys
 import unreal
 
 FROM = os.path.abspath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + '../fetch/polyhaven').replace('\\', '/') + '/'
 TO = '/Game/PolyHaven/'
+AGAIN = 'models' in sys.argv   # brings the models in again, for when thin_furniture.py has changed them
 tools, assets, lib = unreal.AssetToolsHelpers.get_asset_tools(), unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 
 def bring(file, folder, name, options=None):
     path = f'{folder}/{name}'
-    if assets.does_asset_exist(path): return unreal.load_asset(path)
+    if not (AGAIN and options) and assets.does_asset_exist(path): return unreal.load_asset(path)
     t = unreal.AssetImportTask()
     for k, v in dict(filename=file, destination_path=folder, destination_name=name, automated=True, replace_existing=True, save=False).items(): t.set_editor_property(k, v)
     if options: t.set_editor_property('options', options)
@@ -18,7 +19,7 @@ def bring(file, folder, name, options=None):
 
 def kind_of(file):
     base = os.path.basename(file).rsplit('.', 1)[0].lower()
-    for kind, words in dict(Colour=('_diff_2k', '_diffuse'), Normal=('_nor_gl_2k', '_nor_dx'), Rough=('_rough_2k', '_roughness_2k'), Metal=('_metal_2k', '_metallic_2k'), Mixed=('_arm',)).items():
+    for kind, words in dict(Colour=('_diff_2k', '_diffuse'), Normal=('_nor_gl_2k', '_nor_dx'), Rough=('_rough_2k', '_roughness_2k'), Metal=('_metal_2k', '_metallic_2k'), Mixed=('_arm',), Alpha=('_alpha_2k',)).items():
         for w in words:
             if base.endswith(w): return kind, base[:-len(w)]
     return None, base
@@ -35,13 +36,16 @@ def picture(file, folder):
     assets.save_loaded_asset(t)
     return part, kind, t
 
-def parent():
-    """Colour, normal, roughness and metal from pictures. Metal turns to gold, everything else goes a little darker and cooler."""
-    path = '/Game/Raid/M_Furniture'
+def parent(leaves=False):
+    """Colour, normal, roughness and metal from pictures. Metal turns to gold, everything else goes a little darker and cooler. Leaves have holes and let light through."""
+    name = 'M_Leaves' if leaves else 'M_Furniture'
+    path = '/Game/Raid/' + name
     if assets.does_asset_exist(path):
         m = unreal.load_asset(path); lib.delete_all_material_expressions(m)
-    else: m = tools.create_asset('M_Furniture', '/Game/Raid', unreal.Material, unreal.MaterialFactoryNew())
+    else: m = tools.create_asset(name, '/Game/Raid', unreal.Material, unreal.MaterialFactoryNew())
     P = unreal.MaterialProperty
+    if leaves:
+        for k, v in dict(blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, two_sided=True).items(): m.set_editor_property(k, v)
     def tex(name, y, default, kind):
         e = lib.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -900, y)
         e.set_editor_property('parameter_name', name); e.set_editor_property('texture', unreal.load_asset(default)); e.set_editor_property('sampler_type', kind)
@@ -76,15 +80,19 @@ return saturate(lerp(plain, gilt, metal));""", 3, inputs, 0)
     lib.connect_material_property(code('return K * Has;', 1, dict(K=(k, 'R'), Has=(metal, '')), 750), '', P.MP_METALLIC)
     glow = code('return C * Glow.rgb;', 3, dict(C=(c, 'RGB'), Glow=(vector('Glow', 1650, (0, 0, 0, 1)), '')), 900)
     lib.connect_material_property(glow, '', P.MP_EMISSIVE_COLOR)
+    if leaves:
+        lib.connect_material_property(tex('Alpha', 1800, DEFAULT['Alpha'], S.SAMPLERTYPE_MASKS), 'R', P.MP_OPACITY_MASK)
+        lib.connect_material_property(code('return C * float3(0.5, 0.7, 0.25);', 3, dict(C=(c, 'RGB')), 1900), '', P.MP_SUBSURFACE_COLOR)
     lib.recompile_material(m); assets.save_loaded_asset(m)
     return m
 
 # what would clash as it is: how much of its own colour it loses, how bright it stays, what it is tinted with, how golden its metal gets
-SPECIAL = {'armchair_01': (1, 1, (0.045, 0.13, 0.17), 1), 'treasure_chest': (0.5, 0.65, (0.8, 0.85, 1.0), 1), 'wooden_bookshelf_worn': (0.6, 0.35, (0.8, 0.9, 1.1), 1), 'gothiccabinet_01': (0.5, 0.8, (0.8, 0.9, 1.1), 1),
-           'kite_shield_body': (0.9, 0.9, (0.10, 0.40, 0.52), 1), 'kite_shield_clamps_trim': (0.3, 0.8, (1, 1, 1), 1), 'wine_barrel_01': (0.5, 0.6, (0.8, 0.9, 1.1), 1), 'round_wooden_table_01': (0.7, 0.6, (0.8, 0.9, 1.1), 1),
-           'book_encyclopedia_set_01_cover': (0.8, 0.9, (0.25, 0.75, 0.95), 1)}
+SPECIAL = {'mid_century_lounge_chair': (0.5, 0.75, (0.95, 0.95, 1.0), 1), 'modern_wooden_cabinet': (0.35, 0.8, (1.0, 0.9, 0.8), 1), 'bronze_whale_statue': (0.2, 1.3, (1, 1, 1), 1), 'steel_frame_shelves_03': (0.4, 0.42, (0.95, 0.85, 0.75), 0.3),
+           'book_encyclopedia_set_01_cover': (0.8, 0.7, (0.9, 0.75, 0.55), 1), 'potted_plant_01_pot': (1, 0.22, (0.9, 0.95, 1.0), 1), 'potted_plant_02_pot': (1, 0.22, (0.9, 0.95, 1.0), 1),
+           'potted_plant_01_leaves': (0.15, 1.0, (0.9, 1.0, 0.85), 1), 'potted_plant_02_leaves': (0.15, 1.0, (0.9, 1.0, 0.85), 1)}
 have = {}
-for d in sorted(glob.glob(FROM + '*')):
+WANTED = ' '.join(re.findall(r"^(?:MODELS|SURFACES) = '(.*?)'", open(os.path.dirname(os.path.abspath(__file__)) + '/get_furniture.py').read(), re.M)).split()
+for d in sorted(FROM + n for n in WANTED):
     name = os.path.basename(d)
     parts = {}
     for f in sorted(glob.glob(d + '/*')):
@@ -92,17 +100,19 @@ for d in sorted(glob.glob(FROM + '*')):
         got = picture(f.replace('\\', '/'), TO + name)
         if got: parts.setdefault(got[0], {})[got[1]] = got[2]
     have[name] = parts
-DEFAULT = {k: v.get_path_name() for k, v in have['treasure_chest']['treasure_chest'].items()}
-M = parent()
+DEFAULT = {k: v.get_path_name() for k, v in have['bronze_whale_statue']['bronze_whale_statue'].items()}
+DEFAULT['Alpha'] = have['potted_plant_01']['potted_plant_01_leaves']['Alpha'].get_path_name()
+M, LEAVES = parent(), parent(True)
 
 for name, parts in have.items():
     fbx = f'{FROM}{name}/{name}.fbx'
+    if os.path.exists(f'{FROM}{name}/thin.fbx'): fbx = f'{FROM}{name}/thin.fbx'   # thin_furniture.py
     looks = {}
     for part, pictures in parts.items():
         if 'Mixed' in pictures: continue
         path = f'{TO}{name}/MI_{part}'
         i = unreal.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset('MI_' + part, TO + name, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        i.set_editor_property('parent', M)
+        i.set_editor_property('parent', LEAVES if 'Alpha' in pictures else M)
         for kind, t in pictures.items(): lib.set_material_instance_texture_parameter_value(i, kind, t)
         lib.set_material_instance_scalar_parameter_value(i, 'Metallic', 1.0 if 'Metal' in pictures else 0.0)
         if part in SPECIAL:

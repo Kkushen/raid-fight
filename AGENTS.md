@@ -55,7 +55,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `Content/Free_Magic`, `Free_Spells` | Effects around figures and on the ground: auras, rock spikes, sparkles | Free packs on Fab with these names. `SpellArt.cpp` names the ones in use, and they take the colour of the spell |
 | `Content/SampleMap`, `Lighting`, `KiteDemo` | The level the arena is made from, its sky, rocks and water | Epic's free content too. `SampleMap` comes with the environment pack |
 | `Content/Raid/Arena.umap` | The arena | `Tools/make_arena.py` builds it from `SampleMap` |
-| `Content/PolyHaven` | The furniture of the lounge (CC0) | From the main folder: `python unreal/Tools/get_furniture.py fetch/polyhaven`, then `Tools/import_furniture.py` in the editor |
+| `Content/PolyHaven` | Furniture and surfaces of the lounge (CC0) | From the main folder: `python unreal/Tools/get_furniture.py fetch/polyhaven`, then `Tools/thin_furniture.py` in Blender, then `Tools/import_furniture.py` in the editor |
 | `ThirdParty/RaidRules` | The rules as a library, `RaidRules.dll` | `tools\rules.cmd` |
 | `Packed` | The finished game | `tools\pack.cmd` |
 | `Saved` | The player's guild and settings. Never delete it | The game writes it |
@@ -103,6 +103,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 | Quests, traits, co-leaders | `Quests.cs`, `Traits.cs`, `Leaders.cs` in `sim/Guild/` |
 | The raider the player makes | `sim/Guild/Own.cs` |
 | The three halls, how many raiders fit in, how big a raid is | `sim/Guild/Halls.cs` |
+| The lounge | `unreal/Tools/hub/hub.py` is the room in Blender, `looks.py` its materials and lights, `screens.py` the pictures on its screens. Then `hub/import_hub.py` and `make_lounge.py` in the editor. Each says at the top how to run it, and the packed game needs `tools\pack.cmd` |
 | How habits turn into seconds | `sim/Fight/Habits.cs` |
 | What raiders say | `sim/Fight/Callouts.cs` |
 
