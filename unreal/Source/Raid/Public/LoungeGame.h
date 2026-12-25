@@ -16,8 +16,8 @@ class UCameraComponent;
 class UPointLightComponent;
 class UPrimitiveComponent;
 
-/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Own is the page where the player makes a raider, and Opening tells a new guild what this is all about. Raider counts through Members, Recruit through Recruits. */
-enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Guild, Things, Own = 90, Opening, Raider = 100, Recruit = 200 };
+/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Own is the page where the player makes a raider, Opening tells a new guild what this is all about, and Ending how it ends. Raider counts through Members, Recruit through Recruits. */
+enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Guild, Things, Own = 90, Opening, Ending, Raider = 100, Recruit = 200 };
 
 /** A thing in the room that opens a screen. The level marks its parts with a tag. */
 struct FThing
@@ -111,6 +111,7 @@ public:
 	TArray<RfRung> Ladder;
 	TArray<RfRound> Rounds;
 	TArray<RfNews> News;
+	TArray<RfNews> Ending;      // while it waits to be read
 	TArray<RfMember> Theirs;    // the rival's
 	TArray<RfMember> Members, Recruits; // the party in the order of the raid, with the bench between them
 	TArray<TArray<RfItem>> Worn; // of each member
@@ -175,6 +176,8 @@ public:
 	void Step(int32 By);
 	/** Under which tab the open page lies. */
 	EPlace Tab() const;
+	/** The end was read. Back into the room. */
+	void CloseEnding();
 	virtual bool Types() const override { return Opened == EPlace::Own; }
 	/** Puts what was typed in this frame into the name. */
 	void Type(FString& Name);
@@ -249,6 +252,8 @@ private:
 	void DrawOwn();
 	/** What a new guild reads first. In OwnRaider.cpp. */
 	void DrawOpening();
+	/** What the player reads after the last raid boss on heroic, once. In OwnRaider.cpp. */
+	void DrawEnding();
 	/** The sign of that raider. */
 	void Crown(float X, float Y, float R);
 	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */

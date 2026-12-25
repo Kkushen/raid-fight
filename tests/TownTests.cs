@@ -598,6 +598,10 @@ public unsafe class TownTests(ITestOutputHelper output)
                 Assert.Equal((1, "Brannoch, Gatebreaker"), (rounds(fought, 4), Say(fought[0].Name)));
                 Assert.True(ladder(rungs, 42) == 42 && rungs[0].TheirWins == fought[0].Won && rungs[0].First == 2 * fought[0].Won && news(told, 4) >= 2);
                 Assert.Equal((0, 1, "Raids need a Longhouse."), (rungs[0].IsRaid, rungs[10].IsRaid, Say(rungs[10].Locked)));
+                delegate* unmanaged[Cdecl]<RfNews*, int, int, int> ending = &Exports.GuildEnding;
+                delegate* unmanaged[Cdecl]<int> endRead = &Exports.GuildEndRead;
+                Assert.Equal((0, 0, 4), (ending(told, 4, 0), endRead(), ending(told, 4, 1)));
+                Assert.StartsWith("The last ride leaves", Say(told[0].Text));
                 delegate* unmanaged[Cdecl]<int> grow = &Exports.GuildGrow, fillRaid = &Exports.GuildRaidFill;
                 fixed (byte* raidBoss = C("morvane")) Assert.Equal((0, 0, -1), (grow(), fillRaid(), fight(raidBoss, 0, 1, 0)));
                 town(&t);

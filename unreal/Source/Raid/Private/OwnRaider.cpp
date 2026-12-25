@@ -107,6 +107,15 @@ void ALoungeHud::DrawOpening()
 	Press(Middle - 160, Y + 30, 320, 72, TEXT("Begin"), Spot(Middle - 160, Y + 30, 320, 72, [this] { Player->Opened = EPlace::Own; }), true, true);
 }
 
+void ALoungeHud::DrawEnding()
+{
+	Page();
+	const float Middle = Across / 2;
+	float Y = 200;
+	for (const RfNews& Line : Game->Ending) Y = Tell(FRules::Text(Line.Text), Middle, Y, 900, 20, Faded(White, Shown), 0.5f) + 30;
+	Press(Middle - 160, Y + 30, 320, 72, TEXT("Come home"), Spot(Middle - 160, Y + 30, 320, 72, [this] { Player->CloseEnding(); }), true, true);
+}
+
 void ALoungeHud::DrawOwn()
 {
 	Page();

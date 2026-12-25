@@ -207,6 +207,9 @@ struct FGuild
 	static TArray<RfRound> Rounds();
 	/** Newest first. */
 	static TArray<RfNews> News();
+	/** The end of the story, line by line, while it waits to be read. Otherwise empty. */
+	static TArray<RfNews> Ending();
+	static void EndRead();
 	static bool Hire(const FString& Recruit);
 	static bool Dismiss(const FString& Member);
 	/** The raider the player makes. Points are for the five habits, in the order of OwnStats. */

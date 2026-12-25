@@ -187,6 +187,11 @@ typedef int32_t (*rf_guild_ladder_t)(RfRung* Into, int32_t Room);
 typedef int32_t (*rf_guild_rounds_t)(RfRound* Into, int32_t Room);
 // What happened, newest first.
 typedef int32_t (*rf_guild_news_t)(RfNews* Into, int32_t Room);
+// The end of the story for a page of its own, from top to bottom, all of Kind 0. Answers 0 lines unless it was told and nobody has read it yet. Anyway 1: always
+// gives the lines, to look at the page.
+typedef int32_t (*rf_guild_ending_t)(RfNews* Into, int32_t Room, int32_t Anyway);
+// The player has read it, and it does not come back. Answers 0 if there was nothing to read.
+typedef int32_t (*rf_guild_end_read_t)(void);
 
 // ---- several parties at once ----
 
