@@ -33,6 +33,8 @@ enum class EButton : int32
 	LastMeter = Meter + 3,
 	Arranged, Unmoved,                                         // everything has its place, or gets the old one back
 	Covered,                                                   // a window. It only keeps clicks from what lies behind
+	Extra,                                                     // the places of the main bar after the fifth, as long as they are empty
+	LastExtra = Extra + 4,
 	Frame = 100,
 	Special = 200,                                             // one for each raider, as the frames
 };
@@ -58,8 +60,8 @@ struct FGroundMark
 /**
  * The player as raid leader: selects raiders, gives them orders and calls out warnings.
  * Left click or drag selects, shift adds. A click on an enemy makes them the target. Right click sends the selected somewhere or onto an enemy. Right drag turns the view.
- * Which key does what is in FFightKeys. Shift and a number picks one raider, Ctrl and a number a group, Alt and drag swaps two buttons.
- * Stack and Drag boss want a click on the ground next. A right click or Escape takes that back.
+ * Which key does what is in FFightKeys. Shift and a number picks one raider, Ctrl and a number a group, Alt and drag moves a button.
+ * Gather and Move boss want a click on the ground next. A right click or Escape takes that back.
  */
 UCLASS()
 class RAID_API ARaidCommander : public AHandPlayer
@@ -72,6 +74,8 @@ public:
 	virtual void PlayerTick(float Seconds) override;
 
 	void Press(EButton What);
+	/** What pressing this button would come to right now: some do the one thing or the other. */
+	EButton Means(EButton What) const;
 	/** Whether this button is there at all. The first boss brings them in one by one, and the settings can hide the finer ones. */
 	bool Knows(EButton What) const;
 	/** Whether it is there for the first time, because this stage has not been beaten yet. */
@@ -105,7 +109,7 @@ private:
 	void SelectRole(int32 Which);    // -1 is everybody
 	void SelectBox(bool bAdd);
 	void SendThem();
-	/** Stack or drag the boss, where the mouse is. */
+	/** Gather or drag the boss, where the mouse is. */
 	void Place();
 	const RfUnit* RaiderUnder() const; // the raider under the mouse, or null
 	void MakeCall(ECall Kind);

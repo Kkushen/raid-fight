@@ -820,7 +820,7 @@ void APaintedHud::DrawKeys(float X, float Y, float W, const FVector2D& Mouse)
 		Settings.Add({ Where, [this, What] { Listening = What; return false; } });
 	}
 	const float Low = Y + Rows * Step + 22;
-	const struct { const TCHAR* Key; const TCHAR* Does; } Fixed[] = { { TEXT("Shift 1-5"), TEXT("One raider") }, { TEXT("Ctrl 1-5"), TEXT("A group") }, { TEXT("Alt + drag"), TEXT("Swap two buttons") } };
+	const struct { const TCHAR* Key; const TCHAR* Does; } Fixed[] = { { TEXT("Shift 1-5"), TEXT("One raider") }, { TEXT("Ctrl 1-5"), TEXT("A group") }, { TEXT("Alt + drag"), TEXT("Move a button") } };
 	float Along = X + 10;
 	for (const auto& One : Fixed)
 	{
@@ -833,6 +833,19 @@ void APaintedHud::DrawKeys(float X, float Y, float W, const FVector2D& Mouse)
 	Frame(X + W - 150, Low, 150, 36, 1, bBack ? Glint : Hair);
 	Say(TEXT("Reset keys"), X + W - 75, Low + 8, 12, bBack ? FLinearColor::White : White, 0.5f);
 	Settings.Add({ Back, [] { FFightKeys::Get().Reset(); return false; } });
+
+	Fill(X, Low + 62, W, 1, Faded(Hair, 0.7f));
+	Say(TEXT("Main bar"), X + 10, Low + 88, 16, White);
+	constexpr float Pick = 84;
+	for (int32 i = FFightKeys::Least; i <= FFightKeys::Most; i++)
+	{
+		const float Left = X + W - (FFightKeys::Most - i + 1) * (Pick + 8) + 8;
+		const FBox2D Where(Snap(Left, Low + 78), Snap(Left + Pick, Low + 126));
+		const bool bOn = FFightKeys::Get().Main() == i;
+		Iron(Left, Low + 78, Pick, 48, 8, bOn ? EIron::Chosen : EIron::Dull, Where.IsInside(Mouse) && !bOn ? Brass : FLinearColor::Transparent);
+		Say(FString::FromInt(i), Left + Pick / 2, Low + 90, 13, bOn ? FLinearColor::White : Grey, 0.5f);
+		Settings.Add({ Where, [i] { FFightKeys::Get().SetMain(i); return false; } });
+	}
 }
 
 void APaintedHud::DrawOptions(const FVector2D& Mouse)

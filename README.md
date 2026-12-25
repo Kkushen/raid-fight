@@ -14,14 +14,17 @@ The training yard is the last entry on the war table: one hero against dummies t
 | Click, drag a box, F1 to F5, Shift and 1 to 5 for one raider, Ctrl and 1 to 5 for a group | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add. With nobody selected, orders go to the whole raid |
 | Right-click | Move there, or attack that enemy |
 | Click on an enemy | That is your target, until it falls |
-| W E F R A S | Defensive, dispel (whoever is under the mouse, or whoever needs it most), focus target, taunt, spread, stack. After stack, click the spot or a raider. Right click or Escape cancels |
-| X C V B D | Go left, go right, get in, get out, get behind the boss. For whoever is selected |
-| T, M | Whoever holds the boss turns him away, or drags him to where you click next |
+| W E F R A | Defensive, dispel (whoever is under the mouse, or whoever needs it most), focus target, taunt, spread. Taunt only has a button with two tanks or more |
+| 5 | Gather. While something is coming that needs it, this warns them. Otherwise, or pressed again, click the spot or the raider where they are to gather, and once more brings them to the boss. Right click or Escape cancels. S and V do the last two at once |
+| X C B D | Go left, go right, get out, get behind the boss. For whoever is selected |
+| M | Whoever holds the boss drags him to where you click next. Pressed twice, or with T, they turn him away |
 | G, H | Hold your ground whatever happens, back to your spots |
-| 6 7 8 9 0 | All in (more damage, ignore the floor), play safe, heal up, calm down, hype |
+| 6 7 8 9 | All in (more damage, ignore the floor), play safe, heal up, rally. Rally calms them down when they are stressed and cheers them on when they are not. 0 always cheers |
 | In the lounge: arrow keys, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench |
 | War table: Last line-up | Brings back whoever you last took to this boss, if others are chosen now |
 | War table: supplies with a price | Buys what you packed for the last fight once more |
+| After a fight: click an item, then a raider, or drag it there | Hands out the loot. Undo takes it back |
+| Escape | The settings, or closes what is open |
 | After a win: N | On to the next boss, without going home first |
 | Before the pull: right click, Usual spots | Everybody keeps the place you gave them, and goes there again the next time you meet this boss. Usual spots forgets it |
 | Rage meter | Every call and order heats it up, big ones more, and it cools when you are quiet. A perfectly timed call costs half, a useless one double. Hot: slower raiders, and some ignore you. Full: you are silent for 5 seconds |
@@ -31,13 +34,13 @@ The training yard is the last entry on the war table: one hero against dummies t
 | 1 to 4 when the game slows down | Decide for the raid. You have 10 seconds |
 | 1 2 3 4 5 | Call out: dodge, brace, kick, adds, gather. Kick (also Q) warns them before a cast, and during it sends somebody to interrupt. The hill on each timer shows when a call works best for your raid |
 | Z | Bloodlust: 20% haste for everybody, once per fight. Before the pull it is only set, and goes off with the first blow |
-| O, Move anything | Takes the fight screen apart: drag every part where you want it. Right click puts one back, Reset all of them |
-| O, Keys | Give every button another key. Alt and drag swaps two buttons |
+| Escape or O, Move anything | Takes the fight screen apart: drag every part where you want it. Right click puts one back, Reset all of them |
+| Settings, Keys | Give every button another key. Alt and drag swaps two buttons. The main bar can have 5 to 10 places, and an empty one takes any button. Dropped anywhere else, a button goes back to the squares |
 | Abandon, twice | Gives up and goes back to the lounge. After the pull that counts as a wipe |
 | Space | Pause. Orders and calls still work |
 | Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |
-| O, Buttons | Step by step (a few new ones with every stage), the basics, or all of them |
-| O, Autopilot, then L | For testing: a script gives the orders. In the game that is what a co-leader is for |
+| Settings, Buttons | Step by step (a few new ones with every stage), the basics, or all of them |
+| Settings, Autopilot, then L | For testing: a script gives the orders. In the game that is what a co-leader is for |
 | Enter | Before the fight: pull, after a countdown of 3. Place your raiders first if you like. After the fight: go again. Backspace goes back to the lounge |
 
 ## The code
