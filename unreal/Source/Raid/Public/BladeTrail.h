@@ -20,5 +20,4 @@ private:
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Body;
 	FName Hilt, Tip;
 	FLinearColor Tint;
-	bool bEmpty = true;
 };

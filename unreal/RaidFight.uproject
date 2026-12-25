@@ -5,6 +5,7 @@
 	"Description": "A guild of raiders with minds of their own, and you calling the fight.",
 	"Modules": [{ "Name": "Raid", "Type": "Runtime", "LoadingPhase": "Default" }, { "Name": "RaidLoading", "Type": "RuntimeNoCommandlet", "LoadingPhase": "PreLoadingScreen" }],
 	"Plugins": [
+		{ "Name": "AndroidFileServer", "Enabled": true, "TargetDenyList": ["Editor"] },
 		{ "Name": "Cascade", "Enabled": true },
 		{ "Name": "ChaosCloth", "Enabled": true },
 		{ "Name": "ProceduralMeshComponent", "Enabled": true },

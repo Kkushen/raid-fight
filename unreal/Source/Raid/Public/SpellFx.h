@@ -52,7 +52,6 @@ struct FSpellFlight
 	FName Spell;
 	float Gone = 0, Takes = 0.4f;
 	int32 School = 0;
-	bool bLands = true; // shows its hit when it arrives
 };
 
 /** A dome or a circle that stays for a while. */
