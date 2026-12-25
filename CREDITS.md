@@ -4,3 +4,5 @@
 - **Jost** (`unreal/Interface/Fonts/Jost-*.ttf`): Copyright 2020 The Jost Project Authors, [SIL Open Font License 1.1](unreal/Interface/Fonts/OFL-Jost.txt). Latin letters only.
 - **Open Sans** (`unreal/Interface/Fonts/OpenSans-*.ttf`): Copyright 2020 The Open Sans Project Authors, [SIL Open Font License 1.1](unreal/Interface/Fonts/OFL-OpenSans.txt). Latin letters only.
 - **Almendra** (`unreal/Interface/Fonts/Almendra-Bold.ttf`): Copyright 2011-2012 Ana Sanfelippo, [SIL Open Font License 1.1](unreal/Interface/Fonts/OFL-Almendra.txt).
+- **Furniture of the lounge**: [Poly Haven](https://polyhaven.com), CC0. Not in this repository, `unreal/Tools/get_furniture.py` fetches it.
+- **Figures, animations, effects and the arena's surroundings**: Epic Games' free Paragon content, used under Epic's terms for Unreal projects. Not in this repository.
