@@ -85,7 +85,7 @@ public static class Ysolde
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 2.8f, 3.6f],
-        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.7f, 3.55f, 3.5f, 1.45f), new(9f, 1.71f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
+        Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(8.7f, 3.55f, 3.5f, 1.45f), new(9f, 1.8f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
         Drops = new(["Frozen Aegis", "Shatterline", "Icicles of the Queen", "Winter's Reach", "Staff of the Frozen Hymn"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
             ["Rimeforged Greaves", "Thin-Ice Leathers", "Snowdrift Leggings"], ["Hoarfrost Band", "Ring of the Long Night"],
             [("Tear That Never Thawed", Quirk.Unshaken), ("Whisper of the Hymn", Quirk.QuickKick)]),

@@ -40,7 +40,7 @@ public sealed partial class Guild
         }
         foreach (Member m in Members) m.Gear = [.. m.Gear.Select(i => Loot.Renewed(i, Classes.Find(m.Def.Class)?.Wears))]; // an old save can name a class that is gone
         Unclaimed = [.. Unclaimed.Select(i => Loot.Renewed(i, null))];
-        Shelf = [.. Shelf.Select(i => Loot.Renewed(i, null))];
+        Shelf = [.. Shelf.Where(ForSale).Select(i => Loot.Renewed(i, null))];
         MeetTheFive();
         if (Version < 2) OpenTown();
         Version = Newest;
@@ -289,13 +289,16 @@ public sealed partial class Guild
 
     private int SellTheUseless() => Unclaimed.Where(i => Wanting(i).Count == 0).ToArray().Sum(Sell);
 
+    /// <summary>What is epic has to be won.</summary>
+    private static bool ForSale(Item i) => i.Quality < Quality.Epic;
+
     /// <summary>Things somebody could use, as good as what the strongest boss beaten so far carries.</summary>
     private void Restock()
     {
         EncounterDef from = Met().FindLast(e => Kills.ContainsKey(KeyOf(e))) ?? Encounters.Five[0];
         Shelf = [];
         for (int tries = 0; Shelf.Count < OnTheShelf && tries < 20; tries++)
-            foreach (Item i in Loot.Drop(from, [.. Members.Select(m => m.Wears)], Dice(), i => Wanting(i).Count > 0))
+            foreach (Item i in Loot.Drop(from, [.. Members.Select(m => m.Wears)], Dice(), i => ForSale(i) && Wanting(i).Count > 0))
                 if (Shelf.Count < OnTheShelf && Shelf.All(o => o.Name != i.Name)) Shelf.Add(i);
     }
 
