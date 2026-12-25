@@ -13,7 +13,7 @@ struct RfEvent;
 /**
  * One raider against dummies that never hit back: every spell on its own or the normal rotation, and how much every class does.
  * Classes, spells and talents all come from the rules, so a new class is here as soon as the rules and Looks.cpp know it.
- * Start it with practice.cmd or from the war table. -Hero=ranger -Targets=3 -Does=2 opens on that, -Does=-1 on the rotation, -View=2 looks from afar, -Compare opens the table.
+ * Opens from the war table. -Hero=ranger -Targets=3 -Does=2 opens on that, -Does=-1 on the rotation, -View=2 looks from afar, -Compare opens the table.
  */
 UCLASS()
 class RAID_API APracticeGame : public AMeasuredGame

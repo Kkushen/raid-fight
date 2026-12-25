@@ -35,6 +35,7 @@ ALookGame::ALookGame()
 {
 	DefaultPawnClass = ALookCamera::StaticClass();
 	HUDClass = ALookHud::StaticClass();
+	PlayerControllerClass = ALookPlayer::StaticClass();
 }
 
 void ALookGame::BeginPlay()
@@ -196,6 +197,8 @@ bool ALookHud::Row(const FString& Text, float X, float Y, float W, bool bChosen,
 	return bOver && bClick;
 }
 
+void ALookGame::Open(const UObject* From) { UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.LookGame")); }
+
 void ALookHud::DrawHUD()
 {
 	Super::DrawHUD();
@@ -244,7 +247,8 @@ void ALookHud::DrawHUD()
 		const int32 Clip = i + int32(Scroll);
 		if (Row(FPaths::GetBaseFilename(Game->Clips[Clip]).Replace(TEXT("_"), TEXT(" ")), Left, ListTop + i * RowHeight, RightWidth - 20, Clip == Game->Clip)) Game->Play(Clip);
 	}
-	Row(TEXT("Hold the right mouse button to turn, wheel to zoom, wheel over the list to scroll"), LeftWidth + 10, 1040, 800, false);
+	if (Row(TEXT("Backspace: back to the training yard"), LeftWidth + 10, 1040, 300, false) || Player->WasInputKeyJustPressed(EKeys::BackSpace)) UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame"));
+	Row(TEXT("Hold the right mouse button to turn, wheel to zoom, wheel over the list to scroll"), LeftWidth + 320, 1040, 800, false);
 }
 
 ALookCamera::ALookCamera()

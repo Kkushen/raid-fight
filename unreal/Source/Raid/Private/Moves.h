@@ -2,8 +2,8 @@
 
 #include "Fighter.h"
 
-/** One way to strike. Hit is when it lands, in seconds of the clip. */
-struct FBlow { const TCHAR* Clip; float Hit; float Until = 0; float Rate = 1.15f; };
+/** One way to strike. Hit is when it lands, in seconds of the clip. With bFront the hips may not turn away, for clips that end with the back to the enemy. */
+struct FBlow { const TCHAR* Clip; float Hit; float Until = 0; float Rate = 1.15f; bool bFront = false; };
 
 /** What a character does for a spell, or for "kick", "taunt" and "defence". */
 struct FMoveRow

@@ -6,8 +6,8 @@
 
 namespace
 {
-	constexpr float BlendIn = 0.12f, BlendOut = 0.22f, RunBlend = 0.16f;
-	constexpr int32 MostActions = 3;
+	constexpr float BlendIn = 0.14f, BlendOut = 0.28f, RunBlend = 0.2f;
+	constexpr int32 MostActions = 4;
 }
 
 struct FFighterProxy : FAnimInstanceProxy
@@ -17,7 +17,7 @@ struct FFighterProxy : FAnimInstanceProxy
 	const UAnimSequenceBase* Idle = nullptr;
 	const UAnimSequenceBase* Run = nullptr;
 	double IdleTime = 0, RunTime = 0;
-	float Running = 0, Low = 0, Howl = 0, Ghost = 1;
+	float Running = 0, Low = 0, Howl = 0, Ghost = 1, Twist = 0;
 	FName Spine;
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	TArray<float> UpperBody;      // 1 for bones above the hips, by compact index
@@ -29,12 +29,12 @@ struct FFighterProxy : FAnimInstanceProxy
 		const UFighterAnim* From = CastChecked<UFighterAnim>(Instance);
 		if (Spine != From->Spine) BonesSerial = MAX_uint16;
 		Idle = From->Idle; Run = From->Run; IdleTime = From->IdleTime; RunTime = From->RunTime;
-		Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost;
+		Running = From->Running; Spine = From->Spine; Actions = From->Actions; Low = From->Low; Howl = From->Howl; Ghost = From->Ghost; Twist = From->Twist;
 	}
 
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
-		const float Run01 = Run ? Running : 0;
+		const float Run01 = Run ? FMath::SmoothStep(0.f, 1.f, Running) : 0;
 		if (Run01 >= 1) Sample(Run, RunTime, true, Output);
 		else
 		{
@@ -50,6 +50,7 @@ struct FFighterProxy : FAnimInstanceProxy
 		for (const FFighterClip& Action : Actions)
 		{
 			if (!Action.Clip || Action.Weight <= 0) continue;
+			const float Weight = FMath::SmoothStep(0.f, 1.f, Action.Weight); // no pose starts or stops with a jerk
 			if (Action.Clip->IsValidAdditive()) // a flinch only holds the difference to how somebody stands. Played as a whole pose it folds the body into a point
 			{
 				FPoseContext Flinch(Output, true);
@@ -57,25 +58,27 @@ struct FFighterProxy : FAnimInstanceProxy
 				Action.Clip->GetAnimationPose(Extra, FAnimExtractContext(Action.Time, false, {}, Action.bLoop));
 				Flinch.Pose[FCompactPoseBoneIndex(0)] = FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector);
 				FAnimationPoseData Under(Output);
-				FAnimationRuntime::AccumulateAdditivePose(Under, Extra, Action.Weight, Action.Clip->GetAdditiveAnimType());
+				FAnimationRuntime::AccumulateAdditivePose(Under, Extra, Weight, Action.Clip->GetAdditiveAnimType());
 				continue;
 			}
 			FPoseContext Other(Output);
 			Sample(Action.Clip, Action.Time, Action.bLoop, Other);
+			if (Action.bFront) KeepFront(Other);
 			const float Legs = Action.bLegsFree ? 1 - Run01 : 1;
 			FPoseContext Base(Output);
 			Base = Output;
 			FAnimationPoseData Into(Output);
-			if (Legs >= 1 || Spine.IsNone()) FAnimationRuntime::BlendTwoPosesTogether(FAnimationPoseData(Base), FAnimationPoseData(Other), 1 - Action.Weight, Into);
+			if (Legs >= 1 || Spine.IsNone()) FAnimationRuntime::BlendTwoPosesTogether(FAnimationPoseData(Base), FAnimationPoseData(Other), 1 - Weight, Into);
 			else
 			{
 				FindUpperBody(Output.Pose.GetBoneContainer());
 				TArray<float> Weights;
 				Weights.SetNumUninitialized(UpperBody.Num());
-				for (int32 i = 0; i < Weights.Num(); i++) Weights[i] = Action.Weight * FMath::Max(Legs, UpperBody[i]);
+				for (int32 i = 0; i < Weights.Num(); i++) Weights[i] = Weight * FMath::Max(Legs, UpperBody[i]);
 				FAnimationRuntime::BlendTwoPosesTogetherPerBone(FAnimationPoseData(Base), FAnimationPoseData(Other), Weights, Into);
 			}
 		}
+		if (FMath::Abs(Twist) > 0.5f && !Spine.IsNone()) Turn(Output, Spine, 0, Twist);
 		if (!Idle) // a spirit. Its clips fade it out at both ends, which nobody wants in the middle of a fight
 		{
 			if (Howl > 0)
@@ -95,7 +98,7 @@ struct FFighterProxy : FAnimInstanceProxy
 
 private:
 	/** Turns a bone and all that hangs on it: up and down, and to the sides, as seen from the whole body. In degrees. */
-	static void Turn(FPoseContext& Into, const TCHAR* Name, double Up, double Side = 0)
+	static void Turn(FPoseContext& Into, FName Name, double Up, double Side = 0)
 	{
 		const FBoneContainer& Bones = Into.Pose.GetBoneContainer();
 		const int32 Found = Bones.GetPoseBoneIndexForBoneName(Name);
@@ -105,6 +108,26 @@ private:
 		for (FCompactPoseBoneIndex On = Bones.GetParentBoneIndex(Bone); On.IsValid(); On = Bones.GetParentBoneIndex(On)) Above = Into.Pose[On].GetRotation() * Above;
 		const FQuat By = FQuat(FVector::UpVector, FMath::DegreesToRadians(Side)) * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Up));
 		Into.Pose[Bone].SetRotation((Above.Inverse() * By * Above * Into.Pose[Bone].GetRotation()).GetNormalized());
+	}
+
+	/** Turns the hips back as far as they look more than a little to the side of where they look at rest. */
+	static void KeepFront(FPoseContext& Into)
+	{
+		constexpr double Most = 40;
+		const FName Hips(TEXT("pelvis"));
+		const FBoneContainer& Bones = Into.Pose.GetBoneContainer();
+		const int32 Found = Bones.GetPoseBoneIndexForBoneName(Hips);
+		const FCompactPoseBoneIndex Bone = Found == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Found));
+		if (!Bone.IsValid()) return;
+		FQuat Is = FQuat::Identity, Rest = FQuat::Identity;
+		for (FCompactPoseBoneIndex On = Bone; On.IsValid(); On = Bones.GetParentBoneIndex(On))
+		{
+			Is = Into.Pose[On].GetRotation() * Is;
+			Rest = Bones.GetRefPoseTransform(On).GetRotation() * Rest;
+		}
+		const FQuat Off = Is * Rest.Inverse();
+		const double Side = FMath::UnwindDegrees(FMath::RadiansToDegrees(2 * FMath::Atan2(Off.Z, Off.W)));
+		Turn(Into, Hips, 0, FMath::Clamp(Side, -Most, Most) - Side);
 	}
 
 	/** The pose the wolf was built in, brought to life. */
@@ -185,16 +208,52 @@ void UFighterAnim::SetGround(UAnimSequenceBase* InIdle, UAnimSequenceBase* InRun
 void UFighterAnim::PlayAction(UAnimSequenceBase* Clip, float Rate, bool bLoop, bool bHold, double From, double Until)
 {
 	if (!Clip) return;
-	for (FFighterClip& Old : Actions) Old.bLeaving = true;
-	if (Actions.Num() >= MostActions) Actions.RemoveAt(0);
 	FFighterClip New;
 	New.Clip = Clip; New.Time = From; New.Rate = Rate; New.bLoop = bLoop; New.bHold = bHold; New.bLegsFree = !bHold; New.Until = Until;
-	Actions.Add(New);
+	Begin(New);
 	Held.AddUnique(Clip);
+}
+
+void UFighterAnim::PlayBlow(UAnimSequenceBase* Clip, float Rate, double Hit, double Until, float WindUp, bool bFront)
+{
+	if (!Clip) return;
+	constexpr float Fastest = 1.7f; // faster than that no eye can follow
+	FFighterClip New;
+	New.Clip = Clip; New.Rate = Rate; New.Until = Until; New.bLegsFree = true;
+	New.Hit = Hit; New.bFront = bFront;
+	New.HitRate = FMath::Clamp((float)Hit / WindUp, Rate, FMath::Max(Rate, Fastest));
+	New.Time = FMath::Max(0.0, Hit - New.HitRate * WindUp);
+	Begin(New);
+	Held.AddUnique(Clip);
+}
+
+void UFighterAnim::PlayCharge(UAnimSequenceBase* Clip, float Rate, double From, double To, float Delay)
+{
+	if (!Clip) return;
+	FFighterClip New;
+	New.Clip = Clip; New.Time = From; New.Rate = Rate; New.Until = To; New.bLegsFree = true;
+	New.bLoop = To <= 0; New.bHold = !New.bLoop;
+	New.Sway = New.bHold ? FMath::Min(0.12, (To - From) * 0.25) : 0;
+	if (Delay <= 0) { Begin(New); Held.AddUnique(Clip); return; }
+	Next = New;
+	NextClip = Clip;
+	NextIn = Delay;
+}
+
+/** Whatever was playing leaves, and what was about to begin does not. */
+void UFighterAnim::Begin(const FFighterClip& New)
+{
+	Next.Clip = nullptr;
+	NextClip = nullptr;
+	for (FFighterClip& Old : Actions) Old.bLeaving = true;
+	if (Actions.Num() >= MostActions) Actions.RemoveAt(0);
+	Actions.Add(New);
 }
 
 void UFighterAnim::StopAction()
 {
+	Next.Clip = nullptr;
+	NextClip = nullptr;
 	for (FFighterClip& Action : Actions) Action.bLeaving = true;
 }
 
@@ -204,6 +263,7 @@ void UFighterAnim::NativeUpdateAnimation(float Seconds)
 	{
 		const double Length = Clip ? Clip->GetPlayLength() : 0;
 		Time = Length > 0 ? FMath::Fmod(Time + Step, Length) : 0;
+		if (Time < 0) Time += Length; // running backwards
 	};
 	Running = FMath::FInterpConstantTo(Running, Pace, Seconds, 1 / RunBlend);
 	if (Idle) Forward(IdleTime, Idle, Seconds); else IdleTime += Seconds;
@@ -212,15 +272,35 @@ void UFighterAnim::NativeUpdateAnimation(float Seconds)
 	Ghost = FMath::FInterpConstantTo(Ghost, GhostTo, Seconds, GhostSpeed);
 	if (Running > 0) Forward(RunTime, Run, Seconds * RunRate);
 
+	if (Next.Clip && (NextIn -= Seconds) <= 0)
+	{
+		UAnimSequenceBase* Clip = NextClip;
+		const FFighterClip New = Next; // Begin empties Next
+		Begin(New);
+		Held.AddUnique(Clip);
+	}
+
 	for (FFighterClip& Action : Actions)
 	{
+		Action.Age += Seconds;
 		const double Length = Action.Clip->GetPlayLength();
 		if (Action.bLoop) Forward(Action.Time, Action.Clip, Seconds * Action.Rate);
 		else
 		{
-			Action.Time = FMath::Min(Action.Time + Seconds * Action.Rate, Length);
+			double Left = Seconds;
+			if (Action.Time < Action.Hit && Action.HitRate > 0) // the swing back has its own speed, and a frame can end after it
+			{
+				const double Takes = FMath::Min(Left, (Action.Hit - Action.Time) / Action.HitRate);
+				Action.Time += Takes * Action.HitRate;
+				Left -= Takes;
+			}
+			if (Action.Held <= 0) Action.Time = FMath::Min(Action.Time + Left * Action.Rate, Length);
 			const double End = Action.Until > 0 ? FMath::Min(Action.Until, Length) : Length;
-			if (Action.bHold) Action.Time = FMath::Min(Action.Time, End);
+			if (Action.bHold)
+			{
+				if (Action.Time >= End || Action.Held > 0) Action.Held += Seconds;
+				Action.Time = Action.Held > 0 ? End - Action.Sway * (0.5 - 0.5 * FMath::Cos(Action.Held * 3.0)) : Action.Time;
+			}
 			else if (Action.Time >= End - BlendOut * Action.Rate) Action.bLeaving = true;
 		}
 		Action.Weight = FMath::Clamp(Action.Weight + (Action.bLeaving ? -Seconds / BlendOut : Seconds / BlendIn), 0.f, 1.f);

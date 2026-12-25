@@ -54,4 +54,23 @@ public class PositionTests
             before = f.ArenaRadius;
         }
     }
+
+    /// <summary>After a run nobody stares where they came to until their next spell. What they cast at is in front of them all the time.</summary>
+    [Fact]
+    public void WhoeverStandsLooksAtWhomTheyFight()
+    {
+        float still = 0f, away = 0f;
+        foreach (EncounterDef boss in Encounters.Five)
+            Sim.Run(new Fight(3, boss, Party.AnyFive(3, 0, 3)), f =>
+            {
+                foreach (Raider r in f.Raiders.Where(r => r.Alive && !r.Moving))
+                {
+                    bool Sees(Unit u) => Vector2.Distance(u.Pos, r.Pos) < 0.3f || Vector2.Dot(Vector2.Normalize(u.Pos - r.Pos), r.Facing) > 0.7f;
+                    still++;
+                    if (r.Casting is not null && r.CastTargetId is { } id && id != r.Id && f.Find(id) is { } target) Assert.True(Sees(target), $"{boss.Id} {f.Time}: {r.Def.Class} looks away from what they cast at");
+                    else if (!f.Raiders.Any(o => o != r && Sees(o)) && !f.Enemies.Any(e => e.Alive && Sees(e))) away++;
+                }
+            }, 120f);
+        Assert.InRange(away / still, 0f, 0.01f);
+    }
 }

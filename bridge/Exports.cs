@@ -362,6 +362,14 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    /// <summary>Before the pull: puts a raider there at once. Answers 1, or 0 if it is too close to the boss or too late.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rf_place", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Place(int fight, byte* who, float x, float y)
+    {
+        try { return Get(fight).Fight.PutAt(Read(who), new Vector2(x, y)) ? 1 : 0; }
+        catch (Exception e) { return Fail(e); }
+    }
+
     /// <summary>Counts down from three. Answers 1, or 0 if that has already begun.</summary>
     [UnmanagedCallersOnly(EntryPoint = "rf_pull", CallConvs = [typeof(CallConvCdecl)])]
     public static int Pull(int fight)

@@ -11,7 +11,7 @@ public class Raid : ModuleRules
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
 		PrivateDependencyModuleNames.AddRange(new[] { "CascadeRuntime", "ChaosCloth", "ClothingSystemRuntimeCommon", "ClothingSystemRuntimeInterface", "ImageCore", "Projects", "RenderCore", "RHI", "RaidLoading", "Slate", "SlateCore" });
 
-		// The rules of the fight, built from C# by rules.cmd
+		// The rules of the fight, built from C# by tools/rules.cmd
 		string Rules = Path.Combine(ModuleDirectory, "..", "..", "ThirdParty", "RaidRules");
 		PrivateIncludePaths.Add(Rules);
 		RuntimeDependencies.Add(Path.Combine(Rules, "RaidRules.dll"));

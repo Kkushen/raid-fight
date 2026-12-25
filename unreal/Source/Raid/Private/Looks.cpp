@@ -377,7 +377,7 @@ FFighterLook LoadLook(FName Part, bool bFace)
 		if (Row.Charge) One.Charge = Move(Row.Charge);
 		One.From = Row.From; One.To = Row.To;
 		for (const FBlow& Blow : Row.Blows)
-			if (UAnimSequenceBase* Clip = Move(Blow.Clip)) { One.Blows.Add(Clip); One.Hits.Add(Blow.Hit); One.Untils.Add(Blow.Until); One.Rates.Add(Blow.Rate); }
+			if (UAnimSequenceBase* Clip = Move(Blow.Clip)) { One.Blows.Add(Clip); One.Hits.Add(Blow.Hit); One.Untils.Add(Blow.Until); One.Rates.Add(Blow.Rate); One.Fronts.Add(Blow.bFront); }
 	}
 	return Look;
 }

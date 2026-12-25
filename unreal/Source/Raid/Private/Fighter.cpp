@@ -92,22 +92,32 @@ void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bIn
 	if (!InFacing.IsNearlyZero()) Facing = InFacing;
 	bMoving = bInMoving;
 	const float Speed = FVector2D::Distance(Before, Now) / FRules::StepSeconds;
-	Pace = Speed > 3000 ? 0 : FMath::Lerp(Pace, Speed, 0.35f); // faster than that is a leap, not a run
+	Pace = Speed > 3000 ? 0 : FMath::Lerp(Pace, Speed, Speed < 20 ? 0.6f : 0.35f); // faster than that is a leap, not a run. Whoever stands must not go on running on the spot
 }
 
 void AFighter::Snap()
 {
-	Before = Now;
+	Before = Shown = Now;
 	Pace = 0;
 	SetActorLocationAndRotation(FVector(Now, 0), FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X)) + Look.Yaw, 0));
 }
 
 void AFighter::Show(float Between, float Seconds)
 {
-	const FVector2D At = FMath::Lerp(Before, Now, (double)Between);
+	const FVector2D Exact = FMath::Lerp(Before, Now, (double)Between);
+	// The rules start and stop people from one step to the next. Drawn a little behind, they get going and slow down.
+	constexpr double Furthest = 45;
+	Shown = FMath::Vector2DInterpTo(Shown, Exact, Seconds, 18);
+	if (const FVector2D Behind = Shown - Exact; Behind.SizeSquared() > Furthest * Furthest) Shown = Exact + Behind.GetSafeNormal() * Furthest;
+	const FVector2D At = Shown;
 	// feet follow the way somebody runs, otherwise they look where the rules say
 	const bool bHops = HopTook < HopLasts;
-	const FVector2D Way = GlanceLeft > 0 ? Glancing : bMoving && Pace > 60 && !bHops ? (Now - Before) : Facing;
+	const bool bRuns = bMoving && Pace > 60 && !bHops;
+	UFighterAnim* Moves = Anim();
+	const AFighter* Enemy = bRaider && bRuns && !bDown && Moves && Moves->IsActing() ? Aims.Get() : nullptr;
+	const FVector2D ToEnemy = Enemy ? FVector2D(Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal() : FVector2D::ZeroVector;
+	const bool bBackwards = FVector2D::DotProduct((Now - Before).GetSafeNormal(), ToEnemy) < -0.35;
+	const FVector2D Way = GlanceLeft > 0 ? Glancing : bRuns ? (bBackwards ? Before - Now : Now - Before) : Facing;
 	FRotator Turn = GetActorRotation();
 	if (!bDown && !Way.IsNearlyZero())
 	{
@@ -115,6 +125,8 @@ void AFighter::Show(float Between, float Seconds)
 		Turn = FMath::RInterpTo(Turn, Want, Seconds, GlanceLeft > 0 ? 24 : 11);
 	}
 	GlanceLeft -= Seconds;
+	const float Off = ToEnemy.IsNearlyZero() ? 0 : FMath::FindDeltaAngleDegrees(Turn.Yaw - Look.Yaw, FMath::RadiansToDegrees(FMath::Atan2(ToEnemy.Y, ToEnemy.X)));
+	Twist = FMath::FInterpTo(Twist, FMath::Clamp(Off, -80.f, 80.f), Seconds, 12);
 	if (const float Large = FMath::FInterpConstantTo(Swelled, SwellTo, Seconds, 0.08f); Large != Swelled) { SetActorScale3D(GetActorScale3D() * (Large / Swelled)); Swelled = Large; }
 	Hovering = FMath::FInterpTo(Hovering, bDown ? 0.f : Look.Hovers * GetActorScale3D().X, Seconds, 4);
 	float Up = Hovering;
@@ -151,10 +163,11 @@ void AFighter::Show(float Between, float Seconds)
 			Trails.Add(One);
 		}
 	for (UBladeTrail* One : Trails) One->Move(Seconds, TrailLeft > 0 && !bBare);
-	if (UFighterAnim* A = Anim())
+	if (UFighterAnim* A = Moves)
 	{
+		A->SetTwist(Twist);
 		const float Stride = FMath::Max(1.f, Look.RunSpeed * GetActorScale3D().X);
-		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f));
+		A->SetPace(!bDown && !bHops && Pace > 40 ? 1 : 0, FMath::Clamp(Pace / Stride, 0.55f, 1.6f) * (bBackwards ? -1 : 1));
 	}
 }
 
@@ -168,7 +181,7 @@ void AFighter::Swing()
 	if (A && !bDown && !bCasting && Look.Moves.Contains(TEXT("swing"))) { if (HopTook >= HopLasts) Act(TEXT("swing")); return; }
 	if (!A || bDown || bCasting || Look.Swings.IsEmpty()) return;
 	// a new blow may cut the end of the last one, never its middle
-	if (A->IsActing() && !Look.Swings.Contains(A->Action())) return;
+	if (A->IsActing() && A->Action() != Look.Flinch && !Look.Swings.Contains(A->Action())) return;
 	A->PlayAction(Look.Swings[NextSwing++ % Look.Swings.Num()], 1.15f);
 	DrawTrail();
 }
@@ -179,8 +192,7 @@ bool AFighter::Act(FName Spell)
 	const FFighterMove* Move = Look.Moves.Find(Mine(Spell));
 	if (!A || bDown || !Move || Move->Blows.IsEmpty()) return false;
 	const int32 i = NextBlow.FindOrAdd(Spell)++ % Move->Blows.Num();
-	constexpr float WindUp = 0.14f; // the rules say now, so only the end of the swing back is shown
-	A->PlayAction(Move->Blows[i], Move->Rates[i], false, false, FMath::Max(0.f, Move->Hits[i] - WindUp * Move->Rates[i]), Move->Untils[i]);
+	A->PlayBlow(Move->Blows[i], Move->Rates[i], Move->Hits[i], Move->Untils[i], WindUp, Move->Fronts[i]);
 	DrawTrail();
 	return true;
 }
@@ -202,8 +214,11 @@ void AFighter::StartCast(FName Spell, float Seconds, int32 School)
 	UAnimSequenceBase* Clip = Move && Move->Charge ? Move->Charge : Look.Cast;
 	if (!Clip) return;
 	A->SetHowl(!Look.Idle); // a spirit only casts to call somebody
-	if (Move && Move->Charge && Move->To > 0) A->PlayAction(Clip, FMath::Clamp((Move->To - Move->From) / Seconds, 0.12f, 3.f), false, true, Move->From, Move->To);
-	else A->PlayAction(Clip, 1, true);
+	// casters begin the next spell as soon as the last one has left, and that one still wants to be seen
+	const float Delay = bRaider ? FMath::Max(0.f, FMath::Min(0.5f, Seconds * 0.35f) - A->BlowAge()) : 0;
+	const bool bOnce = Move && Move->Charge && Move->To > 0;
+	const float Slowest = bRaider ? 0.7f : 0.12f; // a slower gesture looks like standing still. It is held at the end instead
+	A->PlayCharge(Clip, bOnce ? FMath::Clamp((Move->To - Move->From) / (Seconds - Delay), Slowest, 3.f) : 1, bOnce ? Move->From : 0, bOnce ? Move->To : 0, Delay);
 }
 
 void AFighter::EndCast(FName Spell, bool bReleased)

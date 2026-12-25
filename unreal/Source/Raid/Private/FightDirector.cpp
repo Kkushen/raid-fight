@@ -111,6 +111,7 @@ void AFightDirector::RecallPlaces()
 	Kept.ParseIntoArray(Lines, TEXT(" "));
 	struct FKept { FString Id; int32 Role; FVector2f At; };
 	TArray<FKept> Free;
+	TArray<TPair<int32, FVector2f>> There;
 	for (const FString& Line : Lines)
 	{
 		TArray<FString> Words; // who, their role, and where
@@ -119,14 +120,15 @@ void AFightDirector::RecallPlaces()
 	for (int32 Round = 0; Round < 2; Round++)
 		for (const RfUnit& U : Fight->Units)
 		{
-			if (U.Role >= RoleBoss || Ways.Contains(U.Id)) continue;
+			if (U.Role >= RoleBoss || There.ContainsByPredicate([&](const TPair<int32, FVector2f>& One) { return One.Key == U.Id; })) continue;
 			const FString Id = FRules::Text(U.Id);
 			const int32 At = Free.IndexOfByPredicate([&](const FKept& One) { return Round ? One.Role == U.Role : One.Id == Id; });
 			if (At == INDEX_NONE) continue;
-			Ways.Add(U.Id, { Free[At].At, Free[At].At });
-			Placed.Add(U.Id);
+			There.Add({ U.Id, Free[At].At });
 			Free.RemoveAt(At);
 		}
+	for (const TPair<int32, FVector2f>& One : There) if (Fight->Place(FRules::Text(One.Key), One.Value)) Placed.Add(One.Key);
+	PlaceAll(true);
 }
 
 void AFightDirector::WalkToPlaces()
@@ -229,7 +231,8 @@ AFighter* AFightDirector::Bring(int32 Index)
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
 	const float Scale = bDummies ? 1 : SizeOf(Unit);
 	Fighter->Dress(LookFor(Wears(Index)), Scale);
-	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 5; // with few people, every frame of theirs counts
+	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 10; // it leaves out poses, and a blow is over in a few of them
+	Fighter->bRaider = Unit.Role < RoleBoss;
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
 	Fighter->Snap();
 	Fighters.Add(Unit.Id, Fighter);
@@ -276,8 +279,8 @@ void AFightDirector::ShowEntrance(float Seconds)
 	if (!Him) return;
 	if (Roar > 0 && (Roar -= Seconds) <= 0) Him->EndCast(TEXT("great_roar"), true);
 	if (Entrance >= 1) return;
-	// The raid walks in, the ring wakes, and he leaps out of it.
-	constexpr float Leaves = 3.6f, Flies = 1.15f;
+	// The raid stands there, and he leaps out of the ring at once.
+	constexpr float Leaves = 0.15f, Flies = 0.95f;
 	const FVector Door(0, -4600, 250);
 	Entrance = FMath::Clamp((Now() + Waiting - Leaves) / Flies, 0.f, 1.f);
 	Him->SetActorHiddenInGame(Entrance <= 0);
@@ -316,7 +319,7 @@ void AFightDirector::ShowThreat(float Seconds)
 	if (!Fight->State.Over)
 		for (const FComing& Next : Fight->Coming) Want = FMath::Max(Want, 1 - (Next.At - Now()) / 4); // red over the last four seconds
 	if (const RfUnit* Him = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; }); Him && Him->Alive && Him->Casting) Want = 1;
-	if (Entrance < 1) Want = Now() / 2.5f; // somebody is coming
+	if (Entrance < 1) Want = 1; // somebody is coming
 	Threat = FMath::FInterpTo(Threat, FMath::Clamp(Want, 0.f, 1.f), Seconds, Want > Threat ? 5 : 1.6f);
 	Portal->SetScalarParameterValue(TEXT("Charge"), Threat);
 	for (int32 i = 0; i < PortalLights.Num(); i++)
@@ -418,7 +421,7 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source) Source->Swing();
 				if (Source && Fx && Source->Wears().Moves.Contains(TEXT("shot"))) Fx->Flash(TEXT("shot"), Source, FRotator(0, Source->Heading(), 0));
 				break;
-			case EHappening::CastStart: if (Source) { Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); if (Fx && Target && Spell == TEXT("grasp")) Fx->Rope(Source, Target, Event.Duration, FLinearColor(0.20f, 0.95f, 0.90f)); } break;
+			case EHappening::CastStart: if (Source) { Source->Aim(Target); Source->StartCast(Spell, Event.Duration, Event.School); if (ArtOf(Spell) && ArtOf(Spell)->bAloft) Source->Soar(true); Open(Source, Spell, Event.Duration); if (Fx) Fx->Gather(Spell, Source, Event.Duration); if (Fx && Target && Spell == TEXT("grasp")) Fx->Rope(Source, Target, Event.Duration, FLinearColor(0.20f, 0.95f, 0.90f)); } break;
 			case EHappening::CastDone: if (Source) { Open(Source, Spell, 1.2f); Source->EndCast(Spell, true); if (!Source->Waits(Spell)) Source->Soar(false); if (Fx) { Fx->Scatter(Source); Fx->Cast(Spell, Source); } }
 				if (Fx && Source && Spell == TEXT("thunderclap")) // out of the sky, on everybody
 				{
@@ -570,7 +573,7 @@ void AFightDirector::HoldBlade(float Now)
 	AFighter* Him = Find(BossId);
 	if (!Him || Him->Wears().Weapon.IsNone()) return;
 	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
-	constexpr float Strikes = 0.14f, Flies = 0.32f, Size = 2, Lift = 0.6f;
+	constexpr float Strikes = AFighter::WindUp, Flies = 0.32f, Size = 2, Lift = 0.6f;
 	const RfZone* Zone = Fight->Zones.FindByPredicate([](const RfZone& Z) { return FRules::Text(Z.Spell) == TEXT("planted_blade"); });
 	const bool bStands = Zone && Now > Zone->SpawnedAt + Strikes;
 	if (bStands && !Blade)

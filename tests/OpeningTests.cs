@@ -56,6 +56,23 @@ public class OpeningTests
     }
 
     [Fact]
+    public void EverybodyStandsReadyFromTheStart()
+    {
+        Fight f = new(1, Sim.Boss(), Sim.Raid(10, Sim.Average), waits: true);
+        Raider r = f.Raiders[3];
+        var spot = new Vector2(-11, 7);
+        Assert.True(f.PutAt(r.Id, spot));
+        Assert.False(f.PutAt(r.Id, f.Boss.Pos));
+        var from = f.Raiders.ToDictionary(r => r.Id, r => r.Pos);
+        Sim.Run(f, _ => Assert.All(f.Raiders, r => Assert.True(Vector2.Distance(r.Pos, from[r.Id]) < 1f, $"{r.Id} walked from {from[r.Id]} to {r.Pos}")), 8f);
+        Assert.Equal(spot, from[r.Id]);
+        Assert.False(f.Engaged);
+        f.Pull();
+        Sim.Run(f, until: 12f);
+        Assert.False(f.PutAt(r.Id, spot));
+    }
+
+    [Fact]
     public void BloodlustCanWaitForThePull()
     {
         Fight f = Waiting();
