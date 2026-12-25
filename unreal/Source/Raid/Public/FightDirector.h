@@ -132,6 +132,8 @@ protected:
 private:
 	TMap<int32, float> Running; // who charges, and until when
 	void Step(bool bQuiet);
+	/** Tells what a call or an order has set off, from this one of the events on. */
+	void Tell(int32 From);
 	void PlaceAll(bool bSnap);
 	void MarkZones();
 	/** Before the pull everybody goes where the player had put them against this boss. Whoever is new takes the place of somebody missing with the same role. */

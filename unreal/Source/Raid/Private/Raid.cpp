@@ -19,8 +19,7 @@ private:
 		auto Add = [&All](const TArray<FSoftObjectPath>& More) { for (const FSoftObjectPath& One : More) All.AddUnique(One); };
 		for (const FName Part : EveryLook()) Add(LookFiles(Part));
 		for (const TCHAR* Part : { TEXT("Dummy"), TEXT("Ice") }) Add(LookFiles(Part));
-		for (const TCHAR* One : { TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"),
-			TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulSiphon/FX/P_SoulSwirls"), TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Engine/BasicShapes/Cylinder"), TEXT("/Engine/BasicShapes/Cone") }) All.AddUnique(FSoftObjectPath(One));
+		for (const TCHAR* One : { TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Engine/BasicShapes/Cylinder"), TEXT("/Engine/BasicShapes/Cone") }) All.AddUnique(FSoftObjectPath(One));
 		int32 Missing = 0;
 		for (const FSoftObjectPath& One : All)
 			if (FPackageName::DoesPackageExist(One.GetLongPackageName())) Along.AddUnique(One.GetLongPackageFName());

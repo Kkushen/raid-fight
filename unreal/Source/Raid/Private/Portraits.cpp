@@ -12,6 +12,8 @@
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "FightDirector.h"
 #include "Fighter.h"
 #include "Looks.h"
 #include "Misc/CommandLine.h"
@@ -19,6 +21,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ReferenceSkeleton.h"
+#include "Rules.h"
 #include "TextureResource.h"
 
 using namespace Paints;
@@ -83,6 +86,14 @@ namespace
 		return true;
 	}
 
+	/** Every picture costs a few slow frames. They are for before the pull, the end, or the lounge, and until then there is a symbol. */
+	bool IsFighting(UWorld* World)
+	{
+		const TActorIterator<AFightDirector> Director(World);
+		const FRules* Rules = Director ? Director->Rules() : nullptr;
+		return Rules && Rules->Engaged() && !Rules->State.Over && !Director->bHold;
+	}
+
 	/** Where the face looks. The body may well stand another way than the head. */
 	FVector Gaze(const AFighter& Who)
 	{
@@ -118,7 +129,7 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 	const FName Key = bBoss ? FName(*(Part.ToString() + TEXT(" boss"))) : Part;
 	if (Shots().Contains(Key) || Remember(Key)) { FaceOf.Add(Id, Key); return; }
 	const float Time = GetWorld()->GetTimeSeconds();
-	if (GFrameCounter < NextFace || Time < 1) return;
+	if (GFrameCounter < NextFace || Time < 1 || IsFighting(GetWorld())) return;
 	if (FSitter* Sitter = Sitters.Find(Key))
 	{
 		if (Time < Sitter->From) return;

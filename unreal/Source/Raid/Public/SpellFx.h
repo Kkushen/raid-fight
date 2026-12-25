@@ -185,6 +185,7 @@ private:
 	UPROPERTY(Transient) TArray<FSpellRope> Ropes;
 	UPROPERTY(Transient) TArray<FSpellRay> Rays;
 	UPROPERTY(Transient) TMap<TObjectPtr<const AFighter>, FSpellCharges> Saved;
+	UPROPERTY(Transient) TArray<TObjectPtr<UObject>> Held; // every file a spell needs, so that none is read in the middle of a fight
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UParticleSystem>> Known;
 	UPROPERTY(Transient) TArray<FSpellGlow> Spare;
 	UPROPERTY(Transient) TObjectPtr<AActor> Stage; // owns everything that glows

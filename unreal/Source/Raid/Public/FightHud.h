@@ -129,6 +129,7 @@ private:
 
 	EPart Held = EPart::Count;      // in the hand
 	FVector2D HeldFrom = FVector2D::ZeroVector, HeldWas = FVector2D::ZeroVector;
+	void Yell(const FString& Words, const FLinearColor& Colour);
 	float Hush = 0;                 // how much of the red of a lost voice is on the screen
 	float FollowSum = 0, CountAge = 10;
 	int32 Followed = 0, Count = 0;

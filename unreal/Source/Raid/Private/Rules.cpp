@@ -536,13 +536,17 @@ bool FRules::Call(ECall Kind)
 {
 	const bool bHeard = Library().Call(Handle, (int32)Kind) == 1;
 	if (!bHeard) return false;
-	// also while the fight is paused. The next step forgets what happened now, so it has to be read here
+	Library().Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
+	ReadAnswer();
+	return true;
+}
+
+void FRules::ReadAnswer()
+{
 	const FLibrary& L = Library();
-	L.Calls(Handle, CallAt, UE_ARRAY_COUNT(CallAt));
 	L.State(Handle, &State);
 	Events.SetNumUninitialized(State.Events, EAllowShrinking::No);
 	Events.SetNum(FMath::Max(0, L.Events(Handle, Events.GetData(), Events.Num())), EAllowShrinking::No);
-	return true;
 }
 
 void FRules::Order(const FString& Who, int32 Kind, FVector2f Point, const FString& Target)
@@ -550,7 +554,7 @@ void FRules::Order(const FString& Who, int32 Kind, FVector2f Point, const FStrin
 	const FTCHARToUTF8 TargetText(*Target);
 	if (Library().Order(Handle, TCHAR_TO_UTF8(*Who), Kind, Point.X, Point.Y, Target.IsEmpty() ? nullptr : TargetText.Get()) < 0)
 		UE_LOGF(LogRules, Warning, "Order refused: %ls", *Library().Why());
-	Library().State(Handle, &State); // also while the fight is paused
+	ReadAnswer();
 }
 
 const FString& FRules::Text(int32 Number)

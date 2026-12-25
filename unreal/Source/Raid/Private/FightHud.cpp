@@ -58,7 +58,8 @@ EButton AFightHud::Under(const FVector2D& Pixel) const
 
 // ---- what happened ----
 
-void AFightHud::Called(ECall Kind) { Shout = { Shouts[(int32)Kind], Acts[(int32)Kind].Colour, 0 }; }
+void AFightHud::Yell(const FString& Words, const FLinearColor& Colour) { if (Hush < 1) Shout = { Words, Colour, 0 }; } // the very words that cost the voice do not cover the news of it
+void AFightHud::Called(ECall Kind) { Yell(Shouts[(int32)Kind], Acts[(int32)Kind].Colour); }
 
 bool AFightHud::IsCalled(const FComing& Next) const { return FMath::Abs(Next.At - Due[(int32)Next.Call]) < 3; }
 
@@ -68,7 +69,7 @@ void AFightHud::Commanded(EOrder Kind)
 		TEXT("DPS or death!"), TEXT("Play it safe!"), TEXT("Heal them up!"), TEXT("Calm down!"), TEXT("Come on, we've got this!"), TEXT("Specials, now!") };
 	const int32 Which = (int32)Kind - (int32)EOrder::TurnBoss;
 	if (Which < 0 || Which >= UE_ARRAY_COUNT(Words)) return;
-	Shout = { Words[Which], Paper, 0 };
+	Yell(Words[Which], Paper);
 	Verdict.Age = 100;
 	FollowSum = 0;
 	Followed = 0;
@@ -77,7 +78,7 @@ void AFightHud::Commanded(EOrder Kind)
 
 void AFightHud::Decided(const FString& Words)
 {
-	Shout = { Words, Paper, 0 };
+	Yell(Words, Paper);
 	Verdict.Age = 100;
 	FollowSum = 0;
 	Followed = 0;

@@ -16,6 +16,7 @@
 
 namespace
 {
+	const TCHAR* const Souls = TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulSiphon/FX/P_SoulSwirls");
 	constexpr int32 MostBursts = 6; // a frame. More at once is noise to the eye and work for the graphics card
 
 	template <class T = UParticleSystem> T* Load(const TCHAR* Path)
@@ -46,9 +47,10 @@ TArray<FSoftObjectPath> USpellFx::Files()
 	for (const auto& Path : Paths) for (const TCHAR* One : Path) Add(One);
 	for (const FSpellArt& Art : AllArt())
 	{
-		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies }) Add(What);
+		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies, Art.Shaft, Art.Stands, Art.Moves }) Add(What);
 		for (const FWorn& Worn : Art.Wears) Add(Worn.What);
 	}
+	for (const TCHAR* What : { Souls, TEXT("/Game/Raid/M_Hole"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001") }) Add(What);
 	return All;
 }
 
@@ -66,12 +68,9 @@ void USpellFx::OnWorldBeginPlay(UWorld& World)
 	Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	Tube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
-	auto Fetch = [this](const TCHAR* What) { if (What && !(Known.FindOrAdd(What) = Load(What))) UE_LOG(LogTemp, Warning, TEXT("LogRaid no effect %s"), What); }; // now, not in the middle of a fight
-	for (const FSpellArt& Art : AllArt())
-	{
-		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies }) Fetch(What);
-		for (const FWorn& Worn : Art.Wears) Fetch(Worn.What);
-	}
+	for (const FSoftObjectPath& One : Files()) // now, not in the middle of a fight
+		if (UObject* Found = One.TryLoad()) Held.Add(Found);
+		else UE_LOG(LogTemp, Warning, TEXT("LogRaid no effect %s"), *One.ToString());
 	Stage = World.SpawnActor<AActor>();
 	USceneComponent* Root = NewObject<USceneComponent>(Stage);
 	Stage->SetRootComponent(Root);
@@ -127,9 +126,8 @@ void USpellFx::Burst(UParticleSystem* What, const FVector& Where, float Size)
 UParticleSystem* USpellFx::Find(const TCHAR* What)
 {
 	if (!What) return nullptr;
-	TObjectPtr<UParticleSystem>& Found = Known.FindOrAdd(What);
-	if (!Found) Found = Load(What);
-	return Found;
+	if (const TObjectPtr<UParticleSystem>* Found = Known.Find(What)) return *Found; // also if it is missing: looking for it on the disk again would only cost time
+	return Known.Add(What, Load(What));
 }
 
 void USpellFx::Burst(const TCHAR* What, const FVector& Where, float Size) { Burst(Find(What), Where, Size); }
@@ -395,7 +393,7 @@ void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const
 		One->Soul = Id;
 		One->Light = Take(Ball, OrbPaint, Colour);
 		if (One->Light.Paint) One->Light.Paint->SetScalarParameterValue(TEXT("Power"), 2.2f);
-		if (UParticleSystem* Mist = !bMist ? nullptr : Find(TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulSiphon/FX/P_SoulSwirls")))
+		if (UParticleSystem* Mist = !bMist ? nullptr : Find(Souls))
 			One->Mist = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), Mist, FTransform(Where), false, EPSCPoolMethod::ManualRelease);
 	}
 	One->Spot = Where + FVector(0, 0, 14 * FMath::Sin(Clock * 2.6));

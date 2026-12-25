@@ -45,6 +45,15 @@ namespace
 		}
 	}
 	const FLinearColor Safe(0.15f, 1.0f, 0.25f);
+
+	/** How far a decal reaches, in centimetres. A new size makes the renderer build it again, so only when it is one. */
+	void Widen(ADecalActor& Mark, double Reach)
+	{
+		const FVector Size(120, Reach, Reach);
+		if (Mark.GetDecal()->DecalSize.Equals(Size, 0.1)) return;
+		Mark.GetDecal()->DecalSize = Size;
+		Mark.GetDecal()->MarkRenderStateDirty();
+	}
 }
 
 FLinearColor AFightDirector::ColourOf(int32 School)
@@ -333,6 +342,7 @@ void AFightDirector::ShowThreat(float Seconds)
 void AFightDirector::Order(EOrder Kind, const TArray<int32>& Who, const FVector& Point, int32 Target)
 {
 	if (!Fight || Fight->State.Over) return;
+	const int32 Before = Fight->Events.Num();
 	const FVector2f Where(Point.X / Metre, Point.Y / Metre);
 	const FString On = Target ? FRules::Text(Target) : FString();
 	if (Who.IsEmpty()) Fight->Order(TEXT("*"), (int32)Kind, Where, On);
@@ -353,6 +363,7 @@ void AFightDirector::Order(EOrder Kind, const TArray<int32>& Who, const FVector&
 		const float Angle = i * 2.4f, Out = bApart ? 1.4f * FMath::Sqrt((float)i) : 0;
 		Fight->Order(FRules::Text(Who[i]), (int32)Kind, Where + FVector2f(FMath::Cos(Angle), FMath::Sin(Angle)) * Out, On);
 	}
+	Tell(Before);
 }
 
 void AFightDirector::Choose(int32 Option) { if (Fight) Fight->Choose(Option); }
@@ -362,9 +373,14 @@ bool AFightDirector::Call(ECall Kind)
 {
 	const int32 Before = Fight ? Fight->Events.Num() : 0;
 	if (!Fight || !Fight->Call(Kind)) return false;
-	const TArray<RfEvent> New(Fight->Events.GetData() + Before, FMath::Max(0, Fight->Events.Num() - Before));
-	for (const RfEvent& Event : New) OnHappening.Broadcast(Event);
+	Tell(Before);
 	return true;
+}
+
+void AFightDirector::Tell(int32 From)
+{
+	const TArray<RfEvent> New(Fight->Events.GetData() + From, FMath::Max(0, Fight->Events.Num() - From));
+	for (const RfEvent& Event : New) OnHappening.Broadcast(Event);
 }
 
 void AFightDirector::Step(bool bQuiet)
@@ -775,8 +791,7 @@ void AFightDirector::MarkZones()
 			}
 			const float Part = FMath::Frac(Now * 0.8f), Far = FMath::Min(Zone.Radius, Fight->State.ArenaRadius);
 			Mark->Sweep->SetActorLocationAndRotation(FVector(Zone.X, Zone.Y, 0) * Metre, FQuat(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)) + FMath::Sign(Zone.Turns) * (4 + 50 * Part), 0)) * FQuat(FRotator(-90, 0, 0)));
-			Mark->Sweep->GetDecal()->DecalSize = FVector(120, Far * Metre, Far * Metre);
-			Mark->Sweep->GetDecal()->MarkRenderStateDirty();
+			Widen(*Mark->Sweep, Far * Metre);
 			if (UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Mark->Sweep->GetDecal()->GetDecalMaterial()))
 			{
 				Paint->SetVectorParameterValue(TEXT("Colour"), Danger(Zone.School) * (1 - Part) * 1.4f);
@@ -796,8 +811,7 @@ void AFightDirector::MarkZones()
 		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX));
 		// a decal looks down its own X, and its Y and Z lie on the ground
 		Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X + (bLine ? Zone.DirX * Reach : 0), Zone.Y + (bLine ? Zone.DirY * Reach : 0), 0) * Metre, FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
-		Mark->Decal->GetDecal()->DecalSize = FVector(120, Reach * Metre, Reach * Metre);
-		Mark->Decal->GetDecal()->MarkRenderStateDirty();
+		Widen(*Mark->Decal, Reach * Metre);
 		Mark->Paint->SetScalarParameterValue(TEXT("Inner"), Zone.InnerRadius / Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("HalfAngle"), Zone.HalfAngle);
 		Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);

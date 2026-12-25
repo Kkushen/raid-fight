@@ -119,6 +119,8 @@ private:
 	void Read();
 	void ReadComing();
 	void ReadCurve();
+	/** After a call or an order, also while the fight is paused. The next step forgets what happened now, so it has to be read at once. */
+	void ReadAnswer();
 	float PriceAt(int32 Which) const;
 	int32 Handle;
 	TArray<float> Curve;     // one for every quarter of a second ahead
