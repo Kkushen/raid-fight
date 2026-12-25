@@ -5,7 +5,8 @@ namespace RaidFight.Sim;
 /// <summary>How raiders think: notice danger, weigh greed against safety, follow orders, do their job.</summary>
 public sealed partial class Fight
 {
-    private const float Margin = 0.45f; // how far from an edge people like to be
+    private const float Margin = 0.45f, // how far from an edge people like to be
+        Clear = 0.5f; // and how far they go: a little further, or they would flee from where they just went
 
     private void StepRaider(Raider r)
     {
@@ -39,7 +40,12 @@ public sealed partial class Fight
             return;
         }
 
-        if (r.Casting is not null || StepRaising(r)) return;
+        if (r.Casting is not null)
+        {
+            r.Moving = false; // arrived with a spell that they began on the run
+            return;
+        }
+        if (StepRaising(r)) return;
         AutoInterrupt(r);
         AutoDispel(r);
         if (r.Role == Role.Tank) MindThreat(r);
@@ -118,7 +124,7 @@ public sealed partial class Fight
             else if (Roll() < 0.2f) Say(r, Moment.Dodge);
         }
 
-        if (!MoveToward(r, r.Escape!.Value, SpeedOf(r))) return true;
+        if (!RunTo(r, r.Escape!.Value, SpeedOf(r))) return true;
         r.Escape = null;
         return false;
     }
@@ -146,19 +152,33 @@ public sealed partial class Fight
     /// </summary>
     private bool Walk(Raider r, Vector2 spot, float tolerance, bool insist = false)
     {
-        Vector2 way = spot - r.Pos;
+        if (r.Def.Personality.Awareness <= 0.3f || Vector2.DistanceSquared(r.Pos, spot) <= tolerance * tolerance) return RunTo(r, spot, SpeedOf(r), tolerance);
+        if (_rocks.Count > 0) spot = BesideRocks(spot, r.Pos);
+        // Circles are in the way like rocks. Of other shapes they only see that the next step would burn.
+        _obstacles.Clear();
+        foreach (Hazard rock in _rocks) _obstacles.Add((rock.Center, RockSize));
+        foreach (Hazard h in Hazards) if (h.Shape == HazardShape.Circle && Burns(r, h) && !h.Contains(r.Pos)) _obstacles.Add((h.Center, h.Radius + Clear));
+        Vector2 step = spot;
+        if (_obstacles.Count > 0)
+        {
+            if (NextStep(r.Pos, spot) is Vector2 next) step = next;
+            else if (!insist)
+            {
+                r.Moving = false;
+                return true;
+            }
+        }
+        Vector2 way = step - r.Pos;
         float dist = way.Length();
-        if (dist > tolerance && r.Def.Personality.Awareness > 0.3f && Burning(r, r.Pos + way * MathF.Min(1f, 1.2f / dist)) is Hazard fire)
+        if (dist > 0.01f && Burning(r, r.Pos + way * MathF.Min(1f, 1.2f / dist)) is { Shape: not HazardShape.Circle })
         {
             way *= 1.2f / dist;
-            // Around a circle by the shorter side, and by that side all the way.
-            bool round = fire.Shape == HazardShape.Circle;
-            float side = round ? (AngleBetween(r.Pos - fire.Center, spot - fire.Center) > 0f ? -1f : 1f) : r.Index % 2 == 0 ? 1f : -1f;
-            foreach (float turn in round ? AroundCircles : Detours)
+            float side = r.Index % 2 == 0 ? 1f : -1f;
+            foreach (float turn in Detours)
             {
                 Vector2 around = r.Pos + Geometry.Rotate(way, turn * side);
                 if (Burning(r, around) is not null) continue;
-                MoveToward(r, around, SpeedOf(r), 0.01f);
+                RunTo(r, around, SpeedOf(r), 0.01f);
                 return false;
             }
             if (!insist)
@@ -167,16 +187,20 @@ public sealed partial class Fight
                 return true;
             }
         }
-        return MoveToward(r, spot, SpeedOf(r), tolerance);
+        if (step == spot) return RunTo(r, spot, SpeedOf(r), tolerance);
+        MoveToward(r, step, SpeedOf(r), 0.001f);
+        return false;
     }
 
-    private static readonly float[] Detours = [0.7f, -0.7f, 1.4f, -1.4f], AroundCircles = [0.7f, 1.4f, 1.75f, -0.7f, -1.4f, -1.75f];
+    private static readonly float[] Detours = [0.7f, -0.7f, 1.4f, -1.4f];
+
+    private bool Burns(Raider r, Hazard h) => Fears(r, h) && (h.Impacted || h.ImpactAt - Time < 0.6f);
 
     private Hazard? Burning(Raider r, Vector2 spot)
     {
         foreach (Hazard h in Hazards)
         {
-            if (Fears(r, h) && (h.Impacted || h.ImpactAt - Time < 0.6f) && h.Contains(spot, 0.3f) && !h.Contains(r.Pos, 0.3f)) return h;
+            if (Burns(r, h) && h.Contains(spot, 0.3f) && !h.Contains(r.Pos, 0.3f)) return h;
         }
         return null;
     }
@@ -244,7 +268,7 @@ public sealed partial class Fight
         foreach (Hazard h in Hazards)
         {
             if (!Fears(r, h)) continue;
-            if (h.Threatens(spot, 0.5f)) return false;
+            if (h.Threatens(spot, Clear)) return false;
             if (h.Separates(r.Pos, spot)) score += 7f; // through the beam only if there is no other way
         }
         return true;
@@ -267,7 +291,7 @@ public sealed partial class Fight
             if (!Fears(r, h)) continue;
             float notices = h.NoticedAt[r.Index];
             if ((notices < 0f ? h.SpawnedAt + 0.6f : notices) > Time) continue;
-            if (h.Threatens(spot, 0.4f) || h.Separates(r.Pos, spot)) return true;
+            if (h.Threatens(spot, Clear) || h.Separates(r.Pos, spot)) return true;
         }
         return false;
     }
@@ -760,6 +784,7 @@ public sealed partial class Fight
             if (target.IsBoss && target.Target == r) spot = WhereToHoldTheBoss(target, distance);
             else if (target.IsBoss) spot = target.Pos + Geometry.Rotate(r.Role == Role.Tank ? target.Facing : -target.Facing, r.SlotAngle) * distance;
             else spot = target.Pos + Geometry.Rotate(Geometry.DirectionOr(Boss.Pos - target.Pos, target.Facing), r.SlotAngle) * distance;
+            spot = ClampToArena(spot);
             slack = target.IsBoss && target.Target == r && _turned ? 0.5f : 1.6f;
             float reach = MeleeReach(target), tooClose = MathF.Max(0f, distance - 1.1f), distSq = Vector2.DistanceSquared(r.Pos, target.Pos);
             inReach = distSq <= reach * reach && distSq >= tooClose * tooClose;
@@ -842,8 +867,8 @@ public sealed partial class Fight
         if (astray.LengthSquared() >= leash * leash) return ClampToArena(_holdAt - Vector2.Normalize(astray) * distance);
         // Around it, never through it.
         Vector2 now = Geometry.DirectionOr(boss.Target!.Pos - boss.Pos, _holdWay);
-        if (!_turned) return boss.Pos + now * distance;
-        return boss.Pos + Geometry.Rotate(now, Math.Clamp(AngleBetween(now, _holdWay), -0.7f, 0.7f)) * distance;
+        Vector2 spot = boss.Pos + (_turned ? Geometry.Rotate(now, Math.Clamp(AngleBetween(now, _holdWay), -0.7f, 0.7f)) : now) * distance;
+        return IsOnRock(spot, RockSize + 0.7f) ? boss.Target!.Pos : spot; // a rock lies there: stay, and he comes
     }
 
     /// <summary>How far to turn the first to get the second, in radians.</summary>
@@ -1047,7 +1072,14 @@ public sealed partial class Fight
             }
             if (o.HpFraction < worst) (lost, worst) = (o, o.HpFraction);
         }
-        if (lost is null) { r.SearchUntil = 0f; return false; }
+        if (lost is null)
+        {
+            // A few steps more, or the next step apart from somebody would put them out of reach again.
+            r.SearchUntil -= 2f * Dt;
+            if (Time < r.SearchUntil && !SpotIsDangerous(r, r.SearchSpot)) return !Walk(r, r.SearchSpot, 0.3f);
+            r.SearchUntil = 0f;
+            return false;
+        }
         if (Time >= r.SearchUntil)
         {
             float eye = r.Def.Personality.Awareness, astray = (Roll() - 0.5f) * 2f * (1.1f - 0.7f * eye);

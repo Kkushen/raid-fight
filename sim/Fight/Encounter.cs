@@ -602,9 +602,9 @@ public sealed partial class Fight
     private void ActAsEnemy(Enemy e)
     {
         if (e.Def.Twin) { StepTwin(e); return; }
+        e.Moving = false; // unless there is a way to go
         if (e.Def.Still || StepJump(e) || Time < _dazedUntil) return;
-        if (e.Stunned) { e.Moving = false; return; }
-        if (StepAbilities(e)) { e.Moving = false; return; }
+        if (e.Stunned || StepAbilities(e)) return;
         if (e.Target is not { Alive: true }) e.Target = PickVictim(e);
         if (e.Target is not Raider target) return;
 
@@ -614,7 +614,6 @@ public sealed partial class Fight
             MoveToward(e, target.Pos, e.Speed * e.SpeedMod, reach - 0.4f);
             return;
         }
-        e.Moving = false;
         Face(e, target.Pos);
         if (Time < e.NextSwingAt) return;
         e.NextSwingAt = Time + e.Def.SwingEvery * (e.IsBoss ? _pace : 1f);
