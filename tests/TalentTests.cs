@@ -74,6 +74,18 @@ public class TalentTests
         Assert.True(f.Over && !f.Won);
     }
 
+    /// <summary>Trinkets save two in all. A talent always works, and takes nobody's place.</summary>
+    [Fact]
+    public void TrinketsSaveOnlyTwo()
+    {
+        BossAbility doom = new(new SpellDef("doom", "Doom", School.Shadow, 0.5f), 2f, 1e6f) { OnFinish = [new HitRaid("Doom", School.Shadow, 1e5f)] };
+        RaiderDef[] raid = [.. Sim.Raid(5, Sim.Average).Select(r => r with { Boons = Quirk.CheatDeath })];
+        Assert.Equal(Fight.SavedByTrinkets, Sim.Run(new Fight(1, Sim.Boss(doom), raid), until: 5f).Raiders.Count(r => r.Alive));
+        ClassDef c = Classes.Get("revenant");
+        raid[4] = raid[4] with { Class = c.Id, Role = c.Role, MaxHp = c.MaxHp, Talents = ["revenant_undying"], Boons = Quirk.None };
+        Assert.Equal(Fight.SavedByTrinkets + 1, Sim.Run(new Fight(1, Sim.Boss(doom), raid), until: 5f).Raiders.Count(r => r.Alive));
+    }
+
     private static readonly EnemyDef Pest = new("pest", "Pest", 1e5f) { Speed = 3f, Reach = 2f, MeleeDamage = 1f };
     private static BossAbility Adds(int n) => new(new SpellDef("s", "s", School.Shadow, 0.1f), 1f, 1e6f) { OnFinish = [new Summon(Pest, n)] };
 

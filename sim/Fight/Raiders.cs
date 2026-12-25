@@ -205,7 +205,7 @@ public sealed partial class Fight
         return null;
     }
 
-    private float SpeedOf(Raider r) => RunSpeed * Habits.Pace(r.Def.Personality) * r.SpeedMod * r.Gains.Speed * (r.Has(Quirk.Fleet) ? 1.3f : 1f);
+    private float SpeedOf(Raider r) => RunSpeed * Habits.Pace(r.Def.Personality) * r.SpeedMod * r.Gains.Speed * (r.Has(Quirk.Fleet) ? 1.2f : 1f);
 
     private bool WantsToFinishCast(Raider r, Hazard threat, float arrives)
     {
@@ -1067,7 +1067,8 @@ public sealed partial class Fight
             if (!o.Alive || o == r) continue;
             if (CanHeal(r, o))
             {
-                if (o.HpFraction < 0.5f) return false; // enough to do right here
+                // Enough to do right here. But whoever is on the way goes on until nobody is just barely in reach, or they would turn around at every step.
+                if (o.HpFraction < 0.5f && (Time >= r.SearchUntil || CanHeal(r, o, HealRange - 1f))) return false;
                 continue;
             }
             if (o.HpFraction < worst) (lost, worst) = (o, o.HpFraction);

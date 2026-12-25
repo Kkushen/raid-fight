@@ -64,7 +64,7 @@ public static class Morvane
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 3.3f, 4.3f],
-        Tuning = [new(2.2f, 1.81f, 0.81f, 0.97f), new(10.4f, 3.6f, 2.35f, 1.7f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
+        Tuning = [new(2.2f, 1.81f, 0.81f, 0.97f), new(10.4f, 3.4f, 2.25f, 1.7f), new(8.9f, 2.15f, 2f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
         Drops = new(["Ashen Bulwark", "Gatebreaker", "Torrick's Claws", "Cinderstring", "Smouldering Branch"], ["Gate Warden's Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
             ["Slagwalker Greaves", "Coalrunner Leathers", "Emberthread Leggings"], ["Cinderwatch Signet", "Ring of Falling Sparks"],
             [("Still-Warm Cinder", Quirk.Vampiric), ("Ember of Second Chances", Quirk.CheatDeath)]),

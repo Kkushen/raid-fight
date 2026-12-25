@@ -14,6 +14,9 @@ public static class Prices
     /// <summary>How much a fight is still worth to somebody who is so many stages further: all of it at their own stage, half one below, then nothing.</summary>
     public static float Worth(int ahead) => ahead <= 0 ? 1f : ahead == 1 ? 0.5f : 0f;
 
+    /// <summary>The same for the other parties, who only go to bosses for five: never less than half, or they would earn nothing once the guild raids.</summary>
+    public static float WorthElsewhere(int ahead) => MathF.Max(0.5f, Worth(ahead));
+
     public static int ForMany(int raiders) => Math.Max(1, raiders / Guild.PartySize); // ten raiders earn twice as much as five
     public static int ForSelling(Item i) => 5 + 5 * (i.Level / 3); // little, or old gear would pay for everything
 

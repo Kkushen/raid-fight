@@ -350,7 +350,7 @@ public sealed partial class Guild
     private PullReport Settle(Fight fight, int group)
     {
         // The other parties live from repeating what is known, so for them it does not run dry. That is what a large guild is good for.
-        float worth = group > 1 ? Prices.Worth(Reached - Loot.LevelOf(fight.Encounter)) : Worth(fight.Encounter);
+        float worth = group > 1 ? Prices.WorthElsewhere(Reached - Loot.LevelOf(fight.Encounter)) : Worth(fight.Encounter);
         bool known = Kills.ContainsKey(KeyOf(fight.Encounter));
         PullReport report = Book(fight);
         if (group == 1) (Lost, Rested) = (report.FirstKill ? 0 : known ? Lost : Lost + 1, known ? Rested + 1 : Math.Max(0, Rested - 3)); // a few tries at a time

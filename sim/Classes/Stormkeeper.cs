@@ -15,7 +15,7 @@ internal static class Stormkeeper
         new("storm_shield", "Storm Shield", Storm, 0f, 12f, 30f) { IsHeal = true, Cost = 2f, Use = Use.Rescue, Quick = true, Aura = new("storm_shield", "Storm Shield", Storm, 6f) { DamageTaken = 0.7f } },
         new("planted_blade", "Planted Blade", Storm, 0f, 24f)
             { IsHeal = true, Cost = 4f, Aim = Aim.Self, Use = Use.Wounds, Crowd = 2, Below = 0.85f, Aura = new("planted_blade", "Planted Blade", Storm, 8f) { TickEvery = 1f, TickAmount = 2f, Pool = 8f, EndsWith = BladeReturn } },
-        new("storm_cut", "Storm Cut", Storm, 0f, 0f, Close, 5f) { Cost = 1f, Then = Spark },
+        new("storm_cut", "Storm Cut", Storm, 0f, 0f, Close, 4f) { Cost = 1f, Then = Spark },
     ],
     [
         [
@@ -29,8 +29,8 @@ internal static class Stormkeeper
                 new Tweak("planted_blade", s => s with { Aura = s.Aura! with { Duration = 12f } })),
         ],
         [
-            new("stormkeeper_sharp", "Sharp Steel", "Storm Cut hits for 6.",
-                new Tweak("storm_cut", s => s with { Amount = 6f })),
+            new("stormkeeper_sharp", "Sharp Steel", "Storm Cut hits for 5.",
+                new Tweak("storm_cut", s => s with { Amount = 5f })),
         ],
         [
             new("stormkeeper_long", "Long Arc", "Storm Cut reaches 12 metres.",

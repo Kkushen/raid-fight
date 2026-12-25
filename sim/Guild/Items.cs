@@ -203,13 +203,13 @@ public static class Loot
 
     public static string Describe(Quirk boon) => boon switch
     {
-        Quirk.CheatDeath => "Once per fight, a killing blow leaves them standing.",
+        Quirk.CheatDeath => $"Once per fight, a killing blow leaves them standing. Such trinkets save {Fight.SavedByTrinkets} raiders per fight.",
         Quirk.Vampiric => "Part of the damage they deal comes back as health.",
         Quirk.Unshaken => "Stress never gets the better of them.",
         Quirk.QuickKick => "Interrupts twice as often, and from afar.",
         Quirk.KillRush => "An enemy's death readies all their spells.",
         Quirk.HealingDefense => "Their defensive also heals them.",
-        Quirk.Fleet => "Runs 30% faster.",
+        Quirk.Fleet => "Runs 20% faster.",
         Quirk.QuickDefense => "Their defensive is ready in half the time.",
         _ => "",
     };

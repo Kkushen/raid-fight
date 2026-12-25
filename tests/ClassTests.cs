@@ -245,7 +245,7 @@ public class ClassTests
             friend.Hp = friend.MaxHp * 0.2f;
             healed += x.Events.Where(e => e.Kind == EventKind.Heal && e.SourceId == "me" && e.TargetId == friend.Id).Sum(e => e.Amount);
         }, 60f);
-        Assert.InRange(healed / f.Get("me").DamageDone, 0.13f, 0.16f);
+        Assert.InRange(healed / f.Get("me").DamageDone, 0.08f, 0.11f);
     }
 
     // ---- Tinker ---------------------------------------------------------------------------

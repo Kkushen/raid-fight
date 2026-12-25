@@ -115,6 +115,13 @@ public unsafe class GroupTests(ITestOutputHelper output)
         Assert.Equal(r.Others[0].Won ? 10 : r.Others[0].Xp, who.Xp);
         Assert.Equal(g.Save(), Guild.Load(g.Save()).Save());
 
+        // they still earn something when the guild is stages ahead of what they fight
+        g.Kills[Guild.KeyOf(Encounters.Raids[^1])] = 1;
+        g.GiveAll();
+        do r = Win(g, First); while (!r.Others.Any(o => o.Won));
+        PullReport easy = r.Others.First(o => o.Won);
+        Assert.Equal(Prices.ForWinning(Loot.LevelOf(easy.Boss)) / 2, easy.Gold + easy.Shared);
+
         // whoever is needed in the raid is not in two places
         g.FillRaid();
         Win(g, Morvane.Boss);
