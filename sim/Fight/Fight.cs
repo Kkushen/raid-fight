@@ -42,7 +42,7 @@ public sealed partial class Fight
 
     public Fight(int seed, IEnumerable<RaiderDef> raid) : this(seed, Morvane.Boss, raid) { }
 
-    /// <param name="waits">The raid walks in and nothing begins before <see cref="Pull"/>.</param>
+    /// <param name="waits">The raid stands ready and nothing begins before <see cref="Pull"/>.</param>
     public Fight(int seed, EncounterDef encounter, IEnumerable<RaiderDef> raid, bool waits = false)
     {
         _rng = new Random(seed);
@@ -68,7 +68,7 @@ public sealed partial class Fight
         AssignPlaces();
         _bonds = ReadBonds(defs);
         Raises = MostRaises;
-        if (waits) WalkIn();
+        if (waits) LineUp();
     }
 
     private void AddRaider(RaiderDef def, int index)

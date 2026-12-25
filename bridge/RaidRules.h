@@ -87,6 +87,8 @@ typedef int32_t (*rf_lessons_t)(int32_t Fight, RfLesson* Into, int32_t Room);
 typedef int32_t (*rf_people_t)(int32_t Fight, RfPerson* Into, int32_t Room);
 typedef int32_t (*rf_choice_t)(int32_t Fight, RfChoice* Into);
 typedef int32_t (*rf_choose_t)(int32_t Fight, int32_t Option);
+// Before the pull: puts a raider there at once. 0 if it is too close to the boss or too late.
+typedef int32_t (*rf_place_t)(int32_t Fight, const char* Who, float X, float Y);
 typedef int32_t (*rf_pull_t)(int32_t Fight);
 // The price in rage of each call and then of each order, in the order of the enums.
 typedef int32_t (*rf_prices_t)(int32_t Fight, float* Into, int32_t Room);

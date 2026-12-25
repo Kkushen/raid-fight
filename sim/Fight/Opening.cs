@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace RaidFight.Sim;
 
-/// <summary>Before the fight: the raid walks in together, takes the places the player wants, and waits for the pull.</summary>
+/// <summary>Before the fight: the raid stands together, takes the places the player wants, and waits for the pull.</summary>
 public sealed partial class Fight
 {
     public const float Countdown = 3f;
@@ -26,8 +26,18 @@ public sealed partial class Fight
         return true;
     }
 
-    /// <summary>Everybody starts outside, in one group, tanks in front.</summary>
-    private void WalkIn()
+    /// <summary>Puts a raider there at once, before anything has begun. False if that would start the fight.</summary>
+    public bool PutAt(string who, Vector2 at)
+    {
+        if (Engaged || _byId.GetValueOrDefault(who) is not Raider r || Vector2.DistanceSquared(at, Boss.Pos) <= PullRadius * PullRadius) return false;
+        r.Pos = r.GatherSpot = at;
+        r.Placed = true;
+        Face(r, Boss.Pos);
+        return true;
+    }
+
+    /// <summary>Everybody stands in one group, tanks in front.</summary>
+    private void LineUp()
     {
         PulledAt = -1f;
         int i = 0;
@@ -37,7 +47,8 @@ public sealed partial class Fight
             int row = i / wide, inRow = Math.Min(wide, Raiders.Count - row * wide);
             float across = (i % wide - (inRow - 1) * 0.5f) * 1.7f;
             r.FirstGather = r.GatherSpot = new Vector2(across, ArenaRadius - 9f + row * 1.8f) + new Vector2(Roll() - 0.5f, Roll() - 0.5f) * 0.6f;
-            r.Pos = r.GatherSpot + new Vector2(0, 17f);
+            r.Pos = r.GatherSpot;
+            Face(r, Boss.Pos);
             i++;
         }
     }

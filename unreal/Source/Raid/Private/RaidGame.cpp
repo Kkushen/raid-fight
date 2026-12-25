@@ -80,7 +80,7 @@ void AFightCamera::Tick(float Seconds)
 	float Reach = 0;
 	const FVector Middle = Director->Middle(&Reach);
 	// far enough to see everyone, without breathing along with every step
-	float WantDistance = Fixed > 0 ? Fixed * Zoom : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : Director->Arrived() ? 1.4f : 2.1f); // wide while they walk in
+	float WantDistance = Fixed > 0 ? Fixed * Zoom : FMath::Clamp(850 + Reach * 1.2f, 1300.f, 3400.f) * Zoom * (Director->Rules()->Engaged() ? 1 : 1.4f); // wide while they get ready
 	FVector Want = Star ? Star->GetActorLocation() + FVector(0, 0, 100) : Middle + FVector(0, 0, 110);
 	if (Shift.IsZero()) LeanZoom = Zoom;
 	if (const AFighter* Boss = Director->Boss(); Boss && !Star && !Boss->IsDown() && Director->Rules()->Engaged())

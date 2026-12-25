@@ -66,6 +66,8 @@ public:
 	/** Warns the raid. False while that call is still on cooldown. What it does is added to Events. */
 	bool Call(ECall Kind);
 	/** Counts down from three. */
+	/** Before the pull: puts a raider there at once. False if it is too close to the boss. */
+	bool Place(const FString& Who, FVector2f At);
 	void Pull();
 	/** What this would add to the rage right now, said to the whole raid. */
 	float Price(ECall Kind) const { return PriceAt((int32)Kind); }
