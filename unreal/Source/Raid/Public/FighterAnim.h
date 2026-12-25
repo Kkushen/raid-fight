@@ -37,6 +37,8 @@ public:
 	void SetHowl(bool bInHowl) { bHowl = bInHowl; }
 	/** Fades a spirit in or out. Only shows on materials that know "Opacity". */
 	void Fade(float From, float To, float Seconds) { Ghost = From; GhostTo = To; GhostSpeed = FMath::Abs(To - From) / FMath::Max(0.05f, Seconds); }
+	/** Sits on something this high above the ground, in cm. No hero has a clip for it, so hips, knees and arms are bent here. At 0 they stand. */
+	void SetSeat(float InSeat) { Seat = InSeat; }
 	void SetPace(float InPace, float InRunRate) { Pace = InPace; RunRate = InRunRate; }
 	/** Which way they run, seen from where they look: 0 is ahead, 90 to the right. */
 	void SetWay(float InWay) { Way = InWay; }
@@ -78,7 +80,7 @@ private:
 	TArray<FFighterClip, TInlineAllocator<4>> Actions;
 	FName Spine;
 	double IdleTime = 0, RunTime = 0;
-	float Pace = 0, RunRate = 1, Running = 0, Twist = 0, Lean = 0;
+	float Pace = 0, RunRate = 1, Running = 0, Twist = 0, Lean = 0, Seat = 0;
 	float Low = 0, Howl = 0, Ghost = 1, GhostTo = 1, GhostSpeed = 0;
 	float Way = 0, Goes = 0; // Goes follows Way, so that the legs never jump from one step into another
 	bool bLow = false, bHowl = false, bHurry = false;

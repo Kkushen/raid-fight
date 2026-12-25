@@ -110,6 +110,13 @@ void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bIn
 	Pace = Speed > 3000 ? 0 : FMath::Lerp(Pace, Speed, Speed < 20 ? 0.6f : 0.35f); // faster than that is a leap, not a run. Whoever stands must not go on running on the spot
 }
 
+void AFighter::Sit(float Seat)
+{
+	if (UFighterAnim* A = Anim()) A->SetSeat(Seat);
+	for (const TCHAR* Bone : { TEXT("weapon"), TEXT("weapon_l"), TEXT("weapon_r"), TEXT("bow_base"), TEXT("whip_base"), TEXT("outer_ring_base"), TEXT("portal_ring") })
+		if (Body->GetBoneIndex(Bone) != INDEX_NONE) Body->HideBoneByName(Bone, PBO_None);
+}
+
 void AFighter::Snap()
 {
 	Before = Shown = Now;

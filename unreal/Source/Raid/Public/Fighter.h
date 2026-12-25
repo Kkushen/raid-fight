@@ -85,6 +85,8 @@ public:
 	bool bRaider = false;
 
 	/** Where the rules put them, once per step. */
+	/** Sits down on something this high, in cm, and puts the weapons away. */
+	void Sit(float Seat);
 	void Place(const FVector2D& Where, const FVector2D& Facing, bool bMoving);
 	void Snap();
 	/** Between two steps: 0 is the step before, 1 the latest. */
