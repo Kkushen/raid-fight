@@ -73,6 +73,10 @@ public static class Voltharax
             "Below 65% The Harpoon still hangs in her, with its chain on the ground. Send people to pull it, and she crashes and lies open for eight seconds. If nobody does, lightning runs down it and hits everybody.",
             "Below 65% Repulse throws you back and leaves pools where you land. Whoever stands in one keeps burning until dispelled.",
         ],
+        Teaches =
+        [
+            new("tempest_call", "The one to kick: Tempest Call", "She calls the storm down on everybody at once. Call Kick now so that they are ready, and press it again while she casts.", CallKind.Kick),
+        ],
         Phases =
         [
             new(0.65f, "The air itself pushes back!"),

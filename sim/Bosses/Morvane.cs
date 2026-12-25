@@ -24,7 +24,7 @@ public static class Morvane
             [
                 new(new("scorch", "Soul Scorch", Fire, 3.2f) { Interruptible = true, Danger = Danger.RaidHit }, 21f, 22f)
                 {
-                    OnFinish = [new HitRaid("Soul Scorch", Fire, 41f)],
+                    OnFinish = [new HitRaid("Soul Scorch", Fire, 32f)],
                 },
                 new(new("slam", "Cinder Slam", Fire, 2.4f), 8f, 13f)
                 {
@@ -55,6 +55,10 @@ public static class Morvane
             "He draws strength from fire that burns close to him. Order your tank to drag him away from it.",
             "Cinderlings crawl out twice and go for the soft ones. Switch to them.",
             "When a whole wave of Cinderlings is dead, his fire goes out for eight seconds and he takes double damage. Keep the big spells for it.",
+        ],
+        Teaches =
+        [
+            new("scorch", "The one to kick: Soul Scorch", "He is about to burn the whole raid at once, and most of them do not survive it twice. Call Kick now so that they are ready, and press it again while he casts. The more fire he stands in, the worse it gets.", CallKind.Kick),
         ],
         Phases =
         [
