@@ -55,7 +55,6 @@ floor = surface('M_HallFloor', 'dark_wooden_planks', 'lerp(g.xxx, T1, 0.55) * fl
 oak = surface('M_Oak', 'old_wood_floor', 'lerp(g.xxx, T1, 0.6) * float3(0.42, 0.40, 0.44)', 0.8, 2.0)
 teal = solid('M_HallTeal', '', 'return float3(0.01, 0.05, 0.06);', 'return 0;', 'return 0.3;', glow='return float3(0.03, 0.75, 0.95) * (1.5 + 0.4 * sin(T * 1.3 + w.x + w.y));')
 beam = solid('M_Beam', '', 'return float3(0.040, 0.042, 0.050) * lerp(0.6, 1.4, T1.r);', 'return T1.r * 0.8;', 'return lerp(0.32, 0.55, T1.r);', metal='0.75', detail=1.6)
-iron = solid('M_HallIron', '', 'return float3(0.12, 0.115, 0.11) * lerp(0.6, 1.3, T1.r);', 'return T1.r * 0.5;', 'return lerp(0.35, 0.6, T1.r);', metal='0.9', detail=2.5)
 gold = solid('M_HallGold', '', 'return float3(0.72, 0.44, 0.13) * lerp(0.7, 1.1, T1.r);', 'return T1.r * 0.4;', 'return lerp(0.25, 0.5, T1.r);', metal='1', detail=3)
 leather = solid('M_HallLeather', '', 'return float3(0.22, 0.045, 0.028) * lerp(0.5, 1.3, T1.r);', 'return T1.r * 0.6;', 'return lerp(0.45, 0.7, T1.r);', detail=3)
 paper = solid('M_HallPaper', '', 'return float3(0.62, 0.50, 0.33) * lerp(0.7, 1.1, T1.r);', 'return T1.r * 0.1;', 'return 0.9;', detail=1.5)

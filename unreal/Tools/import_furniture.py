@@ -3,7 +3,7 @@
 import glob, os, re
 import unreal
 
-FROM = 'E:/raid-fight/fetch/polyhaven/'
+FROM = os.path.abspath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + '../fetch/polyhaven').replace('\\', '/') + '/'
 TO = '/Game/PolyHaven/'
 tools, assets, lib = unreal.AssetToolsHelpers.get_asset_tools(), unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 

@@ -1,4 +1,5 @@
-# The furniture Kushen agreed to on 2026-12-23, from polyhaven.com (CC0). 2k, checked against the listed md5.
+# Downloads the furniture of the lounge from polyhaven.com (CC0), 2k, checked against the listed md5. From the main folder:
+#   python unreal/Tools/get_furniture.py fetch/polyhaven
 import hashlib, json, os, sys, urllib.request
 OUT = sys.argv[1]
 MODELS = 'treasure_chest book_encyclopedia_set_01 round_wooden_table_01 WoodenTable_02 gothic_coffee_table ArmChair_01 painted_wooden_bench wooden_stool_02 wooden_bookshelf_worn GothicCabinet_01 wine_barrel_01 brass_candleholders brass_goblets kite_shield antique_estoc wooden_axe_02 lantern_chandelier_01 wooden_lantern_01 seadogs_compass jug_01'.split()

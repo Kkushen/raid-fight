@@ -7,6 +7,8 @@ Read this first, whether you are a person or a language model. What the game is 
 The player leads a raid and does not play a hero. Raiders fight a boss on their own judgement, with good and bad habits, and the player gives orders and calls.
 Between fights there is a guild: raiders, gear, levels, quests, a shop, a rival guild.
 
+The story: twenty heroes beat every monster in the land and did not come back from the last ride. There is one more, with twenty seats. Until then the recruits train on copies of the bosses the twenty beat, and an AI, the Machine, leads the rival guild and wants the seats too. New texts have to fit that.
+
 All rules are C# without any engine code. Unreal 5.9 only shows what the rules say and passes orders back.
 
 ```
@@ -20,7 +22,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `sim/Fight/` | One fight. `Fight.cs` holds the state and the step, `Raiders.cs` how raiders think, `Paths.cs` their way around rocks and fire, `Combat.cs` damage and healing, `Hazards.cs` danger on the ground, `Orders.cs`, `Calls.cs` and `Commands.cs` what the player says, `Encounter.cs` the pieces a boss is made of |
 | `sim/Bosses/` | One file per boss. `Stages.cs` is the order in which they are met, `Encounters.cs` the lists made from it, `BossMoves.cs` moves that several bosses share |
 | `sim/Classes/` | One file per class. `Classes.cs` is the list, `Spells.cs`, `Talents.cs` and `Skills.cs` the pieces |
-| `sim/Guild/` | What lasts between fights. `Guild.cs` people and saving, `Results.cs` what a fight leaves behind, `Town.cs` levels, quests and shop, `Items.cs` loot, `Prices.cs` every number of the economy, `World.cs` the pool of raiders and the rival, `Manager.cs` how the rival plays |
+| `sim/Guild/` | What lasts between fights. `Guild.cs` people and saving, `Results.cs` what a fight leaves behind, `Town.cs` levels, quests and shop, `Items.cs` loot, `Prices.cs` every number of the economy, `World.cs` the pool of raiders and the rival, `Manager.cs` how the rival plays, `Machine.cs` what its leader says |
 | `bridge/` | The C functions, `rf_...`, and the headers Unreal reads: `RaidRules.h` (fight), `GuildRules.h` (guild), `PracticeRules.h` (training yard) |
 | `tests/` | xunit tests. They also check that the numbers in `bridge/` and `unreal/` match those in `sim/` |
 | `tools/` | Scripts for building, and `balance/`, which prints what every class does against dummies |
@@ -42,7 +44,21 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | Pack everything (26 minutes, only when levels, materials, models or the plugins in `RaidFight.uproject` change. Without it the packed game does not start after a change of plugins) | `tools\pack.cmd` |
 | Play | `play.cmd`. It opens the packed game and says so if that is missing or older than the last commit |
 
-The `.cmd` files need Windows and expect Unreal 5.9 in `D:\UE_5.9`. The figures are Epic's free Paragon packs, which may not be passed on and are not in here. `unreal/Tools/make_arena.py` names them.
+## What is not in the repository
+
+`sim/`, `bridge/`, `tests/` and `tools/balance/` are complete: with .NET 8 all rules can be read, changed and tested on any system. To build and see the game takes a Windows PC with Unreal 5.9 (the scripts expect it in `D:\UE_5.9`), .NET 8, the Visual Studio C++ tools, and these, which git ignores:
+
+| Under `unreal/` | What it is | Where it comes from |
+|---|---|---|
+| `Content/Paragon*` | The figures, their animations and effects, and pieces of the levels | Epic's free "Paragon" packs on Fab: one for each hero named in `Looks.cpp`, "Minions", and "Agora and Monolith Environment" (`ParagonProps`) |
+| `Content/SampleMap`, `Lighting`, `KiteDemo` | The level the arena is made from, its sky, rocks and water | Epic's free content too. `SampleMap` comes with the environment pack |
+| `Content/Raid/Arena.umap` | The arena | `Tools/make_arena.py` builds it from `SampleMap` |
+| `Content/PolyHaven` | The furniture of the lounge (CC0) | From the main folder: `python unreal/Tools/get_furniture.py fetch/polyhaven`, then `Tools/import_furniture.py` in the editor |
+| `ThirdParty/RaidRules` | The rules as a library, `RaidRules.dll` | `tools\rules.cmd` |
+| `Packed` | The finished game | `tools\pack.cmd` |
+| `Saved` | The player's guild and settings. Never delete it | The game writes it |
+
+Epic's content may be used in an Unreal game but not passed on as files. This repository is public, so nothing of it may be committed, and no level that contains it.
 
 ## Rules to keep
 

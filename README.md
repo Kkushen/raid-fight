@@ -1,11 +1,14 @@
 # Raid Fight
 
 You are the raid leader. Five to forty raiders fight a boss on their own judgement, and you select them and give orders while it happens.
+
+Twenty heroes beat every monster in this land, and then they did not come back. There is one ride left, with twenty seats. Your recruits train for it on copies of everything the twenty ever beat, and so does the guild led by the Machine.
+
 Start it with `play.cmd`. It opens the guild's room seen from above, where L, R, M, J, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival. A new guild first offers to make a raider of your own; the crown on the bench of the roster does the same later.
 
 The training yard is the last entry on the war table: one hero against dummies that never hit back, spell by spell or in the normal rotation, a table of what every class does, and every figure with its outfits and animations.
 
-[AGENTS.md](AGENTS.md) says how the game is built and packed. That needs Unreal 5.9 and the free packs named in `unreal/Tools/make_arena.py`.
+[AGENTS.md](AGENTS.md) says how the game is built and packed. That needs a Windows PC with Unreal 5.9 and free packs that are not in here. The rules can be tested without either.
 
 ## Controls
 
