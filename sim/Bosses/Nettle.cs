@@ -30,6 +30,7 @@ public static class Nettle
         [
             "Bitter Brew heals her. Call Kick, then interrupt her.",
             "From 75%, Spore Seeds: vines drag everybody into one heap, and two carry a seed that bursts. Call Dodge, then Spread.",
+            "Thorns grow where a seed bursts, and stay for a while. Spread out early, so that they grow at the edge.",
             "Spore Rot stays on whoever stood too close to a seed. Order a dispel.",
             "From 45%, Bog Leap: a ring under somebody, then she lands on it. Call Dodge.",
         ],
@@ -42,7 +43,7 @@ public static class Nettle
         [
             new("spore_seeds", "Something new: Spore Seeds", "Her vines drag everybody into one heap, and two of them carry a seed. When it bursts, everybody close by is hit. Warn them, and as soon as you see the rings, spread them out.", CallKind.Dodge),
         ],
-        Tuning = TunedForFive(2.6f, 4.55f, 2f, 4.6f),
+        Tuning = TunedForFive(2.5f, 4.45f, 2f, 4.4f),
         Drops = new(["Barkwall Shield", "Root That Bit Back", "Reed-Thin Blades", "Willow Recurve", "Staff of Slow Rot"], ["Barkmail Hauberk", "Mudlark's Coat", "Robes of Wet Moss"],
             ["Stilts of the Mire", "Leech-Proof Leathers", "Fen-Walker Leggings"], ["Ring of Clinging Ivy", "Toadstool Signet"],
             [("Last Sip of the Brew", Quirk.Vampiric), ("Seed That Never Burst", Quirk.QuickDefense)]),
@@ -51,12 +52,14 @@ public static class Nettle
     /// <summary>For everybody who stood too close. The carrier only takes the burst.</summary>
     private static AuraDef Rot => new("spore_rot", "Spore Rot", Nature, 24f) { Harmful = true, Cleansable = true, MaxStacks = 4, TickEvery = 2f, TickAmount = 5f };
 
+    private static Zone Thorns => new("thorns", "Thorns", Nature, HazardShape.Circle, 2.4f) { Delay = 1.2f, Lasts = 40f, Burn = 5f };
+
     private static BossAbility Seeds(float first, float every) => new(new("spore_seeds", "Spore Seeds", Nature, 1.6f), first, every)
     {
         Holds = 10f,
         OnFinish = [new Vines("Vines", Nature, 6f), new Zone("spore_seeds", "Spore Seeds", Nature, HazardShape.Circle, 4.2f)
         {
-            Place = Place.Carried, Count = new(2, 4, 6, 10), Delay = 5.5f, Damage = 16f, Mark = new("spore_seed", "Spore Seed", Nature, 5f) { Harmful = true }, Leaves = Rot,
+            Place = Place.Carried, Count = new(2, 4, 6, 10), Delay = 5.5f, Damage = 16f, Mark = new("spore_seed", "Spore Seed", Nature, 5f) { Harmful = true }, Leaves = Rot, Sprouts = Thorns,
         }],
     };
 

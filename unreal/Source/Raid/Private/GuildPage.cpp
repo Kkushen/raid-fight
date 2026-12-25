@@ -1,5 +1,6 @@
 #include "LoungeGame.h"
 
+#include "Looks.h"
 #include "LoungeParts.h"
 
 using namespace Paints;
@@ -126,7 +127,8 @@ void ALoungeHud::DrawGuild()
 	{
 		if (!One.InParty) continue;
 		const float X = Middle + (At++ - (Party - 1) / 2.f) * 86;
-		Crest(TEXT("class/") + ClassOf(One), X, 272, 32, false, Shown);
+		Meet(One.Id, CastFor(ClassOf(One), One.Role, One.Outfit));
+		Face(One.Id, ClassOf(One), X, 270, 36, ClassColour(ClassOf(One)), false, Shown);
 		const FString Who = FRules::Text(One.Name);
 		Say(Who, X, 308, Fit(Who, 11, 82), Faded(White, Shown), 0.5f);
 		if (Over(X - 40, 238, 80, 90)) Tip(Who, FString::Printf(TEXT("%ls, level %d, gear +%d"), *Pretty(ClassOf(One)), One.Level, One.Power), X - 170, 336);

@@ -88,6 +88,12 @@ void AFightCamera::Tick(float Seconds)
 		const FVector Aside = Lean(Want, Boss->GetActorLocation());
 		Want += Aside;
 		if (Fixed <= 0) WantDistance += Aside.Size2D() * 1.2f * Zoom; // and a step back, for those on the other side
+		if (FVector End; Director->ChainEnd(End)) // both have to be in sight, or nobody knows where to send people
+		{
+			const FVector There = Lean(Want, End);
+			Want += There;
+			if (Fixed <= 0) WantDistance += There.Size2D() * 1.1f * Zoom;
+		}
 	}
 	if (Star) bSettled = false;
 	Focus = bSettled ? FMath::VInterpTo(Focus, Want, Seconds, 2.2f) : Want;

@@ -67,8 +67,8 @@ protected:
 	/** Whether this screen can be taken apart in the settings, and what begins it. */
 	virtual bool CanArrange() const { return false; }
 	virtual void StartArranging() {}
-	/** Call first in DrawHUD. */
-	void Measure();
+	/** Call first in DrawHUD. A page that needs more room across than a narrow window has gets smaller as a whole. */
+	void Measure(float Least = 0);
 	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
 	void Outline(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour);
 	void Bar(float X, float Y, float W, float H, float Part, const FLinearColor& Colour);
@@ -78,6 +78,9 @@ protected:
 	/** The size, or a smaller one if the text would not fit into the room. */
 	int32 Fit(const FString& Text, int32 Size, float Room) const;
 	/** Text on as many lines as it needs. Answers where the next one would be. */
+	/** The lines a text falls into, and one that is too long with dots at its end. */
+	TArray<FString> Broken(const FString& Text, int32 Size, float Room) const;
+	FString Cut(const FString& Text, int32 Size, float Room) const;
 	float Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour, float Align = 0);
 
 	// ---- the style ----
@@ -152,7 +155,9 @@ protected:
 	/** A thin bar, and what would come on top. Changes below zero eat into it. */
 	void Thin(float X, float Y, float W, float Part, const FLinearColor& Colour, float More = 0, float H = 4);
 	/** A key in a small frame. Answers how wide it is. */
-	float KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour);
+	/** How high the card of an item has to be, so that its whole picture is on it. */
+	static float CardHigh(float W) { return (W - 6) * 373 / 448 + 91; }
+	float KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour, float H = 24);
 	/** A heading with a line below. */
 	void Section(const FString& Text, float X, float Y, float W);
 	/** The look of a button. bMain is for the one that goes on, at most one on a page. */
@@ -170,7 +175,7 @@ protected:
 	/** An item and what it would mean for everybody who can use it. Do gets who was clicked, Get who something of this Kind was dropped on. In Handout.cpp. */
 	void DrawGains(const RfItem& Item, const FHandout& Of, const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, float H, TFunction<void(int32)> Do, FName Kind = FName(), TFunction<void(int32 To, int32 Which)> Get = nullptr);
 	/** A page for handing things out: what there is on the left, who could get it on the sheet. */
-	void DrawHandout(FHandout& Of, float X, float W, float SheetX, float SheetW, bool bDrag);
+	void DrawHandout(FHandout& Of, float X, float W, float SheetX, float SheetW, bool bDrag, TFunction<void()> Back = nullptr);
 	/** The symbols and numbers of what an item gives, around X. */
 	void ItemStats(const RfItem& Item, float X, float Y);
 	/** The strip along the top of a screen, then its tabs from left to right. Each answers where the next one begins, or with bRight, where the one before it ends. */
@@ -199,6 +204,7 @@ protected:
 
 	float Unit = 1;    // one pixel on a 1080 line screen
 	float Across = 1920;
+	float Lowest = 1080; // more than that only where Measure made things smaller
 	float Shown = 1;   // of a page that is still coming in
 	struct FSpot { FBox2D Where; TFunction<void()> Do; };
 	TArray<FSpot> Spots; // everything pressable, in pixels, as last drawn

@@ -74,6 +74,7 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("defence"), { { C("Cast"), 0.13f } } } } },
 		{ C("Shinbi"), { // the wolf
 			{ C("swing"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_Attack"), 0.33f, 0.62f, 0.9f } } },
+			{ C("blood_scent"), {}, C("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A") },
 			{ C("pounce"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_LeapAttack"), 0.15f, 0.75f } } },
 			{ C("the_pack"), {}, C("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A") } } },
 		{ C("Revenant"), { // a clip begins with the shot, then the arm comes down
@@ -217,6 +218,8 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("charges"), {}, C("Stampede") },
 			{ C("dazed"), {}, C("Stun_Idle") },
 			{ C("war_chant"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },
+			{ C("last_hymn"), {}, C("Emote_Master_BattleCry_T3"), 0, 6 },
+			{ C("harpoon"), {}, C("Ultimate_Roar") },
 			{ C("boulder"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },
 			{ C("bone_spikes"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },
 			{ C("thunder_ring"), { { C("Stampede_Knockup"), 0.64f, 0, 1 } }, C("Stampede_Knockup"), 0, 0.45f },

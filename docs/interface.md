@@ -31,13 +31,13 @@ Beside those there are the colours of classes (`ClassColour`), of an item's qual
 | The same when chosen | `Slab` with `Chosen` | Warm, a thin gold line, heavier at the two cut corners, a soft light around it |
 | A button | `Press`, `Priced` | Grey steel, bronze at the two cut corners |
 | The button that goes on | `Press` with `bMain` | Gold with dark letters. At most one on a page, for what most people came to do |
-| A key | `KeyBox` | A light grey cap. Every action that has a key shows it |
+| A key | `KeyBox` | A light grey cap with `White` letters, `Glint` only while it waits to be pressed. Every action that has a key shows it |
 | Tabs of a page | `NavTab` | The open one has gold light from below and a bright line |
 | A heading | `Section`, `Head` | Jost in capitals with a thin line below |
 | Text | `Say`, `Tell` | Open Sans, at least 11, and 13 or more where it matters |
 | A stat, spell, habit, call or order | `Tile`, or `Gem` in a diamond | Its painting. A plain drawing only below 24 |
 | Somebody | `Face`, `Painting` | Their face, not the sign of their class |
-| An item | `Treasure` in a `Hollow` | Its picture in the light of its quality, with a line of it below |
+| An item | `Treasure` in a `Hollow` | Its whole picture, with a line in the colour of its quality below and only a breath of that light above the line. `CardHigh` says how high a card has to be |
 | A value | `Thin` | A thin light bar on a dark grey track |
 | How well somebody does something | `Pieces` | Twenty small pieces in the colour of the class |
 | What a thing means | `Tip` | Under the mouse, beside what it is about and never over it |
@@ -50,6 +50,9 @@ The health of a boss and Bloodlust have a frame of their own. Nothing else has.
 - **Diamonds** are for people, talents and the main orders. **Cut rectangles** are for everything else. Nothing is round, except the heads of bosses on the war table.
 - No explanations on the screen. A name, a number, a picture, and a `Tip` for the rest.
 - Everything can be done with the keyboard, and with the mouse as well.
+- Buttons that finish a page stand at its foot, the small ones over a fight are cut like all others.
+- A name that is too long gets a second line, a text gets dots and its `Tip` says the rest. Never smaller letters than 11 for that.
+- Guild pages are made for 16:9. A narrower window shows them smaller as a whole (`Measure`), a wider one has room at the sides.
 - Numbers that change stand at the right edge, so that they don't jump.
 - Light is still. Something moves or glows only to say that it has just happened or that it waits.
 - Over a fight there are no large plates. What is behind matters more.

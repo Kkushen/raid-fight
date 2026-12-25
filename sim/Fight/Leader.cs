@@ -21,7 +21,7 @@ public sealed class Leader
     private readonly Caller _calls;
     private readonly float _sparesFrom; // calls that would make them hotter than this stay unsaid, to leave room for orders
     private readonly float _burstsAt;
-    private float _swapPlannedUntil;
+    private float _swapPlannedUntil, _shellSeen = -1f, _fireSeenAt = -100f;
     private float _keepsQuietUntil;
     private bool _burst;
     private string? _answering;
@@ -140,6 +140,14 @@ public sealed class Leader
     private void WatchCast(Fight f, Enemy e)
     {
         if (!e.Alive || e.Casting is null || _castsSeen.GetValueOrDefault(e.Id, -1f) == e.CastStartedAt) return;
+        if (e.Casting.Interruptible && !e.CanStop)
+        {
+            // First the ice, with everything there is. The kick comes once it is broken.
+            if (_shellSeen == e.CastStartedAt) return;
+            _shellSeen = e.CastStartedAt;
+            Plan(f, CallKind.Kick, 0.5f, g => Say(g, new Order(Groups.Everyone, OrderKind.Special)));
+            return;
+        }
         _castsSeen[e.Id] = e.CastStartedAt;
         if (e.Casting.Interruptible)
         {
@@ -162,6 +170,14 @@ public sealed class Leader
     {
         // Early enough for a slow listener, late enough that the shortest defensive still holds.
         if (e.Text == "last_shot") Plan(f, CallKind.Brace, MathF.Max(0f, e.Duration - 2.2f), g => Say(g, new Order(on, OrderKind.Defensive)));
+        else if (e.Text == "hunted")
+        {
+            Plan(f, CallKind.Brace, 0.5f, g =>
+            {
+                Raider? tank = g.Raiders.Where(r => r.Alive && r.Role == Role.Tank).MinBy(r => r.TauntReadyAt);
+                if (tank is not null) Say(g, new Order(tank.Id, OrderKind.Taunt, TargetId: g.Boss.Id));
+            });
+        }
         else if (e.Text == "dazed" && on == f.Boss.Id && !_burst)
         {
             _burst = true;
@@ -176,6 +192,12 @@ public sealed class Leader
         {
             if (f.Hazards.Where(o => o.Cover && !o.Impacted).MinBy(o => o.Center.LengthSquared()) != h) return; // one rock for all, the most central
             Plan(f, CallKind.Gather, 0.8f, g => { if (h.Radius > 0f) Say(g, new Order(Groups.Everyone, OrderKind.Stack, Roughly(h.Center + h.Direction * 3.6f))); });
+        }
+        else if (h.Feeds is not null)
+        {
+            if (f.Time < _fireSeenAt + 5f) return; // one answer for all of them
+            _fireSeenAt = f.Time;
+            Plan(f, CallKind.Dodge, 0.8f, g => { if (g.StandsInHisFire()) Say(g, new Order(Groups.Everyone, OrderKind.DragBoss, Roughly(g.ClearOfFires()))); });
         }
         else if (h.Shelters is not null) Plan(f, CallKind.Dodge, 1.4f, g => Say(g, new Order(Groups.Everyone, OrderKind.DragBoss, Roughly(g.ClearOf(h)))));
         else if (h.Dazzles) Plan(f, CallKind.Dodge, 0.6f, g => Say(g, new Order(Groups.Everyone, OrderKind.Shift, AheadOf(g, h))));

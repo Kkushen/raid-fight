@@ -87,6 +87,7 @@ struct FSpellStay
 	bool bStays = false;
 	UPROPERTY(Transient) TArray<TObjectPtr<UFXSystemComponent>> Worn;
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Stands;
+	UPROPERTY(Transient) FSpellGlow Around;
 	float Heading = 0;
 };
 
@@ -127,6 +128,17 @@ struct FSpellRay
 
 	UPROPERTY(Transient) FSpellGlow Core;
 	UPROPERTY(Transient) FSpellGlow Halo;
+	int32 Id = 0;
+	float Left = 0;
+};
+
+/** Something modelled that is simply there: a chain link, a bush. */
+USTRUCT()
+struct FSpellProp
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) FSpellGlow Body;
 	int32 Id = 0;
 	float Left = 0;
 };
@@ -176,6 +188,10 @@ public:
 	void Soul(int32 Id, const FVector& Where, const AFighter* Owner, const FLinearColor& Colour, bool bMist = true);
 	/** A beam of light. Call it every frame for as long as it is there. */
 	void Ray(int32 Id, const FVector& From, const FVector& To, const FLinearColor& Colour, float Thick);
+	/** Something modelled at a place. Call it every frame for as long as it is there. */
+	void Stand(int32 Id, const struct FSpellShape& Shape, const FTransform& Where, const FLinearColor& Colour);
+	/** An iron chain that sags down to the ground. Call it every frame too. It takes the 40 numbers from Id on. */
+	void Chain(int32 Id, const FVector& From, const FVector& To, const FLinearColor& Colour);
 	void Unrope(const AFighter* By);
 	/** Somebody leaves: everything around them goes too. */
 	void Forget(const AFighter* Who);
@@ -208,6 +224,7 @@ private:
 	UPROPERTY(Transient) TArray<FSpellGather> Gathers;
 	UPROPERTY(Transient) TArray<FSpellRope> Ropes;
 	UPROPERTY(Transient) TArray<FSpellRay> Rays;
+	UPROPERTY(Transient) TArray<FSpellProp> Props;
 	UPROPERTY(Transient) TMap<TObjectPtr<const AFighter>, FSpellCharges> Saved;
 	UPROPERTY(Transient) TArray<TObjectPtr<UObject>> Held; // every file a spell needs, so that none is read in the middle of a fight
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UFXSystemAsset>> Known;

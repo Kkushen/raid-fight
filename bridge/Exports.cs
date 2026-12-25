@@ -245,7 +245,7 @@ public static unsafe partial class Exports
     private static RfUnit Of(Unit u, string kind, int role) => new()
     {
         Id = Number(u.Id), Name = Number(u.Name), Kind = Number(kind), Role = role, Alive = u.Alive ? 1 : 0, Moving = u.Moving ? 1 : 0,
-        Casting = Number(u.Casting?.Id), CastTarget = Number(u.CastTargetId), CanStop = u.Casting is { Interruptible: true } ? 1 : 0, X = u.Pos.X, Y = u.Pos.Y, FaceX = u.Facing.X, FaceY = u.Facing.Y,
+        Casting = Number(u.Casting?.Id), CastTarget = Number(u.CastTargetId), CanStop = u is Enemy { CanStop: true } ? 1 : 0, X = u.Pos.X, Y = u.Pos.Y, FaceX = u.Facing.X, FaceY = u.Facing.Y,
         Hp = u.Hp, MaxHp = u.MaxHp, Shield = u.Shield, CastStart = u.CastStartedAt, CastEnd = u.CastEndsAt,
     };
 

@@ -1,4 +1,5 @@
 # Models what spells throw, in Blender. Everything flies along +X and is about a metre long.
+# The last four stand or hang instead: crag and thicket grow out of the ground (+Z) in a circle of one metre, chain is one metre of it, harpoon points along +X.
 #   D:\Blender\blender.exe -b --factory-startup -P missiles.py -- OUTFOLDER [names]
 # writes one .fbx for each and a picture of all of them. import_missiles.py then takes them into Unreal.
 # The colour of the corners tells the material what to do: red is how much of the spell's own colour, green how bright it glows, blue how dark it is.
@@ -392,7 +393,91 @@ def gem():
     return join('gem', [paint(outer, lambda p, n: (0.7, 0.30 + 0.6 * abs(n.x) + 0.2 * noise.noise(p * 5), 0.05))])
 
 
-ALL = [flame, ice, seed, blossom, star, skull, water, venom, thorn, axe, shield, gem]
+def crag():
+    """Ice that closed around somebody: a broken crown of crystals leaning outwards, small ones between the large."""
+    random.seed(21)
+    def look(p, n): return (0.40 + 0.45 * noise.noise(p * 3), 0.10 + 0.45 * max(0, p.z - 0.35) + 0.30 * max(0, noise.noise(p * 6)), 0.34 * max(0, 0.45 - p.z))
+    parts = []
+    for i in range(24):
+        big = i % 3 == 0
+        a = i * TAU / 24 + random.uniform(-0.09, 0.09)
+        length = random.uniform(0.95, 1.35) if big else random.uniform(0.35, 0.72)
+        one = crystal(length, random.uniform(0.13, 0.17) if big else random.uniform(0.06, 0.10), 6 if big else 5, 40 + i, 0.4)
+        lean = math.radians(random.uniform(10, 20) if big else random.uniform(24, 44))
+        far = 0.90 if big else random.uniform(0.94, 1.10)
+        one.data.transform(Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation((far, 0, -0.06)) @ Matrix.Rotation(lean, 4, 'Y') @ Matrix.Translation((0, 0, length * 0.45)) @ Matrix.Rotation(-math.pi / 2, 4, 'Y') @ Matrix.Rotation(random.uniform(0, TAU), 4, 'X'))
+        parts.append(paint(one, look))
+    return join('crag', parts)
+
+
+def thicket():
+    """Brambles that arch over each other, with thorns on them and a few leaves."""
+    random.seed(8)
+    parts = []
+    for i in range(11):
+        a, b = i * TAU / 11 + random.uniform(-0.2, 0.2), random.uniform(1.5, 2.6)
+        start, end = Vector((math.cos(a), math.sin(a), 0)) * random.uniform(0.55, 0.95), Vector((math.cos(a + b), math.sin(a + b), 0)) * random.uniform(0.35, 0.9)
+        high, steps = random.uniform(0.30, 0.58), 15
+        path = []
+        for k in range(steps):
+            t = k / (steps - 1)
+            p = start.lerp(end, t) + Vector((0, 0, high * math.sin(math.pi * t ** 0.85) - 0.03))
+            path.append(p + Vector((noise.noise(p * 3 + Vector((i, 0, 0))), noise.noise(p * 3 + Vector((0, i, 0))), 0)) * 0.14)
+        thick = random.uniform(0.026, 0.042)
+        stem = smooth(tube(path, [thick * (1 - 0.72 * k / (steps - 1)) for k in range(steps)], 6))
+        parts.append(paint(stem, lambda p, n: (0.25, 0, 0.80 - 0.35 * p.z + 0.25 * noise.noise(p * 13))))
+        for k in range(1, steps - 1):
+            turn = k * 2.4 + i
+            ahead = (path[k + 1] - path[k]).normalized()
+            side = ahead.orthogonal().normalized()
+            out = (side * math.cos(turn) + ahead.cross(side) * math.sin(turn)).normalized()
+            parts.append(paint(tube([path[k], path[k] + out * 0.06 - ahead * 0.01, path[k] + out * 0.125 - ahead * 0.05], [0.020, 0.011, 0.001], 4), lambda p, n: (0.10, 0.12, 0.30)))
+        for k in (3, 5, 7, 9, 11, 12):
+            one = leaf(random.uniform(0.09, 0.17), random.uniform(0.022, 0.036), 0.6, 0.5, 4, 6)
+            one.data.transform(Matrix.Translation(path[k]) @ Matrix.Rotation(random.uniform(0, TAU), 4, 'Z') @ Matrix.Rotation(-random.uniform(0.1, 0.7), 4, 'Y'))
+            parts.append(paint(one, lambda p, n: (0.9, 0.05, 0.42 + 0.45 * noise.noise(p * 6))))
+    return join('thicket', parts)
+
+
+def steel(p, n): return (0.12, 0.10, 0.34 + 0.30 * noise.noise(p * 11) - 0.12 * n.z)
+
+
+def chain():
+    """One metre of it, five links. The next metre goes on where this one ends."""
+    parts, pitch, thick, half = [], 0.2, 0.026, 0.066
+    for i in range(5):
+        path = []
+        for k in range(20):         # a long ring that is nearly closed, the skin closes it
+            a = k * TAU / 20
+            path.append(((i + 0.5) * pitch - 0.5 + math.cos(a) * half + math.copysign(0.062, math.cos(a)) * min(1, abs(math.cos(a)) * 4), math.sin(a) * half, 0))
+        verts, faces = [], []
+        for k, p in enumerate(path):
+            ahead = (Vector(path[(k + 1) % 20]) - Vector(path[k - 1])).normalized()
+            out = ahead.cross(Vector((0, 0, 1)))
+            for j in range(7): verts.append(Vector(p) + (out * math.cos(j * TAU / 7) + Vector((0, 0, 1)) * math.sin(j * TAU / 7)) * thick)
+        for k in range(20):
+            for j in range(7): faces.append((k * 7 + j, k * 7 + (j + 1) % 7, (k + 1) % 20 * 7 + (j + 1) % 7, (k + 1) % 20 * 7 + j)[::-1])
+        ring = smooth(new('link', verts, faces))
+        parts.append(paint(move(ring, turn=(math.radians(45 + 90 * (i % 2)), 0, 0)), steel))
+    return join('chain', parts)
+
+
+def harpoon():
+    """Its point is at +X, an eye for the chain at the other end."""
+    wood = lambda p, n: (0, 0, 0.74 + 0.2 * noise.noise(Vector((p.x * 3, p.y * 30, p.z * 30))))
+    parts = [paint(smooth(tube([(x, 0, 0) for x in (-0.46, -0.2, 0.05, 0.2)], [0.030, 0.034, 0.034, 0.030], 10), 50), wood)]
+    parts.append(paint(smooth(lathe([(0.14, 0.036), (0.16, 0.046), (0.28, 0.040), (0.30, 0.026), (0.42, 0.022)], 12), 40), steel))
+    parts.append(paint(smooth(lathe([(-0.50, 0.024), (-0.49, 0.042), (-0.41, 0.042), (-0.40, 0.034)], 12), 40), steel))
+    head = plate([(0.62, 0), (0.44, 0.058), (0.30, 0.150), (0.375, 0.034), (0.36, 0), (0.375, -0.034), (0.30, -0.150), (0.44, -0.058)], 0.040, 0.012)
+    for v in head.data.vertices: v.co.z *= max(0.15, 1 - abs(v.co.y) * 6)
+    parts.append(paint(smooth(head, 30), lambda p, n: (0.15, 0.25 * max(0, p.x - 0.4) * 4, 0.24 + 0.25 * noise.noise(p * 14))))
+    for i in range(5):              # rope around the shaft
+        parts.append(paint(smooth(tube([(0.02 + i * 0.022, 0.040 * math.cos(k * TAU / 10), 0.040 * math.sin(k * TAU / 10)) for k in range(11)], [0.012] * 11, 5)), lambda p, n: (0.05, 0, 0.55)))
+    parts.append(paint(smooth(tube([(-0.545 + 0.055 * math.cos(k * TAU / 14), 0.055 * math.sin(k * TAU / 14), 0) for k in range(15)], [0.015] * 15, 7)), steel))
+    return join('harpoon', parts)
+
+
+ALL = [flame, ice, seed, blossom, star, skull, water, venom, thorn, axe, shield, gem, crag, thicket, chain, harpoon]
 
 
 def picture(things):
@@ -421,6 +506,8 @@ def picture(things):
         flat = one.name in ('axe', 'shield')
         one.location = ((i % 4) * 1.5, -(i // 4) * 1.0, 0)
         one.rotation_euler = (0.5, 0, -0.35) if flat else (0.35, 0, -0.35)
+        if one.name in ('crag', 'thicket'): one.rotation_euler, one.scale = (-0.95, 0, 0.3), (0.55,) * 3
+        if one.name in ('crag', 'thicket'): one.rotation_euler, one.scale = (-0.95, 0, 0.3), (0.55,) * 3
         if one.name == 'gem': one.rotation_euler = (-1.2, 0, 0.3)
         if one.name in ('skull', 'blossom', 'shield'): one.rotation_euler = (0, -0.95, -0.55) if one.name != 'shield' else (0.4, 0, 0)
     world = bpy.data.worlds.new('w'); scene.world = world; world.use_nodes = True

@@ -168,10 +168,12 @@ FString Paints::Pretty(const FString& Id)
 	return Text;
 }
 
-void APaintedHud::Measure()
+void APaintedHud::Measure(float Least)
 {
 	Unit = Canvas->SizeY / 1080.f;
+	if (Least > 0) Unit = FMath::Min(Unit, Canvas->SizeX / Least);
 	Across = Canvas->SizeX / Unit;
+	Lowest = Canvas->SizeY / Unit;
 }
 
 /** Outside of a packed game the paint of things is only made ready when somebody first looks at them. */
@@ -266,19 +268,32 @@ int32 APaintedHud::Fit(const FString& Text, int32 Size, float Room) const
 
 float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32 Size, const FLinearColor& Colour, float Align)
 {
-	TArray<FString> Words;
-	Text.ParseIntoArray(Words, TEXT(" "));
-	FString Line;
-	for (const FString& Word : Words)
+	for (const FString& Line : Broken(Text, Size, Room))
 	{
-		const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
-		if (Wide(Longer, Size) <= Room) { Line = Longer; continue; }
 		Say(Line, X, Y, Size, Colour, Align, false);
 		Y += Size * 1.95f;
-		Line = Word;
 	}
-	Say(Line, X, Y, Size, Colour, Align, false);
-	return Y + Size * 1.95f;
+	return Y;
+}
+
+TArray<FString> APaintedHud::Broken(const FString& Text, int32 Size, float Room) const
+{
+	TArray<FString> Lines, Words;
+	Text.ParseIntoArray(Words, TEXT(" "));
+	for (const FString& Word : Words)
+	{
+		if (Lines.Num() && Wide(Lines.Last() + TEXT(" ") + Word, Size) <= Room) Lines.Last() += TEXT(" ") + Word;
+		else Lines.Add(Word);
+	}
+	return Lines;
+}
+
+FString APaintedHud::Cut(const FString& Text, int32 Size, float Room) const
+{
+	if (Wide(Text, Size) <= Room) return Text;
+	int32 Long = Text.Len() - 1;
+	while (Long > 1 && Wide(Text.Left(Long).TrimEnd() + TEXT("\u2026"), Size) > Room) Long--;
+	return Text.Left(Long).TrimEnd() + TEXT("\u2026");
 }
 
 // ---- the style ----
@@ -533,14 +548,14 @@ void APaintedHud::Thin(float X, float Y, float W, float Part, const FLinearColor
 	else if (More < 0) Fill(X + Then, Y, Has - Then, H, Faded(Worse, Shown));
 }
 
-float APaintedHud::KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour)
+float APaintedHud::KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour, float H)
 {
 	const float W = FMath::Max(24.f, Wide(Key, 10) + 14);
 	const bool bOnGold = Colour.GetLuminance() < 0.05f;
-	Fill(X + 1, Y, W - 2, 24, Faded(Hex(bOnGold ? TEXT("3a2f1c") : TEXT("45464b")), Colour.A)); // a key cap, a little darker at its foot
-	Fill(X, Y + 1, W, 22, Faded(Hex(bOnGold ? TEXT("3a2f1c") : TEXT("45464b")), Colour.A));
-	Fill(X + 1, Y + 22, W - 2, 2, Faded(Hex(bOnGold ? TEXT("2a2114") : TEXT("2b2c30")), Colour.A));
-	Say(Key, X + W / 2, Y + 4, 10, bOnGold ? Faded(Glint, Colour.A) : Colour, 0.5f);
+	Fill(X + 1, Y, W - 2, H, Faded(Hex(bOnGold ? TEXT("3a2f1c") : TEXT("45464b")), Colour.A)); // a key cap, a little darker at its foot
+	Fill(X, Y + 1, W, H - 2, Faded(Hex(bOnGold ? TEXT("3a2f1c") : TEXT("45464b")), Colour.A));
+	Fill(X + 1, Y + H - 2, W - 2, 2, Faded(Hex(bOnGold ? TEXT("2a2114") : TEXT("2b2c30")), Colour.A));
+	Say(Key, X + W / 2, Y + H / 2 - 8, 10, bOnGold ? Faded(Glint, Colour.A) : Colour, 0.5f);
 	return W;
 }
 
@@ -607,7 +622,12 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 	Slab(X, Y, W, H, 16, bLit ? ESlab::Chosen : ESlab::Dull, FLinearColor::Transparent, Shown);
 	Treasure(Item, X + 3, Y + 3, W - 6, High - 3, FMath::Min(W, High) * 0.84f);
 	if (bLit) Slab(X, Y, W, H, 16, ESlab::Rim, FLinearColor::Transparent, Shown); // the picture lies over its corner
-	Say(Name, Middle, Y + H - 78, Fit(Name, 12, W - 18), Faded(White, Shown), 0.5f);
+	if (Fit(Name, 12, W - 18) > 10) Say(Name, Middle, Y + H - 78, Fit(Name, 12, W - 18), Faded(White, Shown), 0.5f);
+	else // two lines sooner than tiny letters
+	{
+		const TArray<FString> Lines = Broken(Name, 11, W - 18);
+		for (int32 i = 0; i < FMath::Min(2, Lines.Num()); i++) Say(Lines[i], Middle, Y + H - 86 + i * 20, Fit(Lines[i], 11, W - 18), Faded(White, Shown), 0.5f);
+	}
 	ItemStats(Item, Middle, Y + H - 40);
 }
 
@@ -636,14 +656,8 @@ float APaintedHud::NavTab(float X, const FString& Key, const FString& Text, bool
 void APaintedHud::DrawTip()
 {
 	if (TipTitle.IsEmpty()) return;
-	TArray<FString> Lines, Words;
-	TipText.ParseIntoArray(Words, TEXT(" "));
 	constexpr float Room = 300;
-	for (const FString& Word : Words)
-	{
-		if (Lines.Num() && Wide(Lines.Last() + TEXT(" ") + Word, 11) <= Room) Lines.Last() += TEXT(" ") + Word;
-		else Lines.Add(Word);
-	}
+	const TArray<FString> Lines = Broken(TipText, 11, Room);
 	const float W = Room + 40, H = 52 + Lines.Num() * 22 + (Lines.Num() ? 10 : 0), X = FMath::Clamp(TipAt.X, 12.0, Across - W - 12.0), Y = FMath::Clamp(TipAt.Y, 12.0, 1068.0 - H);
 	Slab(X, Y, W, H, 8, ESlab::Key);
 	Say(TipTitle, X + 20, Y + 14, 13, FLinearColor::White);
@@ -766,8 +780,7 @@ void APaintedHud::DrawKeys(float X, float Y, float W, const FVector2D& Mouse)
 	}
 	const FBox2D Back(Snap(X + W - 150, Low), Snap(X + W, Low + 36));
 	const bool bBack = Back.IsInside(Mouse);
-	Frame(X + W - 150, Low, 150, 36, 1, bBack ? Glint : Hair);
-	Say(TEXT("Reset keys"), X + W - 75, Low + 8, 12, bBack ? FLinearColor::White : White, 0.5f);
+	Press(X + W - 150, Low, 150, 36, TEXT("Reset keys"), bBack);
 	Settings.Add({ Back, [] { FFightKeys::Get().Reset(); return false; } });
 
 	Fill(X, Low + 62, W, 1, Faded(Hair, 0.7f));
@@ -802,11 +815,11 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	};
 	constexpr float W = 1000;
 	const float H = CanArrange() ? 920 : 822;
-	const float X = (Across - W) / 2, Y = (1080 - H) / 2, Was = Shown;
+	const float X = (Across - W) / 2, Y = (Lowest - H) / 2, Was = Shown;
 	Shown = 1;
 	Settings.Reset();
 	OptionsPage = FBox2D(Snap(X, Y), Snap(X + W, Y + H));
-	Fill(0, 0, Across, 1080, FLinearColor(0, 0, 0, 0.5f));
+	Fill(0, 0, Across, Lowest, FLinearColor(0, 0, 0, 0.5f));
 	Sheet(X, Y, W, H);
 	Head(TEXT("Settings"), X + 40, Y + 36, 34, FLinearColor::White);
 	float Along = X + 80 + HeadWide(TEXT("Settings"), 34);

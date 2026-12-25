@@ -61,6 +61,11 @@ public sealed class Hazard
 
     internal AuraDef? Leaves { get; init; }          // on everybody it hits, except whoever carries it
     internal AuraDef? Shelters { get; init; }        // on the boss, while he stands in it
+    internal AuraDef? Feeds { get; init; }           // on the boss, while he stands in it, and it stays with him
+    internal Zone? Sprouts { get; init; }
+    internal EnemyDef? Rises { get; init; }
+    internal string Opens { get; init; } = "";
+    internal int Among { get; init; } = 1;           // how many of its kind came at once
     internal Raider? SoulOf { get; init; }           // floats to the boss unless somebody else catches it
     internal Unit? Aims { get; init; }               // points at this one until just before it goes off
     internal Unit? Follow { get; init; }

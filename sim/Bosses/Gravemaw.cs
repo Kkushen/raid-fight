@@ -44,7 +44,7 @@ public static class Gravemaw
                 {
                     OnFinish = [new Zone("grave_pact", "Grave Pact", Shadow, HazardShape.Circle, 3f)
                     {
-                        Place = Place.Open, Count = new(1, 2, 3, 5), Delay = 6f, Damage = 52f, MissDamage = 41f, Soak = true, SoakNeeded = new(2, 2, 3, 4),
+                        Place = Place.Open, Count = new(1, 2, 3, 5), Delay = 6f, Damage = 52f, MissDamage = 30f, Soak = true, SoakNeeded = new(2, 2, 3, 4), Rises = Boneling,
                     }],
                 },
                 new(new("bone_spikes", "Bone Spikes", Physical, 0.9f), 7f, 11f)
@@ -60,7 +60,7 @@ public static class Gravemaw
         Briefing =
         [
             "Bonecrusher nearly kills a tank and crushes their armor. Order a defensive, and have the other tank taunt before the next one.",
-            "Grave Pact needs people standing in every circle, or everybody pays.",
+            "Grave Pact needs people standing in every circle, or everybody pays. Out of each one that stays empty climbs a Boneling, so decide which ones to fill.",
             "Gravecallers heal the boss, two at a time. Kick both, then kill them.",
             "Bonelings chase one person each and cannot be taunted.",
             "Bone Spikes come up under people. Step off.",
@@ -72,7 +72,7 @@ public static class Gravemaw
         ],
         EnrageAt = 215f,
         Hardnesses = [1f, 3f, 3.9f],
-        Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(11f, 2.56f, 3.3f, 2.7f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
+        Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(11.3f, 2.7f, 3.45f, 2.75f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
         Drops = new(["Coffin-Lid Shield", "Bonecrusher", "Last Rites", "Sinew Bow", "Femur of Command"], ["Ossuary Plate", "Graverobber's Coat", "Burial Finery"],
             ["Gravedigger's Greaves", "Quiet-Step Leathers", "Mourner's Skirts"], ["Bone-Button Ring", "Widow's Band"],
             [("Finger Bone, Still Pointing", Quirk.KillRush), ("Borrowed Heartbeat", Quirk.HealingDefense)]),

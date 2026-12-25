@@ -50,10 +50,10 @@ TArray<FSoftObjectPath> USpellFx::Files()
 	for (const auto& Path : Paths) for (const TCHAR* One : Path) Add(One);
 	for (const FSpellArt& Art : AllArt())
 	{
-		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies, Art.Shaft, Art.Stands, Art.Moves, Art.Shape ? Art.Shape->Mesh : nullptr }) Add(What);
+		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies, Art.Shaft, Art.Stands, Art.Moves, Art.Shape ? Art.Shape->Mesh : nullptr, Art.Around ? Art.Around->Mesh : nullptr }) Add(What);
 		for (const FWorn& Worn : Art.Wears) Add(Worn.What);
 	}
-	for (const TCHAR* What : { Souls, GemShape().Mesh, SkullShape().Mesh, TEXT("/Game/Raid/M_Hole"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001") }) Add(What);
+	for (const TCHAR* What : { Souls, GemShape().Mesh, SkullShape().Mesh, ThicketShape().Mesh, ChainShape().Mesh, HarpoonShape().Mesh, TEXT("/Game/Raid/M_Hole"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001") }) Add(What);
 	return All;
 }
 
@@ -340,7 +340,7 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 {
 	const FSpellArt* Art = ArtOf(Spell);
-	if (!Art || !On || !Stage || (Art->Rune <= 0 && Art->Shell <= 0 && Art->Wears.IsEmpty() && !Art->Stands)) return;
+	if (!Art || !On || !Stage || (Art->Rune <= 0 && Art->Shell <= 0 && Art->Wears.IsEmpty() && !Art->Stands && !Art->Around)) return;
 	if (FSpellStay* Old = Stays.FindByPredicate([&](const FSpellStay& S) { return S.Spell == Spell && S.On == On && !S.bStays; })) { Old->Ends = Old->Age + Seconds; return; } // it only goes on
 	FSpellStay& Stay = Stays.AddDefaulted_GetRef();
 	Stay.Spell = Spell; Stay.On = On; Stay.Ends = Seconds; Stay.bStays = Art->bStays;
@@ -362,6 +362,7 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 		}
 		if (Art->Shows) for (int32 i = 0; i < Shape->GetMaterials().Num(); i++) if (Shape->GetMaterials()[i].MaterialSlotName != Art->Shows) Stay.Stands->ShowMaterialSection(i, INDEX_NONE, false, 0);
 	}
+	if (Art->Around) Stay.Around = Body(*Art->Around, Art->Colour);
 	if (Art->Shell > 0)
 	{
 		Stay.Shell = Take(Ball, ShellPaint, Art->Colour);
@@ -392,6 +393,7 @@ void USpellFx::End(FName Spell, const AFighter* On)
 void USpellFx::Drop(FSpellStay& Stay)
 {
 	Give(Stay.Shell);
+	Give(Stay.Around);
 	TakeOff(Stay.Worn);
 	if (Stay.Stands) Stay.Stands->DestroyComponent();
 	if (Stay.Rune) Stay.Rune->DestroyComponent();
@@ -425,6 +427,40 @@ void USpellFx::Rope(const AFighter* By, const AFighter* To, float Seconds, const
 	{
 		One.Links.Add(Take(Tube, OrbPaint, Colour));
 		if (One.Links.Last().Paint) One.Links.Last().Paint->SetScalarParameterValue(TEXT("Power"), 0.8f);
+	}
+}
+
+void USpellFx::Stand(int32 Id, const FSpellShape& Shape, const FTransform& Where, const FLinearColor& Colour)
+{
+	FSpellProp* One = Props.FindByPredicate([&](const FSpellProp& P) { return P.Id == Id; });
+	if (!One)
+	{
+		FSpellProp New;
+		New.Id = Id;
+		New.Body = Body(Shape, Colour);
+		One = &Props.Add_GetRef(New);
+	}
+	One->Left = 0.12f;
+	if (!One->Body.Mesh) return;
+	One->Body.Mesh->SetWorldTransform(Where);
+}
+
+void USpellFx::Chain(int32 Id, const FVector& From, const FVector& To, const FLinearColor& Colour)
+{
+	constexpr float Link = 100, Low = 9; // it lies on the ground, not in it
+	const int32 Count = FMath::Clamp(FMath::CeilToInt(FVector::Dist(From, To) / Link), 1, 40);
+	const float Sag = FVector::Dist(From, To) * 0.35f;
+	auto At = [&](int32 n)
+	{
+		const float Part = (float)n / Count;
+		FVector Spot = FMath::Lerp(From, To, (double)Part);
+		Spot.Z = FMath::Max<double>(Spot.Z - FMath::Sin(Part * PI) * Sag, Low);
+		return Spot;
+	};
+	for (int32 n = 0; n < Count; n++)
+	{
+		const FVector A = At(n), B = At(n + 1);
+		Stand(Id + n, ChainShape(), FTransform((B - A).Rotation(), (A + B) / 2, FVector(FVector::Dist(A, B) / Link, 1.5, 1.5)), Colour);
 	}
 }
 
@@ -550,6 +586,11 @@ void USpellFx::Tick(float Seconds)
 			Stay.Shell.Paint->SetScalarParameterValue(TEXT("Fade"), Fade * Grown * Art->Strength * (bDome ? 1 : 1 + 2 * FMath::Exp(-Stay.Age * 3)) * (Covered.Contains(On) && !bDome ? 0 : 1));
 			if (!bDome) Covered.Add(On); // several around one raider hide them, the newest is enough
 		}
+		if (Stay.Around.Mesh && Art) // out of the ground, and back into it
+		{
+			Stay.Around.Mesh->SetWorldLocationAndRotation(Stay.Where * FVector(1, 1, 0), FRotator::ZeroRotator);
+			Stay.Around.Mesh->SetWorldScale3D(FVector(1, 1, FMath::Max(0.01f, Grown * Fade)) * Art->AroundSize);
+		}
 		if (Stay.Rune)
 		{
 			if (!Stay.bStays) Stay.Rune->SetWorldLocation(Stay.Where * FVector(1, 1, 0));
@@ -557,6 +598,7 @@ void USpellFx::Tick(float Seconds)
 			Stay.RunePaint->SetScalarParameterValue(TEXT("Fade"), Fade * (Art ? Art->Strength : 1));
 		}
 	}
+	for (int32 i = Props.Num() - 1; i >= 0; i--) if ((Props[i].Left -= Seconds) < 0) { Give(Props[i].Body); Props.RemoveAtSwap(i); }
 	for (int32 i = Rays.Num() - 1; i >= 0; i--)
 		if ((Rays[i].Left -= Seconds) < 0) { Give(Rays[i].Core); Give(Rays[i].Halo); Rays.RemoveAtSwap(i); }
 	for (int32 i = Ropes.Num() - 1; i >= 0; i--)

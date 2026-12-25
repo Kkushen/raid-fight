@@ -6,7 +6,7 @@
 
 using namespace Paints;
 
-// The paintings of items and spells: files in unreal/Interface/Items and Spells, named like the thing in small letters.
+// The paintings of items, spells and quests: files in unreal/Interface/Items, Spells and Quests, named like the thing in small letters.
 
 namespace
 {

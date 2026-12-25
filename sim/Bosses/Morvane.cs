@@ -13,6 +13,9 @@ public static class Morvane
 
     private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
 
+    /// <summary>What his own fire does for him while he stands in it.</summary>
+    private static readonly AuraDef Stoked = new("stoked", "Stoked", Fire, 7f) { MaxStacks = 6, DamageDone = 1.07f };
+
     public static readonly EncounterDef Boss = new("morvane", "Torrick, Gate Warden", "The cinder gate",
         new("morvane", "Torrick, Gate Warden", 2510f)
         {
@@ -49,6 +52,7 @@ public static class Morvane
             "Soul Scorch burns everybody. Kick it.",
             "Cinder Slam hits everything in front of the tank. Stand to the side.",
             "Falling Embers land on people and keep burning. Walk out. Whoever is hit smoulders until dispelled.",
+            "He draws strength from fire that burns close to him. Order your tank to drag him away from it.",
             "Cinderlings crawl out twice and go for the soft ones. Switch to them.",
             "When a whole wave of Cinderlings is dead, his fire goes out for eight seconds and he takes double damage. Keep the big spells for it.",
         ],
@@ -60,7 +64,7 @@ public static class Morvane
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 3.3f, 4.3f],
-        Tuning = [new(2.2f, 1.81f, 0.81f, 0.97f), new(10.58f, 3.69f, 2.4f, 1.71f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
+        Tuning = [new(2.2f, 1.81f, 0.81f, 0.97f), new(10.4f, 3.6f, 2.35f, 1.7f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
         Drops = new(["Ashen Bulwark", "Gatebreaker", "Torrick's Claws", "Cinderstring", "Smouldering Branch"], ["Gate Warden's Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
             ["Slagwalker Greaves", "Coalrunner Leathers", "Emberthread Leggings"], ["Cinderwatch Signet", "Ring of Falling Sparks"],
             [("Still-Warm Cinder", Quirk.Vampiric), ("Ember of Second Chances", Quirk.CheatDeath)]),
@@ -68,6 +72,6 @@ public static class Morvane
 
     private static Zone Embers(BySize count) => new("embers", "Falling Embers", Fire, HazardShape.Circle, 3.4f)
     {
-        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 32f, Burn = 10.5f, Leaves = Smoulder,
+        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 32f, Burn = 10.5f, Leaves = Smoulder, Feeds = Stoked,
     };
 }

@@ -155,8 +155,9 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 	}
 }
 
-void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, float SheetW, bool bDrag)
+void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, float SheetW, bool bDrag, TFunction<void()> Back)
 {
+	const bool bBack = (bool)Back;
 	// ---- what there is ----
 	Section(TEXT("Loot"), X, 118, W);
 	const int32 Pages = Of.LastPage() + 1;
@@ -166,8 +167,8 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 		const bool bOver = Spot(DX - 15, 112, 30, 36, [&Of, i] { Of.Page = i; });
 		Diamond(DX, 130, 7, Faded(i == Of.Page || bOver ? Glint : Bronze, Shown));
 	}
-	constexpr float Gap = 18, Tall = 268;
-	const float CW = (W - (FHandout::Columns - 1) * Gap) / FHandout::Columns;
+	constexpr float Gap = 18;
+	const float CW = (W - (FHandout::Columns - 1) * Gap) / FHandout::Columns, Tall = CardHigh(CW);
 	const RfItem* Now = Of.Item();
 	for (int32 n = 0; n < FHandout::Seen && Of.Page * FHandout::Seen + n < Of.Chest.Num(); n++)
 	{
@@ -180,10 +181,23 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 	}
 	if (Of.Chest.IsEmpty()) Say(TEXT("All handed out"), X + W / 2, 420, 18, Faded(Grey, Shown), 0.5f);
 
-	const float Y = 770, Half = (W - Gap) / 2;
-	if (Of.Chest.Num()) Press(X, Y, Half, 66, TEXT("Share evenly"), Spot(X, Y, Half, 66, [&Of] { Of.Share(); }), true, true);
-	if (Of.bUndo) Press(X + Half + Gap, Y, Half, 66, TEXT("Undo"), Spot(X + Half + Gap, Y, Half, 66, [&Of] { Of.Undo(); }));
-	if (!Of.Thanks.IsEmpty()) { Fill(X, Y + 96, 3, 26, Faded(Brass, Shown)); Say(Of.Thanks, X + 16, Y + 97, Fit(Of.Thanks, 13, W - 20), Faded(White, Shown), 0, false); }
+	// at the foot of the page, as everywhere
+	struct FWay { const TCHAR* Name; bool bMain; TFunction<void()> Do; };
+	TArray<FWay> Ways;
+	if (Back) Ways.Add({ TEXT("Back"), false, MoveTemp(Back) });
+	if (Of.bUndo) Ways.Add({ TEXT("Undo"), false, [&Of] { Of.Undo(); } });
+	if (Of.Chest.Num()) Ways.Add({ TEXT("Share evenly"), true, [&Of] { Of.Share(); } });
+	constexpr float High = 76, Y = 1038 - High;
+	const float Each = (W - 2 * Gap) / 3;
+	float Right = X + W;
+	for (int32 i = Ways.Num() - 1; i >= 0; i--)
+	{
+		const bool bFirst = !i && bBack;
+		const float Wide1 = Ways[i].bMain ? W - (Each + Gap) * (Ways.Num() - 1) : Each, Left = bFirst ? X : Right - Wide1;
+		Press(Left, Y, Wide1, High, Ways[i].Name, Spot(Left, Y, Wide1, High, Ways[i].Do), true, Ways[i].bMain);
+		Right = Left - Gap;
+	}
+	if (!Of.Thanks.IsEmpty()) { Fill(X, Y - 50, 3, 26, Faded(Brass, Shown)); Say(Of.Thanks, X + 16, Y - 49, Fit(Of.Thanks, 13, W - 20), Faded(White, Shown), 0, false); }
 
 	// ---- who gets it ----
 	if (!Now) return;

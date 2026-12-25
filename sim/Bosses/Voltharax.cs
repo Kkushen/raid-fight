@@ -20,6 +20,14 @@ public static class Voltharax
                 {
                     OnFinish = [new HitRaid("Tempest Call", Storm, 36f)],
                 },
+                new(new("harpoon", "The Harpoon", Storm, 1.4f), 16f, 58f)
+                {
+                    FromPhase = 1, Holds = 9.5f,
+                    OnFinish = [new Zone("harpoon", "The Harpoon", Storm, HazardShape.Circle, 3f)
+                    {
+                        Place = Place.Open, Delay = 8f, Damage = 40f, MissDamage = 34f, Soak = true, SoakNeeded = new(2, 4, 7, 12), Opens = "The chain brings her down!",
+                    }],
+                },
                 new(new("arc_sweep", "Arc Sweep", Storm, 1.6f), 18f, 33f)
                 {
                     UntilPhase = 1,
@@ -62,6 +70,7 @@ public static class Voltharax
             "Arc Sweep turns around the boss. Walk ahead of it, not through it.",
             "Thunder Ring rolls outward with three gaps. Stand in a gap.",
             "Tempest Call hits everybody. Kick it.",
+            "Below 65% The Harpoon still hangs in her, with its chain on the ground. Send people to pull it, and she crashes and lies open for eight seconds. If nobody does, lightning runs down it and hits everybody.",
             "Below 65% Repulse throws you back and leaves pools where you land. Whoever stands in one keeps burning until dispelled.",
         ],
         Phases =
@@ -71,7 +80,7 @@ public static class Voltharax
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 4f, 5f],
-        Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(15.33f, 4.83f, 4.25f, 3.83f), new(8.23f, 2.29f, 1.76f, 1.59f), new(15.65f, 2.09f, 1.76f, 1.59f)],
+        Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(16.6f, 4.9f, 4.3f, 3.85f), new(9.3f, 2.45f, 1.85f, 1.65f), new(15.65f, 2.09f, 1.76f, 1.59f)],
         Drops = new(["Stormwall", "Arc Sweeper", "What the Sky Threw", "Thunderhead Bow", "Conductor's Staff"], ["Hollow Sky Hauberk", "Stormchaser Jerkin", "Robes of the Hollow Storm"],
             ["Thunderhead Greaves", "Updraft Leathers", "Cloudbreak Leggings"], ["Halo of Quiet Thunder", "Static Loop"],
             [("Bottled Lightning", Quirk.Fleet), ("Eye of the Storm", Quirk.QuickDefense)]),

@@ -101,7 +101,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 | What | Where |
 |---|---|
 | Prices, rewards, experience | `sim/Guild/Prices.cs`. `dotnet test tests --filter AnEveningOfFights --logger "console;verbosity=detailed"` plays 40 fights and prints level, gear and gold |
-| Quests, traits, co-leaders | `Quests.cs`, `Traits.cs`, `Leaders.cs` in `sim/Guild/` |
+| Quests, traits, co-leaders | `Quests.cs`, `Traits.cs`, `Leaders.cs` in `sim/Guild/`. The picture of a quest comes from `unreal/Tools/quests/make.py` |
 | The raider the player makes | `sim/Guild/Own.cs` |
 | The three halls, how many raiders fit in, how big a raid is | `sim/Guild/Halls.cs` |
 | The lounge | `unreal/Tools/hub/hub.py` is the room in Blender, `looks.py` its materials and lights, `screens.py` the pictures on its screens. Then `hub/import_hub.py` and `make_lounge.py` in the editor. Each says at the top how to run it, and the packed game needs `tools\pack.cmd` |

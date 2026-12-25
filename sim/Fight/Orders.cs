@@ -119,7 +119,7 @@ public sealed partial class Fight
             if (!Groups.Includes(order.RaiderId, r) || (best is not null && r.Def.Personality.Discipline <= best.Def.Personality.Discipline)) continue;
             foreach (Enemy e in Enemies)
             {
-                if (e.Alive && e.Casting is { Interruptible: true } && CanInterrupt(r, e)) { best = r; break; }
+                if (e.Alive && e.CanStop && CanInterrupt(r, e)) { best = r; break; }
             }
         }
         return best;
