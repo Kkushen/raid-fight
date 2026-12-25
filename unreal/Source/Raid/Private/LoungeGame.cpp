@@ -74,7 +74,7 @@ ALoungeGame::ALoungeGame()
 	PlayerControllerClass = ALoungePlayer::StaticClass();
 	DefaultPawnClass = ALoungeCamera::StaticClass();
 	HUDClass = ALoungeHud::StaticClass();
-	Things = { { TEXT("Chest"), TEXT("Loot"), EKeys::L }, { TEXT("Book"), TEXT("Roster"), EKeys::R }, { TEXT("Stall"), TEXT("Merchant"), EKeys::M }, { TEXT("Board"), TEXT("Quests"), EKeys::Q }, { TEXT("Table"), TEXT("War table"), EKeys::B }, { TEXT("Banner"), TEXT("Guild"), EKeys::G } };
+	Things = { { TEXT("Chest"), TEXT("Loot"), EKeys::L }, { TEXT("Book"), TEXT("Roster"), EKeys::R }, { TEXT("Stall"), TEXT("Merchant"), EKeys::M }, { TEXT("Board"), TEXT("Quests"), EKeys::J }, { TEXT("Table"), TEXT("War table"), EKeys::B }, { TEXT("Banner"), TEXT("Guild"), EKeys::G } };
 }
 
 void ALoungeGame::BeginPlay()
@@ -336,9 +336,19 @@ void ALoungeGame::SetOut()
 void ALoungePlayer::Open(EPlace What)
 {
 	if (What == EPlace::Roster && (int32)Opened >= (int32)EPlace::Raider) What = Opened; // the same page
-	const bool bPeople = (int32)What >= (int32)EPlace::Raider && (int32)Opened >= (int32)EPlace::Raider && Opened != What;
+	if (Opened == EPlace::Nothing) Since = 0; // only out of the hall does a page fade in. From one to the next nothing may show in between
 	Opened = Opened == What ? EPlace::Nothing : What;
-	if (!bPeople) Since = 0; // from one to the next the page stays
+}
+
+EPlace ALoungePlayer::Tab() const { return (int32)Opened >= (int32)EPlace::Own ? EPlace::Roster : Opened; }
+
+void ALoungePlayer::Step(int32 By)
+{
+	const ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
+	const int32 All = (int32)EPlace::Things;
+	int32 At = Opened == EPlace::Nothing ? By > 0 ? All - 1 : 0 : (int32)Tab(); // out of the hall to the first or the last
+	do At = (At + By + All) % All; while (At == (int32)EPlace::Loot && Game->Loot.Chest.IsEmpty()); // that tab is not there
+	if ((EPlace)At != Tab()) Open((EPlace)At);
 }
 
 void ALoungePlayer::PlayerTick(float Seconds)
@@ -367,14 +377,19 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (WasInputKeyJustPressed(EKeys::RightMouseButton)) Hud->Quick(Mouse);
 	if (Opened == EPlace::Roster || (int32)Opened >= (int32)EPlace::Raider)
 	{
-		if (WasInputKeyJustPressed(EKeys::Right)) Hud->Turn(1);
-		if (WasInputKeyJustPressed(EKeys::Left)) Hud->Turn(-1);
+		if (WasInputKeyJustPressed(EKeys::Down)) Hud->Turn(1);
+		if (WasInputKeyJustPressed(EKeys::Up)) Hud->Turn(-1);
 	}
 	static bool bOffered = false; // once, before the first fight of a new guild
 	if (!bOffered && Game->Town.CanMakeOwn && Game->Rounds.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Own);
 	bOffered = true;
 	if (Types()) Type(Game->Newcomer.Name);
-	else for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
+	else
+	{
+		for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
+		if (WasInputKeyJustPressed(EKeys::E) || WasInputKeyJustPressed(EKeys::Right)) Step(1);
+		else if (WasInputKeyJustPressed(EKeys::Q) || WasInputKeyJustPressed(EKeys::Left)) Step(-1);
+	}
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
 	if (WasInputKeyJustPressed(EKeys::Tab)) bTraining = !bTraining;
 	if (Opened == EPlace::Loot)
@@ -436,16 +451,25 @@ void ALoungeHud::DrawNav()
 	Shown = 1;
 	Strip();
 	float X = 40;
+	auto Turns = [&](const TCHAR* Key, int32 By) // to the tab on this side
+	{
+		if (Player->Types()) return;
+		KeyBox(X, 27 - 9, Key, Spot(X - 8, 0, 40, 78, [this, By] { Player->Step(By); }) ? Glint : Brass);
+		X += 36;
+	};
+	Turns(TEXT("Q"), -1);
 	for (int32 i = 0; i < Game->Things.Num(); i++)
 	{
 		const FThing& Thing = Game->Things[i];
-		const bool bOn = Player->Opened == (EPlace)i || (i == (int32)EPlace::Roster && (int32)Player->Opened >= (int32)EPlace::Raider);
+		const bool bOn = Player->Tab() == (EPlace)i;
 		const int32 Left = Game->Loot.Chest.Num();
 		if (i == (int32)EPlace::Loot && !Left && !bOn) continue; // nothing to hand out
 		const FString Name = i == (int32)EPlace::Loot && Left ? FString::Printf(TEXT("Loot %d"), Left) : FString(Thing.Name);
-		X = NavTab(X, Player->Types() ? FString() : Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i] { Player->Open((EPlace)i); });
+		X = NavTab(X, Player->Types() ? FString() : Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i, bOn] { if (!bOn || Player->Types()) Player->Open((EPlace)i); });
 		if (i == (int32)EPlace::Roster && Game->Members.ContainsByPredicate([](const RfMember& One) { return One.Undecided > 0; })) Diamond(X - 18, 28, 6, Glint); // somebody has points to spend
 	}
+	X += 8;
+	Turns(TEXT("E"), 1);
 	X = NavTab(Across - 40, Player->Types() ? TEXT("") : TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
 	if (bFull) X = NavTab(X, TEXT("Esc"), TEXT("Close"), false, [this] { Player->Opened = EPlace::Nothing; }, true);
 	Coins(Game->Town.Gold, X - 16, 16, 18, Glint, 1);
