@@ -333,7 +333,14 @@ public sealed partial class Guild
         Swapped = false;
         FillTheBoard();
         ours = ours with { Sold = sold, Others = [.. others] };
-        return this == World ? MeanwhileElsewhere(ours) : ours;
+        if (this != World) return ours;
+        ours = MeanwhileElsewhere(ours);
+        if (ours.Won)
+        {
+            TellAboutOwn();
+            TellTheStory(); // on top of everything else that happened
+        }
+        return ours;
     }
 
     /// <summary>Experience from a fight. True if that was a new level.</summary>

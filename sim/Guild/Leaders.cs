@@ -133,14 +133,14 @@ public sealed partial class Guild
     /// <summary>One who is cheap and one who is good.</summary>
     public List<CoLead> LeadersForHire { get; set; } = [];
 
-    private sealed record LeaderKind(string Temper, bool Good, float Attention, float Late, float Off, float Cool);
+    private sealed record LeaderKind(string Temper, bool Good, float Attention, float Late, float Off, float Cool, string Past);
 
     private static readonly LeaderKind[] LeaderKinds =
     [
-        new("Somebody's Cousin", false, 0.3f, 1.2f, 2.4f, 1.1f), new("Half-Asleep Veteran", false, 0.4f, 1.3f, 0.8f, 0.7f),
-        new("Eager Newcomer", false, 0.5f, 0.7f, 1.8f, 1.3f), new("Bookworm", false, 0.62f, 1.2f, 0.6f, 1f),
-        new("Loudmouth", true, 0.85f, 0.3f, 2.2f, 1.5f), new("Old Captain", true, 0.78f, 0.6f, 0.9f, 0.7f),
-        new("Tactician", true, 0.85f, 0.6f, 0.6f, 0.9f), new("Famous Raid Leader", true, 0.93f, 0.25f, 0.4f, 0.8f),
+        new("Somebody's Cousin", false, 0.3f, 1.2f, 2.4f, 1.1f, "Nobody remembers whose cousin."), new("Half-Asleep Veteran", false, 0.4f, 1.3f, 0.8f, 0.7f, "They knew some of the twenty, and don't talk about it before noon."),
+        new("Eager Newcomer", false, 0.5f, 0.7f, 1.8f, 1.3f, "They know the names of all twenty by heart, and say them when they are nervous."), new("Bookworm", false, 0.62f, 1.2f, 0.6f, 1f, "They have asked Command for the whole report of the twenty, and sent back corrections."),
+        new("Loudmouth", true, 0.85f, 0.3f, 2.2f, 1.5f, "The Machine measured 104 decibels, and sent a card."), new("Old Captain", true, 0.78f, 0.6f, 0.9f, 0.7f, "They were asked to lead the last ride, and had a cold that day."),
+        new("Tactician", true, 0.85f, 0.6f, 0.6f, 0.9f, "They already have a seating plan for the last ride."), new("Famous Raid Leader", true, 0.93f, 0.25f, 0.4f, 0.8f, "The Machine offered them more, but it never laughs at their jokes."),
     ];
 
     /// <summary>A new cheap one every time, and a new good one when the last has been hired or has waited long enough.</summary>
@@ -174,7 +174,7 @@ public sealed partial class Guild
         Staff.Add(who);
         int free = Enumerable.Range(2, Groups - 1).FirstOrDefault(n => LeaderOf(n) is null && GroupOf(n).Any());
         Lead(who, free > 0 ? free : 1);
-        Tell(NewsKind.Good, $"{who.Name} will lead {(who.Group == 1 ? "the raid for you" : $"group {who.Group}")}.");
+        Tell(NewsKind.Good, $"{who.Name} will lead {(who.Group == 1 ? "the raid for you" : $"group {who.Group}")}. {LeaderKinds.FirstOrDefault(k => k.Temper == who.Temper)?.Past}".TrimEnd());
         return true;
     }
 
