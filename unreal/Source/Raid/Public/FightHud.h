@@ -66,9 +66,13 @@ private:
 	void DrawParts();
 	/** Which corner the meter has, and how many lines. */
 	FBox2D MeterHome(int32& Rows) const;
-	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit);
+	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, bool bSquare);
 	/** Whoever stands at this place now, with their key. */
-	void Slot(EButton Place, float X, float Y, float Size);
+	void Slot(EButton Place, float X, float Y, float Size, bool bSquare);
+	/** Whether anybody stands there who has a use in this fight. */
+	bool Shows(EButton Place) const;
+	/** The squares of a part, side by side in its middle. */
+	void Squares(EPart Part, TConstArrayView<EButton> Whose);
 	void DrawLust();
 	void DrawEnd();
 	void Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn);
@@ -79,9 +83,8 @@ private:
 	/** The curve of the rules under a timer, and where on it the raid is. To see how it behaves: the settings can turn it off. */
 	void DrawCurve(float X, float Y, float W, float H, float In, bool bCalled);
 	void DrawButtons();
-	/** A screen less wide than 16:9: the buttons of the right corner go to the top, and everything else moves together. */
+	/** A screen less wide than 16:9: the buttons of the right corner go to the top. */
 	bool IsTight() const { return Across < 1900; }
-	float CommandsLeft() const { return Across - (IsTight() ? 350 : 660); }
 	void DrawCommands();
 	void DrawRage();
 	/** What pressing this would add to the rage, or 0. */

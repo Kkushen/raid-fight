@@ -24,17 +24,22 @@ namespace
 		{ TEXT("Bloodlust"), FLinearColor(1, 0.06f, 0.03f), EOrder::Burst },
 		{ TEXT("Interrupt"), FLinearColor(0.25f, 0.62f, 1), EOrder::Interrupt }, { TEXT("Defensive"), FLinearColor(0.95f, 0.70f, 0.18f), EOrder::Defensive }, { TEXT("Focus"), FLinearColor(1, 0.20f, 0.10f), EOrder::Focus },
 		{ TEXT("Taunt"), FLinearColor(1, 0.42f, 0.10f), EOrder::Taunt }, { TEXT("Spread"), FLinearColor(0.35f, 0.9f, 0.35f), EOrder::Spread }, { TEXT("Stack"), FLinearColor(0.16f, 0.85f, 0.75f), EOrder::Stack },
-		{ TEXT("Turn boss"), FLinearColor(1, 0.35f, 0.15f), EOrder::TurnBoss }, { TEXT("Drag boss"), FLinearColor(1, 0.35f, 0.15f), EOrder::DragBoss },
+		{ TEXT("Turn boss"), FLinearColor(1, 0.35f, 0.15f), EOrder::TurnBoss }, { TEXT("Move boss"), FLinearColor(1, 0.35f, 0.15f), EOrder::DragBoss },
 		{ TEXT("Go left"), FLinearColor(0.75f, 0.85f, 0.6f), EOrder::Shift }, { TEXT("Go right"), FLinearColor(0.75f, 0.85f, 0.6f), EOrder::Shift }, { TEXT("Get in"), FLinearColor(0.75f, 0.85f, 0.6f), EOrder::GetIn },
 		{ TEXT("Get out"), FLinearColor(0.75f, 0.85f, 0.6f), EOrder::GetOut }, { TEXT("Behind"), FLinearColor(0.75f, 0.85f, 0.6f), EOrder::Behind }, { TEXT("Hold"), FLinearColor(0.95f, 0.85f, 0.65f), EOrder::Hold },
 		{ TEXT("Your spots"), FLinearColor(0.95f, 0.85f, 0.65f), EOrder::Home },
 		{ TEXT("All in"), FLinearColor(1, 0.22f, 0.04f), EOrder::Burn }, { TEXT("Play safe"), FLinearColor(0.45f, 0.75f, 1), EOrder::PlaySafe }, { TEXT("Heal up"), FLinearColor(0.3f, 0.95f, 0.3f), EOrder::HealUp },
-		{ TEXT("Calm down"), FLinearColor(0.35f, 0.75f, 0.85f), EOrder::Calm }, { TEXT("Hype"), FLinearColor(1, 0.72f, 0.15f), EOrder::Hype },
+		{ TEXT("Rally"), FLinearColor(0.35f, 0.75f, 0.85f), EOrder::Calm }, { TEXT("Hype"), FLinearColor(1, 0.72f, 0.15f), EOrder::Hype },
 		{ TEXT("Dispel"), FLinearColor(0.75f, 0.45f, 1), EOrder::Dispel },
 	};
 	constexpr int32 DispelAct = 26;
 	const FLinearColor CoLeaderBlue(0.45f, 0.72f, 1); // whoever leads next to the player
 	int32 ActOf(EButton What) { return What == EButton::Dispel ? DispelAct : What >= EButton::Turn ? 12 + ((int32)What - (int32)EButton::Turn) : (int32)What - (int32)EButton::Dodge; }
+	// the squares below the main bar, from left to right
+	const EButton Moods[] = { EButton::AllIn, EButton::Safe, EButton::HealUp, EButton::Calm }, Orders[] = { EButton::Defensive, EButton::Dispel, EButton::Focus, EButton::Taunt, EButton::Spread },
+		Commands[] = { EButton::Left, EButton::Right, EButton::Out, EButton::Behind, EButton::Drag, EButton::Hold, EButton::Home };
+	constexpr float SquareSize = 44, SquareStep = 52, SquareGap = 24, SquareTop = 994;
+	constexpr float BigStep = 78; // of the main bar
 	FString KeyFor(EButton What) { return FFightKeys::Get().Label(What); }
 }
 
@@ -186,7 +191,7 @@ FBox2D AFightHud::MeterHome(int32& Rows) const
 	// below the big abilities, or where there is still room
 	const bool bMany = Director->RaidSize() > 10, bList = Leader->Knows(EButton::AllSpecials);
 	Rows = !bMany || !bList ? 5 : IsTight() ? 8 : 4;
-	const FVector2D At = !bMany || !bList ? FVector2D(Across - 376, bList ? 712 : 518) : IsTight() ? FVector2D(30, 150) : FVector2D(Across - 326, 866);
+	const FVector2D At = !bMany || !bList ? FVector2D(Across - 358, bList ? 827 : 518) : IsTight() ? FVector2D(30, 150) : FVector2D(Across - 326, 866);
 	return FBox2D(At, At + FVector2D(!bMany || !bList ? 350 : IsTight() ? 330 : 300, 27 + Rows * 23));
 }
 
@@ -194,7 +199,23 @@ FBox2D AFightHud::HomeOf(EPart Part) const
 {
 	const float Middle = Across / 2;
 	const int32 Raid = Director->RaidSize();
+	const float Low = Raid > 10 ? 0 : 44;
 	auto Is = [](float X, float Y, float X1, float Y1) { return FBox2D(FVector2D(X, Y), FVector2D(X1, Y1)); };
+	auto Block = [&](int32 Which) // the three groups of squares share one row, as wide as what is there
+	{
+		const TConstArrayView<EButton> Groups[] = { Moods, Orders, Commands };
+		float Wides[3], All = -SquareGap, X = Middle;
+		for (int32 i = 0; i < 3; i++)
+		{
+			int32 Many = 0;
+			for (const EButton One : Groups[i]) Many += Shows(One);
+			Wides[i] = Many * SquareStep;
+			if (Many) All += Wides[i] + SquareGap;
+		}
+		X -= All / 2;
+		for (int32 i = 0; i < Which; i++) if (Wides[i] > 0) X += Wides[i] + SquareGap;
+		return Is(X - 6, SquareTop - 6, X + FMath::Max(Wides[Which], SquareStep) - 2, SquareTop + SquareSize + 24);
+	};
 	switch (Part)
 	{
 		case EPart::Boss: return Is(Middle - 425, 4, Middle + 445, 182);
@@ -203,18 +224,19 @@ FBox2D AFightHud::HomeOf(EPart Part) const
 		case EPart::Raid:
 		{
 			const int32 Columns = FMath::DivideAndRoundUp(Raid, 5), Tall = FMath::Min(5, Raid);
-			return Is(20, 716 - Tall * (Raid > 10 ? 46 : Raid > 5 ? 54 : 66) - 46, 40 + FMath::Max(280, Columns * (Raid > 10 ? 116 : Raid > 5 ? 215 : 300)), 724);
+			const float X = IsTight() ? 20 : 116;
+			return Is(X, 672 - Tall * (Raid > 10 ? 46 : Raid > 5 ? 54 : 66) - 46, X + 20 + FMath::Max(280, Columns * (Raid > 10 ? 116 : Raid > 5 ? 215 : 300)), 680);
 		}
 		case EPart::Target: return Is(312, 592, 834, 792);
-		case EPart::Coming: return Is(Across - 374, 132, Across - 30, 424);
-		case EPart::Lust: return Is(Across - 398, 416, Across - 22, 480);
-		case EPart::Specials: return Is(Across - 380, 482, Across - 22, 522 + (Raid > 5 ? FMath::DivideAndRoundUp(FMath::Min(Raid, 20), 2) * 33 : 5 * 37));
+		case EPart::Coming: { const float X = FMath::Min(Middle + 416, Across - 334); return Is(X - 40, 128 + Low, X + 304, 424 + Low * 0.9f); }
+		case EPart::Lust: return Is(Across - 380, 416 + Low, Across - 4, 480 + Low);
+		case EPart::Specials: return Is(Across - 362, 482 + Low, Across - 4, 522 + Low + (Raid > 5 ? FMath::DivideAndRoundUp(FMath::Min(Raid, 20), 2) * 33 : 5 * 37));
 		case EPart::Meter: { int32 Rows = 0; return MeterHome(Rows); }
-		case EPart::Calls: return Is(Middle - 246, 786, Middle + 246, 958);
-		case EPart::Orders: return Is(Middle - 240, 962, Middle + 240, 1064);
-		case EPart::Mood: return Is(14, 934, 392, 1064);
-		case EPart::Moves: return Is(CommandsLeft() - 14, 862, CommandsLeft() + 334, 1064);
-		case EPart::Decision: return Is(Middle - 404, 848, Middle + 404, 1030);
+		case EPart::Calls: { const float Half = FMath::Max(246.f, FFightKeys::Get().Main() * BigStep / 2); return Is(Middle - Half, 810, Middle + Half, 986); }
+		case EPart::Orders: return Block(1);
+		case EPart::Mood: return Block(0);
+		case EPart::Moves: return Block(2);
+		case EPart::Decision: return Is(Middle - 404, 870, Middle + 404, 1052);
 		case EPart::News: return Is(24, 762, 420, 898);
 		default: return IsTight() ? Is(Across - 350, 8, Across - 20, 82) : Is(Across - 350, 994, Across - 20, 1068);
 	}
@@ -230,7 +252,10 @@ FVector2D AFightHud::ShiftOf(EPart Part) const
 bool AFightHud::IsThere(EPart Part) const
 {
 	if (Part == EPart::Specials) return Leader->Knows(EButton::AllSpecials);
-	if (Part == EPart::Mood || Part == EPart::Moves) return Leader->Knows(Part == EPart::Mood ? EButton::AllIn : EButton::Left);
+	auto Any = [this](TConstArrayView<EButton> Whose) { for (const EButton One : Whose) if (Shows(One)) return true; return false; };
+	if (Part == EPart::Mood) return Any(Moods);
+	if (Part == EPart::Orders) return Any(Orders);
+	if (Part == EPart::Moves) return Any(Commands);
 	return Part != EPart::Lust || Leader->Knows(EButton::Bloodlust);
 }
 
@@ -798,13 +823,13 @@ void AFightHud::DrawRaid()
 	const bool bSmall = Raid > 10;
 	const float R = bSmall ? 0 : Raid > 5 ? 23 : 30, H = bSmall ? 38 : Raid > 5 ? 32 : 38, Step = bSmall ? 46 : Raid > 5 ? 54 : 66, W = bSmall ? 109 : Raid > 5 ? 178 : 250, Now = Rules->State.Time;
 	const FVector2D By = ShiftOf(EPart::Raid);
-	const float Top = 716 - Tall * Step + By.Y;
+	const float Top = 672 - Tall * Step + By.Y, Side0 = IsTight() ? 30 : 126;
 	const RfUnit& Boss = Rules->Units[Raid];
 	for (int32 i = 0; i < FMath::Min(Raid, Rules->Units.Num()); i++)
 	{
 		const RfUnit& Who = Rules->Units[i];
 		const FString Kind = FRules::Text(Who.Kind);
-		const float X = 30 + By.X + R + i / 5 * (W + (bSmall ? 7 : R + 14)), Middle = Top + (i % 5 + 0.5f) * Step, Y = Middle - H / 2, Part = Who.Alive ? FMath::Clamp(Who.Hp / Who.MaxHp, 0.f, 1.f) : 0;
+		const float X = Side0 + By.X + R + i / 5 * (W + (bSmall ? 7 : R + 14)), Middle = Top + (i % 5 + 0.5f) * Step, Y = Middle - H / 2, Part = Who.Alive ? FMath::Clamp(Who.Hp / Who.MaxHp, 0.f, 1.f) : 0;
 		const FLinearColor Class = ClassColour(Kind);
 		const bool bChosen = Leader->Selected.Contains(Who.Id), bOver = Leader->Hovered == Who.Id, bAimed = Boss.Casting && Boss.CastTarget == Who.Id;
 		Slant(X, Y, W, H, Faded(Night, 0.86f));
@@ -870,12 +895,12 @@ void AFightHud::DrawRaid()
 			const FString Lasts = Left < 1000 ? FString::Printf(TEXT("%.0f seconds left"), FMath::CeilToFloat(FMath::Max(0.f, Left))) : FString(TEXT("Until the end"));
 			Tip(FRules::Text(Ill.Name), Ill.Stacks > 1 ? FString::Printf(TEXT("%d stacks. "), Ill.Stacks) + Lasts : Lasts, IX + 24, IY - 30);
 		}
-		if (bOver && !Who.Alive) if (const FFall* Fall = LastFall(Who.Id)) DrawFall(*Fall, FMath::Clamp<double>(520 + By.X, 20, Across - 420), FMath::Min(Y, 560.f), 400);
+		if (bOver && !Who.Alive) if (const FFall* Fall = LastFall(Who.Id)) DrawFall(*Fall, FMath::Clamp<double>(Side0 + 490 + By.X, 20, Across - 420), FMath::Min(Y, 560.f), 400);
 		Places.Add({ FBox2D(FVector2D(X - R, Middle - Step / 2) * Unit, FVector2D(X + W, Middle + Step / 2) * Unit), (EButton)((int32)EButton::Frame + i) });
 	}
 	if (Director->IsLesson()) return;
 	const TCHAR* Names[] = { TEXT("All"), TEXT("Tank"), TEXT("Heal"), TEXT("Melee"), TEXT("Range") };
-	for (int32 i = 0; i < 5; i++) Tab((EButton)((int32)EButton::All + i), 30 + By.X + i * 56, Top - 42, 52, Names[i], false);
+	for (int32 i = 0; i < 5; i++) Tab((EButton)((int32)EButton::All + i), Side0 + By.X + i * 56, Top - 42, 52, Names[i], false);
 }
 
 void AFightHud::Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn)
@@ -900,8 +925,8 @@ void AFightHud::DrawComing()
 {
 	constexpr float W = 300, H = 42, R = 32;
 	const FVector2D By = ShiftOf(EPart::Coming);
-	const float X = Across - W - 34 + By.X, Now = Rules->State.Time;
-	float Y = 206 + By.Y;
+	const float X = FMath::Min(Across / 2 + 416, Across - W - 34) + By.X, Now = Rules->State.Time;
+	float Y = (Director->RaidSize() > 10 ? 206 : 246) + By.Y;
 	if (Rules->Coming.IsEmpty() || Rules->State.Over) return;
 	Slant(X + 2, Y - 71, HeadWide(TEXT("Coming up"), 20) + 34, 32, Faded(Night, 0.8f));
 	Head(TEXT("Coming up"), X + 14, Y - 62, 20, Brass);
@@ -959,12 +984,26 @@ void AFightHud::DrawCurve(float X, float Y, float W, float H, float In, bool bCa
 	Diamond(At, Top, 6, bGood && !bCalled ? Better : FLinearColor::White);
 }
 
-void AFightHud::Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit)
+void AFightHud::Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, bool bSquare)
 {
 	const FBox2D Where(Snap(X, Y), Snap(X + Size, Y + Size));
 	const bool bOver = Where.IsInside(Leader->Mouse), bReady = Cool <= 0;
 	const float MX = X + Size / 2, MY = Y + Size / 2, R = Size * 0.56f, Flash = Flashes.FindRef((int32)What);
 	const FString Drawn = FString::Printf(TEXT("%ls/%d"), Icon < 5 ? TEXT("call") : TEXT("order"), Icon);
+	Places.Add({ Where, What });
+	if (bSquare)
+	{
+		if (Lit > 0) { Shine(MX, MY, Size, Faded(Glint, Lit)); Fill(X, Y, Size, Size, FLinearColor::White); }
+		else Fill(X, Y, Size, Size, Faded(Night, 0.88f));
+		if (bOver && Lit <= 0) Fill(X, Y, Size, Size, Faded(Colour, 0.3f));
+		Symbol(Drawn, MX + 3, MY + 3, Size * 0.68f, Lit > 0 ? Night : Faded(FLinearColor::White, bReady ? 1 : 0.22f));
+		Frame(X, Y, Size, Size, bOver ? 2 : 1, Lit > 0 || bOver ? Glint : bReady ? FMath::Lerp(Colour, FLinearColor::White, 0.15f) : Faded(Grey, 0.5f));
+		if (Flash > 0) Fill(X, Y, Size, Size, Faded(FLinearColor::White, 0.7f * Flash));
+		const float Long = Wide(Key, 9) + 8; // the key sits in the corner
+		if (!Key.IsEmpty()) { Fill(X + 1, Y + 1, Long, 16, Night); Say(Key, X + 1 + Long / 2, Y + 1, 9, Lit > 0 ? Glint : Brass, 0.5f); }
+		Say(Name, MX, Y + Size + 2, Fit(Name, 9, Size + 7), bOver || Lit > 0 ? FLinearColor::White : White, 0.5f);
+		return;
+	}
 	if (Lit > 0)
 	{
 		Diamond(MX, MY, R, Faded(Glint, Lit), 0, R * 0.5f);
@@ -981,14 +1020,31 @@ void AFightHud::Button(EButton What, int32 Icon, float X, float Y, float Size, c
 	}
 	if (Flash > 0) Diamond(MX, MY, R, Faded(FLinearColor::White, 0.7f * Flash));
 	KeyBox(MX - FMath::Max(24.f, Wide(Key, 10) + 14) / 2, MY - R - 14, Key, Lit > 0 ? Glint : Brass);
-	Say(Name, MX, MY + R + 1, Fit(Name, Size < 60 ? 10 : 11, Size + 8), bOver || Lit > 0 ? FLinearColor::White : White, 0.5f);
-	Places.Add({ Where, What });
+	Say(Name, MX, MY + R + 1, Fit(Name, 11, Size + 8), bOver || Lit > 0 ? FLinearColor::White : White, 0.5f);
 }
 
-void AFightHud::Slot(EButton Place, float X, float Y, float Size)
+bool AFightHud::Shows(EButton Place) const
 {
 	const EButton What = FFightKeys::Get().At(Place);
-	if (!Leader->Knows(What)) return;
+	if (What == EButton::None || !Leader->Knows(What)) return false;
+	if (What != EButton::Taunt) return true;
+	int32 Tanks = 0; // one alone has the boss anyway
+	for (const RfUnit& U : Director->Rules()->Units) Tanks += U.Role == RoleTank;
+	return Tanks > 1;
+}
+
+void AFightHud::Squares(EPart Part, TConstArrayView<EButton> Whose)
+{
+	TArray<EButton> Here;
+	for (const EButton One : Whose) if (Shows(One)) Here.Add(One);
+	const FBox2D Where = PlaceOf(Part);
+	float X = Where.GetCenter().X - (Here.Num() * SquareStep - (SquareStep - SquareSize)) / 2;
+	for (const EButton One : Here) { Slot(One, X, Where.Min.Y + 6, SquareSize, true); X += SquareStep; }
+}
+
+void AFightHud::Slot(EButton Place, float X, float Y, float Size, bool bSquare)
+{
+	const EButton What = FFightKeys::Get().At(Place);
 	const float Now = Rules->State.Time;
 	const int32 Which = ActOf(What);
 	const bool bSilent = Rules->IsSilent();
@@ -1017,7 +1073,7 @@ void AFightHud::Slot(EButton Place, float X, float Y, float Size)
 		if (What == EButton::Dispel && bAny && Rules->Auras.ContainsByPredicate([](const RfAura& A) { return A.Cleansable != 0; })) Lit = 0.7f + 0.3f * FMath::Sin(Clock * 6);
 	}
 	if (Leader->Placing == What) Lit = 0.75f + 0.25f * FMath::Sin(Clock * 8);
-	Button(What, Which, X, Y, Size, KeyFor(What), Acts[Which].Name, Acts[Which].Colour, Cool, Lit);
+	Button(What, Which, X, Y, Size, KeyFor(What), Acts[Which].Name, Acts[Which].Colour, Cool, Lit, bSquare);
 	if (Leader->IsNew(What) && !Rules->Engaged()) { Shine(X + Size - 4, Y + 4, 22, Faded(Glint, 0.6f)); Diamond(X + Size - 4, Y + 4, 8, Night); Diamond(X + Size - 4, Y + 4, 6, Glint); }
 }
 
@@ -1025,20 +1081,31 @@ void AFightHud::DrawButtons()
 {
 	const FVector2D Calls = ShiftOf(EPart::Calls), Menu = ShiftOf(EPart::Menu);
 	const float Middle = Across / 2, Corner = (IsTight() ? 14 : 1034) + Menu.Y, Edge1 = Across + Menu.X;
-	// calls above, orders below
-	static const EButton Upper[] = { EButton::Dodge, EButton::Brace, EButton::Kick, EButton::Adds, EButton::Gather }, Lower[] = { EButton::Interrupt, EButton::Defensive, EButton::Dispel, EButton::Focus, EButton::Taunt, EButton::Spread, EButton::Stack };
-	auto RowOf = [&](TConstArrayView<EButton> Who, float Y, float Size, const FVector2D& By)
+	if (Rules->Choice.Options.IsEmpty())
 	{
-		constexpr float Between = 12;
-		int32 Known = 0;
-		for (const EButton One : Who) Known += Leader->Knows(FFightKeys::Get().At(One));
-		float X = Middle + By.X - (Known * Size + (Known - 1) * Between) / 2;
-		for (const EButton One : Who) if (Leader->Knows(FFightKeys::Get().At(One))) { Slot(One, X, Y + By.Y, Size); X += Size + Between; }
-	};
-	const float Big = Director->IsLesson() ? 84 : 66;
-	if (Rules->Choice.Options.IsEmpty()) { RowOf(Upper, 868 - (Big - 66), Big, Calls); RowOf(Lower, 984, 54, ShiftOf(EPart::Orders)); }
+		// the main bar, with an empty place where one was added and nobody stands
+		TArray<EButton> Bar;
+		for (int32 i = 0; i < FFightKeys::Least; i++) if (const EButton Place = (EButton)((int32)EButton::Dodge + i); Shows(Place)) Bar.Add(Place);
+		for (int32 i = 0; i < FFightKeys::Get().Main() - FFightKeys::Least; i++) if (const EButton Place = (EButton)((int32)EButton::Extra + i); Shows(Place) || FFightKeys::Get().At(Place) == EButton::None) Bar.Add(Place);
+		const bool bLesson = Director->IsLesson();
+		const float Big = bLesson ? 84 : 66, Step = Big + BigStep - 66, Y = 892 - (Big - 66) + Calls.Y;
+		float X = Middle + Calls.X - (Bar.Num() * Step - (Step - Big)) / 2;
+		for (const EButton Place : Bar)
+		{
+			if (Shows(Place)) Slot(Place, X, Y, Big, false);
+			else if (!bLesson)
+			{
+				const FBox2D Where(Snap(X, Y), Snap(X + Big, Y + Big));
+				Diamond(X + Big / 2, Y + Big / 2, Big * 0.56f, Faded(Night, 0.5f));
+				Diamond(X + Big / 2, Y + Big / 2, Big * 0.56f, Leader->Carried != EButton::None && Where.IsInside(Leader->Mouse) ? Glint : Faded(Bronze, 0.6f), 1.5f);
+				Places.Add({ Where, Place });
+			}
+			X += Step;
+		}
+		Squares(EPart::Orders, Orders);
+	}
 
-	if (Leader->Selected.Num() > 1) Head(FString::Printf(TEXT("%d raiders"), Leader->Selected.Num()), Middle + Calls.X, 790 + Calls.Y, 20, Glint, 0.5f);
+	if (Leader->Selected.Num() > 1) Head(FString::Printf(TEXT("%d raiders"), Leader->Selected.Num()), Middle + Calls.X, 814 + Calls.Y, 20, Glint, 0.5f);
 	Tab(EButton::Options, Edge1 - 344, Corner, 98, TEXT("Esc  Settings"), false);
 	Tab(EButton::Pause, Edge1 - 240, Corner, 108, KeyFor(EButton::Pause) + TEXT("  Pause"), Leader->IsPaused());
 	if (!Director->IsLesson() && Leader->Knows(EButton::Lead)) Tab(EButton::Lead, Edge1 - 126, Corner, 100, KeyFor(EButton::Lead) + TEXT("  Autopilot"), Director->bLead);
@@ -1051,7 +1118,7 @@ void AFightHud::DrawLust()
 	// once a fight, so it lies with the big things. Before the pull it is only set, and goes off with the first blow
 	constexpr float W = 350, H = 44;
 	const FVector2D By = ShiftOf(EPart::Lust);
-	const float X = Across - W - 26 + By.X, Y = 426 + By.Y, Lasts = Rules->State.BurstUntil - Rules->State.Time, Again = Rules->State.BurstAt - Rules->State.Time, Middle = Y + H / 2;
+	const float X = Across - W - 8 + By.X, Y = (Director->RaidSize() > 10 ? 426 : 470) + By.Y, Lasts = Rules->State.BurstUntil - Rules->State.Time, Again = Rules->State.BurstAt - Rules->State.Time, Middle = Y + H / 2;
 	const bool bRuns = Lasts > 0, bGone = !bRuns && Again > 0, bSet = Rules->State.BurstArmed != 0, bOver = Over(X, Y, W, H);
 	const FLinearColor Red = Hex(TEXT("c22c1a"));
 	Slant(X, Y, W, H, Faded(Night, 0.88f));
@@ -1077,17 +1144,15 @@ void AFightHud::DrawLust()
 
 void AFightHud::DrawCommands()
 {
-	static const EButton Play[] = { EButton::AllIn, EButton::Safe, EButton::HealUp, EButton::Calm, EButton::Hype }, Move[] = { EButton::Left, EButton::Right, EButton::In, EButton::Out, EButton::Behind }, Lead[] = { EButton::Turn, EButton::Drag, EButton::Hold, EButton::Home };
-	constexpr float Size = 54, Step = 66;
-	const FVector2D Mood = ShiftOf(EPart::Mood), Moves = ShiftOf(EPart::Moves);
-	const float Left = 62 + Mood.X, Right = CommandsLeft() + Moves.X;
-	for (int32 i = 0; i < 5; i++) { Slot(Play[i], Left + i * Step, 984 + Mood.Y, Size); Slot(Move[i], Right + i * Step, 882 + Moves.Y, Size); }
-	for (int32 i = 0; i < 4; i++) Slot(Lead[i], Right + i * Step, 984 + Moves.Y, Size);
+	Squares(EPart::Mood, Moods);
+	Squares(EPart::Moves, Commands);
 }
 
 float AFightHud::PriceOf(EButton What) const
 {
 	if (!Rules->Engaged() || Rules->IsSilent() || What == EButton::None) return 0;
+	if (What == Leader->Placing) What = What == EButton::Gather ? EButton::Stack : What; // the click that is still to come
+	else What = Leader->Means(What);
 	if (What == EButton::Kick && Rules->CanStop()) return Rules->Price(EOrder::Interrupt) * (Leader->Selected.Num() ? FRules::OneRaider : 1);
 	if (What <= EButton::Gather) return Rules->Price((ECall)((int32)What - (int32)EButton::Dodge));
 	if ((int32)What >= (int32)EButton::Special) return Rules->Price(EOrder::Special) * FRules::OneRaider;
@@ -1110,7 +1175,7 @@ void AFightHud::DrawRage()
 {
 	const FVector2D By = ShiftOf(EPart::Calls);
 	constexpr float W = 414, H = 12;
-	const float X = Across / 2 - W / 2 + By.X, Y = 822 + By.Y, Rage = Rules->State.Rage, Notch = X + W * FRules::HotFrom;
+	const float X = Across / 2 - W / 2 + By.X, Y = 846 + By.Y, Rage = Rules->State.Rage, Notch = X + W * FRules::HotFrom;
 	const FLinearColor Warm = Hex(TEXT("e0a94a")), Hot = Hex(TEXT("ff2a10"));
 	const bool bSilent = Rules->IsSilent(), bHot = Rage >= FRules::HotFrom;
 	const float Beat = 0.5f + 0.5f * FMath::Sin(Clock * (bSilent ? 14 : 8)), Adds = PriceOf(Leader->Placing != EButton::None ? Leader->Placing : Under(Leader->Mouse));
@@ -1256,7 +1321,7 @@ void AFightHud::DrawSpecials()
 	const int32 Tall = bTwo ? FMath::DivideAndRoundUp(Raid, 2) : 5;
 	constexpr float Full = 350, Gap = 3;
 	const FVector2D By = ShiftOf(EPart::Specials);
-	const float H = bTwo ? 30 : 34, W = bTwo ? (Full - Gap) / 2 : Full, Left = Across - Full - 26 + By.X, Top = 518 + By.Y, Now = Rules->State.Time;
+	const float H = bTwo ? 30 : 34, W = bTwo ? (Full - Gap) / 2 : Full, Left = Across - Full - 8 + By.X, Top = (Raid > 10 ? 518 : 562) + By.Y, Now = Rules->State.Time;
 	int32 Saving = 0, Alive = 0;
 	for (int32 i = 0; i < Raid; i++) if (Rules->Units[i].Alive) { Alive++; Saving += Rules->Units[i].Saves; }
 	Tab(EButton::AllSpecials, Left, Top - 34, 100, KeyFor(EButton::AllSpecials) + TEXT("  All now"), false);
@@ -1298,7 +1363,7 @@ void AFightHud::DrawChoice()
 	const float In = FMath::Clamp((1 - Leader->Thinking) * 25, 0.f, 1.f), Left = Leader->Thinking;
 	constexpr float W = 252, H = 116, Gap = 10, Pad = 16;
 	const FVector2D By = ShiftOf(EPart::Decision);
-	const float All = Options * (W + Gap) - Gap, X = (Across - All) / 2 + By.X, Y = 896 + By.Y + 16 * (1 - In);
+	const float All = Options * (W + Gap) - Gap, X = (Across - All) / 2 + By.X, Y = 918 + By.Y + 16 * (1 - In);
 	Fill(X - Pad, Y - 46, All + 2 * Pad, H + 46 + Pad, Faded(Night, 0.93f * In));
 	Frame(X - Pad, Y - 46, All + 2 * Pad, H + 46 + Pad, 1, Faded(Bronze, In));
 	Fill(X - Pad, Y - 46, (All + 2 * Pad) * Left, 3, Faded(FMath::Lerp(Hurt, Glint, FMath::Min(1.f, Left * 1.6f)), In)); // the time to think

@@ -230,7 +230,7 @@ void ARaidCommander::Buttons(float Seconds)
 	}
 	if (Carried != EButton::None && !IsInputKeyDown(EKeys::LeftMouseButton))
 	{
-		FFightKeys::Get().Swap(Carried, Under); // anywhere else it falls back
+		FFightKeys::Get().Drop(Carried, Under);
 		Carried = EButton::None;
 	}
 	if (bBoxing && !IsInputKeyDown(EKeys::LeftMouseButton))
@@ -300,7 +300,7 @@ void ARaidCommander::Buttons(float Seconds)
 void ARaidCommander::Press(EButton What)
 {
 	if (What == EButton::Options) { ShowOptions(true); return; }
-	if (What == EButton::Covered) return;
+	if (What == EButton::Covered || (What >= EButton::Extra && What <= EButton::LastExtra)) return;
 	if (What == EButton::Arranged) { Arrange(false); return; }
 	if (What == EButton::Unmoved) { FFightPlaces::Get().Reset(); FFightPlaces::Get().Save(); return; }
 	if (What >= EButton::Meter && What <= EButton::LastMeter) { if (AFightHud* Hud = Screen()) Hud->ShowMeter((int32)What - (int32)EButton::Meter); return; }
@@ -318,7 +318,7 @@ void ARaidCommander::Press(EButton What)
 		return;
 	}
 	if (What == EButton::Leave) { SetPause(false); ALoungeGame::GoHome(this); return; }
-	if (What == EButton::Interrupt) What = EButton::Kick; // one button for both: a warning before the cast, an order during it
+	if (What == EButton::Interrupt) What = EButton::Kick;
 	if (!Knows(What))
 	{
 		const TCHAR* Why = What == EButton::Lead ? TEXT("Hire a co-leader at the war table") : Director->IsLesson() ? TEXT("You will not need that here") : FOptions::Get().Buttons ? TEXT("Hidden. Press Esc to bring all buttons back") : TEXT("That comes with a later stage. Press Esc for all buttons");
@@ -333,7 +333,8 @@ void ARaidCommander::Press(EButton What)
 	}
 	const bool bSpeaks = (What >= EButton::Dodge && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype) || (What >= EButton::AllSpecials && What <= EButton::Raise);
 	if (bSpeaks && IsMute()) return;
-	if (AFightHud* Hud = Screen()) Hud->Flash(What);
+	if (AFightHud* Hud = Screen()) Hud->Flash(FFightKeys::ButtonFor(What));
+	What = Means(What);
 	if (What >= EButton::Option && What <= EButton::LastOption)
 	{
 		const int32 Which = (int32)What - (int32)EButton::Option;
@@ -355,7 +356,7 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Taunt: OrderTaunt(); break;
 		case EButton::Dispel: OrderDispel(); break;
 		case EButton::Spread: Director->Order(EOrder::Spread, Selected); break;
-		case EButton::Stack: Placing = Placing == What ? EButton::None : What; break;
+		case EButton::Stack: Placing = EButton::Gather; break; // where they are to gather
 		case EButton::Focus:
 		{
 			// the target, or else the enemy under the mouse, or else the first helper, or else the boss
@@ -369,14 +370,14 @@ void ARaidCommander::Press(EButton What)
 			if (const AFighter* Body = Director->Find(Enemy->Id)) Spots.Add({ Body->GetActorLocation(), 0, FLinearColor(1, 0.12f, 0.05f) });
 			break;
 		}
-		case EButton::Turn: Command(EOrder::TurnBoss); break;
+		case EButton::Turn: Placing = EButton::None; Command(EOrder::TurnBoss); break;
 		case EButton::Drag:
 			if (Director->Rules()->OrderAt[(int32)EOrder::DragBoss] > Director->Rules()->State.Time) Command(EOrder::DragBoss); // says how long it takes
-			else Placing = Placing == What ? EButton::None : What;
+			else Placing = What;
 			break;
 		case EButton::Left: Command(EOrder::Shift, -Sideways()); break;
 		case EButton::Right: Command(EOrder::Shift, Sideways()); break;
-		case EButton::In: Command(EOrder::GetIn); break;
+		case EButton::In: Placing = EButton::None; Command(EOrder::GetIn); break;
 		case EButton::Out: Command(EOrder::GetOut); break;
 		case EButton::Behind: Command(EOrder::Behind); break;
 		case EButton::Hold: Command(EOrder::Hold); break;
@@ -413,6 +414,29 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Pause: SetPause(!IsPaused()); break;
 		case EButton::Lead: bPilot = Director->bLead = !Director->bLead; break;
 		default: break;
+	}
+}
+
+EButton ARaidCommander::Means(EButton What) const
+{
+	const FRules& Rules = *Director->Rules();
+	switch (What)
+	{
+		case EButton::Gather:
+			if (Card && Card->Answer == What) return What;
+			if (Placing == What) return EButton::In; // the second time: at the boss
+			for (const FComing& Next : Rules.Coming)
+				if (const float In = Next.At - Rules.State.Time; Next.Call == ECall::Gather && In > 0 && In < 12 && Screen() && !Screen()->IsCalled(Next)) return What; // a warning, as long as there is something to warn of
+			return EButton::Stack;
+		case EButton::Drag: return Placing == What ? EButton::Turn : What;
+		case EButton::Calm:
+		{
+			float Stress = 0;
+			int32 Asked = 0;
+			for (const RfUnit& U : Rules.Units) if (U.Role < RoleBoss && U.Alive && (Selected.IsEmpty() || Selected.Contains(U.Id))) { Stress += U.Stress; Asked++; }
+			return Stress > 0.3f * Asked ? What : EButton::Hype;
+		}
+		default: return What;
 	}
 }
 
@@ -510,7 +534,7 @@ const RfUnit* ARaidCommander::RaiderUnder() const { return Director->Rules()->Un
 void ARaidCommander::Place()
 {
 	const EButton What = Placing;
-	const RfUnit* Raider = What == EButton::Stack ? RaiderUnder() : nullptr;
+	const RfUnit* Raider = What == EButton::Gather ? RaiderUnder() : nullptr;
 	if (!Raider && Screen() && Screen()->Under(Mouse) != EButton::None) return; // a frame that is of no use here
 	Placing = EButton::None;
 	if (IsMute()) return;
@@ -627,9 +651,9 @@ void ARaidCommander::ShowMarks(float Seconds)
 	}
 	if (Placing != EButton::None)
 	{
-		const RfUnit* Raider = Placing == EButton::Stack ? RaiderUnder() : nullptr;
+		const RfUnit* Raider = Placing == EButton::Gather ? RaiderUnder() : nullptr;
 		const AFighter* On = Raider ? Director->Find(Raider->Id) : nullptr;
-		ShowMark(On ? On->GetActorLocation() : Ground(Mouse), 230 + 14 * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 6), Placing == EButton::Stack ? FLinearColor(0.3f, 0.8f, 1) : FLinearColor(1, 0.12f, 0.05f), 1.4f);
+		ShowMark(On ? On->GetActorLocation() : Ground(Mouse), 230 + 14 * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 6), Placing == EButton::Gather ? FLinearColor(0.3f, 0.8f, 1) : FLinearColor(1, 0.12f, 0.05f), 1.4f);
 	}
 	for (int32 i = Spots.Num() - 1; i >= 0; i--)
 	{

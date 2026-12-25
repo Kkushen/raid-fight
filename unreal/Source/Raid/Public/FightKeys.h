@@ -38,18 +38,30 @@ public:
 	FString Label(EButton What) const;
 	/** Whoever had this key gets the old one in return. Escape, O and the mouse are taken. */
 	bool Set(EButton What, const FKey& Key);
-	/** The button at the place that belongs to this one from the start. */
+	/** The button at the place that belongs to this one from the start, or None. The main bar goes on with EButton::Extra. */
 	EButton At(EButton Place) const;
-	/** Calls, orders and commands. The others have a place of their own. */
+	/** The one that does this too, such as Gather for Stack. Mostly itself. */
+	static EButton ButtonFor(EButton What);
+	/** Calls, orders and commands with a button. The others have a place of their own. */
 	static bool CanMove(EButton What);
-	/** Two buttons change places. The keys stay where they are, so they change hands. */
-	void Swap(EButton One, EButton Other);
+	/** On another button the two change places. The keys stay where they are, so they change hands. An empty place on the main bar takes it, and anywhere else sends it home. */
+	void Drop(EButton What, EButton On);
+	static constexpr int32 Least = 5, Most = 10;
+	/** How many places the main bar has. */
+	int32 Main() const { return Long; }
+	/** New places take the buttons that have the next numbers as their keys, and what stood on those that go returns to the squares. */
+	void SetMain(int32 Count);
 	void Reset();
 
 private:
 	FBind* Find(EButton What);
 	void Save() const;
+	EButton PlaceOf(EButton What) const;
+	static bool IsExtra(EButton What);
+	/** To its own place if that is free, otherwise to the first that is. */
+	void SendHome(EButton What);
 
 	TArray<FBind> Binds;
-	TMap<int32, int32> Moved; // place, and who stands there now
+	TMap<int32, int32> Standing; // place, and who stands there now, or None
+	int32 Long = Least;
 };

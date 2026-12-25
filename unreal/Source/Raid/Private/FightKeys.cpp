@@ -7,13 +7,14 @@ namespace
 {
 	const TCHAR* KeyPart = TEXT("RaidFight.Keys");
 	const TCHAR* PlacePart = TEXT("RaidFight.Places");
-	const TCHAR* ScreenPart = TEXT("RaidFight.Screen");
+	const TCHAR* ScreenPart = TEXT("RaidFight.Layout"); // distances from where things belong, so it gets another name when that changes
 	const struct { const TCHAR* Id; const TCHAR* Name; } Parts[] = {
 		{ TEXT("Boss"), TEXT("Boss") }, { TEXT("Shout"), TEXT("Shouts") }, { TEXT("Pull"), TEXT("Pull") }, { TEXT("Raid"), TEXT("Raid") }, { TEXT("Target"), TEXT("Targets") }, { TEXT("Coming"), TEXT("Coming up") },
 		{ TEXT("Lust"), TEXT("Bloodlust") }, { TEXT("Specials"), TEXT("Cooldowns") }, { TEXT("Meter"), TEXT("Meter") }, { TEXT("Calls"), TEXT("Calls and rage") }, { TEXT("Orders"), TEXT("Orders") }, { TEXT("Mood"), TEXT("Mood") },
 		{ TEXT("Moves"), TEXT("Moves") }, { TEXT("Decision"), TEXT("Decisions") }, { TEXT("News"), TEXT("News") }, { TEXT("Menu"), TEXT("Menu") },
 	};
 	static_assert(UE_ARRAY_COUNT(Parts) == (int32)EPart::Count);
+	FString ExtraId(int32 Which) { return FString::Printf(TEXT("Main%d"), FFightKeys::Least + 1 + Which); }
 }
 
 FFightPlaces& FFightPlaces::Get()
@@ -45,13 +46,13 @@ FFightKeys& FFightKeys::Get()
 		{ EButton::Dodge, TEXT("Dodge"), TEXT("Dodge"), EKeys::One }, { EButton::Brace, TEXT("Brace"), TEXT("Brace"), EKeys::Two }, { EButton::Kick, TEXT("Kick"), TEXT("Kick"), EKeys::Three },
 		{ EButton::Adds, TEXT("Adds"), TEXT("Adds"), EKeys::Four }, { EButton::Gather, TEXT("Gather"), TEXT("Gather"), EKeys::Five },
 		{ EButton::Interrupt, TEXT("Interrupt"), TEXT("Kick, second key"), EKeys::Q }, { EButton::Defensive, TEXT("Defensive"), TEXT("Defensive"), EKeys::W }, { EButton::Dispel, TEXT("Dispel"), TEXT("Dispel"), EKeys::E }, { EButton::Focus, TEXT("Focus"), TEXT("Focus target"), EKeys::F },
-		{ EButton::Taunt, TEXT("Taunt"), TEXT("Taunt"), EKeys::R }, { EButton::Spread, TEXT("Spread"), TEXT("Spread"), EKeys::A }, { EButton::Stack, TEXT("Stack"), TEXT("Stack"), EKeys::S },
+		{ EButton::Taunt, TEXT("Taunt"), TEXT("Taunt"), EKeys::R }, { EButton::Spread, TEXT("Spread"), TEXT("Spread"), EKeys::A }, { EButton::Stack, TEXT("Stack"), TEXT("Gather at a spot"), EKeys::S },
 		{ EButton::Bloodlust, TEXT("Bloodlust"), TEXT("Bloodlust"), EKeys::Z },
 		{ EButton::AllIn, TEXT("AllIn"), TEXT("All in"), EKeys::Six }, { EButton::Safe, TEXT("Safe"), TEXT("Play safe"), EKeys::Seven }, { EButton::HealUp, TEXT("HealUp"), TEXT("Heal up"), EKeys::Eight },
-		{ EButton::Calm, TEXT("Calm"), TEXT("Calm down"), EKeys::Nine }, { EButton::Hype, TEXT("Hype"), TEXT("Hype"), EKeys::Zero },
-		{ EButton::Left, TEXT("Left"), TEXT("Go left"), EKeys::X }, { EButton::Right, TEXT("Right"), TEXT("Go right"), EKeys::C }, { EButton::In, TEXT("In"), TEXT("Get in"), EKeys::V },
+		{ EButton::Calm, TEXT("Calm"), TEXT("Rally"), EKeys::Nine }, { EButton::Hype, TEXT("Hype"), TEXT("Hype"), EKeys::Zero },
+		{ EButton::Left, TEXT("Left"), TEXT("Go left"), EKeys::X }, { EButton::Right, TEXT("Right"), TEXT("Go right"), EKeys::C }, { EButton::In, TEXT("In"), TEXT("Gather at the boss"), EKeys::V },
 		{ EButton::Out, TEXT("Out"), TEXT("Get out"), EKeys::B }, { EButton::Behind, TEXT("Behind"), TEXT("Behind"), EKeys::D }, { EButton::Turn, TEXT("Turn"), TEXT("Turn boss"), EKeys::T },
-		{ EButton::Drag, TEXT("Drag"), TEXT("Drag boss"), EKeys::M }, { EButton::Hold, TEXT("Hold"), TEXT("Hold"), EKeys::G }, { EButton::Home, TEXT("Home"), TEXT("Your spots"), EKeys::H },
+		{ EButton::Drag, TEXT("Drag"), TEXT("Move boss"), EKeys::M }, { EButton::Hold, TEXT("Hold"), TEXT("Hold"), EKeys::G }, { EButton::Home, TEXT("Home"), TEXT("Your spots"), EKeys::H },
 		{ EButton::AllSpecials, TEXT("AllSpecials"), TEXT("All cooldowns now"), EKeys::J }, { EButton::Save, TEXT("Save"), TEXT("Save cooldowns"), EKeys::K }, { EButton::Raise, TEXT("Raise"), TEXT("Raise"), EKeys::U },
 		{ EButton::All, TEXT("All"), TEXT("Select all"), EKeys::F1 }, { EButton::Tanks, TEXT("Tanks"), TEXT("Select tanks"), EKeys::F2 }, { EButton::Healers, TEXT("Healers"), TEXT("Select healers"), EKeys::F3 },
 		{ EButton::Melee, TEXT("Melee"), TEXT("Select melee"), EKeys::F4 }, { EButton::Ranged, TEXT("Ranged"), TEXT("Select ranged"), EKeys::F5 },
@@ -64,20 +65,26 @@ FFightKeys& FFightKeys::Get()
 		if (GConfig->GetString(KeyPart, One.Id, Kept, GGameUserSettingsIni) && FKey(*Kept).IsValid()) Now = FKey(*Kept);
 		The.Binds.Add({ One.What, One.Id, One.Name, One.Usual, Now });
 	}
-	// a list somebody has touched by hand may miss one or have it twice. Then everything is back where it was
+	GConfig->GetInt(PlacePart, TEXT("Main"), The.Long, GGameUserSettingsIni);
+	The.Long = FMath::Clamp(The.Long, Least, Most);
+	// a list from an older version, or one somebody has touched by hand, may miss one or have it twice
 	TSet<int32> Seen;
-	bool bWhole = true;
-	for (const FBind& Place : The.Binds)
+	auto Fill = [&](EButton Place, const TCHAR* Id, EButton Usual)
 	{
-		if (!CanMove(Place.What)) continue;
-		FString Kept = Place.Id;
-		GConfig->GetString(PlacePart, Place.Id, Kept, GGameUserSettingsIni);
-		const FBind* Who = The.Binds.FindByPredicate([&](const FBind& B) { return Kept == B.Id; });
-		if (!Who || !CanMove(Who->What) || Seen.Contains((int32)Who->What)) { bWhole = false; break; }
-		Seen.Add((int32)Who->What);
-		The.Moved.Add((int32)Place.What, (int32)Who->What);
-	}
-	if (!bWhole) The.Moved.Reset();
+		FString Kept;
+		EButton Who = Usual;
+		if (GConfig->GetString(PlacePart, Id, Kept, GGameUserSettingsIni))
+		{
+			const FBind* Named = The.Binds.FindByPredicate([&](const FBind& B) { return Kept == B.Id; });
+			Who = Named && CanMove(Named->What) ? Named->What : EButton::None;
+		}
+		if (Seen.Contains((int32)Who)) Who = EButton::None;
+		if (Who != EButton::None) Seen.Add((int32)Who);
+		The.Standing.Add((int32)Place, (int32)Who);
+	};
+	for (int32 i = 0; i < The.Long - Least; i++) Fill((EButton)((int32)EButton::Extra + i), *ExtraId(i), EButton::None);
+	for (const FBind& Place : The.Binds) if (CanMove(Place.What)) Fill(Place.What, Place.Id, Place.What);
+	for (const FBind& One : The.Binds) if (CanMove(One.What) && !Seen.Contains((int32)One.What)) The.SendHome(One.What);
 	return The;
 }
 
@@ -117,38 +124,117 @@ bool FFightKeys::Set(EButton What, const FKey& Key)
 
 EButton FFightKeys::At(EButton Place) const
 {
-	const int32* Who = Moved.Find((int32)Place);
-	return Who ? (EButton)*Who : Place;
+	const int32* Who = Standing.Find((int32)Place);
+	return Who ? (EButton)*Who : EButton::None;
 }
 
-bool FFightKeys::CanMove(EButton What) { return (What >= EButton::Dodge && What <= EButton::Gather) || (What >= EButton::Interrupt && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype); }
-
-void FFightKeys::Swap(EButton One, EButton Other)
+EButton FFightKeys::ButtonFor(EButton What)
 {
-	if (One == Other || !CanMove(One) || !CanMove(Other)) return;
-	EButton First = One, Second = Other;
-	for (const FBind& Place : Binds) { if (At(Place.What) == One) First = Place.What; if (At(Place.What) == Other) Second = Place.What; }
-	Moved.Add((int32)First, (int32)Other);
-	Moved.Add((int32)Second, (int32)One);
-	::Swap(Find(One)->Now, Find(Other)->Now);
+	switch (What)
+	{
+		case EButton::Interrupt: return EButton::Kick;                      // a warning before the cast, an order during it
+		case EButton::Stack: case EButton::In: return EButton::Gather;      // a warning, then where to: a spot, a raider or the boss
+		case EButton::Turn: return EButton::Drag;                           // to a spot, or on the spot
+		case EButton::Hype: return EButton::Calm;                           // whatever they need more
+		default: return What;
+	}
+}
+
+bool FFightKeys::IsExtra(EButton What) { return What >= EButton::Extra && What <= EButton::LastExtra; }
+bool FFightKeys::CanMove(EButton What) { return ((What >= EButton::Dodge && What <= EButton::Gather) || (What >= EButton::Interrupt && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype)) && ButtonFor(What) == What; }
+
+EButton FFightKeys::PlaceOf(EButton What) const
+{
+	for (int32 i = 0; i < Most - Least; i++) if (const EButton Place = (EButton)((int32)EButton::Extra + i); At(Place) == What) return Place;
+	for (const FBind& Place : Binds) if (CanMove(Place.What) && At(Place.What) == What) return Place.What;
+	return EButton::None;
+}
+
+void FFightKeys::SendHome(EButton What)
+{
+	EButton To = What;
+	if (At(To) != EButton::None)
+	{
+		const FBind* Free = Binds.FindByPredicate([this](const FBind& B) { return CanMove(B.What) && At(B.What) == EButton::None; });
+		if (!Free) return;
+		To = Free->What;
+	}
+	Standing.Add((int32)To, (int32)What);
+}
+
+void FFightKeys::Drop(EButton What, EButton On)
+{
+	const EButton From = PlaceOf(What);
+	if (What == On || From == EButton::None) return;
+	if (CanMove(On))
+	{
+		Standing.Add((int32)PlaceOf(On), (int32)What);
+		Standing.Add((int32)From, (int32)On);
+		::Swap(Find(What)->Now, Find(On)->Now);
+	}
+	else if (IsExtra(On) && At(On) == EButton::None)
+	{
+		Standing.Add((int32)On, (int32)What);
+		Standing.Add((int32)From, (int32)EButton::None);
+	}
+	else if (From != What && At(What) == EButton::None)
+	{
+		Standing.Add((int32)From, (int32)EButton::None);
+		Standing.Add((int32)What, (int32)What);
+	}
+	else return;
+	Save();
+}
+
+void FFightKeys::SetMain(int32 Count)
+{
+	static const FKey Numbers[] = { EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero };
+	Count = FMath::Clamp(Count, Least, Most);
+	for (; Long > Count; Long--)
+	{
+		const EButton Last = (EButton)((int32)EButton::Extra + Long - Least - 1), Who = At(Last);
+		Standing.Remove((int32)Last);
+		if (Who != EButton::None) SendHome(Who);
+	}
+	for (; Long < Count; Long++)
+	{
+		const EButton Next = (EButton)((int32)EButton::Extra + Long - Least);
+		Standing.Add((int32)Next, (int32)EButton::None);
+		const FBind* Fits = Binds.FindByPredicate([&](const FBind& B) { return CanMove(B.What) && B.Now == Numbers[Long - Least]; });
+		const EButton From = Fits ? PlaceOf(Fits->What) : EButton::None;
+		if (From == EButton::None || From <= EButton::Gather || IsExtra(From)) continue; // it stands on the main bar already
+		Standing.Add((int32)Next, (int32)Fits->What);
+		Standing.Add((int32)From, (int32)EButton::None);
+	}
 	Save();
 }
 
 void FFightKeys::Reset()
 {
-	for (FBind& Bind : Binds) Bind.Now = Bind.Usual;
-	Moved.Reset();
+	Standing.Reset();
+	Long = Least;
+	for (FBind& Bind : Binds)
+	{
+		Bind.Now = Bind.Usual;
+		if (CanMove(Bind.What)) Standing.Add((int32)Bind.What, (int32)Bind.What);
+	}
 	Save();
 }
 
 void FFightKeys::Save() const
 {
+	auto Keep = [this](EButton Place, const TCHAR* Id)
+	{
+		const EButton Who = At(Place);
+		const FBind* Bind = Binds.FindByPredicate([Who](const FBind& B) { return B.What == Who; });
+		GConfig->SetString(PlacePart, Id, Bind ? Bind->Id : TEXT("-"), GGameUserSettingsIni);
+	};
 	for (const FBind& Bind : Binds)
 	{
 		GConfig->SetString(KeyPart, Bind.Id, *Bind.Now.ToString(), GGameUserSettingsIni);
-		if (!CanMove(Bind.What)) continue;
-		const EButton Who = At(Bind.What);
-		GConfig->SetString(PlacePart, Bind.Id, Binds.FindByPredicate([Who](const FBind& B) { return B.What == Who; })->Id, GGameUserSettingsIni);
+		if (CanMove(Bind.What)) Keep(Bind.What, Bind.Id);
 	}
+	GConfig->SetInt(PlacePart, TEXT("Main"), Long, GGameUserSettingsIni);
+	for (int32 i = 0; i < Long - Least; i++) Keep((EButton)((int32)EButton::Extra + i), *ExtraId(i));
 	GConfig->Flush(false, GGameUserSettingsIni);
 }

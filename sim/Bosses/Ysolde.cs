@@ -61,7 +61,7 @@ public static class Ysolde
         Briefing =
         [
             "Rime Brand bursts around whoever carries it. Marked raiders run out, or call Spread.",
-            "Shared Winter is split by everybody in the circle. Call Stack on the marked one.",
+            "Shared Winter is split by everybody in the circle. Gather them on the marked one.",
             "Shatterline sends walls of ice at people. Step sideways.",
             "Cold Coffin freezes people in blocks of ice, far apart. Break them out, those who reach far first.",
             "Glacial Hymn chills everybody for a long time. Kick it, or dispel the worst.",

@@ -29,7 +29,7 @@ public static class Ordane
         Briefing =
         [
             "Halo: light hits everybody. Call Brace.",
-            "From 75%, Judgement: she comes down on one raider. Call Gather, then Stack on the marked one.",
+            "From 75%, Judgement: she comes down on one raider. Call Gather, then gather them on the marked one.",
             "From 40%, Holy Ground burns around her. Call Dodge, or tell them to get out.",
         ],
         Phases = [new(0.75f, "Aldith spreads her wings!"), new(0.4f, "The temple floor begins to glow!")],
