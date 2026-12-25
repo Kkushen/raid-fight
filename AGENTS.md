@@ -94,7 +94,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 
 ## How to add an item
 
-Items are rolled, not written one by one. A boss's `Drops` holds the names: five weapons (shield, two-hander, blades, bow, staff), three upper and three lower pieces (plate, leather, cloth), two rings, two trinkets.
+Items are rolled, not written one by one. A boss's `Drops` holds the names: five weapons (shield, two-hander, blades, bow, staff), three upper and three lower pieces (plate, leather, cloth), two rings, two trinkets. Trinkets are epic, and the merchant never sells those.
 `sim/Guild/Items.cs` decides level, stats and how many drop. For the picture add the name to `unreal/Tools/items/names.py` and model it in Blender, see the README there. Without a picture the game draws a symbol.
 
 ## Where to change other things

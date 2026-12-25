@@ -200,6 +200,20 @@ public unsafe class TownTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void WhatIsEpicHasToBeWon()
+    {
+        for (int seed = 0; seed < 40; seed++) Assert.DoesNotContain(Guild.FoundFive("Test", seed).Shelf, i => i.Quality >= Quality.Epic);
+        HashSet<string> Carries(EncounterDef boss) => [.. Enumerable.Range(0, 200).SelectMany(seed => Loot.Drop(boss, [new Wearer(MainStat.Agility, WeaponKind.Bow)], new Random(seed))).Select(i => i.Name)];
+        Assert.Contains("Pebble That Said No", Carries(Gravemaw.Boss));
+        Assert.DoesNotContain("Pebble That Said No", Carries(Gorrum.Boss));
+
+        // An older save can still have one on the shelf.
+        Guild g = New();
+        g.Shelf.Add(new Item("old", "Pebble That Said No", Slot.Trinket, Quality.Epic, 2, MainStat.Any) { Points = 2, Boon = Quirk.CheatDeath, From = Gorrum.Boss.Name });
+        Assert.DoesNotContain(Guild.Load(g.Save()).Shelf, i => i.Id == "old");
+    }
+
+    [Fact]
     public void TheMerchantTakesGoldAndGivesSomething()
     {
         Guild g = New();
