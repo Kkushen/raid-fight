@@ -97,6 +97,8 @@ namespace
 		rf_guild_ladder_t GuildLadder = nullptr;
 		rf_guild_rounds_t GuildRounds = nullptr;
 		rf_guild_news_t GuildNews = nullptr;
+		rf_guild_ending_t GuildEnding = nullptr;
+		rf_guild_end_read_t GuildEndRead = nullptr;
 		rf_classes_t ClassList = nullptr;
 		rf_talents_t TalentList = nullptr;
 		rf_practice_t Practice = nullptr;
@@ -138,6 +140,7 @@ namespace
 			Find(GuildGroups, TEXT("rf_guild_groups")); Find(GuildAssign, TEXT("rf_guild_assign")); Find(GuildFill, TEXT("rf_guild_fill")); Find(GuildGroupBoss, TEXT("rf_guild_group_boss")); Find(GuildOthers, TEXT("rf_guild_others"));
 			Find(GuildGrow, TEXT("rf_guild_grow")); Find(GuildRaidPick, TEXT("rf_guild_raid_pick")); Find(GuildRaidFill, TEXT("rf_guild_raid_fill")); Find(GuildPool, TEXT("rf_guild_pool")); Find(GuildSeek, TEXT("rf_guild_seek"));
 			Find(GuildRival, TEXT("rf_guild_rival")); Find(GuildRivalMembers, TEXT("rf_guild_rival_members")); Find(GuildLadder, TEXT("rf_guild_ladder")); Find(GuildRounds, TEXT("rf_guild_rounds")); Find(GuildNews, TEXT("rf_guild_news"));
+			Find(GuildEnding, TEXT("rf_guild_ending")); Find(GuildEndRead, TEXT("rf_guild_end_read"));
 			Find(ClassList, TEXT("rf_classes")); Find(TalentList, TEXT("rf_talents")); Find(Practice, TEXT("rf_practice")); Find(Actions, TEXT("rf_actions"));
 			Find(Perform, TEXT("rf_perform")); Find(Rotate, TEXT("rf_rotate")); Find(Measure, TEXT("rf_measure"));
 		}
@@ -355,6 +358,14 @@ int32 FGuild::Beaten()
 }
 TArray<RfRound> FGuild::Rounds() { return List<RfRound>([](RfRound* Into, int32 Room) { return Library().GuildRounds(Into, Room); }); }
 TArray<RfNews> FGuild::News() { return List<RfNews>([](RfNews* Into, int32 Room) { return Library().GuildNews(Into, Room); }); }
+TArray<RfNews> FGuild::Ending()
+{
+	static bool bAnyway = FParse::Param(FCommandLine::Get(), TEXT("ShowEnding")); // to look at it without winning everything first
+	const int32 Anyway = bAnyway ? 1 : 0;
+	bAnyway = false;
+	return List<RfNews>([Anyway](RfNews* Into, int32 Room) { return Library().GuildEnding(Into, Room, Anyway); });
+}
+void FGuild::EndRead() { Done(Library().GuildEndRead()); }
 bool FGuild::Hire(const FString& Recruit) { return Done(Library().GuildHire(TCHAR_TO_UTF8(*Recruit))); }
 TArray<RfLeader> FGuild::Leaders() { return List<RfLeader>([](RfLeader* Into, int32 Room) { return Library().GuildLeaders(Into, Room); }); }
 bool FGuild::HireLeader(const FString& Leader) { return Done(Library().GuildLeaderHire(TCHAR_TO_UTF8(*Leader))); }

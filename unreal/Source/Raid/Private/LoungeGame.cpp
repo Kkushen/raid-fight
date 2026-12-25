@@ -355,6 +355,13 @@ void ALoungePlayer::Open(EPlace What)
 	Opened = Opened == What ? EPlace::Nothing : What;
 }
 
+void ALoungePlayer::CloseEnding()
+{
+	FGuild::EndRead();
+	GetWorld()->GetAuthGameMode<ALoungeGame>()->Ending.Reset();
+	Opened = EPlace::Nothing;
+}
+
 EPlace ALoungePlayer::Tab() const { return (int32)Opened >= (int32)EPlace::Own ? EPlace::Roster : Opened; }
 
 void ALoungePlayer::Step(int32 By)
@@ -401,6 +408,12 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (Opened == EPlace::Opening) // nothing else until it is read
 	{
 		if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Own;
+		return;
+	}
+	if (!Game->Ending.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Ending);
+	if (Opened == EPlace::Ending)
+	{
+		if (Since > 1 && (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Escape))) CloseEnding(); // not with the key that ended the fight
 		return;
 	}
 	if (Types()) Type(Game->Newcomer.Name);
@@ -915,8 +928,9 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Guild) DrawGuild();
 	else if (On == EPlace::Own) DrawOwn();
 	else if (On == EPlace::Opening) DrawOpening();
+	else if (On == EPlace::Ending) DrawEnding();
 	DrawNames();
-	if (On != EPlace::Opening) DrawNav();
+	if (On != EPlace::Opening && On != EPlace::Ending) DrawNav();
 	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);

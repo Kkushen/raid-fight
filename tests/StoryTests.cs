@@ -66,6 +66,21 @@ public class StoryTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TheEndHasAPageThatIsReadOnce()
+    {
+        Guild g = Guild.FoundFive("Test", 7);
+        Assert.False(g.EndWaits || g.ReadTheEnd());
+        HasBeatenAll(g, Difficulty.Heroic);
+        while (!g.StoryTold.Contains(Story.End)) Win(g);
+        g = Guild.Load(g.Save());
+        Assert.True(g.EndWaits); // also after the game was closed
+        Assert.Equal(g.Ending(), g.Log.Take(g.Ending().Length).Select(n => n.Text));
+        Assert.True(g.ReadTheEnd());
+        g = Guild.Load(g.Save());
+        Assert.False(g.EndWaits || g.ReadTheEnd());
+    }
+
+    [Fact]
     public void WhoeverSkipsABossMissesNothing()
     {
         Guild g = Guild.FoundFive("Test", 5);
