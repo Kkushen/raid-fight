@@ -521,7 +521,7 @@ void ALoungeHud::DrawWar()
 		const int32 Size = bThin ? 22 : 24;
 		Head(First, PX + 48 + 2 * R, Middle - (Second.IsEmpty() || bThin ? 9 : 23), Size, Faded(bOn || bOver ? FLinearColor::White : White, Shown));
 		if (!Second.IsEmpty()) Head(Second, bThin ? PX + 250 : PX + 48 + 2 * R, Middle + (bThin ? -6 : 5), 15, Faded(Brass, Shown));
-		if (i < 10) KeyBox(PX + LW - 40, Middle - 14, FString::FromInt((i + 1) % 10), Faded(Brass, Shown));
+		if (i < 10) KeyBox(PX + LW - 40, Middle - 14, FString::FromInt((i + 1) % 10), Faded(White, Shown));
 		if (ALoungeGame::Bosses()[i].Size < 2) continue;
 		const bool bRaid = ALoungeGame::Bosses()[i].Size > 5;
 		const RfRung* Rung = Game->RungOf(i, 0);
@@ -567,7 +567,8 @@ void ALoungeHud::DrawWar()
 	Sheet(SX, 118, SW, 920);
 	if (Brief.Name)
 	{
-		Figure(-1000 - Game->Boss, Goal.Id, SX + SW - 440, 84, 416);
+		const float Big = BossMoves.Num() > 4 ? 300 : 416; // with many moves they need the room
+		Figure(-1000 - Game->Boss, Goal.Id, SX + SW - 24 - Big, 84, Big);
 		const float Size = 62 * FMath::Min(1.f, 400 / HeadWide(First, 62));
 		Head(First, In, 172, Size, Faded(FLinearColor::White, Shown));
 		Head(Second, In + 2, 172 + Size * 0.95f, 24, Faded(Brass, Shown));
@@ -703,18 +704,22 @@ void ALoungeHud::DrawTerms(const RfRung& Rung, bool bAll, float X, float Y, floa
 
 void ALoungeHud::DrawBriefing(float X, float Y, float W, float End)
 {
-	Y = FMath::Max(436.f, Tell(FRules::Text(Brief.Story), X, Y, W - 330, 12, Faded(White, Shown)) + 14); // next to the one it is about
-	const float Tall = FMath::Min(92.f, (End - Y) / FMath::Max(1, BossMoves.Num()));
+	const bool bMany = BossMoves.Num() > 4;
+	Y = FMath::Max(bMany ? 388.f : 436.f, Tell(FRules::Text(Brief.Story), X, Y, W - (bMany ? 250 : 360), 12, Faded(White, Shown)) + 14); // next to the one it is about
+	const float Room = W - 74 - 66;
+	auto Needs = [&](const RfMove& Move) { return (Move.Name && !FRules::Text(Move.Name).IsEmpty() ? 24 : 0) + 21.5f * Broken(FRules::Text(Move.Text), 11, Room).Num(); };
+	float All = 0;
+	for (const RfMove& Move : BossMoves) All += Needs(Move);
+	const float Spare = FMath::Min(26.f, (End - Y - All) / FMath::Max(1, BossMoves.Num())); // each is as high as its text, and shares what is left
 	for (const RfMove& Move : BossMoves)
 	{
 		const FString Name = FRules::Text(Move.Name);
-		const float Middle = Y + Tall / 2, R = FMath::Min(27.f, Tall * 0.4f), In = X + 74, Room = W - 74 - 66;
+		const float Tall = Needs(Move) + Spare, Middle = Y + Tall / 2, R = FMath::Min(27.f, Tall * 0.4f), In = X + 74;
 		const FLinearColor School = Name.IsEmpty() ? Bronze : FMath::Lerp(AFightDirector::ColourOf(Move.School), FLinearColor::White, 0.05f);
 		if (&Move != &BossMoves[0]) Fill(X, Y, W, 1, Faded(Hair, 0.5f * Shown));
 		Tile(Name.IsEmpty() ? FString(TEXT("trait/awareness")) : Name, X + 32, Middle, 2 * R, FMath::Lerp(School, Bronze, 0.35f), Shown, FString::Printf(TEXT("school/%d"), Move.School));
 		const FString Text = FRules::Text(Move.Text);
-		const int32 Lines = Wide(Text, 11) > Room ? 2 : 1;
-		float Down = Middle - (Name.IsEmpty() ? 0 : 12) - Lines * 10.5f;
+		float Down = Middle - Needs(Move) / 2;
 		if (!Name.IsEmpty())
 		{
 			Say(Name, In, Down, 13, Faded(FLinearColor::White, Shown));
@@ -722,7 +727,7 @@ void ALoungeHud::DrawBriefing(float X, float Y, float W, float End)
 			Down += 24;
 		}
 		Tell(Text, In, Down, Room, 11, Faded(Grey, Shown));
-		if (Move.Call >= 0) Tile(FString::Printf(TEXT("call/%d"), Move.Call), X + W - 22, Middle, 42, Bronze, Shown);
+		if (Move.Call >= 0) Tile(FString::Printf(TEXT("call/%d"), Move.Call), X + W - 22, Middle, FMath::Min(42.f, Tall - 6), Bronze, Shown);
 		Y += Tall;
 	}
 }
@@ -827,7 +832,7 @@ void ALoungeHud::DrawLeader(const RfLeader& Who)
 		{
 			const float X = In + i * Step, W = Step - 8;
 			const bool bOn = Who.Group == i, bOver = Spot(X, Y, W, H, [this, Id, i] { if (FGuild::LeadGroup(Id, i)) Game->Reread(); });
-			const FString Name = !i ? FString(TEXT("Stays here")) : Groups == 1 ? FString(TEXT("Comes along")) : Groups < 4 ? FString::Printf(TEXT("Group %d"), i) : FString::FromInt(i);
+			const FString Name = !i ? FString(Groups < 4 ? TEXT("Stays here") : TEXT("None")) : Groups == 1 ? FString(TEXT("Comes along")) : Groups < 4 ? FString::Printf(TEXT("Group %d"), i) : FString::FromInt(i);
 			Slab(X, Y, W, H, 8, bOn ? ESlab::Chosen : ESlab::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
 			Head(Name, X + W / 2, Y + 21, FMath::Min(20.f, 20 * (W - 16) / HeadWide(Name, 20)), Faded(bOn || bOver ? FLinearColor::White : White, Shown), 0.5f);
 		}
@@ -877,7 +882,7 @@ void ALoungeHud::DrawHUD()
 	Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
 	Player = Cast<ALoungePlayer>(PlayerOwner);
 	if (!Canvas || !Game || !Player || Game->Members.IsEmpty()) return;
-	Measure();
+	Measure(1920); // the row of pages needs all of it
 	Spots.Reset();
 	Loads.Reset();
 	Landings.Reset();

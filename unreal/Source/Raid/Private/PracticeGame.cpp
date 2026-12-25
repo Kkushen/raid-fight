@@ -286,7 +286,7 @@ float APracticeHud::Key(float X, float Y, const TCHAR* Letter, const FString& Na
 	const float Room = FMath::Max(24.f, Wide(Letter, 10) + 14) + 10 + Wide(Name, 12);
 	const bool bOver = Spot(X - 10, Y - 6, Room + 20, 36, MoveTemp(Do));
 	if (bOn) Fill(X - 10, Y - 6, Room + 20, 36, Faded(Brass, 0.22f));
-	const float W = KeyBox(X, Y, Letter, bOn ? Glint : Brass);
+	const float W = KeyBox(X, Y, Letter, bOn ? Glint : White);
 	Say(Name, X + W + 10, Y + 1, 12, bOn || bOver ? FLinearColor::White : White);
 	return X + Room + 34;
 }
@@ -296,7 +296,7 @@ void APracticeHud::DrawHeroes()
 	constexpr float X = 40, W = 250;
 	const int32 Count = Game->Classes.Num();
 	const float Tall = FMath::Min(76.f, 700.f / Count), R = Tall * 0.42f;
-	KeyBox(X, 112, TEXT("Q"), Brass); KeyBox(X + 32, 112, TEXT("E"), Brass);
+	KeyBox(X, 112, TEXT("Q"), White); KeyBox(X + 32, 112, TEXT("E"), White);
 	for (int32 i = 0; i < Count; i++)
 	{
 		const RfClass& One = Game->Classes[i];
@@ -378,7 +378,7 @@ void APracticeHud::DrawSpells()
 		const bool bNow = Spell.Id && Hero.Casting == Spell.Id, bOver = Spot(X - Step / 2, Y - R, Step, 2 * R + 26, [this, i] { Game->Do(i); });
 		Gem(X, Y, R, Name, bOver ? Brass : Spell.Id ? AFightDirector::ColourOf(Spell.School) : Bronze, bNow || Game->Last == i);
 		if (bNow && Hero.CastEnd > Hero.CastStart) Thin(X - R, Y + R + 24, 2 * R, (Game->Now() - Hero.CastStart) / (Hero.CastEnd - Hero.CastStart), Glint);
-		if (i < 10) KeyBox(X - 12, Y - R - 14, FString::FromInt((i + 1) % 10), Brass);
+		if (i < 10) KeyBox(X - 12, Y - R - 14, FString::FromInt((i + 1) % 10), White);
 		Say(Name, X, Y + R + 2, Fit(Name, 11, Step - 6), Game->Last == i || bOver ? FLinearColor::White : White, 0.5f);
 		if (!bOver) continue;
 		TArray<FString> Facts;

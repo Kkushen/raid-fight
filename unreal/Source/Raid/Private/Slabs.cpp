@@ -137,7 +137,7 @@ void APaintedHud::Wall()
 
 void APaintedHud::Quality(float X, float Y, float W, float H, const FLinearColor& Colour, float Strength)
 {
-	Fade(X, Y + H * 0.42f, W, H * 0.58f, Faded(Colour, 0.42f * Strength));
+	Fade(X, Y + H * 0.8f, W, H * 0.2f, Faded(Colour, 0.28f * Strength)); // low, or it dyes the thing itself
 	Fill(X, Y + H - 3, W, 3, Faded(Colour, Strength));
 }
 

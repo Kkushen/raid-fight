@@ -192,8 +192,8 @@ FBox2D AFightHud::MeterHome(int32& Rows) const
 	// below the big abilities, or where there is still room
 	const bool bMany = Director->RaidSize() > 10, bList = Leader->Knows(EButton::AllSpecials);
 	Rows = !bMany || !bList ? 5 : IsTight() ? 8 : 4;
-	const FVector2D At = !bMany || !bList ? FVector2D(Across - 358, bList ? 827 : 518) : IsTight() ? FVector2D(30, 150) : FVector2D(Across - 326, 866);
-	return FBox2D(At, At + FVector2D(!bMany || !bList ? 350 : IsTight() ? 330 : 300, 27 + Rows * 23));
+	const FVector2D At = !bMany || !bList ? FVector2D(Across - 358, bList ? 827 : 518) : IsTight() ? FVector2D(30, 150) : FVector2D(Across - 358, 866);
+	return FBox2D(At, At + FVector2D(!bMany || !bList ? 350 : IsTight() ? 330 : 350, 27 + Rows * 23));
 }
 
 FBox2D AFightHud::HomeOf(EPart Part) const
@@ -239,7 +239,7 @@ FBox2D AFightHud::HomeOf(EPart Part) const
 		case EPart::Moves: return Block(2);
 		case EPart::Decision: return Is(Middle - 404, 870, Middle + 404, 1052);
 		case EPart::News: return Is(24, 762, 420, 898);
-		default: return IsTight() ? Is(Across - 350, 8, Across - 20, 82) : Is(Across - 350, 994, Across - 20, 1068);
+		default: return IsTight() ? Is(Across - 284, 8, Across - 20, 82) : Is(Across - 414, 994, Across - 20, 1068);
 	}
 }
 
@@ -350,8 +350,8 @@ void AFightHud::DrawHUD()
 	for (int32 i = News.Num() - 1; i >= 0; i--) if ((News[i].Age += Moves) > 7) News.RemoveAt(i);
 	Shout.Age += Seconds; OtherShout.Age += Seconds; Hush = FMath::Max(0.f, Hush - Seconds / 1.2f); Verdict.Age += Seconds; CountAge += Seconds;
 
-	if (Director->RaidSize() <= 10)
-		for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++) if (Rules->Units[i].Alive) Meet(Rules->Units[i].Id, Director->Find(Rules->Units[i].Id));
+	if (Director->RaidSize() <= 10 || Rules->State.Over) // at the end everybody is on the screen
+		for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++) if (Rules->Units[i].Alive || Rules->State.Over) Meet(Rules->Units[i].Id, Director->Find(Rules->Units[i].Id));
 	if (const RfUnit* One = Alone()) if (One->Alive) Meet(One->Id, Director->Find(One->Id));
 	if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) Meet(Rules->Units[Director->RaidSize()].Id, Director->Find(Rules->Units[Director->RaidSize()].Id), true);
 	if (!Rules->State.Over) // the end has the screen for itself
@@ -447,8 +447,7 @@ float AFightHud::DrawTakers(float Y, float Room, const TArray<FString>& Risen)
 		const struct { float Much; const TCHAR* What; } Rows[] = { { bHeals ? Gain.Healing : Gain.Damage, bHeals ? TEXT("healing") : TEXT("damage") }, { Gain.Survival, TEXT("survival") } };
 		for (int32 k = 0; k < 2; k++)
 		{
-			const FString Step = FHandout::Step(Rows[k].Much, Rows[k].What);
-			Say(Step, In, First + 22 + k * 18, Fit(Step, 12, Left), Faded(FMath::Abs(Rows[k].Much) < 0.05f ? Grey : Rows[k].Much > 0 ? Better : Worse, Lit));
+			Say(FHandout::Step(Rows[k].Much, Rows[k].What), In, First + 22 + k * 18, 11, Faded(FMath::Abs(Rows[k].Much) < 0.05f ? Grey : Rows[k].Much > 0 ? Better : Worse, Lit));
 		}
 		if (!bOver || Carries(TEXT("loot"))) continue;
 		const RfItem* Has = Loot.Worn[To].FindByPredicate([&](const RfItem& One) { return One.Slot == Now->Slot; });
@@ -484,8 +483,7 @@ void AFightHud::DrawEnd()
 		Places.Reset();
 		Shown = 1;
 		Wall();
-		DrawHandout(Loot, Left, Half, Left + Half + 40, All - Half - 40, true);
-		Press(Left, 962, 300, 60, TEXT("Back"), Spot(Left, 962, 300, 60, [this] { bHanding = false; }));
+		DrawHandout(Loot, Left, Half, Left + Half + 40, All - Half - 40, true, [this] { bHanding = false; });
 		return;
 	}
 	const float Age = Clock - EndedAt, Middle = Across / 2;
@@ -908,16 +906,15 @@ void AFightHud::Tab(EButton What, float X, float Y, float W, const FString& Text
 {
 	const FBox2D Where(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + 28) * Unit);
 	const bool bOver = Where.IsInside(Leader->Mouse);
-	Fill(X, Y, W, 28, Faded(Night, 0.82f));
-	if (const float Lit = FMath::Max(Flashes.FindRef((int32)What), bOn ? 0.3f : 0); Lit > 0) Fill(X, Y, W, 28, Faded(Brass, Lit));
-	Frame(X, Y, W, 28, 1, bOver || bOn ? Glint : Faded(Bronze, 0.8f));
+	Slab(X, Y, W, 28, 7, bOn ? ESlab::Chosen : ESlab::Button, bOver ? Glint : FLinearColor::Transparent, 0.92f);
+	if (const float Lit = Flashes.FindRef((int32)What); Lit > 0) Fill(X, Y, W, 28, Faded(Brass, Lit));
 	// "O  Settings" is a key and what it does
 	FString Key, Name;
 	if (!Text.Split(TEXT("  "), &Key, &Name)) Name = Text;
-	const float First = Key.IsEmpty() ? 0 : Wide(Key, 10) + 8, Room = W - 10 - First;
-	const int32 Size = Fit(Name, 10, Room);
+	const float First = Key.IsEmpty() ? 0 : FMath::Max(24.f, Wide(Key, 10) + 14) + 7, Room = W - 14 - First;
+	const int32 Size = Fit(Name, 11, Room);
 	const float At = X + (W - First - Wide(Name, Size)) / 2;
-	if (!Key.IsEmpty()) Say(Key, At, Y + 6, 10, Brass);
+	if (!Key.IsEmpty()) KeyBox(At, Y + 4, Key, White, 20);
 	Say(Name, At + First, Y + 14 - Size * 0.8f, Size, bOver || bOn ? FLinearColor::White : White);
 	Places.Add({ Where, What });
 }
@@ -1020,7 +1017,7 @@ void AFightHud::Button(EButton What, int32 Icon, float X, float Y, float Size, c
 		Symbol(Drawn, MX, MY, R * 1.02f, Faded(FLinearColor::White, bReady ? 1 : 0.22f));
 	}
 	if (Flash > 0) Diamond(MX, MY, R, Faded(FLinearColor::White, 0.7f * Flash));
-	KeyBox(MX - FMath::Max(24.f, Wide(Key, 10) + 14) / 2, MY - R - 14, Key, Lit > 0 ? Glint : Brass);
+	KeyBox(MX - FMath::Max(24.f, Wide(Key, 10) + 14) / 2, MY - R - 14, Key, Lit > 0 ? Glint : White);
 	Say(Name, MX, MY + R + 1, Fit(Name, 11, Size + 8), bOver || Lit > 0 ? FLinearColor::White : White, 0.5f);
 }
 
@@ -1081,7 +1078,7 @@ void AFightHud::Slot(EButton Place, float X, float Y, float Size, bool bSquare)
 void AFightHud::DrawButtons()
 {
 	const FVector2D Calls = ShiftOf(EPart::Calls), Menu = ShiftOf(EPart::Menu);
-	const float Middle = Across / 2, Corner = (IsTight() ? 14 : 1034) + Menu.Y, Edge1 = Across + Menu.X;
+	const float Middle = Across / 2, Corner = (IsTight() ? 48 : 1034) + Menu.Y, Edge1 = Across + Menu.X;
 	if (Rules->Choice.Options.IsEmpty())
 	{
 		// the main bar, with an empty place where one was added and nobody stands
@@ -1107,10 +1104,14 @@ void AFightHud::DrawButtons()
 	}
 
 	if (Leader->Selected.Num() > 1) Head(FString::Printf(TEXT("%d raiders"), Leader->Selected.Num()), Middle + Calls.X, 814 + Calls.Y, 20, Glint, 0.5f);
-	Tab(EButton::Options, Edge1 - 344, Corner, 98, TEXT("Esc  Settings"), false);
-	Tab(EButton::Pause, Edge1 - 240, Corner, 108, KeyFor(EButton::Pause) + TEXT("  Pause"), Leader->IsPaused());
-	if (!Director->IsLesson() && Leader->Knows(EButton::Lead)) Tab(EButton::Lead, Edge1 - 126, Corner, 100, KeyFor(EButton::Lead) + TEXT("  Autopilot"), Director->bLead);
-	Tab(EButton::Abandon, Edge1 - 126, Corner + (IsTight() ? 34 : -34), 100, Leader->IsSure() ? TEXT("Really?") : TEXT("Abandon"), Leader->IsSure());
+	// two over two, or in one row as long as there are only three
+	constexpr float TabW = 122, TabStep = TabW + 8;
+	const bool bPilot = !Director->IsLesson() && Leader->Knows(EButton::Lead), bRow = !bPilot && !IsTight();
+	const float Last = Edge1 - 26 - TabW, Above = bRow ? Corner : Corner - 34;
+	Tab(EButton::Options, Last - (bRow ? 2 : 1) * TabStep, Above, TabW, TEXT("Esc  Settings"), false);
+	Tab(EButton::Pause, Last - TabStep, Corner, TabW, KeyFor(EButton::Pause) + TEXT("  Pause"), Leader->IsPaused());
+	if (bPilot) Tab(EButton::Lead, Last, Corner, TabW, KeyFor(EButton::Lead) + TEXT("  Autopilot"), Director->bLead);
+	Tab(EButton::Abandon, Last, Above, TabW, Leader->IsSure() ? TEXT("Really?") : TEXT("Abandon"), Leader->IsSure());
 	if (Leader->IsPaused() && !Leader->bOptions) Head(TEXT("Paused"), Across / 2, 250, 48, FLinearColor::White, 0.5f);
 }
 
@@ -1136,7 +1137,7 @@ void AFightHud::DrawLust()
 	{
 		const FString Key = KeyFor(EButton::Bloodlust);
 		const float Long = FMath::Max(24.f, Wide(Key, 10) + 14);
-		KeyBox(X + W - 26 - Long, Y + 10, Key, Brass);
+		KeyBox(X + W - 26 - Long, Y + 10, Key, White);
 		if (!Rules->Engaged()) Say(bSet ? TEXT("With the pull") : TEXT("Off"), X + W - 38 - Long, Y + 12, 11, bSet ? Glint : Grey, 1);
 	}
 	else Say(TEXT("Used"), X + W - 26, Y + 12, 11, Grey, 1);
@@ -1379,7 +1380,7 @@ void AFightHud::DrawChoice()
 		const bool bOver = Where.IsInside(Leader->Mouse);
 		Fill(CX, Y, W, H, Faded(Hex(bOver ? TEXT("2c2118") : TEXT("15171a")), In));
 		Frame(CX, Y, W, H, bOver ? 2 : 1, Faded(bOver ? Glint : Bronze, In));
-		KeyBox(CX + 12, Y + 12, FString::FromInt(i + 1), Faded(Brass, In));
+		KeyBox(CX + 12, Y + 12, FString::FromInt(i + 1), Faded(White, In));
 		const FString Name = Choice.Options[i].Key;
 		const float Long = HeadWide(Name, 19), Size = Long > W - 66 ? 19 * (W - 66) / Long : 19;
 		Head(Name, CX + 46, Y + 24 - Size * 0.35f, Size, Faded(FLinearColor::White, In));
@@ -1450,7 +1451,7 @@ void AFightHud::DrawPull()
 	for (const float Side : { -1.f, 1.f }) { const float PX = Centre + Side * (W / 2 + Point + 10); Diamond(PX, MY, 10, Night); Diamond(PX, MY, 10, bOver ? Glint : Brass, 2); }
 	Head(TEXT("Pull"), Centre, MY - 15, 42, FLinearColor::White, 0.5f);
 	const FString Key = KeyFor(EButton::Pull);
-	KeyBox(Centre - FMath::Max(24.f, Wide(Key, 10) + 14) / 2, Y + H + 14, Key, Brass);
+	KeyBox(Centre - FMath::Max(24.f, Wide(Key, 10) + 14) / 2, Y + H + 14, Key, White);
 	Places.Insert({ Where, EButton::Pull }, 0);
 	if (!Director->HasPlaced()) return;
 	// they went where they stood the last time, and this sends them back to the usual spots
