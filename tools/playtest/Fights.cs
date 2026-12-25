@@ -49,6 +49,17 @@ internal static class Fights
         }
     }
 
+    /// <summary>The bosses for five on heroic and mythic, against the best five of a guild that has just got there and of one that has been there for a while.</summary>
+    public static void Hard(int seeds)
+    {
+        Console.WriteLine($"{"wins of an ordinary player",-28}{"heroic, gear 7",16}{"gear 9",8}   {"mythic, gear 9",16}");
+        foreach (EncounterDef boss in Encounters.Five)
+        {
+            int W(Difficulty d, int gear) => Percent(seeds, seed => Run(boss.At(d), Tests.Party.AnyFive(10, gear, seed), seed, 2).Won);
+            Console.WriteLine($"{boss.Id,-28}{W(Difficulty.Heroic, 7),15}%{W(Difficulty.Heroic, 9),7}%   {W(Difficulty.Mythic, 9),15}%");
+        }
+    }
+
     private static RaiderDef As(RaiderDef r, ClassDef cls, int level, int gear, int seed, string? talent = null)
     {
         RaiderDef one = Tests.Party.Of([r with { Class = cls.Id, Role = cls.Role, MaxHp = cls.MaxHp }], level, gear, seed)[0] with { Personality = r.Personality, Morale = r.Morale, Boons = r.Boons };

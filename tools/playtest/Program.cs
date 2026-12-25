@@ -12,6 +12,7 @@ switch (what)
     case "talents": Fights.ByTalent(scale > 0 ? scale : 40, args.Length > 2 ? args[2..] : []); break;      // the same party with every talent in turn
     case "reflexes": Fights.Reflexes(scale > 0 ? scale : 100, args.Length > 2 ? args[2..] : []); break;    // what running faster and the like is worth
     case "leaders": Fights.ByLeader(scale > 0 ? scale : 30); break;      // every kind of co-leader, new and drilled
+    case "heroic": Fights.Hard(scale > 0 ? scale : 200); break;          // the bosses for five, for guilds that come back to them
     case "careers": Careers.Compare(scale > 0 ? scale : 16, args.Length > 2 ? args[2..] : []); break;      // whole guilds: gold, bosses, the rival
-    default: Console.WriteLine("factors, classes, talents, reflexes, leaders or careers, and how many fights or guilds for each line"); break;
+    default: Console.WriteLine("factors, classes, talents, reflexes, leaders, heroic or careers, and how many fights or guilds for each line"); break;
 }

@@ -145,6 +145,13 @@ internal static class Careers
                 Console.WriteLine($"{Guild.Tiers[tier] + ", fee/hired",-18}{string.Join("", Looks.Select((n, i) => { int from = i == 0 ? 1 : Looks[i - 1] + 1; var b = seen.SelectMany(s => s.Board).Where(x => x.Tier == tier && x.Round >= from && x.Round <= n).ToArray(); return $"{(b.Length == 0 ? "-" : $"{b.Average(x => x.Fee):0}/{(float)b.Count(x => x.Hired) / guilds:0.0}"),7}"; }))}");
             if (ways[w].Own) { Line("their own plays", s => s.OwnRating, "0.00"); Line("best of the others", s => s.BestOther, "0.00"); }
             Console.WriteLine("gold: " + string.Join(", ", seen.SelectMany(s => s.Money).GroupBy(m => m.Key).Select(m => $"{m.Key} {m.Sum(x => x.Value) / guilds:0}")) + $". {seen.Average(s => s.Bounties):0.0} bounties. Other parties went out {seen.Average(s => s.Outings):0} times and won {seen.Average(s => s.OutingsWon):0}");
+            foreach (Difficulty d in Enum.GetValues<Difficulty>())
+                foreach (bool raid in new[] { false, true })
+                {
+                    string[] of = [.. Guild.Ladder.Where(e => e.Difficulty == d && Guild.IsRaid(e) == raid).Select(Guild.KeyOf)];
+                    int tries = seen.Sum(s => of.Sum(k => s.Tries.GetValueOrDefault(k))), wins = seen.Sum(s => of.Count(s.FirstWin.ContainsKey));
+                    if (tries > 0) Console.WriteLine($"{d} {(raid ? "raids" : "for five")}: {100f * wins / tries:0}% of the fights against bosses they had not beaten yet are won");
+                }
             Console.WriteLine("first win, half of those who got there by round (share of guilds, tries): " + string.Join(", ", Guild.Ladder.Select(Guild.KeyOf).Where(k => seen.Any(s => s.FirstWin.ContainsKey(k))).Select(k =>
             {
                 int[] at = [.. seen.Where(s => s.FirstWin.ContainsKey(k)).Select(s => s.FirstWin[k]).Order()];

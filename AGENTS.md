@@ -40,7 +40,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | Check the rules, on any system with .NET 8 | `dotnet test tests -c Release` (about a minute) |
 | Run some of the tests | `dotnet test tests -c Release --filter FiveBossTests` |
 | See what the classes do | `tools\balance.cmd`, or `tools\balance.cmd ranger` for one with its talents |
-| Play whole guilds and thousands of fights by script | `dotnet run --project tools/playtest -c Release -- careers`, or `factors`, `classes`, `talents`, `reflexes`, `leaders`. Each takes about a minute |
+| Play whole guilds and thousands of fights by script | `dotnet run --project tools/playtest -c Release -- careers`, or `factors`, `classes`, `talents`, `reflexes`, `leaders`, `heroic`. Each takes about a minute |
 | Put changed rules into Unreal | `tools\rules.cmd` |
 | Put changed code, rules or interface into the packed game (2 minutes) | Commit, then `tools\update.cmd`, after `tools\rules.cmd` if the rules changed |
 | Pack everything (26 minutes, only when levels, materials, models or the plugins in `RaidFight.uproject` change. Without it the packed game does not start after a change of plugins) | `tools\pack.cmd` |
