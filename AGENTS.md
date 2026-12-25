@@ -78,7 +78,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 2. Abilities are made of pieces: `Zone`, `HitRaid`, `HitTarget`, `Summon`, `Repel`, `MendBoss` and more in `Encounter.cs`. A new kind of mechanic is a new `Piece`.
 3. Put it into a stage in `sim/Bosses/Stages.cs`. All lists follow from that.
 4. Give the boss, and everybody who comes along, a row in `unreal/Source/Raid/Private/BossLooks.cpp`: figure, size, colour, helpers. The war table takes its list from the rules.
-5. Pictures: `boss/<id>` in `unreal/Tools/make_symbols.py`, the items in `unreal/Tools/items/gear.py`.
+5. Pictures: `boss/<id>` in `unreal/Tools/make_symbols.py`, the items in `unreal/Tools/items/bosses/<id>.py`, see the README there.
 6. If a spell of theirs should look special, `Moves.cpp` has the movement and `SpellArt.cpp` the light and what flies (`unreal/Tools/spells/missiles.py` models those things in Blender). Without that it gets what its school of magic looks like.
 7. `dotnet test tests -c Release`. `LooksTests` says which parts are missing, `StageTests` whether the boss is beatable at its stage and not before.
 
@@ -93,7 +93,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 ## How to add an item
 
 Items are rolled, not written one by one. A boss's `Drops` holds the names: five weapons (shield, two-hander, blades, bow, staff), three upper and three lower pieces (plate, leather, cloth), two rings, two trinkets.
-`sim/Guild/Items.cs` decides level, stats and how many drop. For the picture add the name to `SETS` in `unreal/Tools/items/gear.py`, see the README there. Without a picture the game draws a symbol.
+`sim/Guild/Items.cs` decides level, stats and how many drop. For the picture add the name to `unreal/Tools/items/names.py` and model it in Blender, see the README there. Without a picture the game draws a symbol.
 
 ## Where to change other things
 
