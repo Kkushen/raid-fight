@@ -5,6 +5,16 @@
 /** The body of a missile. */
 enum class EMissile : uint8 { None, Orb, Arrow, Disc };
 
+/** Something modelled that flies: Tools/spells/missiles.py makes it. It points along X and is about a metre long. */
+struct FSpellShape
+{
+	const TCHAR* Mesh;
+	float Roll = 0;        // turns a second around its way. A disc spins flat instead
+	float Wave = 0;        // how much its loose ends flutter
+	bool bRises = false;   // in a hand its tail points up, like a flame
+	bool bSolid = false;   // steel, wood, leaves or ice, and not fire or water
+};
+
 /** Particles on a part of the body. */
 struct FWorn { const TCHAR* What; const TCHAR* Where; float Size = 1; bool bAhead = false; }; // ahead: it points where they look, whatever the part of the body does
 
@@ -15,6 +25,7 @@ struct FSpellArt
 	FLinearColor Colour;
 	EMissile Missile = EMissile::None;
 	float Size = 1;                  // of the missile
+	const FSpellShape* Shape = nullptr; // what flies. Without it, light
 	const TCHAR* Flies = nullptr;    // particles that go along with the missile, or are the missile
 	float FliesSize = 1;
 	const TCHAR* Shaft = nullptr;    // a real thing that flies, and points up in its own file
@@ -45,6 +56,10 @@ struct FSpellArt
 	bool bStays = false;             // where it was cast, instead of going along
 	bool bLasts = false;             // Rune and Shell stay until the effect is gone
 };
+
+/** One of the things the tables use, for lights that belong to no spell. */
+const FSpellShape& GemShape();
+const FSpellShape& SkullShape();
 
 /** Null if a spell has nothing of its own; then its school decides. */
 const FSpellArt* ArtOf(FName Spell);

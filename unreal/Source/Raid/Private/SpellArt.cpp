@@ -32,6 +32,19 @@
 #define SMOKE GIDEON("Burden/FX/P_Gideon_Burden_HitCharacter")
 #define LEAVES FEY("Nettles/FX/P_Fey_Nettles_HitWorld_Plants")
 
+#define SPELLS(Name) TEXT("/Game/Free_Spells/VFX_Niagara/NS_Free_Spells_" Name)
+#define MAGIC(Name) TEXT("/Game/Free_Magic/VFX_Niagara/NS_Free_Magic_" Name)
+#define MODEL(Name) TEXT("/Game/Raid/Spells/SM_Spell_" Name)
+
+namespace
+{
+	const FSpellShape Comet = { MODEL("Flame"), 0.9f, 1, true }, Lance = { MODEL("Ice"), 0.7f, 0, false, true }, Seed = { MODEL("Seed"), 1.6f, 0.4f, false, true }, Blossom = { MODEL("Blossom"), 0.6f, 0, false, true }, Star = { MODEL("Star"), 1.2f },
+		Skull = { MODEL("Skull"), 0, 1 }, Wave = { MODEL("Water"), 1.1f, 0.7f, true }, Glob = { MODEL("Venom"), 0.8f, 0.8f, true }, Thorn = { MODEL("Thorn"), 2.2f, 0, false, true }, Axe = { MODEL("Axe"), 0, 0, false, true }, Shield = { MODEL("Shield"), 0, 0, false, true }, Gem = { MODEL("Gem"), 0, 0, false, true };
+}
+
+const FSpellShape& GemShape() { return Gem; }
+const FSpellShape& SkullShape() { return Skull; }
+
 const TArray<FSpellArt>& AllArt()
 {
 	static const FLinearColor Gold(1, 0.62f, 0.16f), Green(0.25f, 1, 0.22f), Violet(0.45f, 0.14f, 1), Fire(1, 0.26f, 0.03f), Amber(1, 0.72f, 0.30f), Dawn(1, 0.80f, 0.42f), Venom(0.45f, 1, 0.08f), Blood(1, 0.05f, 0.12f), Ice(0.30f, 0.72f, 1), Rust(1, 0.16f, 0.04f), Steel(0.55f, 0.75f, 1);
@@ -42,23 +55,23 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("shield_of_dawn"), .Colour = Gold, .Shell = 1.35f, .Strength = 1.3f, .bWall = true, .bLasts = true },
 		{ .Spell = TEXT("bulwark"), .Colour = Gold, .Shell = 1.15f, .Strength = 0.16f, .bLasts = true },
 		{ .Spell = TEXT("hallowed_ground"), .Colour = Gold, .Self = GOLD_HIT, .SelfSize = 1.5f, .Rune = 8, .Strength = 0.6f, .bStays = true, .bLasts = true },
-		{ .Spell = TEXT("thrown_light"), .Colour = Gold, .Missile = EMissile::Disc, .Size = 1, .Hit = GOLD_HIT },
+		{ .Spell = TEXT("thrown_light"), .Colour = Gold, .Missile = EMissile::Disc, .Size = 0.8f, .Shape = &Shield, .Hit = GOLD_HIT },
 		{ .Spell = TEXT("hold_the_dawn"), .Colour = Gold, .Self = GOLD_PILLAR, .Rune = 8, .Shell = 8, .Strength = 0.18f, .bStays = true, .bLasts = true },
 		{ .Spell = TEXT("charge_of_light"), .Colour = Gold, .Self = SMASH, .SelfSize = 0.6f },
 		// the healer
-		{ .Spell = TEXT("rejuvenation"), .Colour = Green, .Missile = EMissile::Orb, .Size = 0.6f, .Ground = LEAVES },
-		{ .Spell = TEXT("lifebloom"), .Colour = FLinearColor(1, 0.35f, 0.55f), .Missile = EMissile::Orb, .Size = 0.8f, .Ground = FEY("Primary/FX/P_Fey_Primary_HitWorld_Flower"), .GroundSize = 1.6f, .Rune = 0.9f, .Strength = 0.4f, .bLasts = true },
-		{ .Spell = TEXT("wild_growth"), .Colour = Green, .Missile = EMissile::Orb, .Size = 0.6f, .Ground = LEAVES, .Self = FEY("Brambles/FX/P_Brambles_Vines_Spawn"), .SelfSize = 0.7f },
-		{ .Spell = TEXT("regrowth"), .Colour = Green, .Missile = EMissile::Orb, .Size = 1.1f, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer"), .Ground = LEAVES, .GroundSize = 1.3f },
-		{ .Spell = TEXT("swiftmend"), .Colour = Green, .Missile = EMissile::Orb, .Size = 1.1f, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer"), .Ground = LEAVES, .GroundSize = 1.3f },
-		{ .Spell = TEXT("thorn_dart"), .Colour = Venom, .Missile = EMissile::Arrow, .Size = 0.8f, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer") },
-		{ .Spell = TEXT("full_bloom"), .Colour = Green, .Self = FEY("Brambles/FX/P_Brambles_Dust_Flowers"), .Rune = 3, .Strength = 0.4f, .bLasts = true },
+		{ .Spell = TEXT("rejuvenation"), .Colour = Green, .Missile = EMissile::Orb, .Size = 0.45f, .Shape = &Seed, .Ground = LEAVES },
+		{ .Spell = TEXT("lifebloom"), .Colour = FLinearColor(1, 0.35f, 0.55f), .Missile = EMissile::Orb, .Size = 0.6f, .Shape = &Blossom, .Ground = FEY("Primary/FX/P_Fey_Primary_HitWorld_Flower"), .GroundSize = 1.6f, .Rune = 0.9f, .Strength = 0.4f, .bLasts = true },
+		{ .Spell = TEXT("wild_growth"), .Colour = Green, .Missile = EMissile::Orb, .Size = 0.45f, .Shape = &Seed, .Ground = LEAVES, .Self = FEY("Brambles/FX/P_Brambles_Vines_Spawn"), .SelfSize = 0.7f },
+		{ .Spell = TEXT("regrowth"), .Colour = Green, .Missile = EMissile::Orb, .Size = 0.8f, .Shape = &Seed, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer"), .Ground = SPELLS("Buff_Mana"), .GroundSize = 0.6f },
+		{ .Spell = TEXT("swiftmend"), .Colour = Green, .Missile = EMissile::Orb, .Size = 0.8f, .Shape = &Blossom, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer"), .Ground = SPELLS("Buff_Mana"), .GroundSize = 0.6f },
+		{ .Spell = TEXT("thorn_dart"), .Colour = Venom, .Missile = EMissile::Arrow, .Size = 0.8f, .Shape = &Thorn, .Hit = FEY("Primary/FX/P_Fey_Primary_HitPlayer") },
+		{ .Spell = TEXT("full_bloom"), .Colour = Green, .Self = FEY("Brambles/FX/P_Brambles_Dust_Flowers"), .Rune = 3, .Strength = 0.4f, .Wears = { { SPELLS("Aura_Mana"), TEXT(""), 0.8f } }, .bLasts = true },
 		// the healer with the whip
 		{ .Spell = TEXT("radiant_mend"), .Colour = Dawn, .Hit = GOLD_HIT, .bWhip = true },
 		{ .Spell = TEXT("quick_mend"), .Colour = Dawn, .Size = 0.7f, .Hit = GOLD_HIT, .HitSize = 0.7f, .bWhip = true },
-		{ .Spell = TEXT("beacon"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.5f },
-		{ .Spell = TEXT("dawn_prayer"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.7f, .Hit = GOLD_HIT, .HitSize = 0.8f, .Self = GOLD_PILLAR, .SelfSize = 0.7f },
-		{ .Spell = TEXT("flash_of_dawn"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.7f, .Hit = GOLD_HIT },
+		{ .Spell = TEXT("beacon"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.6f, .Shape = &Star },
+		{ .Spell = TEXT("dawn_prayer"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.8f, .Shape = &Star, .Hit = GOLD_HIT, .HitSize = 0.8f, .Self = GOLD_PILLAR, .SelfSize = 0.7f },
+		{ .Spell = TEXT("flash_of_dawn"), .Colour = Dawn, .Missile = EMissile::Orb, .Size = 0.8f, .Shape = &Star, .Hit = GOLD_HIT },
 		{ .Spell = TEXT("guardian_light"), .Colour = Dawn, .Hit = GOLD_PILLAR, .HitSize = 0.6f, .Shell = 1.15f, .Strength = 0.45f, .bWhip = true, .bLasts = true },
 		{ .Spell = TEXT("zenith"), .Colour = Dawn, .Self = GOLD_PILLAR, .Rune = 1.8f, .Strength = 0.7f, .bLasts = true },
 		{ .Spell = TEXT("light_lash"), .Colour = Dawn, .Hit = YIN("Primary/FX/P_Yin_Primary_Impact"), .bWhip = true },
@@ -67,7 +80,7 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("eviscerate"), .Colour = Violet, .Hit = SMOKE, .HitSize = 0.7f },
 		{ .Spell = TEXT("fan_of_knives"), .Colour = Violet, .Hit = KALLARI("Primary/FX/P_Kallari_Melee_SucessfulImpact"), .Rune = 6 },
 		{ .Spell = TEXT("shadow_step"), .Colour = Violet, .Self = SMOKE, .SelfSize = 0.7f },
-		{ .Spell = TEXT("shadow_dance"), .Colour = Violet, .Self = SMOKE, .SelfSize = 0.7f, .Rune = 1.5f, .bLasts = true },
+		{ .Spell = TEXT("shadow_dance"), .Colour = Violet, .Self = SMOKE, .SelfSize = 0.7f, .Rune = 1.5f, .Wears = { { SPELLS("Aura_Soul"), TEXT(""), 0.45f } }, .bLasts = true },
 		// the duelist who bleeds everybody
 		{ .Spell = TEXT("slice"), .Colour = Blood, .Hit = COUNTESS("BlinkStrike/FX/P_Countess_BlinkStrike_HitFX") },
 		{ .Spell = TEXT("open_wound"), .Colour = Blood, .Hit = COUNTESS("Ultimate/FX/P_CountessUlt_Stab") },
@@ -76,13 +89,13 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("veil"), .Colour = Blood, .Self = COUNTESS("BlinkStrike/FX/P_Countess_TeleportBegin") },
 		{ .Spell = TEXT("crimson_feast"), .Colour = Blood, .Hit = COUNTESS("Ultimate/FX/P_CountessUlt_Stab"), .HitSize = 1.5f, .Self = COUNTESS("BladeSiphon/FX/P_Countess_SiphonFX"), .Rune = 1.5f, .bLasts = true },
 		// the mage
-		{ .Spell = TEXT("fireball"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 0.7f, .Flies = DRAGON, .FliesSize = 0.5f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.9f },
-		{ .Spell = TEXT("pyroblast"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 1.4f, .Flies = DRAGON, .FliesSize = 1.1f, .Hit = TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_FireBall_CharacterImpact"), .HitSize = 1.2f },
+		{ .Spell = TEXT("fireball"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 0.9f, .Shape = &Comet, .Flies = DRAGON, .FliesSize = 0.5f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.9f },
+		{ .Spell = TEXT("pyroblast"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 1.7f, .Shape = &Comet, .Flies = DRAGON, .FliesSize = 1.1f, .Hit = TEXT("/Game/ParagonMinions/FX/Particles/Minions/Dragon/FX/P_Dragon_FireBall_CharacterImpact"), .HitSize = 1.2f, .Ground = MAGIC("Aura"), .GroundSize = 0.6f },
 		{ .Spell = TEXT("flame_wave"), .Colour = Fire, .Ground = MAGMA("P_MagmaHardknocks_AOE"), .GroundSize = 0.9f },
-		{ .Spell = TEXT("scorch"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 0.6f, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.6f },
+		{ .Spell = TEXT("scorch"), .Colour = Fire, .Missile = EMissile::Orb, .Size = 0.6f, .Shape = &Comet, .Hit = MAGMA("P_Grux_Magma_Melee_Impact"), .HitSize = 0.6f },
 		{ .Spell = TEXT("draw_breath"), .Colour = Fire, .Rune = 2.2f },
-		{ .Spell = TEXT("combustion"), .Colour = Fire, .Self = MAGMA("P_Grux_Magma_Ultimate_Cast"), .SelfSize = 0.8f, .Rune = 1.5f, .Strength = 0.6f, .bLasts = true },
-		{ .Spell = TEXT("torn_space"), .Colour = Violet, .Self = GIDEON("Portal/FX/P_Portal_Teleport_Enter") },
+		{ .Spell = TEXT("combustion"), .Colour = Fire, .Self = MAGMA("P_Grux_Magma_Ultimate_Cast"), .SelfSize = 0.8f, .Rune = 1.5f, .Strength = 0.6f, .Wears = { { SPELLS("Aura_Fire"), TEXT(""), 0.5f } }, .bLasts = true },
+		{ .Spell = TEXT("torn_space"), .Colour = Violet, .Self = SPELLS("Buff_Soul") },
 		// the hunter
 		{ .Spell = TEXT("quick_shot"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.6f, .Shaft = SHAFT, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
 		{ .Spell = TEXT("rapid_fire"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.6f, .Shaft = SHAFT, .Hit = SPARROW("Primary/FX/P_Sparrow_HitHero") },
@@ -94,17 +107,17 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("hack"), .Colour = Rust, .Hit = KHAI("Primary/FX/P_Khaimera_LMB_Impact") },
 		{ .Spell = TEXT("wild_cleave"), .Colour = Rust, .Hit = KHAI("Primary/FX/P_Khaimera_LMB_Impact"), .Self = KHAI("Leap/FX/P_Khaimera_Leap_AOE_Burst"), .SelfSize = 0.8f, .Rune = 6, .Strength = 0.6f },
 		{ .Spell = TEXT("pounce"), .Colour = Rust, .Self = KHAI("Leap/FX/P_Khaimera_Leap_AOE_Burst") },
-		{ .Spell = TEXT("axe_throw"), .Colour = Rust, .Missile = EMissile::Disc, .Size = 0.9f, .Hit = KHAI("Primary/FX/P_Khaimera_LMB_Impact") },
+		{ .Spell = TEXT("axe_throw"), .Colour = Rust, .Missile = EMissile::Disc, .Size = 1, .Shape = &Axe, .Hit = KHAI("Primary/FX/P_Khaimera_LMB_Impact") },
 		{ .Spell = TEXT("blood_roar"), .Colour = Rust, .Self = KHAI("Ultimate/FX/P_Khaimera_Ult_Activate"), .Rune = 1.6f, .Strength = 0.7f, .Wears = { { KHAI("Ultimate/FX/P_Khaimera_Beast_ULT_Active_Looping"), TEXT("Chest") } }, .bLasts = true },
 		// the one with four souls
-		{ .Spell = TEXT("soul_bolt"), .Colour = Violet, .Missile = EMissile::Orb, .Size = 0.7f, .Hit = SMOKE, .HitSize = 1.2f, .Self = SMOKE, .SelfSize = 0.35f, .bMuzzle = true },
-		{ .Spell = TEXT("last_soul"), .Colour = Violet, .Missile = EMissile::Orb, .Size = 1.3f, .Flies = GIDEON("Burden/FX/P_Gideon_Burden_Projectile"), .Hit = GIDEON("Burden/FX/P_Gideon_Burden_NoHit"), .HitSize = 1.3f, .Self = SMOKE, .SelfSize = 0.6f, .bMuzzle = true },
+		{ .Spell = TEXT("soul_bolt"), .Colour = Violet, .Missile = EMissile::Orb, .Size = 0.8f, .Shape = &Skull, .Hit = SMOKE, .HitSize = 1.2f, .Self = SMOKE, .SelfSize = 0.35f, .bMuzzle = true },
+		{ .Spell = TEXT("last_soul"), .Colour = Violet, .Missile = EMissile::Orb, .Size = 1.6f, .Shape = &Skull, .Flies = GIDEON("Burden/FX/P_Gideon_Burden_Projectile"), .Hit = GIDEON("Burden/FX/P_Gideon_Burden_NoHit"), .HitSize = 1.3f, .Self = SMOKE, .SelfSize = 0.6f, .bMuzzle = true },
 		{ .Spell = TEXT("gather_souls"), .Colour = Violet, .Wears = { { GIDEON("Burden/FX/P_Burden_Cast"), TEXT("Muzzle_01") } } },
 		{ .Spell = TEXT("soul_mark"), .Colour = Violet, .Hit = GUN("Mark/FX/P_Revenant_Mark_Hit"), .Rune = 2, .Strength = 0.8f, .Wears = { { GUN("Mark/FX/P_Revenant_Mark_Loop_v3"), TEXT("Chest") } }, .bLasts = true },
 		{ .Spell = TEXT("shadow_form"), .Colour = Violet, .Self = GUN("Ultimate/FX/P_Revenant_Ultimate_Self_Enter"), .Rune = 1.6f, .Strength = 0.8f, .Wears = { { GUN("Ultimate/FX/P_Revenant_Ultimate_Aim_RightArm"), TEXT("Muzzle_01") } }, .bLasts = true },
 		// the goblin and his beast
 		{ .Spell = TEXT("grenade"), .Colour = Fire, .Flies = IGGY("Abilities/Primary/FX/P_IggyScorch_Molotov_Trail"), .Hit = IGGY("Abilities/Primary/FX/P_IggyScorch_Projectile_HitPlayer") },
-		{ .Spell = TEXT("toxic_spit"), .Colour = Venom, .Missile = EMissile::Orb, .Size = 1, .Hit = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .Rune = 4, .Strength = 0.35f, .bLasts = true },
+		{ .Spell = TEXT("toxic_spit"), .Colour = Venom, .Missile = EMissile::Orb, .Size = 0.9f, .Shape = &Glob, .Hit = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .Rune = 4, .Strength = 0.35f, .bLasts = true },
 		{ .Spell = TEXT("turret"), .Colour = Amber, .Missile = EMissile::Arrow, .Size = 0.5f, .Hit = IGGY("Abilities/Turret/FX/Alternate/P_Turret_Proj_HitPlayer"), .HitSize = 0.6f, .Rune = 1.1f, .Strength = 0.4f,
 			.Stands = TEXT("/Game/ParagonProps/Turrets/Turrets_inhibitors/Meshes/Turret_Dark_GDC"), .Moves = TEXT("/Game/ParagonProps/Turrets/Turrets_inhibitors/Animations/Attacking_Idle"), .StandsSize = 0.17f, .Barrel = 0.95f, .bStays = true, .bLasts = true },
 		{ .Spell = TEXT("oil_dash"), .Colour = Fire, .Wears = { { IGGY("Effects/P_IggyScorch_SpeedBoost_Trail"), TEXT("Tail") } }, .bLasts = true },
@@ -130,22 +143,22 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("planted_blade"), .Colour = Volt, .Self = STORM("Sword/FX/P_Kwang_Sword_Impact"), .Rune = 8, .Strength = 0.5f,
 			.Stands = TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Meshes/KwangSunrise"), .Moves = TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), .Shows = TEXT("M05_Weapon"), .Moment = 0.6f, .Lift = 0.6f, .bStays = true, .bLasts = true },
 		{ .Spell = TEXT("blade_return"), .Colour = Volt, .Self = STORM("LightStrike/FX/P_Kwang_LightStrike_Burst"), .Rune = 10, .Strength = 0.6f },
-		{ .Spell = TEXT("eye_of_the_storm"), .Colour = Volt, .Hit = STORM("LightStrike/FX/P_LightStrikeImpact"), .HitSize = 0.7f, .Rune = 8, .Strength = 0.7f, .Wears = { { STORM("LightStrike/FX/P_KwangBuff"), TEXT("Chest"), 1.5f }, { STORM("LightStrike/FX/P_Kwang_LightStrike_Burst_Holding"), TEXT("FX_weapon_tip") } } },
+		{ .Spell = TEXT("eye_of_the_storm"), .Colour = Volt, .Hit = STORM("LightStrike/FX/P_LightStrikeImpact"), .HitSize = 0.7f, .Rune = 8, .Strength = 0.7f, .Wears = { { SPELLS("Aura_Lightning"), TEXT(""), 0.6f }, { STORM("LightStrike/FX/P_KwangBuff"), TEXT("Chest"), 1.5f }, { STORM("LightStrike/FX/P_Kwang_LightStrike_Burst_Holding"), TEXT("FX_weapon_tip") } } },
 		{ .Spell = TEXT("ride_the_lightning"), .Colour = Volt, .Self = STORM("LightStrike/FX/P_Kwang_LightStrike_Burst") },
 		// the giant
 		{ .Spell = TEXT("fist_blow"), .Colour = Rose, .Hit = GIANT("Primary/FX/P_Steel_Melee_SucessfulImpact") },
-		{ .Spell = TEXT("ground_slam"), .Colour = Rose, .Self = SMASH, .SelfSize = 1.4f, .Rune = 8, .Strength = 0.6f },
+		{ .Spell = TEXT("ground_slam"), .Colour = Rose, .Self = MAGIC("Attack1"), .SelfSize = 0.8f, .Rune = 8, .Strength = 0.6f },
 		{ .Spell = TEXT("bond"), .Colour = Rose, .Rune = 1, .Strength = 0.7f, .bWhip = true, .bLasts = true },
 		{ .Spell = TEXT("shake_off"), .Colour = Rose, .Self = GIANT("AbilityArmor/FX/P_Steel_AbilityArmor_Break"), .Shell = 1.6f, .Strength = 0.5f },
 		{ .Spell = TEXT("stone_wall"), .Colour = Rose, .Shell = 1.7f, .Strength = 0.6f, .bWall = true, .bLasts = true },
 		{ .Spell = TEXT("safe_circle"), .Colour = Rose, .Self = GIANT("AbilityArmor/FX/P_Steel_AbilityArmor_Spawn"), .Shell = 1.1f, .Strength = 0.22f, .bLasts = true },
 		// the drummer
-		{ .Spell = TEXT("splash"), .Colour = Water, .Missile = EMissile::Orb, .Size = 0.9f, .Hit = DRUM("Throw/FX/P_Narbash_Throw_HitWater"), .HitSize = 0.6f },
+		{ .Spell = TEXT("splash"), .Colour = Water, .Missile = EMissile::Orb, .Size = 0.8f, .Shape = &Wave, .Hit = DRUM("Throw/FX/P_Narbash_Throw_HitWater"), .HitSize = 0.6f },
 		{ .Spell = TEXT("chain_heal"), .Colour = Water, .Hit = DRUM("Shield/FX/P_Narbash_Shield_Applied"), .bWhip = true },
-		{ .Spell = TEXT("healing_wave"), .Colour = Water, .Missile = EMissile::Orb, .Size = 1.4f, .Hit = DRUM("Shield/FX/P_Narbash_Shield_Applied") },
-		{ .Spell = TEXT("riptide"), .Colour = Water, .Missile = EMissile::Orb, .Size = 0.7f, .Rune = 1, .Strength = 0.6f, .bLasts = true },
+		{ .Spell = TEXT("healing_wave"), .Colour = Water, .Missile = EMissile::Orb, .Size = 1.3f, .Shape = &Wave, .Hit = DRUM("Shield/FX/P_Narbash_Shield_Applied"), .Ground = SPELLS("Buff_Mana"), .GroundSize = 0.7f },
+		{ .Spell = TEXT("riptide"), .Colour = Water, .Missile = EMissile::Orb, .Size = 0.7f, .Shape = &Wave, .Rune = 1, .Strength = 0.6f, .bLasts = true },
 		{ .Spell = TEXT("tide_ward"), .Colour = Water, .Shell = 1.15f, .Strength = 0.17f, .bLasts = true },
-		{ .Spell = TEXT("high_tide"), .Colour = Water, .Self = DRUM("Ultimate/FX/P_NarbashUlt_BigKnockup"), .Rune = 10, .Shell = 10, .Strength = 0.35f, .bStays = true, .bLasts = true },
+		{ .Spell = TEXT("high_tide"), .Colour = Water, .Self = DRUM("Ultimate/FX/P_NarbashUlt_BigKnockup"), .Rune = 10, .Shell = 10, .Strength = 0.16f, .bStays = true, .bLasts = true },
 		// the dancer on the ice
 		{ .Spell = TEXT("frost_cut"), .Colour = Ice, .Hit = AURORA("Primary/FX/P_Aurora_Melee_SucessfulImpact") },
 		{ .Spell = TEXT("shatter"), .Colour = Ice, .Hit = AURORA("Leap/FX/P_Aurora_Decoy_Explode_Fragments"), .HitSize = 0.8f },
@@ -154,8 +167,8 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("ice_slide"), .Colour = Ice, .Self = AURORA("Dash/FX/P_Aurora_Dash_Flare") },
 		{ .Spell = TEXT("frozen_image"), .Colour = Ice, .Self = AURORA("Leap/FX/P_Aurora_Decoy_Spawn") },
 		// the witch
-		{ .Spell = TEXT("hex_bolt"), .Colour = Hex, .Missile = EMissile::Orb, .Size = 0.5f, .Flies = HEX("Primary/FX/P_Morigesh_Dagger_Projectile"), .Hit = HEX("Primary/FX/P_Morigesh_Primary_HitCharacter") },
-		{ .Spell = TEXT("needle"), .Colour = Hex, .Missile = EMissile::Arrow, .Size = 0.8f, .Flies = HEX("Primary/FX/P_Morigesh_Dagger_Projectile"), .Hit = HEX("Primary/FX/P_Morigesh_Primary_HitCharacter") },
+		{ .Spell = TEXT("hex_bolt"), .Colour = Hex, .Missile = EMissile::Orb, .Size = 0.7f, .Shape = &Thorn, .Flies = HEX("Primary/FX/P_Morigesh_Dagger_Projectile"), .Hit = HEX("Primary/FX/P_Morigesh_Primary_HitCharacter") },
+		{ .Spell = TEXT("needle"), .Colour = Hex, .Missile = EMissile::Arrow, .Size = 0.9f, .Shape = &Thorn, .Flies = HEX("Primary/FX/P_Morigesh_Dagger_Projectile"), .Hit = HEX("Primary/FX/P_Morigesh_Primary_HitCharacter") },
 		{ .Spell = TEXT("rot"), .Colour = Hex, .Hit = HEX("StabDoll/FX/P_Morigesh_StabDoll_TargetHit"), .Rune = 1.1f, .Strength = 0.5f, .bLasts = true },
 		{ .Spell = TEXT("swarm"), .Colour = Hex, .Flies = HEX("SkillshotAOE/FX/P_Morigesh_SkillshotAOE_Projectile"), .Hit = HEX("SkillshotAOE/FX/P_Morigesh_DOT_Impact") },
 		{ .Spell = TEXT("broken_hive"), .Colour = Hex, .Hit = HEX("SkillshotAOE/FX/P_Morigesh_SkillshotAOE_Explosion"), .HitSize = 0.8f },
@@ -164,14 +177,14 @@ const TArray<FSpellArt>& AllArt()
 		// the bosses
 		{ .Spell = TEXT("wolf_gone"), .Colour = FLinearColor(0.35f, 0.5f, 1), .Self = TEXT("/Game/ParagonShinbi/FX/Particles/Abilities/CirclingWolves/FX/P_Mudang_WolfRemoval"), .SelfSize = 1.6f },
 		{ .Spell = TEXT("mothers_fury"), .Colour = FLinearColor(1, 0.04f, 0.04f), .Rune = 2.4f, .bLasts = true },
-		{ .Spell = TEXT("shot"), .Colour = Ice, .Missile = EMissile::Arrow, .Size = 1.8f, .Hit = KING("Primary/FX/P_Revenant_FrostKing_Primary_HitCharacter"), .Self = KING("Primary/FX/P_Revenant_FrostKing_Primary_MuzzleFlash"), .SelfSize = 1.8f, .bMuzzle = true },
-		{ .Spell = TEXT("last_shot"), .Colour = FLinearColor(1, 0.10f, 0.05f), .Missile = EMissile::Arrow, .Size = 3.2f, .Hit = KING("Obliterate/FX/P_Revenant_FrostKing_Obliterate_Hit"), .HitSize = 1.3f, .Self = KING("Primary/FX/P_Revenant_FrostKing_LastShot_MuzzleFlash"), .SelfSize = 2.4f, .Rune = 1.7f, .bMuzzle = true, .bLasts = true },
+		{ .Spell = TEXT("shot"), .Colour = Ice, .Missile = EMissile::Arrow, .Size = 1.8f, .Shape = &Lance, .Hit = KING("Primary/FX/P_Revenant_FrostKing_Primary_HitCharacter"), .Self = KING("Primary/FX/P_Revenant_FrostKing_Primary_MuzzleFlash"), .SelfSize = 1.8f, .bMuzzle = true },
+		{ .Spell = TEXT("last_shot"), .Colour = FLinearColor(1, 0.10f, 0.05f), .Missile = EMissile::Arrow, .Size = 3, .Shape = &Lance, .Hit = KING("Obliterate/FX/P_Revenant_FrostKing_Obliterate_Hit"), .HitSize = 1.3f, .Self = KING("Primary/FX/P_Revenant_FrostKing_LastShot_MuzzleFlash"), .SelfSize = 2.4f, .Rune = 1.7f, .bMuzzle = true, .bLasts = true },
 		{ .Spell = TEXT("cold_coffin"), .Colour = Ice, .Hit = AURORA("Ultimate/FX/P_Aurora_Ultimate_InitialBlast"), .HitSize = 0.5f },
 		{ .Spell = TEXT("frozen"), .Colour = Ice, .Rune = 1.6f, .bLasts = true },
 		{ .Spell = TEXT("ice_breaks"), .Colour = Ice, .Self = AURORA("Leap/FX/P_Aurora_Decoy_Explode_Fragments"), .SelfSize = 1.4f },
 		{ .Spell = TEXT("winter_court"), .Colour = Ice, .Self = AURORA("Ultimate/FX/P_Aurora_Ultimate_Explode"), .SelfSize = 2.2f, .Rune = 24 },
 		{ .Spell = TEXT("rock_throw"), .Colour = Amber, .Ground = RAMPAGE("RipNToss/FX/P_Rampage_Rock_HitWorld"), .GroundSize = 2 },
-		{ .Spell = TEXT("earthshaker"), .Colour = Amber, .Self = RAMPAGE("Lunge/FX/P_Rampage_Lunge_Impact"), .SelfSize = 2.5f, .Rune = 24 },
+		{ .Spell = TEXT("earthshaker"), .Colour = Amber, .Self = MAGIC("Attack1"), .SelfSize = 2, .Rune = 24 },
 		{ .Spell = TEXT("pummel"), .Colour = Amber, .Hit = RAMPAGE("Primary/FX/P_Rampage_Melee_Impact"), .HitSize = 1.8f },
 		{ .Spell = TEXT("phase:gorrum"), .Colour = Amber, .Self = RAMPAGE("Ultimate/FX/P_Enrage_Cast"), .SelfSize = 1.6f },
 		{ .Spell = TEXT("spore_seeds"), .Colour = Venom, .Hit = ZINX("DotShot/FX/P_Zinx_Dotshot_HitCharacter"), .Ground = FEY("Growth/FX/P_Growth_PoisonSpores_Boom"), .GroundSize = 2.2f },
@@ -198,8 +211,8 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("ghost_hand"), .Colour = Souls, .Hit = REAPER("SoulSiphon/FX/P_SiphonImpact"), .Self = REAPER("SoulSiphon/FX/P_GhostHand"), .SelfSize = 3, .Rune = 14 },
 		{ .Spell = TEXT("soul_harvest"), .Colour = Souls, .Self = REAPER("SoulSiphon/FX/P_SiphonImpact"), .SelfSize = 1.4f },
 		{ .Spell = TEXT("soulless"), .Colour = Souls, .Rune = 1.1f, .Strength = 0.6f, .bLasts = true },
-		{ .Spell = TEXT("soul_back"), .Colour = Souls, .Missile = EMissile::Orb, .Size = 1.2f, .Hit = REAPER("SoulSiphon/FX/P_SiphonImpact") },
-		{ .Spell = TEXT("soul_eaten"), .Colour = Souls, .Self = REAPER("SoulStackPassive/FX/P_SoulStageEmbersBurst"), .SelfSize = 2, .Rune = 6 },
+		{ .Spell = TEXT("soul_back"), .Colour = Souls, .Missile = EMissile::Orb, .Size = 1.4f, .Shape = &Skull, .Hit = REAPER("SoulSiphon/FX/P_SiphonImpact") },
+		{ .Spell = TEXT("soul_eaten"), .Colour = Souls, .Self = SPELLS("Buff_Soul"), .SelfSize = 1.6f, .Rune = 6 },
 		{ .Spell = TEXT("fed"), .Colour = Souls, .Rune = 2.6f, .Strength = 0.7f, .bLasts = true },
 		{ .Spell = TEXT("last_toll"), .Colour = Souls, .Self = REAPER("Subjugate/FX/P_Sevarog_Subjugate_Blast"), .SelfSize = 2.6f, .Rune = 20 },
 		{ .Spell = TEXT("phase:osric"), .Colour = Souls, .Self = REAPER("Ultimate/FX/P_UltActivate"), .SelfSize = 1.5f },

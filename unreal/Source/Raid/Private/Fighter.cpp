@@ -235,6 +235,8 @@ void AFighter::Swing()
 	DrawTrail();
 }
 
+float AFighter::LetsGoIn() const { return FMath::Max(0.f, float(LetsGo - GetWorld()->GetTimeSeconds())); }
+
 bool AFighter::Act(FName Spell)
 {
 	UFighterAnim* A = Anim();
@@ -242,6 +244,7 @@ bool AFighter::Act(FName Spell)
 	if (!A || bDown || !Move || Move->Blows.IsEmpty()) return false;
 	const int32 i = NextBlow.FindOrAdd(Spell)++ % Move->Blows.Num();
 	A->PlayBlow(Move->Blows[i], Move->Rates[i], Move->Hits[i], Move->Untils[i], WindUp, Move->Fronts[i]);
+	LetsGo = GetWorld()->GetTimeSeconds() + WindUp;
 	DrawTrail();
 	return true;
 }

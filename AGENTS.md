@@ -51,7 +51,8 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 
 | Under `unreal/` | What it is | Where it comes from |
 |---|---|---|
-| `Content/Paragon*` | The figures, their animations and effects, and pieces of the levels | Epic's free "Paragon" packs on Fab: one for each hero named in `Looks.cpp`, "Minions", and "Agora and Monolith Environment" (`ParagonProps`) |
+| `Content/Paragon*` | The figures, their animations and effects, and pieces of the levels | Epic's free "Paragon" packs on Fab: one for each hero named in `Looks.cpp`, "Minions", and "Agora and Monolith Environment" (`ParagonProps`). Then run `Tools/fix_swarm.py` once, for the insects of "Morigesh" |
+| `Content/Free_Magic`, `Free_Spells` | Effects around figures and on the ground: auras, rock spikes, sparkles | Free packs on Fab with these names. `SpellArt.cpp` names the ones in use, and they take the colour of the spell |
 | `Content/SampleMap`, `Lighting`, `KiteDemo` | The level the arena is made from, its sky, rocks and water | Epic's free content too. `SampleMap` comes with the environment pack |
 | `Content/Raid/Arena.umap` | The arena | `Tools/make_arena.py` builds it from `SampleMap` |
 | `Content/PolyHaven` | The furniture of the lounge (CC0) | From the main folder: `python unreal/Tools/get_furniture.py fetch/polyhaven`, then `Tools/import_furniture.py` in the editor |
@@ -78,7 +79,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 3. Put it into a stage in `sim/Bosses/Stages.cs`. All lists follow from that.
 4. Give the boss, and everybody who comes along, a row in `unreal/Source/Raid/Private/BossLooks.cpp`: figure, size, colour, helpers. The war table takes its list from the rules.
 5. Pictures: `boss/<id>` in `unreal/Tools/make_symbols.py`, the items in `unreal/Tools/items/gear.py`.
-6. If a spell of theirs should look special, `Moves.cpp` has the movement and `SpellArt.cpp` the light. Without that it gets what its school of magic looks like.
+6. If a spell of theirs should look special, `Moves.cpp` has the movement and `SpellArt.cpp` the light and what flies (`unreal/Tools/spells/missiles.py` models those things in Blender). Without that it gets what its school of magic looks like.
 7. `dotnet test tests -c Release`. `LooksTests` says which parts are missing, `StageTests` whether the boss is beatable at its stage and not before.
 
 ## How to add a class
@@ -113,4 +114,6 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 - `-FightShot=file.png -FightWait=4` takes a picture after four seconds, `-FightFilm=8 -FightEvery=0.2` takes eight.
 - `-FightBench=20` measures frame times for twenty seconds, `-RaidClock` every wait.
 - `-FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton"` presses keys at those seconds.
+- `-FightMoves` counts figures that turn too fast or slide, and writes it into the log as `MOVES` when the fight ends.
+- With `/Game/Raid/Arena?game=/Script/Raid.LookGame`: `-LookSpells=fireball,soul_bolt` shows what spells throw, `-LookFx=/Game/...` effects, `-LookRuns=Fey/Plain` a hero running in every direction, each with `-LookShot=file.png`.
 - `-Guild=file` uses another save, so that the player's own stays as it is.

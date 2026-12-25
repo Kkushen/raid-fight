@@ -10,15 +10,20 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Components/StaticMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Looks.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Particles/ParticleSystem.h"
+#include "SpellArt.h"
 #include "Styling/CoreStyle.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
@@ -66,6 +71,8 @@ void ALookGame::BeginPlay()
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookRuns="), Line, false)) RunAround(Line);
 	// -LookFx=/Game/Some/Effect,/Game/Other/Effect... sets effects off next to each other, again and again
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookFx="), Line, false)) SetOff(Line);
+	// -LookSpells=fireball,soul_bolt... shows what they throw, in their colour and four times as big
+	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookSpells="), Line, false)) Show(Line);
 	if (FString Shot; FParse::Value(FCommandLine::Get(), TEXT("-LookShot="), Shot))
 	{
 		FTimerHandle Take, Quit;
@@ -139,6 +146,32 @@ void ALookGame::RunAround(const FString& Line)
 			One->Dress(LoadLook(*Parts[Row]), 1);
 			if (UFighterAnim* Moves = Cast<UFighterAnim>(One->Body->GetAnimInstance())) { Moves->SetWay(FMath::UnwindDegrees(i * 45.f)); Moves->SetPace(1, 1); }
 		}
+}
+
+void ALookGame::Show(const FString& Line)
+{
+	TArray<FString> Parts;
+	Line.ParseIntoArray(Parts, TEXT(","));
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	SheetFrom = FVector(-2500, 0, 2200);
+	SheetPitch = -40;
+	UMaterialInterface* Paint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Missile.M_Missile"));
+	for (int32 i = 0; i < Parts.Num(); i++)
+	{
+		const FSpellArt* Art = ArtOf(*Parts[i]);
+		if (!Art || !Art->Shape || !Paint) { UE_LOGF(LogTemp, Warning, "LogLooks: %ls throws nothing", *Parts[i]); continue; }
+		AStaticMeshActor* One = GetWorld()->SpawnActor<AStaticMeshActor>(FVector(500 - i / 4 * 480, (i % 4 - 1.5f) * 560, 300), Art->Missile == EMissile::Disc ? FRotator(-35, 0, 0) : FRotator(-15, 125, 0));
+		UStaticMeshComponent* Body = One->GetStaticMeshComponent();
+		Body->SetMobility(EComponentMobility::Movable);
+		Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%ls.%ls"), Art->Shape->Mesh, *FPaths::GetBaseFilename(Art->Shape->Mesh))));
+		Body->SetWorldScale3D(FVector(4));
+		UMaterialInstanceDynamic* Mine = UMaterialInstanceDynamic::Create(Paint, this);
+		Mine->SetVectorParameterValue(TEXT("Colour"), Art->Colour);
+		Mine->SetScalarParameterValue(TEXT("Wave"), Art->Shape->Wave);
+		Mine->SetScalarParameterValue(TEXT("Solid"), Art->Shape->bSolid ? 1 : 0);
+		Body->SetMaterial(0, Mine);
+	}
 }
 
 void ALookGame::SetOff(const FString& Line)

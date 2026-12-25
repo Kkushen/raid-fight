@@ -78,6 +78,9 @@ public:
 	const FFighterLook& Wears() const { return Look; }
 	/** From when the rules say now until a blow lands on the screen. */
 	static constexpr float WindUp = 0.22f;
+	/** Seconds until the blow or throw that has begun lets go. */
+	float LetsGoIn() const;
+	double LetsGo = 0;
 	/** A raider casts one spell after the other and at the speed of a person. What a boss does lasts as long as the cast, because it warns people. */
 	bool bRaider = false;
 

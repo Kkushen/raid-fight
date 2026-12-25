@@ -34,7 +34,7 @@ def paint(thing, how):
     normals = [Vector(n.vector) for n in mesh.corner_normals]
     for loop in mesh.loops:
         r, g, b = how(mesh.vertices[loop.vertex_index].co, normals[loop.index])
-        layer.data[loop.index].color_srgb = (min(1, max(0, r)), min(1, max(0, g)), min(1, max(0, b)), 1)
+        layer.data[loop.index].color = (min(1, max(0, r)), min(1, max(0, g)), min(1, max(0, b)), 1)
     return thing
 
 
@@ -116,7 +116,7 @@ def tongue(start, turn, length, thick, twist, swell=0.30, steps=16, around=8, fl
 def flame():
     parts = []
     core = lathe([(0.30, 0.004), (0.285, 0.06), (0.24, 0.115), (0.16, 0.155), (0.06, 0.165), (-0.06, 0.14), (-0.20, 0.09), (-0.36, 0.045), (-0.52, 0.004)], 16)
-    parts.append(paint(smooth(core), lambda p, n: (0.45, 1, 0)))
+    parts.append(paint(smooth(core), lambda p, n: (0.6, 0.95 + 0.2 * p.x, 0)))
     random.seed(4)
     for i in range(7):
         a = i * TAU / 7
@@ -203,7 +203,7 @@ def blossom():
         for i in range(count):
             one = leaf(length, width, 0.75, 0.55, 8, 12)
             one.data.transform(Matrix.Rotation(i * TAU / count + ring * 0.6, 4, 'X') @ Matrix.Translation((back, 0, 0.03)) @ Matrix.Rotation(math.radians(-open_), 4, 'Y'))
-            parts.append(paint(one, lambda p, n, g=ring: (0.55 + 0.25 * g, 0.16 + 0.18 * g + 0.5 * max(0, 0.12 - (p.y ** 2 + p.z ** 2) ** 0.5), 0.10)))
+            parts.append(paint(one, lambda p, n, g=ring: (0.75 + 0.12 * g, 0.16 + 0.18 * g + 0.5 * max(0, 0.12 - (p.y ** 2 + p.z ** 2) ** 0.5), 0.10)))
     random.seed(2)
     for i in range(9):
         a, r = i * 2.4, 0.022 * math.sqrt(i)
@@ -222,7 +222,7 @@ def star():
         up = way.cross(side)
         base = [side * width, up * width * 0.8, -side * width, -up * width * 0.8]
         one = new('ray', [*[b + way * 0.03 for b in base], way * length, Vector((0, 0, 0))], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)])
-        parts.append(paint(one, lambda p, n, l=length: (0.35 + 0.6 * p.length / l, 1 - 0.45 * p.length / l, 0)))
+        parts.append(paint(one, lambda p, n, l=length: (0.5 + 0.5 * p.length / l, 0.78 - 0.45 * p.length / l, 0)))
     parts.append(paint(move(ball(0.105, 1), turn=(0.4, 0.3, 0)), lambda p, n: (0.15, 1, 0)))
     for i in range(3):
         a0 = i * TAU / 3 + 0.2
@@ -374,7 +374,7 @@ def shield():
     use(body, 'WELD', merge_threshold=0.0005)
     def metal(p, n):
         r = math.hypot(p.x, p.y)
-        return (0.55, 0.9 if r < 0.06 else 0.42 if r > 0.42 else 0.05, 0.08 if r > 0.395 or r < 0.08 else 0.42 + 0.12 * noise.noise(p * 12))
+        return (0.9 if r > 0.395 else 0.75, 0.9 if r < 0.06 else 0.30 if r > 0.42 else 0.05, 0.08 if r > 0.395 or r < 0.08 else 0.55 + 0.12 * noise.noise(p * 12))
     parts.append(paint(smooth(body, 32), metal))
     for i in range(12):
         long = i % 2 == 0

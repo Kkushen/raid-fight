@@ -8,12 +8,17 @@ class AFighter;
 class UDecalComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UFXSystemAsset;
+class UFXSystemComponent;
 class UParticleSystem;
 class UParticleSystemComponent;
 class USceneComponent;
 class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+
+/** The colours of an effect that can be changed, with what they were. */
+struct FSpellDyes { TArray<TPair<FName, FLinearColor>> All; };
 
 /** What a school of magic looks like, for spells without art of their own. Empty parts are simply not shown. */
 USTRUCT()
@@ -43,7 +48,7 @@ struct FSpellFlight
 {
 	GENERATED_BODY()
 
-	UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> Missile;
+	UPROPERTY(Transient) TObjectPtr<UFXSystemComponent> Missile;
 	UPROPERTY(Transient) FSpellGlow Body;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shaft;
 	UPROPERTY(Transient) FSpellGlow Tail;
@@ -51,7 +56,19 @@ struct FSpellFlight
 	FVector From = FVector::ZeroVector, To = FVector::ZeroVector;
 	FName Spell;
 	float Gone = 0, Takes = 0.4f;
+	float Waits = 0;      // it stays in the hand until the arm has swung
+	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> By;
 	int32 School = 0;
+};
+
+/** An effect of the new kind goes on for as long as it is let. */
+USTRUCT()
+struct FSpellEnding
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient) TWeakObjectPtr<UFXSystemComponent> What;
+	float Left = 1;
 };
 
 /** A dome or a circle that stays for a while. */
@@ -68,7 +85,7 @@ struct FSpellStay
 	FVector Where = FVector::ZeroVector;
 	float Age = 0, Ends = 1;
 	bool bStays = false;
-	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Worn;
+	UPROPERTY(Transient) TArray<TObjectPtr<UFXSystemComponent>> Worn;
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Stands;
 	float Heading = 0;
 };
@@ -81,7 +98,8 @@ struct FSpellGather
 
 	UPROPERTY(Transient) FSpellGlow Light;
 	UPROPERTY(Transient) TWeakObjectPtr<const AFighter> By;
-	UPROPERTY(Transient) TArray<TObjectPtr<UParticleSystemComponent>> Worn;
+	UPROPERTY(Transient) TArray<TObjectPtr<UFXSystemComponent>> Worn;
+	const struct FSpellShape* Shape = nullptr;
 	float Age = 0, Takes = 1, Size = 1;
 };
 
@@ -168,31 +186,39 @@ public:
 	void Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet);
 
 private:
-	void Burst(UParticleSystem* What, const FVector& Where, float Size);
-	void Burst(const TCHAR* What, const FVector& Where, float Size);
+	void Burst(UFXSystemAsset* What, const FVector& Where, float Size, const FLinearColor& Colour = FLinearColor::White);
+	void Burst(const TCHAR* What, const FVector& Where, float Size, const FLinearColor& Colour);
+	/** One effect in the world, old kind or new. bKeep: somebody gives it back later. */
+	UFXSystemComponent* Spawn(UFXSystemAsset* What, const FTransform& Where, const FLinearColor& Colour, bool bKeep);
+	/** Gives an effect the colour of the spell. Only the new kind can do that. */
+	void Dye(UFXSystemComponent* What, const FLinearColor& Colour);
+	FSpellGlow Body(const struct FSpellShape& Shape, const FLinearColor& Colour);
 	FSpellGlow Take(UStaticMesh* Mesh, UMaterialInterface* Paint, const FLinearColor& Colour);
 	void Give(FSpellGlow& Glow);
 	void Drop(FSpellStay& Stay);
-	void PutOn(const struct FSpellArt& Art, const AFighter* On, TArray<TObjectPtr<UParticleSystemComponent>>& Into);
-	void TakeOff(TArray<TObjectPtr<UParticleSystemComponent>>& Worn);
-	UParticleSystem* Find(const TCHAR* What);
+	void PutOn(const struct FSpellArt& Art, const AFighter* On, TArray<TObjectPtr<UFXSystemComponent>>& Into);
+	void TakeOff(TArray<TObjectPtr<UFXSystemComponent>>& Worn);
+	UFXSystemAsset* Find(const TCHAR* What);
 	FSpellFlight* Launch(FName Spell, int32 School, const FVector& From, const AFighter* Target, float Takes);
 
 	UPROPERTY(Transient) TArray<FSpellLook> Schools;
 	UPROPERTY(Transient) TArray<FSpellFlight> Flights;
+	UPROPERTY(Transient) TArray<FSpellEnding> Endings;
 	UPROPERTY(Transient) TArray<FSpellStay> Stays;
 	UPROPERTY(Transient) TArray<FSpellGather> Gathers;
 	UPROPERTY(Transient) TArray<FSpellRope> Ropes;
 	UPROPERTY(Transient) TArray<FSpellRay> Rays;
 	UPROPERTY(Transient) TMap<TObjectPtr<const AFighter>, FSpellCharges> Saved;
 	UPROPERTY(Transient) TArray<TObjectPtr<UObject>> Held; // every file a spell needs, so that none is read in the middle of a fight
-	UPROPERTY(Transient) TMap<FName, TObjectPtr<UParticleSystem>> Known;
+	UPROPERTY(Transient) TMap<FName, TObjectPtr<UFXSystemAsset>> Known;
+	TMap<const UFXSystemAsset*, FSpellDyes> Dyes;
 	UPROPERTY(Transient) TArray<FSpellGlow> Spare;
 	UPROPERTY(Transient) TObjectPtr<AActor> Stage; // owns everything that glows
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ShellPaint;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> RunePaint;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> OrbPaint;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> TailPaint;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> BodyPaint;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Ball;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Cone;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Tube;
