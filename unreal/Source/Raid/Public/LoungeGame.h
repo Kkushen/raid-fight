@@ -171,6 +171,10 @@ class RAID_API ALoungePlayer : public AHandPlayer
 public:
 	virtual void PlayerTick(float Seconds) override;
 	void Open(EPlace What);
+	/** To the next tab, or with -1 to the one before. */
+	void Step(int32 By);
+	/** Under which tab the open page lies. */
+	EPlace Tab() const;
 	virtual bool Types() const override { return Opened == EPlace::Own; }
 	/** Puts what was typed in this frame into the name. */
 	void Type(FString& Name);

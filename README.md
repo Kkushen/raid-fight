@@ -1,7 +1,7 @@
 # Raid Fight
 
 You are the raid leader. Five to forty raiders fight a boss on their own judgement, and you select them and give orders while it happens.
-Start it with `play.cmd`. It opens the guild's room seen from above, where L, R, M, Q, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival. A new guild first offers to make a raider of your own; the crown on the bench of the roster does the same later.
+Start it with `play.cmd`. It opens the guild's room seen from above, where L, R, M, J, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival. A new guild first offers to make a raider of your own; the crown on the bench of the roster does the same later.
 
 The training yard is the last entry on the war table: one hero against dummies that never hit back, spell by spell or in the normal rotation, a table of what every class does, and every figure with its outfits and animations.
 
@@ -20,7 +20,8 @@ The training yard is the last entry on the war table: one hero against dummies t
 | M | Whoever holds the boss drags him to where you click next. Pressed twice, or with T, they turn him away |
 | G, H | Hold your ground whatever happens, back to your spots |
 | 6 7 8 9 | All in (more damage, ignore the floor), play safe, heal up, rally. Rally calms them down when they are stressed and cheers them on when they are not. 0 always cheers |
-| In the lounge: arrow keys, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench |
+| In the lounge: Q and E, or left and right | The tab before, the next tab |
+| In the lounge: up and down, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench |
 | War table: Last line-up | Brings back whoever you last took to this boss, if others are chosen now |
 | War table: supplies with a price | Buys what you packed for the last fight once more |
 | After a fight: click an item, then a raider, or drag it there | Hands out the loot. Undo takes it back |
