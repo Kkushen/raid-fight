@@ -72,4 +72,15 @@ public class LooksTests
             Assert.All(names, n => Assert.True(File.Exists(Path.Combine(items, n.ToLowerInvariant().Replace(' ', '_') + ".jpg")), $"no picture of {n}"));
         });
     }
+
+    [Fact]
+    public void EveryQuestHasAPicture()
+    {
+        string quests = Path.GetDirectoryName(BridgeTests.Find("unreal", "Interface", "Quests", "a_song.jpg"))!;
+        Assert.All(Enum.GetValues<QuestKind>(), kind =>
+        {
+            string name = kind == QuestKind.Star ? "a song" : new Quest("quest", kind, 1, 1).Name.ToLowerInvariant(); // whoever it is about
+            Assert.True(File.Exists(Path.Combine(quests, name.Replace(' ', '_') + ".jpg")), $"no picture of {name}");
+        });
+    }
 }

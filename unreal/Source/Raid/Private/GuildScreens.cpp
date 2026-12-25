@@ -681,10 +681,13 @@ void ALoungeHud::DrawQuests()
 		const float X = First + i * (W + Gap), Middle = X + W / 2;
 		const FString Name = FRules::Text(Quest.Name), Id = FRules::Text(Quest.Id);
 		const FString Drawn = Name.StartsWith(TEXT("A song")) ? FString(TEXT("quest/a_song")) : TEXT("quest/") + Filed(Name);
-		Slab(X, Y, W, H, 26, ESlab::Page, FLinearColor::Transparent, Shown);
+		Slab(X, Y, W, H, 20, ESlab::Dull, FLinearColor::Transparent, Shown);
 		Slab(X + 26, Y + 26, W - 52, 306, 10, ESlab::Hollow, FLinearColor::Transparent, Shown);
-		Mist(X + 30, Y + 30, W - 60, 298, Hex(TEXT("a5763a")), Shown);
-		Relic(Drawn, Middle, Y + 168, 230, Shown, TEXT("quest/bring_back_news"));
+		if (!Picture(Drawn.Replace(TEXT("quest/"), TEXT("Quests/")), X + 30, Y + 30, W - 60, 298, Shown))
+		{
+			Mist(X + 30, Y + 30, W - 60, 298, Hex(TEXT("a5763a")), Shown);
+			Relic(Drawn, Middle, Y + 168, 230, Shown, TEXT("quest/bring_back_news"));
+		}
 		const float Long = HeadWide(Name, 28), Size = Long > W - 50 ? 28 * (W - 50) / Long : 28;
 		Head(Name, Middle, Y + 366, Size, Faded(FLinearColor::White, Shown), 0.5f);
 		const FString Text = FRules::Text(Quest.Text);
