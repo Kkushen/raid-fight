@@ -20,7 +20,7 @@ public static class Ysolde
             [
                 new(new("last_hymn", "Hymn of the Hall", Frost, 12f) { Interruptible = true, Danger = Danger.RaidHit }, 14f, 62f)
                 {
-                    FromPhase = 1, Holds = 4f, OnStart = [new Shell(IceArmour, 0.05f, "The ice around her breaks. Stop her!")], OnFinish = [new HitRaid("Hymn of the Hall", Frost, 40f) { Aura = Chill }],
+                    FromPhase = 1, Holds = 4f, OnStart = [new Shell(IceArmour, 0.05f, "The ice breaks. Stop her!")], OnFinish = [new HitRaid("Hymn of the Hall", Frost, 40f) { Aura = Chill }],
                 },
                 new(new("glacial_hymn", "Glacial Hymn", Frost, 3f) { Interruptible = true, Danger = Danger.RaidHit }, 24f, 26f)
                 {

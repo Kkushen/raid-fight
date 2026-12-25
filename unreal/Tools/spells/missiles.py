@@ -425,17 +425,17 @@ def thicket():
             path.append(p + Vector((noise.noise(p * 3 + Vector((i, 0, 0))), noise.noise(p * 3 + Vector((0, i, 0))), 0)) * 0.14)
         thick = random.uniform(0.026, 0.042)
         stem = smooth(tube(path, [thick * (1 - 0.72 * k / (steps - 1)) for k in range(steps)], 6))
-        parts.append(paint(stem, lambda p, n: (0.30, 0.05, 0.72 - 0.5 * p.z)))
+        parts.append(paint(stem, lambda p, n: (0.25, 0, 0.80 - 0.35 * p.z + 0.25 * noise.noise(p * 13))))
         for k in range(1, steps - 1):
             turn = k * 2.4 + i
             ahead = (path[k + 1] - path[k]).normalized()
             side = ahead.orthogonal().normalized()
             out = (side * math.cos(turn) + ahead.cross(side) * math.sin(turn)).normalized()
-            parts.append(paint(tube([path[k], path[k] + out * 0.06 - ahead * 0.01, path[k] + out * 0.125 - ahead * 0.05], [0.020, 0.011, 0.001], 4), lambda p, n: (0.75, 0.55, 0.12)))
-        for k in (4, 8, 11):
-            one = leaf(random.uniform(0.15, 0.22), 0.055, 0.5, 0.4, 4, 6)
+            parts.append(paint(tube([path[k], path[k] + out * 0.06 - ahead * 0.01, path[k] + out * 0.125 - ahead * 0.05], [0.020, 0.011, 0.001], 4), lambda p, n: (0.10, 0.12, 0.30)))
+        for k in (3, 5, 7, 9, 11, 12):
+            one = leaf(random.uniform(0.09, 0.17), random.uniform(0.022, 0.036), 0.6, 0.5, 4, 6)
             one.data.transform(Matrix.Translation(path[k]) @ Matrix.Rotation(random.uniform(0, TAU), 4, 'Z') @ Matrix.Rotation(-random.uniform(0.1, 0.7), 4, 'Y'))
-            parts.append(paint(one, lambda p, n: (0.95, 0.10, 0.30 + 0.25 * noise.noise(p * 9))))
+            parts.append(paint(one, lambda p, n: (0.9, 0.05, 0.42 + 0.45 * noise.noise(p * 6))))
     return join('thicket', parts)
 
 

@@ -347,6 +347,7 @@ public sealed partial class Fight
             for (int i = 0; i < count; i++)
             {
                 Vector2 way = Geometry.Rotate(new Vector2(0, 1), angle + i * MathF.Tau / count);
+                if (z.Opens.Length > 0) way = Geometry.Rotate(Geometry.DirectionOr(-by.Pos, by.Facing), (angle / MathF.Tau - 0.5f) * 1.2f); // towards the middle, where people are and everybody sees it
                 Vector2 at = z.Place == Place.Open ? ClampToArena(by.Pos + way * (by.Reach + z.Radius + 1.5f + Roll() * 2.5f)) : by.Pos;
                 AddZone(z, by, at, way, turn, null);
             }

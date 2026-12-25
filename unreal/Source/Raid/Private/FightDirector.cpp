@@ -262,6 +262,13 @@ const AFighter* AFightDirector::Boss() const { return Find(BossId); }
 
 float AFightDirector::Now() const { return Fight ? Fight->State.Time : 0; }
 
+bool AFightDirector::ChainEnd(FVector& Where) const
+{
+	const RfZone* Zone = Fight ? Fight->Zones.FindByPredicate([](const RfZone& Z) { return !Z.Impacted && FRules::Text(Z.Spell) == TEXT("harpoon"); }) : nullptr;
+	if (Zone) Where = FVector(Zone->X, Zone->Y, 0) * Metre;
+	return Zone != nullptr;
+}
+
 FVector AFightDirector::Middle(float* Reach) const
 {
 	FBox Around(ForceInit);
@@ -808,7 +815,7 @@ void AFightDirector::MarkZones()
 		if (Props && Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("thorns")) // they shoot up, and wither at the end
 		{
 			const float Up = FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp((Now - Zone.ImpactAt) / 0.4f, 0.f, 1.f), 3.f) * FMath::Clamp((Zone.ExpiresAt - Now) / 0.6f, 0.f, 1.f);
-			Props->Stand(Zone.Id * 64, ThicketShape(), FTransform(FRotator(0, Zone.Id * 77, 0), FVector(Zone.X, Zone.Y, 0) * Metre, FVector(Zone.Radius, Zone.Radius, Zone.Radius * 0.8f * FMath::Max(0.01f, Up))), FLinearColor(0.25f, 1, 0.22f));
+			Props->Stand(Zone.Id * 64, ThicketShape(), FTransform(FRotator(0, Zone.Id * 77, 0), FVector(Zone.X, Zone.Y, 0) * Metre, FVector(Zone.Radius, Zone.Radius, Zone.Radius * 0.8f * FMath::Max(0.01f, Up))), FLinearColor(0.34f, 0.62f, 0.10f));
 		}
 		if (const AFighter* Her = Props && !Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("harpoon") ? Find(BossId) : nullptr) // from her chest to where they have to pull
 		{

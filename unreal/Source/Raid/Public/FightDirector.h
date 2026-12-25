@@ -94,6 +94,8 @@ public:
 	float Now() const;
 	/** What happened last, for finding out what a slow frame was busy with. */
 	FString Recent() const { return FString::Join(Lately, TEXT(" ")); }
+	/** Where her chain ends while they can pull it. */
+	bool ChainEnd(FVector& Where) const;
 	FVector Middle(float* Reach = nullptr) const;
 	int32 RaidSize() const { return Raiders; }
 	AFighter* Find(int32 Id) const;

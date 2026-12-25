@@ -25,7 +25,7 @@ public static class Voltharax
                     FromPhase = 1, Holds = 9.5f,
                     OnFinish = [new Zone("harpoon", "The Harpoon", Storm, HazardShape.Circle, 3f)
                     {
-                        Place = Place.Open, Delay = 8f, Damage = 40f, MissDamage = 34f, Soak = true, SoakNeeded = new(2, 4, 7, 12), Opens = "The chain goes tight, and she crashes to the ground!",
+                        Place = Place.Open, Delay = 8f, Damage = 40f, MissDamage = 34f, Soak = true, SoakNeeded = new(2, 4, 7, 12), Opens = "The chain brings her down!",
                     }],
                 },
                 new(new("arc_sweep", "Arc Sweep", Storm, 1.6f), 18f, 33f)
