@@ -24,7 +24,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `bridge/` | The C functions, `rf_...`, and the headers Unreal reads: `RaidRules.h` (fight), `GuildRules.h` (guild), `PracticeRules.h` (training yard) |
 | `tests/` | xunit tests. They also check that the numbers in `bridge/` and `unreal/` match those in `sim/` |
 | `tools/` | Scripts for building, and `balance/`, which prints what every class does against dummies |
-| `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `PaintedHud.cpp` what every screen is drawn with |
+| `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `Looks.cpp` and `BossLooks.cpp` say who looks like what, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `PaintedHud.cpp` what every screen is drawn with |
 | `unreal/Source/RaidLoading/` | The loading screen |
 | `unreal/Interface/` | Fonts, pictures of items and spells, `symbols.txt` with the drawn symbols. Plain files, read while the game runs |
 | `unreal/Content/Raid/` | Levels and materials. Made by the scripts in `unreal/Tools/`, so change the script and not the file |
@@ -59,9 +59,10 @@ The `.cmd` files need Windows and expect Unreal 5.9 in `D:\UE_5.9`. The figures 
 1. Write `sim/Bosses/<Name>.cs`. Copy one that is close, such as `Ashka.cs` for five raiders or `Morvane.cs` for a raid. `Boss` has everything: health, abilities, story, briefing, phases, how hard it is for each size (`Tuning`) and what it carries (`Drops`).
 2. Abilities are made of pieces: `Zone`, `HitRaid`, `HitTarget`, `Summon`, `Repel`, `MendBoss` and more in `Encounter.cs`. A new kind of mechanic is a new `Piece`.
 3. Put it into a stage in `sim/Bosses/Stages.cs`. All lists follow from that.
-4. Its figure, in `unreal/Source/Raid/Private`: `Cast` and `PartsOf` in `Looks.cpp`, `ClassColour` in `PaintedHud.cpp`, `SizeOf` in `FightDirector.cpp`, and the war table's list `Bosses` in `Public/LoungeGame.h`.
+4. Give the boss, and everybody who comes along, a row in `unreal/Source/Raid/Private/BossLooks.cpp`: figure, size, colour, helpers. The war table takes its list from the rules.
 5. Pictures: `boss/<id>` in `unreal/Tools/make_symbols.py`, the items in `unreal/Tools/items/gear.py`.
-6. `dotnet test tests -c Release`. `FiveBossTests` and `StageTests` check that it is beatable at its stage and not before.
+6. If a spell of theirs should look special, `Moves.cpp` has the movement and `SpellArt.cpp` the light. Without that it gets what its school of magic looks like.
+7. `dotnet test tests -c Release`. `LooksTests` says which parts are missing, `StageTests` whether the boss is beatable at its stage and not before.
 
 ## How to add a class
 
@@ -69,7 +70,7 @@ The `.cmd` files need Windows and expect Unreal 5.9 in `D:\UE_5.9`. The figures 
 2. Add it to `All` in `Classes.cs`, at the end.
 3. In `unreal/Source/Raid/Private`: hero and outfits in `Looks.cpp`, the movement for each spell in `Moves.cpp`, the light of each spell in `SpellArt.cpp`, its colour in `ClassColour` in `PaintedHud.cpp`.
 4. Pictures: a symbol for the class and for each spell in `unreal/Tools/make_symbols.py`, painted spells with `unreal/Tools/paint_spells.py`.
-5. `dotnet test tests -c Release`. `TalentTests` checks that every spell and talent does something, `ClassTests` is the place for what is special about this one. `tools\balance.cmd` compares it with the others.
+5. `dotnet test tests -c Release`. `LooksTests` says which parts are missing, `TalentTests` checks that every spell and talent does something, `ClassTests` is the place for what is special about this one. `tools\balance.cmd` compares it with the others.
 
 ## How to add an item
 
@@ -96,7 +97,3 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 - `-FightBench=20` measures frame times for twenty seconds, `-RaidClock` every wait.
 - `-FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton"` presses keys at those seconds.
 - `-Guild=file` uses another save, so that the player's own stays as it is.
-
-## Known gaps
-
-- Torrick's embers and Skerry's pools should leave a burn that has to be dispelled. Their briefings say so, but it has never been in the fight, see `Smoulder` in `Morvane.cs` and `StormBurn` in `Voltharax.cs`.

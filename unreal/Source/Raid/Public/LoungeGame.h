@@ -133,12 +133,13 @@ public:
 	TArray<FThing> Things;
 	int32 Boss = 0;             // the one chosen on the war table
 	int32 Leading = 0;          // the co-leader whose sheet is open there instead, or 0
-	struct FGoal { const TCHAR* Id; int32 Size; };
+	struct FGoal { FString Id; int32 Size; }; // 5 for the party, 20 for the raid, however many that are today, and 1 for the training yard
 	/** "Somebody, the Something" */
 	static FString Called(int32 Which);
 	/** Where this boss is among Bosses, or INDEX_NONE. */
 	static int32 PlaceOnTable(const FString& Id);
-	static const FGoal Bosses[15]; // the last one is no boss but the training yard
+	/** What can be chosen on the war table: every boss of the rules in the order they are met, and the training yard at the end. */
+	static const TArray<FGoal>& Bosses();
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }

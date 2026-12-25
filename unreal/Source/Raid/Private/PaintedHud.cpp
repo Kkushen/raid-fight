@@ -2,6 +2,7 @@
 
 #include "ShaderCompiler.h"
 #include "Async/ParallelFor.h"
+#include "BossLooks.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
@@ -212,10 +213,9 @@ FLinearColor APaintedHud::ClassColour(const FString& Class)
 			{ TEXT("dawnguard"), TEXT("f0c04a") }, { TEXT("wildkeeper"), TEXT("6fdc5a") }, { TEXT("shadowblade"), TEXT("b98aff") }, { TEXT("pyromancer"), TEXT("ff7a45") }, { TEXT("ranger"), TEXT("45d6c8") },
 			{ TEXT("nightfang"), TEXT("e8486a") }, { TEXT("reaver"), TEXT("cf8f5c") }, { TEXT("frostweaver"), TEXT("8fd2ff") }, { TEXT("sunwing"), TEXT("ffe884") }, { TEXT("hexweaver"), TEXT("b9d048") }, { TEXT("revenant"), TEXT("d873f0") },
 			{ TEXT("tinker"), TEXT("c9b48c") }, { TEXT("warden"), TEXT("a9bacb") }, { TEXT("painbearer"), TEXT("d79fae") }, { TEXT("tidecaller"), TEXT("4a9cff") }, { TEXT("lightbringer"), TEXT("fff4d0") }, { TEXT("stormkeeper"), TEXT("7d8cff") },
-			{ TEXT("brannoch"), TEXT("c4703c") }, { TEXT("morvane"), TEXT("ff5a2a") }, { TEXT("ysolde"), TEXT("8fd2ff") }, { TEXT("gravemaw"), TEXT("cdbd9a") }, { TEXT("voltharax"), TEXT("7d8cff") }, { TEXT("dummy"), TEXT("c9a46a") }, { TEXT("ashka"), TEXT("5f7dff") }, { TEXT("pup"), TEXT("5f7dff") },
-			{ TEXT("gorrum"), TEXT("a8a098") }, { TEXT("lisbeth"), TEXT("4fc7c0") }, { TEXT("nettle"), TEXT("9fce4a") }, { TEXT("ordane"), TEXT("ffd97a") }, { TEXT("osric"), TEXT("62e0b8") }, { TEXT("halvard"), TEXT("86bdf0") }, { TEXT("coffin"), TEXT("86bdf0") }, { TEXT("edric"), TEXT("5fa3b8") }, { TEXT("drowned"), TEXT("5fa3b8") }, { TEXT("brothers"), TEXT("d0503c") }, { TEXT("dorn"), TEXT("d0503c") }, { TEXT("krag"), TEXT("d0503c") },
-			{ TEXT("cinderling"), TEXT("ff5a2a") }, { TEXT("boneling"), TEXT("cdbd9a") }, { TEXT("gravecaller"), TEXT("62e0b8") } };
+			{ TEXT("dummy"), TEXT("c9a46a") } };
 		for (const auto& One : All) Map.Add(One[0], FLinearColor(FColor::FromHex(One[1])));
+		for (const auto& One : BossSheets()) Map.Add(One.Key, FLinearColor(FColor::FromHex(One.Value.Colour)));
 		return Map;
 	}();
 	const FLinearColor* Found = Known.Find(Class);

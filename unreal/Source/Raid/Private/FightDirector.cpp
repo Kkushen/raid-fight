@@ -1,6 +1,7 @@
 #include "FightDirector.h"
 
 #include "Backstage.h"
+#include "BossLooks.h"
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -26,8 +27,13 @@ namespace
 {
 	constexpr float Metre = 100;
 
-	/** How large a boss stands next to the raid. Whoever is slim and fights with a blade must not hide the arena. */
-	float SizeOf(const FString& Boss) { return Boss == TEXT("dorn") || Boss == TEXT("krag") ? 1.6f : Boss == TEXT("ordane") || Boss == TEXT("lisbeth") ? 1.9f : Boss == TEXT("osric") ? 1.3f : Boss == TEXT("nettle") ? 1.8f : Boss == TEXT("halvard") || Boss == TEXT("edric") ? 1.7f : 2.3f; }
+	/** How large somebody stands next to a raider. */
+	float SizeOf(const RfUnit& Unit)
+	{
+		if (Unit.Role < RoleBoss) return 1;
+		const FBossSheet* Sheet = BossSheet(FRules::Text(Unit.Kind));
+		return Sheet ? Sheet->Scale : Unit.Role == RoleBoss ? 2.3f : 0.7f;
+	}
 
 	/** The floor speaks one language: red and purple are bad, whatever they are made of. Green is where to stand. */
 	FLinearColor Danger(int32 School)
@@ -73,7 +79,8 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	bLesson = bBrannoch && Fight->State.Teaches; // whoever has beaten him gets the whole fight
 	BossName_ = BossName;
 	Grade = Difficulty;
-	if (bBrannoch || BossName == TEXT("gorrum")) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
+	const FBossSheet* Sheet = BossSheet(BossName);
+	if (Sheet && Sheet->bThrowsRocks) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
 	if (UBackstage* Behind = UBackstage::Of(this))
@@ -220,7 +227,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 {
 	const RfUnit& Unit = Fight->Units[Index];
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
-	const float Scale = bDummies ? 1 : Unit.Role == RoleBoss ? SizeOf(FRules::Text(Unit.Kind)) : FRules::Text(Unit.Kind) == TEXT("krag") ? SizeOf(TEXT("krag")) : FRules::Text(Unit.Kind) == TEXT("drowned") ? 0.75f : Unit.Role > RoleBoss ? 0.7f : 1;
+	const float Scale = bDummies ? 1 : SizeOf(Unit);
 	Fighter->Dress(LookFor(Wears(Index)), Scale);
 	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 5; // with few people, every frame of theirs counts
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
@@ -450,7 +457,7 @@ void AFightDirector::Step(bool bQuiet)
 				if (Source && Event.Duration > 0.1f) Source->Hop(Event.Duration, 130); if (Source && Fx) Fx->Cast(Spell, Source); break;
 			case EHappening::Knockback:
 				if (Target) Target->Hop(Event.Duration, 90);
-				if (Source && Target && Fx && BossName_ == TEXT("nettle")) Fx->Rope(Source, Target, Event.Duration + 0.25f, FLinearColor(0.16f, 0.55f, 0.05f));
+				if (const FBossSheet* Sheet = BossSheet(BossName_); Sheet && Sheet->Rope.A > 0 && Source && Target && Fx) Fx->Rope(Source, Target, Event.Duration + 0.25f, Sheet->Rope);
 				break;
 			case EHappening::Damage: if (Fx && Spell == TEXT("Turret")) Fx->Fire(TEXT("turret"), Source, Target); if (Target && Event.Target != BossId && Event.Amount > 12) Target->Hurt(); break;
 			case EHappening::Raised: if (Target && Fx) Fx->Blast(3, Target->GetActorLocation() + FVector(0, 0, 5), 0.9f); break;

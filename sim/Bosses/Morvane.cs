@@ -11,6 +11,8 @@ public static class Morvane
         Speed = 3.4f, MeleeDamage = 6f,
     };
 
+    private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
+
     public static readonly EncounterDef Boss = new("morvane", "Torrick, Gate Warden", "The cinder gate",
         new("morvane", "Torrick, Gate Warden", 2510f)
         {
@@ -58,18 +60,14 @@ public static class Morvane
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 3.3f, 4.3f],
-        Tuning = [new(2.2f, 1.81f, 0.81f, 0.97f), new(10.58f, 3.69f, 2.61f, 1.71f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
+        Tuning = [new(2.2f, 1.81f, 0.81f, 0.97f), new(10.58f, 3.69f, 2.4f, 1.71f), new(8.9f, 2.2f, 2.1f, 1.35f), new(14.19f, 1.88f, 1.84f, 1.18f)],
         Drops = new(["Ashen Bulwark", "Gatebreaker", "Torrick's Claws", "Cinderstring", "Smouldering Branch"], ["Gate Warden's Breastplate", "Sootstalker Jerkin", "Scorched Vestments"],
             ["Slagwalker Greaves", "Coalrunner Leathers", "Emberthread Leggings"], ["Cinderwatch Signet", "Ring of Falling Sparks"],
             [("Still-Warm Cinder", Quirk.Vampiric), ("Ember of Second Chances", Quirk.CheatDeath)]),
     };
 
-    // The briefing promises this, but it has never been in the fight. To switch it on, put it in front of Boss and give the zone "Leaves = Smoulder".
-    // That makes the fight harder, so Tuning has to follow.
-    private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
-
     private static Zone Embers(BySize count) => new("embers", "Falling Embers", Fire, HazardShape.Circle, 3.4f)
     {
-        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 32f, Burn = 10.5f,
+        Count = count, Delay = 2.3f, Lasts = 7.7f, Damage = 32f, Burn = 10.5f, Leaves = Smoulder,
     };
 }

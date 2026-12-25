@@ -43,15 +43,23 @@ namespace
 
 namespace { int32 LastBoss = 0, LastDifficulty = 0; } // chosen on the war table, for the next evening
 
-const ALoungeGame::FGoal ALoungeGame::Bosses[15] = {
-	{ TEXT("brannoch"), 5 }, { TEXT("ashka"), 5 }, { TEXT("gorrum"), 5 }, { TEXT("nettle"), 5 }, { TEXT("ordane"), 5 }, { TEXT("lisbeth"), 5 }, { TEXT("brothers"), 5 }, { TEXT("osric"), 5 }, { TEXT("edric"), 5 }, { TEXT("halvard"), 5 },
-	{ TEXT("morvane"), 20 }, { TEXT("ysolde"), 20 }, { TEXT("gravemaw"), 20 }, { TEXT("voltharax"), 20 }, { TEXT("dummy"), 1 } };
+const TArray<ALoungeGame::FGoal>& ALoungeGame::Bosses()
+{
+	static TArray<FGoal> All;
+	if (All.Num() < 2) // until the rules have answered
+	{
+		All.Reset();
+		for (const RfRung& One : FGuild::Ladder()) if (One.Difficulty == 0) All.Add({ FRules::Text(One.Boss), One.IsRaid ? 20 : 5 });
+		All.Add({ TEXT("dummy"), 1 });
+	}
+	return All;
+}
 
 FString ALoungeGame::Called(int32 Which)
 {
 	static TArray<FString> Names; // the rules know what they are called
 	if (Names.IsEmpty())
-		for (const FGoal& Goal : Bosses)
+		for (const FGoal& Goal : Bosses())
 		{
 			FBriefing Of;
 			Names.Add(Goal.Size > 1 && FBriefing::Read(Goal.Id, Of) ? FRules::Text(Of.Boss.Name) : FString(TEXT("Training yard")));
@@ -100,9 +108,9 @@ void ALoungeGame::Prepare()
 	if (!Behind) return;
 	if (bMissing) Gather();
 	if (bMissing || !Behind->IsIdle()) return; // one after the other, the most urgent first
-	if (Prepared != Boss) { Prepared = Boss; if (Bosses[Boss].Size > 1) Behind->Expect(Bosses[Boss].Id); return; }
+	if (Prepared != Boss) { Prepared = Boss; if (Bosses()[Boss].Size > 1) Behind->Expect(Bosses()[Boss].Id); return; }
 	Behind->ExpectFight();
-	if (Bosses[Boss].Size > 5) for (const RfMember& One : Members) if (One.InRaid && !Behind->Has(PartOf(One))) return;
+	if (Bosses()[Boss].Size > 5) for (const RfMember& One : Members) if (One.InRaid && !Behind->Has(PartOf(One))) return;
 }
 
 void ALoungeGame::Gather()
@@ -217,9 +225,9 @@ TArray<FString> ALoungeGame::LineUp() const
 {
 	FString Kept;
 	TArray<FString> Then;
-	if (!GConfig->GetString(LineUpPart, Bosses[Boss].Id, Kept, GGameUserSettingsIni)) return Then;
+	if (!GConfig->GetString(LineUpPart, *Bosses()[Boss].Id, Kept, GGameUserSettingsIni)) return Then;
 	Kept.ParseIntoArray(Then, TEXT(" "));
-	const bool bAll = Bosses[Boss].Size > 5;
+	const bool bAll = Bosses()[Boss].Size > 5;
 	int32 Now = 0, Known = 0, Same = 0;
 	for (const RfMember& One : Members)
 	{
@@ -237,7 +245,7 @@ void ALoungeGame::TakeLineUp()
 {
 	const TArray<FString> Then = LineUp();
 	if (Then.IsEmpty()) return;
-	const bool bAll = Bosses[Boss].Size > 5;
+	const bool bAll = Bosses()[Boss].Size > 5;
 	for (const bool bComes : { false, true }) // first make room
 		for (const RfMember& One : Members)
 		{
@@ -283,29 +291,29 @@ void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 	LastDifficulty = In;
 	const RfTown Now = FGuild::Town();
 	TArray<FString> Along;
-	for (const RfMember& One : FGuild::Members()) if (Bosses[Which].Size > 5 ? One.InRaid : One.InParty) Along.Add(FRules::Text(One.Id));
-	GConfig->SetString(LineUpPart, Bosses[Which].Id, *FString::Join(Along, TEXT(" ")), GGameUserSettingsIni);
+	for (const RfMember& One : FGuild::Members()) if (Bosses()[Which].Size > 5 ? One.InRaid : One.InParty) Along.Add(FRules::Text(One.Id));
+	GConfig->SetString(LineUpPart, *Bosses()[Which].Id, *FString::Join(Along, TEXT(" ")), GGameUserSettingsIni);
 	TArray<FString> Packed;
 	for (const RfOffer& Offer : FGuild::Offers()) if (Offer.Bought) Packed.Add(FRules::Text(Offer.Id));
 	if (Packed.Num()) GConfig->SetString(LineUpPart, TEXT("Supplies"), *FString::Join(Packed, TEXT(" ")), GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
-	Announce(Called(Which), *(FString(TEXT("boss/")) + Bosses[Which].Id));
-	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), Bosses[Which].Id, Bosses[Which].Size > 5 ? Now.RaidSize : Now.PartySize, In));
+	Announce(Called(Which), *(FString(TEXT("boss/")) + Bosses()[Which].Id));
+	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Arena"), true, FString::Printf(TEXT("Boss=%ls?Size=%d?Difficulty=%d?Guild"), *Bosses()[Which].Id, Bosses()[Which].Size > 5 ? Now.RaidSize : Now.PartySize, In));
 }
 
 int32 ALoungeGame::PlaceOnTable(const FString& Id)
 {
-	for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Bosses); i++) if (Id == Bosses[i].Id) return i;
+	for (int32 i = 0; i < Bosses().Num(); i++) if (Id == Bosses()[i].Id) return i;
 	return INDEX_NONE;
 }
 
 int32 ALoungeGame::NextOf(const FString& Id, int32 In)
 {
-	constexpr int32 All = UE_ARRAY_COUNT(Bosses);
+	const int32 All = Bosses().Num();
 	int32 Next = PlaceOnTable(Id);
-	if (Next == INDEX_NONE || Next + 1 >= All || Bosses[Next + 1].Size != Bosses[Next].Size) return INDEX_NONE; // from the parties to the raid it takes a look at the line-up
+	if (Next == INDEX_NONE || Next + 1 >= All || Bosses()[Next + 1].Size != Bosses()[Next].Size) return INDEX_NONE; // from the parties to the raid it takes a look at the line-up
 	Next++;
-	for (const RfRung& One : FGuild::Ladder()) if (One.Difficulty == In && FRules::Text(One.Boss) == Bosses[Next].Id) return One.Locked ? INDEX_NONE : Next;
+	for (const RfRung& One : FGuild::Ladder()) if (One.Difficulty == In && FRules::Text(One.Boss) == Bosses()[Next].Id) return One.Locked ? INDEX_NONE : Next;
 	return INDEX_NONE;
 }
 
@@ -318,7 +326,7 @@ void ALoungeGame::SetOut()
 	FTimerHandle Go;
 	GetWorldTimerManager().SetTimer(Go, FTimerDelegate::CreateWeakLambda(this, [this]
 	{
-		if (Bosses[Boss].Size == 1) { Announce(Called(Boss), TEXT("order/8")); UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
+		if (Bosses()[Boss].Size == 1) { Announce(Called(Boss), TEXT("order/8")); UGameplayStatics::OpenLevel(this, TEXT("/Game/Raid/Arena"), true, TEXT("game=/Script/Raid.PracticeGame")); return; }
 		GoTo(this, Boss, Difficulty);
 	}), 0.2f, false);
 }
@@ -376,11 +384,11 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	else if (Game->Loot.bUndo) Game->Loot.Settle(); // whoever leaves the page is done
 	if (Opened == EPlace::War)
 	{
-		const int32 Step = (WasInputKeyJustPressed(EKeys::Down) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::Up) ? 1 : 0), All = UE_ARRAY_COUNT(ALoungeGame::Bosses);
+		const int32 Step = (WasInputKeyJustPressed(EKeys::Down) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::Up) ? 1 : 0), All = ALoungeGame::Bosses().Num();
 		if (Step) { Game->Boss = (Game->Boss + Step + All) % All; Game->Leading = 0; }
 		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
 		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero };
-		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), UE_ARRAY_COUNT(ALoungeGame::Bosses)); i++) if (WasInputKeyJustPressed(Numbers[i])) { Game->Boss = i; Game->Leading = 0; }
+		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), ALoungeGame::Bosses().Num()); i++) if (WasInputKeyJustPressed(Numbers[i])) { Game->Boss = i; Game->Leading = 0; }
 		if (WasInputKeyJustPressed(EKeys::Enter)) Game->SetOut();
 	}
 }
@@ -453,11 +461,12 @@ void ALoungeHud::DrawChest()
 void ALoungeHud::DrawWar()
 {
 	Page();
-	constexpr int32 Count = UE_ARRAY_COUNT(ALoungeGame::Bosses);
+	const int32 Count = ALoungeGame::Bosses().Num();
 	Section(TEXT("War table"), PX, 118, LW);
 	// the bosses of a stage stay together
 	constexpr float Apart = 8;
-	float Tops[Count];
+	TArray<float> Tops;
+	Tops.SetNum(Count);
 	int32 Steps = 0;
 	for (int32 i = 0; i < Count; i++)
 	{
@@ -470,7 +479,7 @@ void ALoungeHud::DrawWar()
 	for (int32 i = 0; i < Count; i++) Tops[i] = 166 + i * Tall + Tops[i] * Apart;
 	const bool bHard = Game->Ladder.ContainsByPredicate([](const RfRung& One) { return One.Difficulty > 0 && !One.Locked; }); // until then there is nothing to choose
 	if (!bHard) Game->Difficulty = 0;
-	auto Symbols = [](int32 i) { return FString(TEXT("boss/")) + ALoungeGame::Bosses[i].Id; };
+	auto Symbols = [](int32 i) { return FString(TEXT("boss/")) + ALoungeGame::Bosses()[i].Id; };
 	for (int32 i = 0; i < Count; i++)
 	{
 		const float Y = Tops[i], Middle = Y + Tall / 2;
@@ -484,8 +493,8 @@ void ALoungeHud::DrawWar()
 		Head(First, PX + 48 + 2 * R, Middle - (Second.IsEmpty() || bThin ? 9 : 23), Size, Faded(bOn || bOver ? FLinearColor::White : White, Shown));
 		if (!Second.IsEmpty()) Head(Second, bThin ? PX + 250 : PX + 48 + 2 * R, Middle + (bThin ? -6 : 5), 15, Faded(Brass, Shown));
 		if (i < 10) KeyBox(PX + LW - 40, Middle - 14, FString::FromInt((i + 1) % 10), Faded(Brass, Shown));
-		if (ALoungeGame::Bosses[i].Size < 2) continue;
-		const bool bRaid = ALoungeGame::Bosses[i].Size > 5;
+		if (ALoungeGame::Bosses()[i].Size < 2) continue;
+		const bool bRaid = ALoungeGame::Bosses()[i].Size > 5;
 		const RfRung* Rung = Game->RungOf(i, 0);
 		const RfRung* Before = i ? Game->RungOf(i - 1, 0) : nullptr;
 		if (Rung && Rung->Stage && (!Before || Before->Stage != Rung->Stage))
@@ -506,14 +515,14 @@ void ALoungeHud::DrawWar()
 	for (int32 n = 0; n < Count; n++) // the heads stand out over the row above
 	{
 		const int32 i = n + 1 < Count ? n + (n >= Game->Boss) : Game->Boss; // the chosen one in front
-		const FString Id = ALoungeGame::Bosses[i].Id;
-		if (Game->Bosses[i].Size > 1) { Meet(-1000 - i, CastFor(Id, RoleBoss, 0), nullptr, true); Medal(-1000 - i, Id, PX + 24 + R, Tops[i] + Tall / 2 - 1, R + (i == Game->Boss ? 4 : 1), i == Game->Boss && !Game->Leading); }
+		const FString Id = ALoungeGame::Bosses()[i].Id;
+		if (Game->Bosses()[i].Size > 1) { Meet(-1000 - i, CastFor(Id, RoleBoss, 0), nullptr, true); Medal(-1000 - i, Id, PX + 24 + R, Tops[i] + Tall / 2 - 1, R + (i == Game->Boss ? 4 : 1), i == Game->Boss && !Game->Leading); }
 		else Symbol(TEXT("order/8"), PX + 24 + R, Tops[i] + Tall / 2 - 2, 2 * R, Faded(Brass, Shown));
 	}
 	DrawLeaders(PX, 864, LW, 174);
 	if (const RfLeader* Lead = Game->Leaders.FindByPredicate([this](const RfLeader& One) { return One.Id == Game->Leading; })) { DrawLeader(*Lead); return; }
 
-	const ALoungeGame::FGoal& Goal = ALoungeGame::Bosses[Game->Boss];
+	const ALoungeGame::FGoal& Goal = ALoungeGame::Bosses()[Game->Boss];
 	const float In = SX + 40, Room = SW - 80, Middle = SX + SW / 2;
 	const float Low = bHard ? 0 : 50; // without the difficulties there is more room
 	FString First, Second;

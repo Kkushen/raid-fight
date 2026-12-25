@@ -8,6 +8,8 @@ public static class Voltharax
 {
     private static readonly AuraDef StaticCharge = new("static_charge", "Static Charge", Storm, 22f) { Harmful = true, MaxStacks = 7, DamageTaken = 1.15f };
 
+    private static readonly AuraDef StormBurn = new("storm_burn", "Storm Burn", Storm, 18f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 2.5f };
+
     public static readonly EncounterDef Boss = new("voltharax", "Skerry, Storm Drake", "The broken coast",
         new("voltharax", "Skerry, Storm Drake", 2395f)
         {
@@ -40,7 +42,7 @@ public static class Voltharax
                     FromPhase = 1,
                     OnFinish = [new Repel(8f), new HitRaid("Repulse", Storm, 9f), new Zone("void_pool", "Void Pool", Shadow, HazardShape.Circle, 3f)
                     {
-                        Count = new(2, 4, 7, 12), Delay = 2.2f, Lasts = 7f, Damage = 22f, Burn = 9f,
+                        Count = new(2, 4, 7, 12), Delay = 2.2f, Lasts = 7f, Damage = 22f, Burn = 9f, Leaves = StormBurn,
                     }],
                 },
                 new(new("static_charge", "Static Charge", Storm, 0.8f), 6f, 7f)
@@ -74,10 +76,6 @@ public static class Voltharax
             ["Thunderhead Greaves", "Updraft Leathers", "Cloudbreak Leggings"], ["Halo of Quiet Thunder", "Static Loop"],
             [("Bottled Lightning", Quirk.Fleet), ("Eye of the Storm", Quirk.QuickDefense)]),
     };
-
-    // The briefing promises this, but it has never been in the fight. To switch it on, put it in front of Boss and give the zone "Leaves = StormBurn".
-    // That makes the fight harder, so Tuning has to follow.
-    private static readonly AuraDef StormBurn = new("storm_burn", "Storm Burn", Storm, 18f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 2.5f };
 
     private static Zone Beam(int count) => new("arc_sweep", "Arc Sweep", Storm, HazardShape.Line, 45f)
     {
