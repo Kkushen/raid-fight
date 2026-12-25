@@ -25,7 +25,7 @@ public static class Lisbeth
         })
     {
         Intro = "She drowned with the ferry. People still hear her.",
-        Story = "Lisbeth sang on the river ferry until it sank with forty people on board. She came back up, and the others did not. Boats that follow her lantern at night are found empty.",
+        Story = "Lisbeth sang on the river ferry until it sank with forty people on board. She asked to be heard again. Boats that followed her lantern at night were found empty. The twenty came by daylight.",
         Briefing =
         [
             "Grasp: a thread pulls one raider to her. Call Kick, then interrupt her before they arrive.",

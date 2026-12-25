@@ -26,7 +26,7 @@ public static class Gorrum
         })
     {
         Intro = "He throws rocks as big as carts.",
-        Story = "The quarrymen dug into the cave where Gorrum slept. He killed the day shift, and nobody has gone down since. The bodies are still there.",
+        Story = "The quarrymen dug into the cave where Gorrum slept. He killed the day shift, and nobody went down to look for them. The twenty did. The first line of their report says: \"He throws rocks.\"",
         Briefing =
         [
             "Rock Throw: a rock lands on somebody and stays there. Call Dodge. Nobody can shoot or heal through a rock.",

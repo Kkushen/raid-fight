@@ -31,7 +31,7 @@ public static class Ashka
         })
     {
         Intro = "She hunts with her young. The pups come when she calls.",
-        Story = "Trappers took one of Grenna's pups and sold it. She killed them, and then every caravan that used the pass. Eleven are missing since autumn.",
+        Story = "Trappers took one of Grenna's pups and sold it. She killed them, and then every caravan that used the pass. She had eleven before the twenty got there. She never asked anybody for anything.",
         Briefing =
         [
             "Pounce: a ring under somebody, then she lands on it. Call Dodge.",

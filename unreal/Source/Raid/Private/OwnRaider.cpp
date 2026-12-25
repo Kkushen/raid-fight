@@ -89,6 +89,24 @@ void ALoungeHud::Crown(float X, float Y, float R)
 	Symbol(TEXT("key/own"), X, Y, 2 * R, Faded(Glint, Shown));
 }
 
+void ALoungeHud::DrawOpening()
+{
+	Page();
+	const TCHAR* const Lines[] =
+	{
+		TEXT("Twenty heroes beat every monster in this land. You were the voice telling them where to stand."),
+		TEXT("Then they went after the thing behind it all. You stayed home because of your knee. They didn't come back."),
+		TEXT("There is one ride left, with twenty seats. Command wants to fill it with your recruits, or with the machine's."),
+		TEXT("Until then they train in here, on copies of everything the twenty ever beat. Out there, you get one try."),
+		TEXT("You have five so far. One of them is called Wurstbrot."),
+	};
+	constexpr float Room = 900;
+	const float Middle = Across / 2;
+	float Y = 250;
+	for (const TCHAR* Line : Lines) Y = Tell(Line, Middle, Y, Room, 20, Faded(White, Shown), 0.5f) + 30;
+	Press(Middle - 160, Y + 30, 320, 72, TEXT("Begin"), Spot(Middle - 160, Y + 30, 320, 72, [this] { Player->Opened = EPlace::Own; }));
+}
+
 void ALoungeHud::DrawOwn()
 {
 	Page();

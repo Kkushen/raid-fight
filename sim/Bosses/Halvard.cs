@@ -30,7 +30,7 @@ public static class Halvard
         })
     {
         Intro = "He names a raider, and then he shoots.",
-        Story = "Halvard met an invading army on the frozen lake, and the ice broke under both sides. He came out a hundred winters later with a dead man's gun. He freezes whoever crosses the lake and leaves them standing there.",
+        Story = "Halvard met Edric's army on the lake, and the ice broke under both sides. He asked to come back. It took a hundred winters, and then he froze everybody who crossed the lake, until twenty of them came at once.",
         Briefing =
         [
             "Cold Coffin: ice closes around one raider. Call Adds, then send everybody at the ice.",

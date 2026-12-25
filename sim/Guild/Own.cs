@@ -75,7 +75,7 @@ public sealed partial class Guild
         Members.Add(m);
         Meet(m);
         HandOutOutfits(); // a recruit who looks the same changes
-        Tell(NewsKind.Good, $"{m.Name} joins as {of.Name}. The rest is up to you.");
+        Tell(NewsKind.Good, $"{m.Name} signed up as {of.Name} without telling you. The Machine lists your child as a rounding error. The rest is up to you.");
         return true;
     }
 

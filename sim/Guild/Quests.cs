@@ -25,13 +25,13 @@ public sealed record Quest(string Id, QuestKind Kind, int Goal, int Gold)
 
     [System.Text.Json.Serialization.JsonIgnore] public string Name => Kind switch
     {
-        QuestKind.Wins => "Keep the roads safe",
+        QuestKind.Wins => "Command wants results",
         QuestKind.Flawless => "Everybody comes home",
         QuestKind.Swift => "Before the bell rings",
         QuestKind.Kicks => "Silence, please",
         QuestKind.Tidy => "Clean boots",
         QuestKind.Star => $"A song about {About}",
-        _ => "Bring back news",
+        _ => "Command wants a report",
     };
 
     [System.Text.Json.Serialization.JsonIgnore] public string Text => Kind switch

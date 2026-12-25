@@ -94,7 +94,7 @@ public sealed partial class Guild
         g.FillThePool();
         g.OpenTown();
         g.MeetTheRival();
-        g.Tell(NewsKind.Info, $"{name} is founded. Five raiders and an empty chest.");
+        g.Tell(NewsKind.Info, "Twenty heroes beat every monster in this land, and then they did not come back. Command has one ride left, with twenty seats. You have five recruits and an empty chest.");
         return g;
     }
 
