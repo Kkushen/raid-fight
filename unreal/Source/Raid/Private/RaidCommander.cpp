@@ -45,7 +45,13 @@ void ARaidCommander::PlayerTick(float Seconds)
 	Keep();
 	Teach();
 	SlowDown();
-	if (bTaken) { bBoxing = bTurning = false; Carried = Placing = EButton::None; return; }
+	if (bTaken)
+	{
+		bBoxing = bTurning = false;
+		Carried = Placing = EButton::None;
+		if (AFightHud* Hud = Screen()) Hud->LetGo(FVector2D(-1, -1));
+		return;
+	}
 	ReadMouse();
 	Buttons(Seconds);
 }
@@ -201,9 +207,14 @@ void ARaidCommander::Buttons(float Seconds)
 	}
 	constexpr double Shake = 6; // pixels a hand moves during a click
 
+	if (AFightHud* Hud = Screen(); Hud && Director->Rules()->State.Over && WasInputKeyJustReleased(EKeys::LeftMouseButton)) Hud->LetGo(Mouse);
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
 	{
-		if (AFightHud* Hud = Screen(); Hud && Director->Rules()->State.Over && Hud->Click(Mouse)) return; // handing out the loot
+		if (AFightHud* Hud = Screen(); Hud && Director->Rules()->State.Over) // handing out the loot
+		{
+			Hud->Grab(Mouse);
+			if (Hud->Click(Mouse)) return;
+		}
 		const bool bSpot = Under == EButton::None || ((int32)Under >= (int32)EButton::Frame && (int32)Under < (int32)EButton::Special); // the ground, or whoever this frame belongs to
 		if (Placing != EButton::None && !bSpot && Under != Placing) Placing = EButton::None; // something else came up
 		if (bAlt && FFightKeys::CanMove(Under)) Carried = Under;
@@ -265,6 +276,7 @@ void ARaidCommander::Buttons(float Seconds)
 		if (WasInputKeyJustPressed(EKeys::Enter)) Press(EButton::Again);
 		else if (WasInputKeyJustPressed(EKeys::N)) Press(EButton::Next);
 		else if (WasInputKeyJustPressed(EKeys::BackSpace)) Press(EButton::Leave);
+		else if (WasInputKeyJustPressed(EKeys::Escape)) ShowOptions(true);
 		return;
 	}
 	if (bAdd || bControl)
@@ -282,7 +294,7 @@ void ARaidCommander::Buttons(float Seconds)
 	for (const FFightKeys::FBind& Bind : FFightKeys::Get().All()) if (Bind.Now.IsValid() && WasInputKeyJustPressed(Bind.Now)) Press(Bind.What);
 	if (!WasInputKeyJustPressed(EKeys::Escape)) return;
 	if (Placing != EButton::None) Placing = EButton::None;
-	else { Selected.Reset(); Target = 0; }
+	else ShowOptions(true); // a click on the ground lets go of everybody
 }
 
 void ARaidCommander::Press(EButton What)
@@ -309,7 +321,7 @@ void ARaidCommander::Press(EButton What)
 	if (What == EButton::Interrupt) What = EButton::Kick; // one button for both: a warning before the cast, an order during it
 	if (!Knows(What))
 	{
-		const TCHAR* Why = What == EButton::Lead ? TEXT("Hire a co-leader at the war table") : Director->IsLesson() ? TEXT("You will not need that here") : FOptions::Get().Buttons ? TEXT("Hidden. Press O to bring all buttons back") : TEXT("That comes with a later stage. Press O for all buttons");
+		const TCHAR* Why = What == EButton::Lead ? TEXT("Hire a co-leader at the war table") : Director->IsLesson() ? TEXT("You will not need that here") : FOptions::Get().Buttons ? TEXT("Hidden. Press Esc to bring all buttons back") : TEXT("That comes with a later stage. Press Esc for all buttons");
 		if (AFightHud* Hud = Screen()) Hud->Hint(Why);
 		return;
 	}

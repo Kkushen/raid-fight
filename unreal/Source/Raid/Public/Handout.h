@@ -34,6 +34,8 @@ struct FHandout
 	void Settle();
 	/** Who wears this now, or nobody. */
 	FString Owner(int32 Id) const;
+	/** "+8% damage". Small steps get a decimal. */
+	static FString Step(float Percent, const TCHAR* Of);
 
 private:
 	void Done() { if (Changed) Changed(); else Read(); }

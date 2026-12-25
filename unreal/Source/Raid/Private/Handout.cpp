@@ -16,13 +16,6 @@ namespace
 		const TCHAR* const* Found = All.Find(Temper);
 		return Found ? *Found : TEXT("Thank you. I'll make it count.");
 	}
-
-	/** "+8% damage". Small steps get a decimal. */
-	FString StepText(float Percent, const TCHAR* Of)
-	{
-		if (FMath::Abs(Percent) < 0.05f) return FString::Printf(TEXT("0%% %ls"), Of);
-		return FMath::Abs(Percent) < 1 ? FString::Printf(TEXT("%+.1f%% %ls"), Percent, Of) : FString::Printf(TEXT("%+.0f%% %ls"), Percent, Of);
-	}
 }
 
 // ---- what there is ----
@@ -94,6 +87,12 @@ FString FHandout::Owner(int32 Id) const
 	return FString();
 }
 
+FString FHandout::Step(float Percent, const TCHAR* Of)
+{
+	if (FMath::Abs(Percent) < 0.05f) return FString::Printf(TEXT("0%% %ls"), Of);
+	return FMath::Abs(Percent) < 1 ? FString::Printf(TEXT("%+.1f%% %ls"), Percent, Of) : FString::Printf(TEXT("%+.0f%% %ls"), Percent, Of);
+}
+
 // ---- drawing it ----
 
 void APaintedHud::DrawPiece(const RfItem& Item, float X, float Y)
@@ -141,7 +140,7 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		for (int32 k = 0; k < 2; k++)
 		{
 			const float Much = Lines[k].Much;
-			Say(StepText(Much, Lines[k].What), Far, Middle + (bLow ? k ? -1 : -18 : k ? 2 : -21), bLow ? 11 : 13, Faded(FMath::Abs(Much) < 0.05f ? Grey : Much > 0 ? Better : Worse, Shown), 1);
+			Say(FHandout::Step(Much, Lines[k].What), Far, Middle + (bLow ? k ? -1 : -18 : k ? 2 : -21), bLow ? 11 : 13, Faded(FMath::Abs(Much) < 0.05f ? Grey : Much > 0 ? Better : Worse, Shown), 1);
 		}
 		// what would go
 		const float Old = FMath::Min(52.f, Tall - 12), OX = Far - 142 - Old;

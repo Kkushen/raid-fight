@@ -139,8 +139,12 @@ private:
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards
-	/** Below one of the drops: who has it, or a way to hand it out. */
+	/** Below one of the drops: who has it, or nothing while it waits. */
 	void DrawDrop(int32 Which, float X, float Y, float W, float H);
+	/** Nobody has this item yet. */
+	bool Waits(int32 Item) const;
+	/** Whoever was in the fight, to give something to. Answers where they end. Risen: who has a new level. */
+	float DrawTakers(float Y, float Room, const TArray<FString>& Risen);
 	TArray<FFall> Falls;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	FString SecondName;             // of whoever leads next to the player
