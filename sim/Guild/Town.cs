@@ -239,7 +239,7 @@ public sealed partial class Guild
         new("stew", "Hearty Stew", "Everybody has 2 more of their main stat in the next fight.", Prices.Stew),
         new("potions", "Healing Potions", "One for everybody in the next fight. They drink it below 35% health, and it heals 30% of their health.", Prices.Potions),
         new("salts", "Smelling Salts", "You can bring back one more fallen raider in the next fight.", Prices.Salts),
-        new("ale", "A Round of Ale", "Lifts everybody's mood at once. One round between two fights.", Prices.Ale),
+        new("ale", "A Round of Ale", "Lifts everybody's mood at once. One round between two fights. Command's books call it liquid morale.", Prices.Ale),
     ];
 
     /// <summary>Buys one of the <see cref="Offers"/>, or an item from the shelf, which then waits to be handed out. See also <see cref="BuyFor"/>.</summary>

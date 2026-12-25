@@ -29,7 +29,7 @@ public static class Brothers
         })
     {
         Intro = "Two brothers. Dorn hits, and Krag runs people down.",
-        Story = "Krag and Dorn rob the north road. They beat the toll keepers to death and hung them from their own gate. Dorn holds people down, and Krag runs them over.",
+        Story = "Krag and Dorn robbed the north road and hung the toll keepers from their own gate. They were looking for whoever had killed their brother Brannoch. Then the twenty came up the road and saved them the trouble.",
         Briefing =
         [
             "Four Strikes: Dorn hits the tank four times in a row. Call Brace.",

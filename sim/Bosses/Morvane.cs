@@ -43,7 +43,7 @@ public static class Morvane
         })
     {
         Intro = "He burns from the inside, and he still guards the gate.",
-        Story = "Masons built Torrick to guard the cinder gate, and a fire got into him. He burned the garrison in their beds. The fire is still going, and pieces of it crawl out of him.",
+        Story = "Masons built Torrick to guard the cinder gate, and a fire got into him. He burned the garrison in their beds. The twenty had to put him out in pieces, because the pieces kept crawling away.",
         Briefing =
         [
             "Soul Scorch burns everybody. Kick it.",

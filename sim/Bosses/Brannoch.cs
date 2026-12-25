@@ -33,7 +33,7 @@ public static class Brannoch
         })
     {
         Intro = "Slow and strong. He hits what stands in front of him.",
-        Story = "Brannoch broke the valley gate in one night and killed the six guards who held it. He has stayed in the ruins since, and the road is closed. The valley pays for his head.",
+        Story = "Brannoch was the smallest of three brothers, and he asked to be strong. He broke the valley gate in one night and killed the six guards who held it. The first twenty beat him in the ruins.",
         Briefing =
         [
             "Boulder Toss: a rock lands on somebody. Call Dodge while it is coming.",

@@ -29,7 +29,7 @@ public static class Osric
         })
     {
         Intro = "He takes souls and keeps them in his lantern.",
-        Story = "Osric rang the bell for the town's dead for forty years. Then he learned to keep their souls, and he stopped waiting for people to die. A third of the town is in his lantern.",
+        Story = "Osric rang the bell for the town's dead for forty years, and he asked not to lose anybody else. So he kept their souls, and stopped waiting for people to die. The twenty found a third of the town in his lantern.",
         Briefing =
         [
             "Ghost Hand: a huge hand pushes everybody back. Call Brace.",

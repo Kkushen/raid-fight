@@ -56,7 +56,7 @@ public static class Gravemaw
         })
     {
         Intro = "Hundreds of plague dead in one body.",
-        Story = "The plague filled the pits at Hollow Hill, and the dead were never buried properly. Now they walk as one body. It takes the living from the farms and adds them to itself.",
+        Story = "The plague filled the pits at Hollow Hill, and nobody buried the dead properly. They got up as one body and took the living from the farms. The twenty buried him properly. It took a lot of shovels.",
         Briefing =
         [
             "Bonecrusher nearly kills a tank and crushes their armor. Order a defensive, and have the other tank taunt before the next one.",

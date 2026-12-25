@@ -381,8 +381,13 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		if (WasInputKeyJustPressed(EKeys::Up)) Hud->Turn(-1);
 	}
 	static bool bOffered = false; // once, before the first fight of a new guild
-	if (!bOffered && Game->Town.CanMakeOwn && Game->Rounds.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Own);
+	if (!bOffered && Game->Town.CanMakeOwn && Game->Rounds.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Opening);
 	bOffered = true;
+	if (Opened == EPlace::Opening) // nothing else until it is read
+	{
+		if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Own;
+		return;
+	}
 	if (Types()) Type(Game->Newcomer.Name);
 	else
 	{
@@ -893,8 +898,9 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Merchant) DrawMerchant();
 	else if (On == EPlace::Guild) DrawGuild();
 	else if (On == EPlace::Own) DrawOwn();
+	else if (On == EPlace::Opening) DrawOpening();
 	DrawNames();
-	DrawNav();
+	if (On != EPlace::Opening) DrawNav();
 	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);

@@ -55,7 +55,7 @@ public static class Voltharax
         })
     {
         Intro = "An old drake, badly hurt, with a storm around her.",
-        Story = "Hunters put a harpoon through Skerry's chest, and she lived. The storm has not left the coast since. She has sunk eleven ships and burned the harbour they came from.",
+        Story = "Hunters put a harpoon through Skerry's chest, and she lived. The storm stayed with her. She sank eleven ships and burned their harbour. She was the last one the twenty beat before they set out and didn't come back.",
         Briefing =
         [
             "Static Charge piles up on the tank. Swap tanks before it kills them.",

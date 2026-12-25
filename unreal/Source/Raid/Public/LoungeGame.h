@@ -16,8 +16,8 @@ class UCameraComponent;
 class UPointLightComponent;
 class UPrimitiveComponent;
 
-/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Own is the page where the player makes a raider. Raider counts through Members, Recruit through Recruits. */
-enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Guild, Things, Own = 90, Raider = 100, Recruit = 200 };
+/** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Own is the page where the player makes a raider, and Opening tells a new guild what this is all about. Raider counts through Members, Recruit through Recruits. */
+enum class EPlace : int32 { Nothing = -1, Loot, Roster, Merchant, Quests, War, Guild, Things, Own = 90, Opening, Raider = 100, Recruit = 200 };
 
 /** A thing in the room that opens a screen. The level marks its parts with a tag. */
 struct FThing
@@ -247,6 +247,8 @@ private:
 	void DrawQuests();
 	/** The page where the player makes a raider of their own. In OwnRaider.cpp. */
 	void DrawOwn();
+	/** What a new guild reads first. In OwnRaider.cpp. */
+	void DrawOpening();
 	/** The sign of that raider. */
 	void Crown(float X, float Y, float R);
 	/** Dropped on the party or the bench, maybe on somebody who then goes the other way. Recruits are hired. */

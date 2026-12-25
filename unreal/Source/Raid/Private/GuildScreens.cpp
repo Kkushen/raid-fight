@@ -586,7 +586,7 @@ void ALoungeHud::DrawMerchant()
 		if (bBought) Symbol(TEXT("key/packed"), X + W / 2, Y + Tall + 22, 26, Faded(Better, Shown));
 		else Coins(Costs, X + W / 2, Y + Tall + 12, 13, Faded(Costs > Purse ? Worse : Glint, Shown), 0.5f);
 	};
-	Section(TEXT("Merchant"), PX, 118, LW);
+	Section(TEXT("Quartermaster"), PX, 118, LW);
 	constexpr float Gap = 18;
 	const float W = (LW - 2 * Gap) / 3;
 	for (int32 i = 0; i < Shelf.Num(); i++)

@@ -25,7 +25,7 @@ public static class Ordane
         })
     {
         Intro = "She holds the temple alone, and lets nobody in.",
-        Story = "The priests ran when the temple burned, and Aldith stayed at her post. She has held it alone for years. She kills looters and pilgrims alike.",
+        Story = "The priests ran when the temple burned. Aldith asked for the strength to hold it alone, and then she never stopped. She killed looters and pilgrims alike. The twenty knocked first. It didn't help.",
         Briefing =
         [
             "Halo: light hits everybody. Call Brace.",

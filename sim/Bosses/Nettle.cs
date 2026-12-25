@@ -25,7 +25,7 @@ public static class Nettle
         })
     {
         Intro = "Her roots are under the whole village.",
-        Story = "Nettle was the herb woman of a village by the mire. When the harvest failed she fed the fields with blood, and the fields wanted more. Nobody lives there now. The roots grow through the houses.",
+        Story = "Nettle was the herb woman of a village by the mire. The harvest failed, and she asked for fields that grow. They grew through the houses. The twenty needed three days to cut a path to her.",
         Briefing =
         [
             "Bitter Brew heals her. Call Kick, then interrupt her.",

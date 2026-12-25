@@ -274,4 +274,20 @@ public class WorldTests(ITestOutputHelper output)
         g.Learn(m, 4, "six_e"); // not yet
         Assert.Equal(["six_a", "six_c", "six_d2"], m.Def.Talents);
     }
+
+    [Fact]
+    public void AMachineLeadsTheOthersAndTalksAboutIt()
+    {
+        Guild g = Guild.FoundFive("The guild", 5);
+        Assert.Equal(Machine.Name, g.Rival!.CoLeader!.Name);
+        Assert.Contains(g.Log, n => n.Text.Contains("twenty seats"));
+        EncounterDef boss = Encounters.Get("brannoch");
+        for (int n = 0; n < 30 && g.Rival.Beaten == 0; n++) g.Finish(g.Begin(boss, n));
+        Assert.Contains(g.Log, n => n.Text.StartsWith(Machine.Name + ": \""));
+        Assert.DoesNotContain(g.Log, n => n.Text.Contains("{0}"));
+
+        g.Rival.Staff = [.. g.Rival.Staff.Select(l => l with { Name = "Bob" })]; // a save from when it was a person
+        Guild again = Guild.Load(g.Save());
+        Assert.Equal(Machine.Name, again.Rival!.CoLeader!.Name);
+    }
 }

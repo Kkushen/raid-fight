@@ -129,7 +129,7 @@ public sealed partial class Guild
     /// <summary>All bosses of the small guild in the order in which somebody sensible fights them.</summary>
     public static readonly EncounterDef[] Ladder = [.. Enum.GetValues<Difficulty>().SelectMany(d => Encounters.All.Select(e => e.At(d)))];
 
-    /// <summary>Another guild starts like the player's, with five people from the pool and as many coins. Their raid leader is a member, but costs them a share all the same.</summary>
+    /// <summary>Another guild starts like the player's, with five people from the pool and as many coins. Their raid leader is the <see cref="Machine"/>, and costs them a share all the same.</summary>
     private void MeetTheRival()
     {
         Random rng = Dice();
@@ -145,14 +145,13 @@ public sealed partial class Guild
         }
         r.RebuildBonds();
         r.HandOutOutfits();
-        string leader = Roster.FreeName(rng, Known());
         CallKind[] calls = Enum.GetValues<CallKind>();
         rng.Shuffle(calls);
-        r.Staff.Add(new CoLead($"lead_{leader.ToLowerInvariant()}", leader, "Raid Leader", new LeadSkill(attention, 1.3f - attention, 2f - 1.3f * attention, calls[0], calls[1])) { Group = 1 });
+        r.Staff.Add(new CoLead("lead_machine", Machine.Name, "Raid Leader", new LeadSkill(attention, 1.3f - attention, 2f - 1.3f * attention, calls[0], calls[1])) { Group = 1 });
         r.OpenTown();
         foreach (string key in Kills.Keys) WeWereFirst.TryAdd(key, true);
         for (int i = 0; i < 40 && r.Beaten < Beaten; i++) Manager.PlayRound(r); // in a game that has been going on, they are about as far
-        Tell(NewsKind.Race, $"There is another guild in town: {name}. \"{motto}\"");
+        Tell(NewsKind.Race, $"Command has a second program: {name}. The raiders are people, and their raid leader is a machine. It chose the name and the motto itself: \"{motto}\"");
     }
 
     /// <summary>After the player's fight: everybody without a guild learns a little, and the rival has a fight of its own.</summary>
@@ -167,11 +166,14 @@ public sealed partial class Guild
 
         HashSet<string> members = [.. r.Members.Select(m => m.Id)];
         PullReport theirs = Manager.PlayRound(r);
-        foreach (Member m in r.Members) if (!members.Contains(m.Id)) Tell(NewsKind.Race, $"{r.Name} hired {m.Name}.");
+        foreach (Member m in r.Members) if (!members.Contains(m.Id)) Tell(NewsKind.Race, $"The Machine picked {m.Name} for {r.Name}.");
         if (theirs.FirstKill)
         {
+            string them = theirs.Boss.Name.Split(',')[0];
+            Tell(NewsKind.Race, theirs.Bounty > 0 ? Machine.WasFirst(them, Rounds.Count) : Machine.CameSecond(them, Rounds.Count));
             Tell(NewsKind.Race, theirs.Bounty > 0 ? $"{r.Name} beat {Label(theirs.Boss)} before you, and got {theirs.Bounty} gold for it." : $"{r.Name} have now beaten {Label(theirs.Boss)} too.");
         }
+        else if (ours.Bounty > 0) Tell(NewsKind.Race, Machine.WasBeaten(ours.Boss.Name.Split(',')[0], Rounds.Count));
         Rounds.Add(new RaceStep(Beaten, r.Beaten, theirs.Boss.Id, theirs.Boss.Difficulty, theirs.Won, theirs.BossHealthLeft));
         return ours with { Theirs = theirs };
     }
@@ -197,6 +199,7 @@ public sealed partial class Guild
         {
             Rival.Applicants.RemoveAll(m => !BringUpToDate(m));
             Rival.Renew();
+            Rival.Staff = [.. Rival.Staff.Select(l => l.Temper == "Raid Leader" ? l with { Name = Machine.Name } : l)]; // it was a person once
         }
         foreach (Guild g in new[] { this, Rival! }) if (g.Applicants.Count == 0) g.LookForRecruits();
     }

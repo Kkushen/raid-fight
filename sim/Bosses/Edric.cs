@@ -33,7 +33,7 @@ public static class Edric
         })
     {
         Intro = "He went through the ice with his sword in his hand.",
-        Story = "Edric led the army that met Halvard on the frozen lake. The ice broke, and he went down with four hundred men. Now he stands on the far shore again, and his men climb out when he calls them.",
+        Story = "Edric led the army that met Halvard on the frozen lake. The ice broke, and he went down with four hundred men. He asked for one more battle, and got his men back for it. The twenty had to beat them all again.",
         Briefing =
         [
             "The Drowned: his men climb out of the ice, many and weak. Call Adds, and let your tank gather them.",

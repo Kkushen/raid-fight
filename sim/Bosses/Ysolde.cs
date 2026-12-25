@@ -57,7 +57,7 @@ public static class Ysolde
         })
     {
         Intro = "The hall froze with her in it. She is still alive.",
-        Story = "Hedda let the winter into her own hall when her enemies came through the door. It killed them, and it killed her people too. The ice has reached the farms below, and it gets further every week.",
+        Story = "Hedda asked the winter to stop her enemies at the door. It killed them, and her people too, and then it went on to the farms. The twenty fought her in her own hall. They write that it was draughty.",
         Briefing =
         [
             "Rime Brand bursts around whoever carries it. Marked raiders run out, or call Spread.",
