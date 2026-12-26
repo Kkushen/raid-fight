@@ -75,6 +75,6 @@ public static class Gravemaw
         Tuning = [new(1.44f, 1.8f, 0.85f, 0.68f), new(11.3f, 2.7f, 3.45f, 2.75f), new(6.59f, 1.67f, 0.85f, 1.5f), new(12.53f, 1.67f, 0.85f, 1.5f)],
         Drops = new(["Coffin-Lid Shield", "Bonecrusher", "Last Rites", "Sinew Bow", "Femur of Command"], ["Ossuary Plate", "Graverobber's Coat", "Burial Finery"],
             ["Gravedigger's Greaves", "Quiet-Step Leathers", "Mourner's Skirts"], ["Bone-Button Ring", "Widow's Band"],
-            [("Finger Bone, Still Pointing", Quirk.KillRush), ("Borrowed Heartbeat", Quirk.HealingDefense)]),
+            [("Pebble That Said No", Quirk.CheatDeath), ("Borrowed Heartbeat", Quirk.HealingDefense)]),
     };
 }
