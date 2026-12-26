@@ -767,7 +767,7 @@ void AFightDirector::Join(const RfZone& Zone, UMaterialInstanceDynamic& Paint) c
 	int32 Count = 0;
 	for (const RfZone& Other : Fight->Zones) // the one that was there first paints what they share
 	{
-		if (Count >= UE_ARRAY_COUNT(Names)) break;
+		if (Count >= UE_ARRAY_COUNT(Names) || GroundOf(Zone) == EGround::Carry) break; // each of those has to be seen, they must get apart
 		if (Other.Id == Zone.Id || Other.Shape != 0 || Other.Spell != Zone.Spell || Other.Impacted != Zone.Impacted || Other.Soak || Zone.Soak) continue;
 		if (FVector2f(Other.X - Zone.X, Other.Y - Zone.Y).Size() >= Other.Radius + Zone.Radius) continue;
 		Paint.SetVectorParameterValue(Names[Count++], FLinearColor(Other.X - Zone.X, Other.Y - Zone.Y, Other.Radius, Other.Id < Zone.Id ? 1 : 0));

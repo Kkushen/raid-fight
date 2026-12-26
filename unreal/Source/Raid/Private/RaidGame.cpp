@@ -85,10 +85,9 @@ void AFightCamera::Tick(float Seconds)
 	if (Shift.IsZero()) LeanZoom = Zoom;
 	if (const AFighter* Boss = Director->Boss(); Boss && !Star && !Boss->IsDown() && Director->Rules()->Engaged())
 	{
-		static float Pull = -1, Back = 0.6f; if (Pull < 0) { Pull = 0.5f; FParse::Value(FCommandLine::Get(), TEXT("-Pull="), Pull); FParse::Value(FCommandLine::Get(), TEXT("-Back="), Back); }
-		const FVector Closer = (Boss->GetActorLocation() - Middle) * FVector(Pull, Pull, 0);
+		const FVector Closer = (Boss->GetActorLocation() - Middle) * FVector(0.35, 0.35, 0); // he is who the player watches, but nobody may drop out of the picture
 		Want += Closer;
-		if (Fixed <= 0) WantDistance += Closer.Size2D() * Back * Zoom;
+		if (Fixed <= 0) WantDistance += Closer.Size2D() * Zoom;
 		const FVector Aside = Lean(Want, Boss->GetActorLocation());
 		Want += Aside;
 		if (Fixed <= 0) WantDistance += Aside.Size2D() * 1.2f * Zoom; // and a step back, for those on the other side

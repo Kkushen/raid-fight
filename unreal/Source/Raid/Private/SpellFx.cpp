@@ -423,7 +423,7 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 		for (int32 i = 0; i < Count; i++) // like the seeds of a sunflower: even, and never in rows
 		{
 			const float Far = Art->Rune * 92 * FMath::Sqrt((i + 0.5f) / Count), Angle = i * 2.39996f + Chance.FRandRange(-0.12f, 0.12f);
-			Where.Emplace(FRotator(0, Chance.FRandRange(0.f, 360.f), 0), FVector(FMath::Cos(Angle) * Far, FMath::Sin(Angle) * Far, 0), FVector(Chance.FRandRange(0.8f, 1.2f)));
+			Where.Emplace(FRotator(0, Chance.FRandRange(0.f, 360.f), 0), FVector(FMath::Cos(Angle) * Far, FMath::Sin(Angle) * Far, 0), FVector(Chance.FRandRange(1.0f, 1.6f)));
 		}
 		Stay.Flowers->AddInstances(Where, false);
 		Stay.Flowers->SetWorldLocationAndRotation(Stay.Where * FVector(1, 1, 0), FRotator::ZeroRotator);

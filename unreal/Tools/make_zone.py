@@ -43,11 +43,11 @@ for (int i = 0; i < 4; i++)
     q = q * 2.03 + 17; amp *= 0.5;
 }
 float full = step(f, Fill);
-float warn = Kind < 0.5 ? inside * (0.07 + 0.09 * full) + stripes * (0.07 + 0.17 * full) : inside * (0.05 + 0.10 * full) + arrows * 0.55;
+float warn = Kind < 0.5 ? inside * (0.05 + 0.05 * full) + stripes * (0.20 + 0.26 * full) : inside * (0.05 + 0.10 * full) + arrows * 0.55;
 warn += rim * (0.75 + 0.15 * sin(T * 9)) + (Kind > 0.5 && Kind < 1.5 ? inside * step(d, 0.22) * 0.5 : 0);
 float front = inside * exp(-abs(f - Fill) * Metres * 5) * 0.6;
 float veins = pow(saturate(1 - abs(n - 0.5) * 5), 3);
-float burn = inside * (0.28 * n + 0.8 * veins) + rim * 0.45;
+float burn = inside * (0.28 * n + 0.8 * veins) * lerp(1, 0.45, saturate((Metres - 8) / 16)) + rim * 0.45; // a whole arena of it would drown everything else
 return lerp(warn + front, burn, Burning);
 """
 
