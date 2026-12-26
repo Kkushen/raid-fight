@@ -418,7 +418,7 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 		Stay.Flowers->SetMaterial(0, Paint);
 		Stay.Flowers->RegisterComponent();
 		FRandomStream Chance(7);
-		const int32 Count = FMath::RoundToInt(Art->Rune * Art->Rune * 0.42f);
+		const int32 Count = FMath::RoundToInt(Art->Rune * Art->Rune * 0.27f);
 		TArray<FTransform> Where;
 		for (int32 i = 0; i < Count; i++) // like the seeds of a sunflower: even, and never in rows
 		{

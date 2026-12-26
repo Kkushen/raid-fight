@@ -33,6 +33,8 @@ public:
 	void LineUp(const FString& Line);
 	void SetOff(const FString& Line);
 	void Show(const FString& Line);
+	/** One kind of area on the ground, for its picture on the page about them. */
+	void Mark(const FString& Id);
 	/** Every row a raider, every column a way to run while the body looks the same way. */
 	void RunAround(const FString& Line);
 	float SheetPitch = 0;
