@@ -30,7 +30,7 @@ float run = Kind < 1.5 ? d + abs(along) * 0.9 - T * 0.9 : d - abs(along) * 0.9 +
 float arrows = inside * smoothstep(0.30, 0.22, abs(frac(run / 1.1) - 0.5)) * smoothstep(0.46, 0.40, abs(along)) * smoothstep(2.4, 1.2, d);
 // stripes: keep out
 float2 w0 = m + Place.xy;
-float stripes = inside * smoothstep(0.20, 0.26, abs(frac((w0.x + w0.y) * 0.62) - 0.5));
+float stripes = inside * smoothstep(0.20, 0.26, abs(frac((w0.x + w0.y) * 0.62) - 0.5)) * step(0, Fill);
 float2 q = p * Metres * 0.9;
 float n = 0, amp = 0.55;
 for (int i = 0; i < 4; i++)

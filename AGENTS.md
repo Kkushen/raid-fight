@@ -109,6 +109,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 | How habits turn into seconds | `sim/Fight/Habits.cs` |
 | The story: the twenty's report, the last ride, the end | `sim/Guild/Story.cs`. What a boss once did is `Story` in its own file |
 | What raiders say | `sim/Fight/Callouts.cs` |
+| Areas on the ground: what each kind means, its name and pattern | `unreal/Source/Raid/Private/Ground.cpp`, painted by `unreal/Tools/make_zone.py`. One pattern for each answer a raider can give, and nothing else may put a ring on the ground: what raiders do shows only if somebody can stand in it. Its picture is `unreal/Interface/Ground/<id>.png`, taken with `-LookGround=<id>` |
 
 ## Looking at the game from the command line
 
@@ -119,6 +120,6 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 - `-FightBench=20` measures frame times for twenty seconds, `-RaidClock` every wait.
 - `-FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton"` presses keys at those seconds.
 - `-FightMoves` counts figures that turn too fast or slide, and writes it into the log as `MOVES` when the fight ends.
-- With `/Game/Raid/Arena?game=/Script/Raid.LookGame`: `-LookSpells=fireball,soul_bolt` shows what spells throw, `-LookFx=/Game/...` effects, `-LookRuns=Fey/Plain` a hero running in every direction, each with `-LookShot=file.png`.
+- With `/Game/Raid/Arena?game=/Script/Raid.LookGame`: `-LookSpells=fireball,soul_bolt` shows what spells throw, `-LookFx=/Game/...` effects, `-LookRuns=Fey/Plain` a hero running in every direction, `-LookGround=heal_ground` one kind of area on the ground with nobody in it, each with `-LookShot=file.png`.
 - `play.cmd /Game/Raid/Lounge -ShowEnding` opens the page with the end of the story, however far the guild is.
 - `-Guild=file` uses another save, so that the player's own stays as it is.

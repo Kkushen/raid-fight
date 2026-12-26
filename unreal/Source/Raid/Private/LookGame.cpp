@@ -1,6 +1,10 @@
 #include "LookGame.h"
 
 #include "FighterAnim.h"
+#include "Components/DecalComponent.h"
+#include "Engine/DecalActor.h"
+#include "Ground.h"
+#include "SpellFx.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -73,6 +77,8 @@ void ALookGame::BeginPlay()
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookFx="), Line, false)) SetOff(Line);
 	// -LookSpells=fireball,soul_bolt... shows what they throw, in their colour and four times as big
 	if (FString Line; FParse::Value(FCommandLine::Get(), TEXT("-LookSpells="), Line, false)) Show(Line);
+	// -LookGround=heal_ground shows that kind of area with nobody in it
+	if (FString Id; FParse::Value(FCommandLine::Get(), TEXT("-LookGround="), Id)) Mark(Id);
 	if (FString Shot; FParse::Value(FCommandLine::Get(), TEXT("-LookShot="), Shot))
 	{
 		FTimerHandle Take, Quit;
@@ -80,6 +86,48 @@ void ALookGame::BeginPlay()
 		GetWorldTimerManager().SetTimer(Quit, FTimerDelegate::CreateLambda([] { FPlatformMisc::RequestExit(false); }), 25, false);
 	}
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController()) Player->bShowMouseCursor = true;
+}
+
+void ALookGame::Mark(const FString& Id)
+{
+	const FGroundSign* Sign = GroundSigns().FindByPredicate([&](const FGroundSign& S) { return Id == S.Id; });
+	if (!Sign) return;
+	Model->SetActorHiddenInGame(true);
+	bSheet = true;
+	SheetPitch = -50;
+	float Radius = 4;
+	const FName Spell = Sign->Kind == EGround::Heals ? FName(TEXT("repair_kit")) : Sign->Kind == EGround::Marked ? FName(TEXT("mothers_fury")) : FName();
+	if (!Spell.IsNone())
+	{
+		const FSpellArt* Art = ArtOf(Spell);
+		Radius = Art ? Art->Rune : 4;
+		AFighter* Nobody = GetWorld()->SpawnActor<AFighter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		Nobody->SetActorHiddenInGame(true);
+		if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Begin(Spell, Nobody, 60);
+	}
+	else
+	{
+		auto Paint = [&](float Metres, const FLinearColor& Colour, int32 Shape, float Fill, int32 Order)
+		{
+			ADecalActor* Decal = GetWorld()->SpawnActor<ADecalActor>();
+			Decal->SetActorRotation(FRotator(-90, 0, 0)); // it comes turned already
+			UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone")), Decal);
+			Look->SetVectorParameterValue(TEXT("Colour"), Colour);
+			Look->SetScalarParameterValue(TEXT("Shape"), Shape);
+			Look->SetScalarParameterValue(TEXT("Metres"), Metres);
+			Look->SetScalarParameterValue(TEXT("HalfWidth"), 0.4f);
+			Look->SetScalarParameterValue(TEXT("Fill"), Fill);
+			Look->SetScalarParameterValue(TEXT("Kind"), Shape == 3 || Order == 0 ? Sign->Pattern : 0);
+			Look->SetScalarParameterValue(TEXT("Burning"), Sign->Kind == EGround::Stays ? 1 : 0);
+			Decal->GetDecal()->SetDecalMaterial(Look);
+			Decal->GetDecal()->DecalSize = FVector(120, Metres * 100, Metres * 100);
+			Decal->GetDecal()->SetSortOrder(Order);
+		};
+		const bool bShelter = Sign->Kind == EGround::Shelter;
+		if (bShelter) Paint(14, SignOf(EGround::GetOut).Colour, 0, 0.7f, -1);
+		Paint(Radius, Sign->Colour, bShelter ? 3 : 0, Sign->Kind == EGround::Pull ? -1 : 0.7f, 0);
+	}
+	SheetFrom = FRotator(SheetPitch, 0, 0).Vector() * -Radius * (Sign->Kind == EGround::Heals ? 330 : 430); // flowers have to be seen in a small picture
 }
 
 void ALookGame::LayOut(const FString& Sheet)
