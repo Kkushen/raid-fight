@@ -305,7 +305,7 @@ for f in bm.faces: f.smooth = True
 add_flat(bm, 'far', M.Identity(4))
 
 # ---------------------------------------------------------------- light
-lamp('Fire', 0, F - .35, 1.25, 'ff9a50', 42, 11, .35, True)
+lamp('Fire', 0, F - .35, 1.25, 'ff9a50', 36, 11, .35, True)
 lamp('TableLight', TX, TY, 1.6, '7cc8ff', 5, 4, .5)
 for s in (-1, 1):
     for y in (4.05, 1.05, -1.95, -4.95): lamp('WallLight', s * (W - .45), y, 3.9, 'ffc48a', 9, 6.5, .4)

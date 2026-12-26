@@ -8,7 +8,7 @@ SOLID = dict(
     stone=look('smooth_concrete_floor', 3.0, '3a3e47', (.26, .54), edge='6d6e72', wear=.5, bump=.5),
     slab=look('granular_concrete', 2.2, '4a4b4f', (.55, .85), edge='85868a', wear=.6, bump=.8),
     rock=look('seaworn_stone_tiles', 2.0, '8b8783', (.55, .90), keep=.1, edge='85868a', wear=.2, bump=1.4),
-    brick=look('dark_brick_wall', 1.6, '6d5a50', (.70, .95), keep=.4, bump=1.2),
+    brick=look('dark_brick_wall', 1.6, '54463f', (.70, .95), keep=.4, bump=1.2),
     walnut=look('smoked_walnut_veneer', 1.2, '8a5f41', (.35, .60), keep=.55, edge='b98a62', wear=.5, bump=.6),
     beam=look('smoked_walnut_veneer', 1.2, '54402f', (.45, .70), keep=.4, edge='85674c', wear=.5, bump=.8),
     parquet=look('herringbone_parquet', 1.6, '6b4a35', (.44, .66), keep=.5, edge='8d684b', wear=.4, bump=.8),

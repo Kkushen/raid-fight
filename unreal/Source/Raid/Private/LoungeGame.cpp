@@ -126,12 +126,19 @@ void ALoungeGame::Kindle()
 	}
 	if (!Middle) return;
 	const FVector At = Middle->GetActorLocation();
-	UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Burns, At + FVector(0, 0, 8), FRotator::ZeroRotator, FVector(1), false);
+	for (const float Side : { -22.f, 18.f }) // it spreads when it is made larger, so it is two of them
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Burns, At + FVector(Side, 8, 18), FRotator(0, Side * 3, 0), FVector(1.4, 1.2, Side > 0 ? 2.9 : 2.3), false);
 	if (UStaticMesh* Wood = LoadObject<UStaticMesh>(nullptr, Logs, nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
-		AStaticMeshActor* Pile = GetWorld()->SpawnActor<AStaticMeshActor>(At, FRotator::ZeroRotator);
+		AStaticMeshActor* Pile = GetWorld()->SpawnActor<AStaticMeshActor>(At + FVector(0, 0, 14), FRotator::ZeroRotator);
 		Pile->SetMobility(EComponentMobility::Movable);
 		Pile->GetStaticMeshComponent()->SetStaticMesh(Wood);
+		const FVector Size = Wood->GetBoundingBox().GetSize();
+		Pile->SetActorScale3D(FVector(84 / FMath::Max3(Size.X, Size.Y, 1.)));
+		if (Size.Y > Size.X) Pile->SetActorRotation(FRotator(0, 90, 0));
+		Pile->GetStaticMeshComponent()->SetLightingChannels(false, true, false); // the lamp in front of the fire would bleach them
+		if (UMaterialInterface* Dark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/Hub/MI_Hub_beam.MI_Hub_beam")))
+			for (int32 i = 0; i < Pile->GetStaticMeshComponent()->GetNumMaterials(); i++) Pile->GetStaticMeshComponent()->SetMaterial(i, Dark);
 	}
 }
 
