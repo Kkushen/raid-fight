@@ -83,4 +83,13 @@ public class LooksTests
             Assert.True(File.Exists(Path.Combine(quests, name.Replace(' ', '_') + ".jpg")), $"no picture of {name}");
         });
     }
+
+    [Fact]
+    public void EveryKindOfGroundHasAPicture()
+    {
+        string pictures = Path.GetDirectoryName(BridgeTests.Find("unreal", "Interface", "Ground", "get_out.jpg"))!;
+        string[] kinds = [.. Regex.Matches(Code("Ground.cpp"), @"\{ EGround::\w+, TEXT\(""(\w+)""\)").Select(m => m.Groups[1].Value)];
+        Assert.True(kinds.Length >= 8, "the table in Ground.cpp looks different now");
+        Assert.All(kinds, kind => Assert.True(File.Exists(Path.Combine(pictures, kind + ".jpg")), $"no picture of {kind}")); // the game reads no other format
+    }
 }

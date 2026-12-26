@@ -109,7 +109,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 | How habits turn into seconds | `sim/Fight/Habits.cs` |
 | The story: the twenty's report, the last ride, the end | `sim/Guild/Story.cs`. What a boss once did is `Story` in its own file |
 | What raiders say | `sim/Fight/Callouts.cs` |
-| Areas on the ground: what each kind means, its name and pattern | `unreal/Source/Raid/Private/Ground.cpp`, painted by `unreal/Tools/make_zone.py`. One pattern for each answer a raider can give, and nothing else may put a ring on the ground: what raiders do shows only if somebody can stand in it. Its picture is `unreal/Interface/Ground/<id>.png`, taken with `-LookGround=<id>` |
+| Areas on the ground: what each kind means, its name and pattern | `unreal/Source/Raid/Private/Ground.cpp`, painted by `unreal/Tools/make_zone.py`. One pattern for each answer a raider can give, and nothing else may put a ring on the ground: what raiders do shows only if somebody can stand in it. Its picture is `unreal/Interface/Ground/<id>.jpg`, 512 wide, taken with `-LookGround=<id>` |
 
 ## Looking at the game from the command line
 
