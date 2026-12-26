@@ -141,18 +141,22 @@ public:
 	static int32 PlaceOnTable(const FString& Id);
 	/** What can be chosen on the war table: every boss of the rules in the order they are met, and the training yard at the end. */
 	static const TArray<FGoal>& Bosses();
+	/** What only the code asks for, so that it gets packed. */
+	static TArray<FSoftObjectPath> Files();
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }
 
 private:
-	/** Somebody of the party in the room, who now and then goes from one of two places to the other. */
-	struct FGuest { int32 Id, Spot; int32 At = 0; float Until = 0; FVector2D Now; bool bWalks = false; };
-	/** The party comes in, and whoever went to the bench leaves. */
+	/** Somebody of the guild on a sofa, and what they wear. */
+	struct FGuest { int32 Id, Seat; FName Part; };
+	/** Puts the real fire where the level says. */
+	void Kindle();
+	/** Two of the guild sit down, and whoever left it or changed clothes gets up. */
 	void Gather();
 	/** Has the next fight loaded while the player looks around. */
 	void Prepare();
-	bool bMissing = false;      // somebody of the party is still on their way
+	bool bMissing = false;      // somebody of the guild is still on their way
 	int32 Prepared = -1;        // for this boss
 	EPlace PlaceOf(int32 Id) const;
 

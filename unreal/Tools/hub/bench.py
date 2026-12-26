@@ -67,10 +67,14 @@ def paint(name):
         nm = node('NormalMap'); nm.uv_map = 'UVMap'; nm.inputs['Strength'].default_value = k['bump']; fl = node('RGBCurve') if False else None; L(pics[2], nm.inputs['Color']); L(nm.outputs[0], b.inputs['Normal'])
     return m
 
+def pictured(bm):
+    """Where the pictures lie. The name has to be the one the materials above ask for."""
+    u = bm.loops.layers.uv; return u.active or u.new('UVMap')
+
 def add(bm, mat, bevel=.008, seg=2, mw=None, angle=28, turn=False, flat=True, uv=None, smooth=True):
     """Rounds the edges, marks them, lays the pictures on and puts the piece into the room. uv: 'keep' if the piece has its own."""
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    col = bm.loops.layers.color.new('Col'); lay = bm.loops.layers.uv.verify()
+    col = bm.loops.layers.color.new('Col'); lay = pictured(bm)
     own = rnd.random(); shift = V((rnd.random() * 7, rnd.random() * 7))
     rubbed = set()
     if bevel:
@@ -166,7 +170,7 @@ def cushion(w, d, h, mat, mw=None, soft=.35, puff=.12):
     return o
 def picture(w, h, mat, mw, u=(0, 1), v=(0, 1), thick=.012):
     """A flat picture, upright on its own plane."""
-    bm = bmesh.new(); lay = bm.loops.layers.uv.verify(); q = [bm.verts.new(p) for p in ((-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0))]; f = bm.faces.new(q)
+    bm = bmesh.new(); lay = pictured(bm); q = [bm.verts.new(p) for p in ((-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0))]; f = bm.faces.new(q)
     for l, c in zip(f.loops, ((u[0], v[0]), (u[1], v[0]), (u[1], v[1]), (u[0], v[1]))): l[lay].uv = c
     bm2 = bm; col = None
     return add_flat(bm2, mat, mw)
@@ -175,9 +179,9 @@ def add_flat(bm, mat, mw):
     o = bpy.data.objects.new(part[0], me); bpy.context.scene.collection.objects.link(o); PARTS.setdefault(part[0], []).append(o); return o
 
 PLACES = []
-def haven(name, x, y, z=0, yaw=0, size=1):
-    """Something from polyhaven.com: it stands here in the preview, and the game puts its own copy there."""
-    PLACES.append(dict(name=name, x=x, y=-y, z=z, yaw=-yaw, size=size))
+def haven(name, x, y, z=0, yaw=0, size=1, tag='Furniture'):
+    """Something from polyhaven.com: it stands here in the preview, and the game puts its own copy there. tag: what the player can click with it."""
+    PLACES.append(dict(name=name, x=x, y=-y, z=z, yaw=-yaw, size=size, tag=tag))
     if name not in HAVEN:
         old = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f'{FETCH}polyhaven/{name}/{name}.fbx'); new = [o for o in bpy.data.objects if o not in old and o.type == 'MESH']
         for o in new:

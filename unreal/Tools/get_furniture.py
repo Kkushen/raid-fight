@@ -2,8 +2,8 @@
 #   python unreal/Tools/get_furniture.py fetch/polyhaven
 import hashlib, json, os, sys, urllib.request
 OUT = sys.argv[1]
-MODELS = 'mid_century_lounge_chair modern_wooden_cabinet potted_plant_01 potted_plant_02 bronze_whale_statue steel_frame_shelves_03 book_encyclopedia_set_01 chess_set brass_goblets'.split()
-SURFACES = 'smoked_walnut_veneer flamed_black_veneer herringbone_parquet smooth_concrete_floor granular_concrete brushed_concrete_03 blue_metal_plate brown_leather poly_wool_herringbone'.split()
+MODELS = 'mid_century_lounge_chair modern_wooden_cabinet potted_plant_01 potted_plant_02 bronze_whale_statue steel_frame_shelves_03 book_encyclopedia_set_01 chess_set brass_goblets vintage_wooden_drawer_01 lion_head wine_bottles_01 brass_vase_03'.split()
+SURFACES = 'smoked_walnut_veneer flamed_black_veneer herringbone_parquet smooth_concrete_floor granular_concrete brushed_concrete_03 blue_metal_plate seaworn_stone_tiles dark_brick_wall brown_leather poly_wool_herringbone'.split()
 def get(url):
     assert url.startswith(('https://api.polyhaven.com/', 'https://dl.polyhaven.org/')), url
     return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'asset-fetch'}), timeout=120).read()

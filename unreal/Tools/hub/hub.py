@@ -89,26 +89,30 @@ for s in (-1, 1):
 # ---------------------------------------------------------------- the fire
 to('Hearth')
 F = BACK - .75   # the front of the chimney
-H0, H1, HW = .62, 1.62, 1.55
-for s in (-1, 1): plate(cut(.55, .9, .06), .0, TALL, 'slab', at(s * (HW + .275), F + .45), bevel=.015)
-block(0, F + .45, 0, HW * 2, .9, H0, 'slab', .015)
-z = H1
-for h in (1.0, 1.25, 1.27):
-    for x in (-1, 0, 1): block(x * (HW * 2 / 3), F + .45 + (.0 if x else -.0), z + .004, HW * 2 / 3 - .008, .9, h - .008, 'slab', .012)
-    z += h
-block(0, F + .80, H0, HW * 2, .1, H1 - H0, 'coal', 0)
-P = cut(HW * 2 + .22, H1 - H0 + .22, .20); m = on_wall(0, F, (H0 + H1) / 2)
-frame(P, .14, -.05, .07, 'black', m, bevel=.012); frame(inset(P, -.012), .022, .02, .085, 'gold', m, bevel=.005); frame(inset(P, .125), .014, .02, .08, 'gold', m, bevel=.004)
-# the ledge in front of it
-stack(cut(5.0, .95, .20), [(0, 0), (0, .34)], 'black', at(0, F - .30), bevel=.015); stack(cut(5.12, 1.05, .22), [(0, .35), (0, .43)], 'slab', at(0, F - .30), bevel=.014)
-frame(inset(cut(5.0, .95, .20), -.006), .02, .26, .285, 'gold', at(0, F - .30), bevel=.004); frame(inset(cut(5.0, .95, .20), -.004), .02, .02, .05, 'warm', at(0, F - .30), bevel=0)
-# fire on a bed of black stones
-stack(cut(HW * 2 - .3, .5, .08), [(0, H0), (.02, H0 + .09), (.05, H0 + .09), (.06, H0 + .05)], 'black', at(0, F + .42), bevel=.006)
-for i in range(70):
-    r = rnd.uniform(.035, .075); q = at(rnd.uniform(-1.28, 1.28), F + .42 + rnd.uniform(-.17, .17), H0 + .07 + rnd.uniform(0, .05), rnd.uniform(0, 360), rnd.uniform(-40, 40))
-    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)
-    for v in bm.verts: v.co *= rnd.uniform(.75, 1.15)
-    add(bm, 'coal' if i % 3 == 0 else 'black', 0, mw=q, flat=False, smooth=False)
+H0, H1, HW = .56, 1.86, 1.28    # the opening: from, to, half as wide
+CW = 2.12                       # half the chimney
+for s in (-1, 1): block(s * (HW + CW) / 2, F + .45, 0, CW - HW, .9, H1, 'rock', .02)
+block(0, F + .45, 0, HW * 2, .9, H0, 'rock', .02); block(0, F + .45, H1, CW * 2, .9, TALL - H1, 'rock', .02)
+# inside it is brick, and gets narrower towards the back
+def wall(P, mat): 
+    bm = bmesh.new(); bm.faces.new([bm.verts.new(p) for p in P]); return add(bm, mat, 0, flat=False)
+D, N_ = F + .72, HW - .22
+wall([(-N_, D, H0), (N_, D, H0), (N_, D, H1), (-N_, D, H1)], 'brick'); wall([(-HW, F, H0 + .004), (HW, F, H0 + .004), (N_, D, H0 + .004), (-N_, D, H0 + .004)], 'brick')
+for s in (-1, 1): wall([(s * HW, F, H0), (s * N_, D, H0), (s * N_, D, H1), (s * HW, F, H1)][::s], 'brick')
+# an iron frame, with a hood that leans out a little
+P = cut(HW * 2 + .10, H1 - H0 + .10, .001); m = on_wall(0, F, (H0 + H1) / 2)
+frame([(-HW - .11, -.72), (HW + .11, -.72), (HW + .11, .72), (-HW - .11, .72)], .13, -.10, .05, 'black', m, bevel=.012); frame([(-HW - .125, -.735), (HW + .125, -.735), (HW + .125, .735), (-HW - .125, .735)], .02, .0, .035, 'gold', m, bevel=.004)
+# the mantel: one thick beam
+block(0, F - .13, 2.05, CW * 2 - .5, .38, .17, 'beam', .018)
+for s in (-1, 1): block(s * 1.35, F - .10, 1.985, .07, .26, .065, 'black', .008)
+haven('brass_vase_03', -1.52, F - .14, 2.22, 0, 1.9); haven('brass_vase_03', 1.52, F - .14, 2.22, 70, 1.9)
+# the hearth in front of it
+stack(cut(CW * 2 + .5, .85, .04), [(0, 0), (0, .36)], 'rock', at(0, F - .30), bevel=.015); stack(cut(CW * 2 + .62, .97, .04), [(0, .362), (0, .46)], 'slab', at(0, F - .30), bevel=.016)
+# an iron grate for the logs
+for x in [-.60 + i * .15 for i in range(9)]: pipe([(x, F + .60, H0 + .10), (x, F + .20, H0 + .10), (x, F + .14, H0 + .13), (x, F + .12, H0 + .24)], .013, 'black', 8)
+for y in (.24, .54): block(0, F + y, H0 + .07, 1.32, .025, .022, 'black', .003)
+for x in (-.62, .62):
+    for y in (.24, .54): block(x, F + y, H0, .03, .03, .08, 'black', .003)
 
 # the sign of the guild over the fire: a sword in a diamond, between two wings
 to('Banner')
@@ -169,7 +173,7 @@ import mathutils.noise as noise
 def land(x, y):
     p = V((x * 1.7 + 3.1, y * 1.7 - 1.3, .4)); h = noise.fractal(p, 1.0, 2.1, 5) * .5 + .28 - .30 * (x * x + y * y) ** 1.5
     peak = max(0, 1 - math.hypot(x - .35, y - .30) * 1.9) ** 1.5 * .9; return max(0, h + peak)
-bm = bmesh.new(); lay = bm.loops.layers.uv.verify(); R, S = 90, 28; G = []
+bm = bmesh.new(); lay = pictured(bm); R, S = 90, 28; G = []
 for i in range(S + 1): r = 1.15 * i / S; G.append([bm.verts.new((math.cos(2 * pi * j / R) * r, math.sin(2 * pi * j / R) * r, .955 + land(math.cos(2 * pi * j / R) * r, math.sin(2 * pi * j / R) * r) * .30)) for j in range(R)] if i else [bm.verts.new((0, 0, .955 + land(0, 0) * .30))])
 for j in range(R): bm.faces.new((G[0][0], G[1][j], G[1][(j + 1) % R]))
 for i in range(1, S):
@@ -193,14 +197,15 @@ picture(1.94, .97, 'roster', t @ M.Translation((0, 0, -.004)))
 b = m @ at(0, .62, 0)
 stack(cut(2.3, .34, .08), [(0, .0), (0, .10), (.02, .12)], 'black', b, bevel=.008); frame(inset(cut(2.3, .34, .08), -.006), .016, .06, .08, 'gold', b, bevel=.003); block(0, 0, .115, 2.05, .05, .02, 'warm', 0, b)
 for i in range(5):
-    q = b @ at((i - 2) * .44, 0, 1.02 + .0, 0) @ WALL; frame(cut(.40, .74, .07), .012, -.008, .012, 'gold', q, bevel=.003)
-    picture(.385, .725, 'cards', q @ M.Translation((0, 0, .004)), (i / 5 + .004, i / 5 + .196)); block((i - 2) * .44, 0, .12, .05, .03, .54, 'steel', .006, b)
+    q = b @ at((i - 2) * .44, 0, 1.64, 0) @ WALL;   # high enough to be seen whole over the board
+    frame(cut(.40, .74, .07), .012, -.008, .012, 'gold', q, bevel=.003)
+    picture(.385, .725, 'cards', q @ M.Translation((0, 0, .004)), (i / 5 + .004, i / 5 + .196)); block((i - 2) * .44, 0, .12, .035, .03, 1.15, 'black', .006, b)
 
 # ---------------------------------------------------------------- quests, on the wall
 to('Board')
 m = on_wall(-6.95, BACK - .16, 2.28); P = cut(2.55, 1.74, .22)
 stack(P, [(0, -.10), (0, .03), (.02, .05), (.07, .05), (.08, .03)], 'black', m, bevel=.008); frame(inset(P, -.012), .032, -.02, .035, 'gold', m, bevel=.007); frame(inset(P, .075), .012, .02, .058, 'gold', m, bevel=.003)
-bm = bmesh.new(); lay = bm.loops.layers.uv.verify(); f = bm.faces.new([bm.verts.new((x, y, .034)) for x, y in inset(P, .08)])
+bm = bmesh.new(); lay = pictured(bm); f = bm.faces.new([bm.verts.new((x, y, .034)) for x, y in inset(P, .08)])
 for l in f.loops: l[lay].uv = (l.vert.co.x / 2.39 + .5, l.vert.co.y / 1.593 + .5)
 add_flat(bm, 'quests', m)
 for s in (-1, 1): block(-6.95 + s * .8, BACK - .06, 1.0, .12, .10, 2.6, 'graph', .01)
@@ -229,38 +234,22 @@ P = cut(.62, 1.0, .1);
 # ---------------------------------------------------------------- the quartermaster: a counter, and weapons on the wall
 to('Stall')
 m = at(5.55, -1.35, 0, -14)
-P = cut(2.75, .84, .20)
-stack(P, [(.05, 0), (.05, .10), (0, .12), (0, .92)], 'black', m, bevel=.012); stack(inset(P, -.06), [(0, .93), (0, .985), (.012, .995)], 'walnut', m, bevel=.008); frame(inset(P, -.068), .014, .945, .965, 'gold', m, bevel=.003)
-frame(inset(P, .046), .012, .03, .06, 'warm', m, bevel=0)
-for i in range(3):
-    mm = m @ at((i - 1) * .78, -.42, .53) @ WALL; Q = cut(.70, .62, .12); stack(Q, [(0, 0), (0, .022), (.012, .032), (.06, .032), (.07, .02)], 'graph', mm, bevel=.004); frame(inset(Q, .03), .010, .028, .040, 'gold', mm, bevel=.002)
-dd = [(0, -.17), (.17, 0), (0, .17), (-.17, 0)]; mm = m @ at(0, -.42, .53) @ WALL; frame(dd, .025, .02, .05, 'gold', mm, bevel=.004); stack(inset(dd, .06), [(0, .02), (.03, .05)], 'gold', mm, bevel=.003)
-top = m @ at(0, 0, .995)
-q = top @ at(-.85, .02, .17, 6, 58); stack(cut(.66, .46, .06), [(0, -.03), (0, 0), (.02, .005)], 'graph', q, bevel=.005); frame(inset(cut(.66, .46, .06), .02), .008, 0, .012, 'gold', q, bevel=.002); picture(.60, .40, 'ledger', q @ M.Translation((0, 0, .008))); block(-.85, .10, 0, .22, .20, .06, 'black', .008, top)
-def bottle(x, y, r, h, light, mm):
-    q = mm @ at(x, y); turned([(r * .7, 0), (r, .015), (r, h * .42), (r * .75, h * .58), (r * .34, h * .68)], light, q, 12, .002); turned([(r * .40, h * .66), (r * .40, h * .86), (r * .52, h * .88), (r * .52, h), (r * .2, h * 1.02)], 'gold', q, 12, .002)
-    for w in (0, 1, 2, 3): pipe([q @ V((math.cos(w * pi / 2) * a, math.sin(w * pi / 2) * a, z)) for a, z in ((r * 1.04, 0), (r * 1.04, h * .42), (r * .8, h * .58), (r * .4, h * .68))], .006, 'gold', 6)
-stack(cut(.86, .30, .05), [(0, 0), (0, .03)], 'black', top @ at(.05, .12), bevel=.005)
-for i, c in enumerate(('red', 'blue', 'green', 'violet', 'red')): bottle(-.27 + i * .16, .12, .062, .27, c, top @ at(0, 0, .03))
-r2 = random.Random(3)
-for i in range(46):   # gold, in small towers and a few loose ones
-    k = i // 7; q = top @ at(.72 + (k % 3) * .10 + r2.uniform(-.006, .006), -.14 + (k // 3) * .11, (i % 7) * .0125) if i < 40 else top @ at(.62 + r2.random() * .4, -.28 + r2.random() * .1, 0)
-    turned([(.040, 0), (.043, .003), (.043, .009), (.040, .012)], 'gold', q, 14, 0)
-stack(cut(.44, .30, .05), [(0, 0), (0, .17), (.02, .19)], 'graph', top @ at(1.02, .18, 0, 8), bevel=.008); frame(cut(.45, .31, .05), .02, .10, .125, 'gold', top @ at(1.02, .18, 0, 8), bevel=.003)
+# two old chests of drawers with one stone top
+for i in (-1, 1): p = m @ V((i * .735, 0, .05)); haven('vintage_wooden_drawer_01', p.x, p.y, p.z, -14, .85, 'Stall')
+block(0, 0, 0, 2.86, .74, .06, 'black', .01, m)
+top = m @ at(0, 0, 1.045); stack(cut(3.06, .96, .03), [(0, -.065), (0, -.005), (.005, 0)], 'stone', top, bevel=.008); frame(cut(3.066, .966, .03), .02, -.042, -.026, 'gold', top, bevel=.003)
+q = top @ at(-.95, .02, .19, 6, 58); stack(cut(.72, .50, .03), [(0, -.03), (0, 0), (.02, .005)], 'graph', q, bevel=.005); frame(inset(cut(.72, .50, .03), .02), .008, 0, .012, 'gold', q, bevel=.002); picture(.66, .44, 'ledger', q @ M.Translation((0, 0, .008))); block(-.95, .12, 0, .22, .20, .06, 'black', .008, top)
+stack(cut(.92, .30, .03), [(0, 0), (0, .02)], 'beam', top @ at(.12, .16), bevel=.005)
+p = top @ V((.12, .16, .02)); haven('wine_bottles_01', p.x, p.y, p.z, -14, 1.2, 'Stall')
+p = top @ V((1.12, .10, 0)); haven('brass_vase_03', p.x, p.y, p.z, 20, 1.9, 'Stall')
 
 to('Rack')
+# a lion of bronze in a lit frame
 m = at(6.97, BACK - .12)
-P = cut(2.05, 2.05, .2); mm = m @ at(0, -.02, 2.86) @ WALL
-stack(P, [(0, 0), (0, .06), (.02, .08), (.08, .08), (.09, .05)], 'black', mm, bevel=.008); frame(inset(P, -.01), .03, .02, .07, 'gold', mm, bevel=.006); frame(inset(P, .10), .014, .05, .062, 'warm', mm, bevel=0)
-def sword(mm, l=1.5, w=.055):
-    P = [(0, 0), (w, .14), (w * 1.05, l), (-w * 1.05, l), (-w, .14)]; stack(P, [(0, 0), (w * .5, .022)], 'steel', mm, bevel=.002); stack([(-.17, l), (0, l - .02), (.17, l), (.14, l + .06), (-.14, l + .06)], [(0, -.02), (0, .04)], 'gold', mm, bevel=.006)
-    pipe([(0, l + .05, .01), (0, l + .30, .01)], .022, 'hide', 8, mw=mm); turned([(.015, 0), (.042, .015), (.042, .045), (.015, .06)], 'gold', mm @ at(0, l + .29, .01) @ M.Rotation(-pi / 2, 4, 'X'), 8)
-def shield(mm):
-    P = [(0, -.62), (.22, -.44), (.40, -.10), (.42, .34), (.24, .42), (0, .52), (-.24, .42), (-.42, .34), (-.40, -.10), (-.22, -.44)]
-    stack(P, [(0, 0), (0, .03), (.03, .05), (.06, .05), (.07, .035), (.26, .10)], 'graph', mm, bevel=.006); frame(inset(P, -.01), .035, 0, .062, 'gold', mm, bevel=.008); stack([(0, -.18), (.12, .02), (0, .22), (-.12, .02)], [(0, .08), (0, .11), (.04, .14)], 'gold', mm, bevel=.005)
-q = mm @ M.Translation((0, 0, .11))
-for a in (-42, 42): sword(q @ M.Rotation(a * pi / 180, 4, 'Z') @ at(0, -.98, 0 if a < 0 else .03), 1.45, .055)
-shield(q @ at(0, .04, .07) @ M.Scale(.84, 4))
+P = cut(1.75, 2.05, .2); mm = m @ at(0, -.02, 2.86) @ WALL
+stack(P, [(0, 0), (0, .04)], 'rock', mm, bevel=.008); frame(P, .09, 0, .30, 'black', mm, bevel=.012); frame(inset(P, -.012), .024, .24, .28, 'gold', mm, bevel=.005); frame(inset(P, .092), .014, .045, .06, 'warm', mm, bevel=0)
+block(0, -.32, 2.06, 1.15, .62, .10, 'black', .012, m); block(0, -.32, 2.10, 1.165, .635, .018, 'gold', .003, m)
+haven('lion_head', 6.97, BACK - .44, 2.16, 0, 2.7)
 
 # ---------------------------------------------------------------- where people sit
 def sofa(m, w=2.25):
@@ -316,7 +305,7 @@ for f in bm.faces: f.smooth = True
 add_flat(bm, 'far', M.Identity(4))
 
 # ---------------------------------------------------------------- light
-lamp('Fire', 0, F - .55, 1.15, 'ff9a50', 42, 11, .35, True)
+lamp('Fire', 0, F - .35, 1.25, 'ff9a50', 42, 11, .35, True)
 lamp('TableLight', TX, TY, 1.6, '7cc8ff', 5, 4, .5)
 for s in (-1, 1):
     for y in (4.05, 1.05, -1.95, -4.95): lamp('WallLight', s * (W - .45), y, 3.9, 'ffc48a', 9, 6.5, .4)
@@ -345,7 +334,7 @@ def look(path, samples, close=None):
     if close:
         P = [o.matrix_world @ V(c) for o in PARTS[close] for c in o.bound_box]; lo = V([min(p[i] for p in P) for i in range(3)]); hi = V([max(p[i] for p in P) for i in range(3)]); aim = (lo + hi) / 2; d = (hi - lo).length * 1.25; eye = aim + V((-.25, -1, .62)).normalized() * d; fov = 40
     c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); s.collection.objects.link(o); s.camera = o; c.angle = math.radians(fov); c.clip_end = 2000; o.location = eye; o.rotation_euler = (V(aim) - V(eye)).to_track_quat('-Z', 'Y').to_euler()
-    for x, z, w_, h in ((-.7, 1.05, .7, .7), (0, 1.0, .9, .6), (.75, 1.1, .6, .9)):   # flames for the preview
+    for x, z, w_, h in ((-.3, 1.05, .5, .6), (0, 1.0, .6, .8), (.35, 1.1, .5, .55)):   # flames for the preview
         bm = bmesh.new(); P = [(-w_ / 2, 0), (w_ / 2, 0), (w_ * .3, h * .45), (0, h), (-w_ * .3, h * .4)]; bm.faces.new([bm.verts.new((x + a, F + .42, H0 + .1 + b)) for a, b in P]); to('Preview'); add_flat(bm, 'fire', M.Identity(4))
     s.render.filepath = path; bpy.ops.render.render(write_still=True)
 
