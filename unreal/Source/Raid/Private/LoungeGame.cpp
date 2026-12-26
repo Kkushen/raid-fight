@@ -15,6 +15,8 @@
 #include "LoungeParts.h"
 #include "Looks.h"
 #include "Misc/ConfigCacheIni.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Options.h"
 #include "RaidLoading.h"
 #include "Rules.h"
@@ -33,17 +35,14 @@ namespace
 	/** What somebody of the guild wears, for LoadLook. */
 	FName PartOf(const RfMember& Of) { return CastFor(FRules::Text(Of.Class), Of.Role, Of.Outfit); }
 
-	/** Where people of the party like to be: centimetres, then where they look. Between its two places somebody walks in a straight line, so nothing may stand there. */
-	const struct { FVector2D Spots[2], Looks[2]; } Haunts[] = {
-		{ { { -225, 60 }, { -225, 60 } }, { { 1, 0.05f }, { 1, 0.05f } } },
-		{ { { 130, 310 }, { -310, 440 } }, { { -0.4f, -1 }, { -0.5f, -1 } } },
-		{ { { 465, 300 }, { 465, 300 } }, { { 0.3f, -1 }, { 0.3f, -1 } } },
-		{ { { -355, 200 }, { -290, 310 } }, { { -0.9f, -0.4f }, { 1, -0.8f } } },
-		{ { { -545, -290 }, { -545, -290 } }, { { -0.55f, -1 }, { -0.55f, -1 } } },
-		{ { { 249, -384 }, { 249, -384 } }, { { -1, 0 }, { -1, 0 } } } };
-	constexpr int32 Sofa = UE_ARRAY_COUNT(Haunts) - 1; // the last of them
+	/** The sofas by the fire: centimetres, and where one looks from there. */
+	const struct { FVector2D Spot, Looks; } Seats[] = { { { 249, -384 }, { -1, 0 } }, { { -249, -384 }, { 1, 0 } } };
 	constexpr float SofaHeight = 40;
-	/** Who may sit there, the best first. Armour, wings and claws do not go with a sofa. */
+
+	/** The fire and its logs, from Epic's free examples. Without them the flames of the level burn. */
+	const TCHAR* const Fire = TEXT("/Game/NiagaraExamples/FX_Misc/NS_Fire.NS_Fire");
+	const TCHAR* const Logs = TEXT("/Game/NiagaraExamples/Gallery/StaticMesh/SM_FireplaceLogs.SM_FireplaceLogs");
+	/** Who may sit there, the best first. Nobody stands around in the lounge: they all rest with their weapons drawn. Armour, wings and claws do not go with a sofa. */
 	const TCHAR* const Sitters[] = { TEXT("Gideon/"), TEXT("Aurora/"), TEXT("Countess/"), TEXT("Yin/"), TEXT("Kallari/"), TEXT("Sparrow/") };
 	int32 SitsWell(FName Part)
 	{
@@ -102,6 +101,7 @@ void ALoungeGame::BeginPlay()
 				}
 		if (UPointLightComponent* Lamp = It->ActorHasTag(TEXT("Fire")) ? It->FindComponentByClass<UPointLightComponent>() : nullptr) Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
+	Kindle();
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
 
@@ -111,6 +111,36 @@ void ALoungeGame::BeginPlay()
 	Loot.Changed = [this] { Reread(); };
 	Reread();
 	Gather();
+}
+
+TArray<FSoftObjectPath> ALoungeGame::Files() { return { FSoftObjectPath(Fire), FSoftObjectPath(Logs) }; }
+
+void ALoungeGame::Kindle()
+{
+	UNiagaraSystem* Burns = LoadObject<UNiagaraSystem>(nullptr, Fire, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Burns) return;
+	AActor* Middle = nullptr;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("Flame"))) It->SetActorHiddenInGame(true);
+		if (It->ActorHasTag(TEXT("Grate"))) Middle = *It;
+	}
+	if (!Middle) return;
+	const FVector At = Middle->GetActorLocation();
+	for (const float Side : { -22.f, 18.f }) // it spreads when it is made larger, so it is two of them
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Burns, At + FVector(Side, 8, 18), FRotator(0, Side * 3, 0), FVector(1.4, 1.2, Side > 0 ? 2.9 : 2.3), false);
+	if (UStaticMesh* Wood = LoadObject<UStaticMesh>(nullptr, Logs, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		AStaticMeshActor* Pile = GetWorld()->SpawnActor<AStaticMeshActor>(At + FVector(0, 0, 14), FRotator::ZeroRotator);
+		Pile->SetMobility(EComponentMobility::Movable);
+		Pile->GetStaticMeshComponent()->SetStaticMesh(Wood);
+		const FVector Size = Wood->GetBoundingBox().GetSize();
+		Pile->SetActorScale3D(FVector(84 / FMath::Max3(Size.X, Size.Y, 1.)));
+		if (Size.Y > Size.X) Pile->SetActorRotation(FRotator(0, 90, 0));
+		Pile->GetStaticMeshComponent()->SetLightingChannels(false, true, false); // the lamp in front of the fire would bleach them
+		if (UMaterialInterface* Dark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/Hub/MI_Hub_beam.MI_Hub_beam")))
+			for (int32 i = 0; i < Pile->GetStaticMeshComponent()->GetNumMaterials(); i++) Pile->GetStaticMeshComponent()->SetMaterial(i, Dark);
+	}
 }
 
 void ALoungeGame::Prepare()
@@ -129,32 +159,32 @@ void ALoungeGame::Gather()
 	UBackstage* Behind = UBackstage::Of(this);
 	bMissing = false;
 	for (int32 i = Guests.Num() - 1; i >= 0; i--)
-		if (!Members.ContainsByPredicate([&](const RfMember& One) { return One.InParty && One.Id == Guests[i].Id; }))
+		if (!Members.ContainsByPredicate([&](const RfMember& One) { return One.Id == Guests[i].Id && PartOf(One) == Guests[i].Part; }))
 		{
 			Bodies[i]->Destroy();
 			Bodies.RemoveAt(i);
 			Guests.RemoveAt(i);
 		}
-	int32 Best = MAX_int32, Sitter = INDEX_NONE;
-	if (!Guests.ContainsByPredicate([](const FGuest& Guest) { return Guest.Spot == Sofa; }))
-		for (const RfMember& One : Members)
-			if (const int32 How = SitsWell(PartOf(One)); One.InParty && How < Best) { Best = How; Sitter = One.Id; }
+	// whoever suits a sofa best, the party before the others
+	TArray<TPair<int32, const RfMember*>> Order;
 	for (const RfMember& One : Members)
+		if (const int32 How = SitsWell(PartOf(One)); How != MAX_int32 && !Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Id == One.Id; })) Order.Emplace(How + (One.InParty ? 0 : 100), &One);
+	Order.StableSort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+	for (const auto& [How, One] : Order)
 	{
-		if (!One.InParty || Guests.Num() >= Sofa || Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Id == One.Id; })) continue;
-		if (Behind && !Behind->Has(PartOf(One))) { bMissing = true; continue; }
-		int32 Spot = One.Id == Sitter ? Sofa : 0;
-		while (Guests.ContainsByPredicate([Spot](const FGuest& Guest) { return Guest.Spot == Spot; })) Spot++;
+		if (Guests.Num() >= UE_ARRAY_COUNT(Seats)) break;
+		const FName Part = PartOf(*One);
+		if (Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Part == Part; })) continue; // no twins
+		if (Behind && !Behind->Has(Part)) { bMissing = true; break; }
+		const int32 Seat = Guests.ContainsByPredicate([](const FGuest& Guest) { return Guest.Seat == 0; }) ? 1 : 0;
 		AFighter* Body = GetWorld()->SpawnActor<AFighter>();
-		FFighterLook Dress = LoadLook(PartOf(One));
+		FFighterLook Dress = LoadLook(Part);
 		if (Dress.Rest) Dress.Idle = Dress.Rest;
 		Body->Dress(Dress, 1);
-		FGuest& Guest = Guests.Add_GetRef({ One.Id, Spot });
-		Guest.Now = Haunts[Spot].Spots[0];
-		Guest.Until = FMath::FRandRange(6.f, 20.f);
-		Body->Place(Guest.Now, Haunts[Spot].Looks[0], false);
+		Body->Place(Seats[Seat].Spot, Seats[Seat].Looks, false);
 		Body->Snap();
-		if (Spot == Sofa) Body->Sit(SofaHeight);
+		Body->Sit(SofaHeight);
+		Guests.Add({ One->Id, Seat, Part });
 		Bodies.Add(Body);
 	}
 }
@@ -168,24 +198,8 @@ void ALoungeGame::Tick(float Seconds)
 		if (UPointLightComponent* Lamp = Flame.Lamp.Get())
 			Lamp->SetIntensity(Flame.Power * (1 + 0.13f * FMath::PerlinNoise1D((Beat + Flame.Offset) * 3.1f) + 0.08f * FMath::PerlinNoise1D((Beat + Flame.Offset) * 9.7f)));
 
-	constexpr float Pace = 260; // cm a second
 	for (Left += Seconds; Left >= FRules::StepSeconds; Left -= FRules::StepSeconds)
-		for (int32 i = 0; i < Bodies.Num(); i++)
-		{
-			FGuest& Guest = Guests[i];
-			if ((Guest.Until -= FRules::StepSeconds) <= 0 && !Guest.bWalks)
-			{
-				Guest.bWalks = Haunts[Guest.Spot].Spots[0] != Haunts[Guest.Spot].Spots[1];
-				Guest.At = 1 - Guest.At;
-				Guest.Until = FMath::FRandRange(12.f, 30.f);
-			}
-			const auto& Haunt = Haunts[Guest.Spot];
-			const FVector2D To = Haunt.Spots[Guest.At] - Guest.Now;
-			const float Step = Pace * FRules::StepSeconds;
-			if (Guest.bWalks && To.Size() > Step) Guest.Now += To.GetSafeNormal() * Step;
-			else { Guest.Now = Haunt.Spots[Guest.At]; Guest.bWalks = false; }
-			Bodies[i]->Place(Guest.Now, Haunt.Looks[Guest.At].GetSafeNormal(), Guest.bWalks);
-		}
+		for (int32 i = 0; i < Bodies.Num(); i++) Bodies[i]->Place(Seats[Guests[i].Seat].Spot, Seats[Guests[i].Seat].Looks, false);
 	for (AFighter* Body : Bodies) Body->Show(Left / FRules::StepSeconds, Seconds);
 }
 

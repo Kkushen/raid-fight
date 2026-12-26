@@ -33,8 +33,9 @@ fresh('/Game/Raid/Lounge')
 # a part of the room and the tag it has. What has no tag of its own is only there to be seen
 for part, tag in dict(Floor=0, Rug=0, Walls=0, Windows=0, Hearth=0, Rack=0, Sofas=0, Lounge=0, Lamps=0, Far=0, Map='Table', Table='Table', Book='Book', Board='Board', Chest='Chest', Stall='Stall', Banner='Banner').items():
     a = model(HUB + part, (0, 0, 0), name=tag or 'Hub', middle=False, shadow=part not in ('Floor', 'Rug', 'Map', 'Far', 'Windows'))
-for p in SAYS['places']: model('/Game/PolyHaven/%s/SM_%s' % (p['name'], p['name']), (p['x'], p['y'], p['z']), p['yaw'], p['size'], 'Furniture')
+for p in SAYS['places']: model('/Game/PolyHaven/%s/SM_%s' % (p['name'], p['name']), (p['x'], p['y'], p['z']), p['yaw'], p['size'], p['tag'])
 x0, y0, z0 = SAYS['fire']
+put(unreal.TargetPoint, (x0, y0, z0), name='Grate')   # the game lights Epic's fire here, which may not be in this level's file. The flames below are for whoever does not have it
 for i, (x, s) in enumerate(((-.72, .80), (.04, 1.05), (.76, .74))): model(PLANE, (x0 + x, y0 + (.08 if i % 2 else -.06), z0 - .06 + s * .52), 0, (.80 * s, 1.04 * s, 1), 'Flame', flame, (90, 0), False, False)
 
 # ---- light ----

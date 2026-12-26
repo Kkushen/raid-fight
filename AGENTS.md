@@ -55,6 +55,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 |---|---|---|
 | `Content/Paragon*` | The figures, their animations and effects, and pieces of the levels | Epic's free "Paragon" packs on Fab: one for each hero named in `Looks.cpp`, "Minions", and "Agora and Monolith Environment" (`ParagonProps`). Then run `Tools/fix_swarm.py` once, for the insects of "Morigesh" |
 | `Content/Free_Magic`, `Free_Spells` | Effects around figures and on the ground: auras, rock spikes, sparkles | Free packs on Fab with these names. `SpellArt.cpp` names the ones in use, and they take the colour of the spell |
+| `Content/NiagaraExamples` | The fire and the logs in the lounge | Epic's free "Niagara Examples" on Fab. `LoungeGame.cpp` lights them while the game runs. Without them the flames of the level burn |
 | `Content/SampleMap`, `Lighting`, `KiteDemo` | The level the arena is made from, its sky, rocks and water | Epic's free content too. `SampleMap` comes with the environment pack |
 | `Content/Raid/Arena.umap` | The arena | `Tools/make_arena.py` builds it from `SampleMap` |
 | `Content/PolyHaven` | Furniture and surfaces of the lounge (CC0) | From the main folder: `python unreal/Tools/get_furniture.py fetch/polyhaven`, then `Tools/thin_furniture.py` in Blender, then `Tools/import_furniture.py` in the editor |

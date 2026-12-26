@@ -1,5 +1,6 @@
 #include "GameDelegates.h"
 #include "Looks.h"
+#include "LoungeGame.h"
 #include "Misc/PackageName.h"
 #include "Modules/ModuleManager.h"
 #include "SpellFx.h"
@@ -18,6 +19,7 @@ private:
 		TArray<FSoftObjectPath> All = USpellFx::Files();
 		auto Add = [&All](const TArray<FSoftObjectPath>& More) { for (const FSoftObjectPath& One : More) All.AddUnique(One); };
 		for (const FName Part : EveryLook()) Add(LookFiles(Part));
+		Add(ALoungeGame::Files());
 		for (const TCHAR* Part : { TEXT("Dummy"), TEXT("Ice") }) Add(LookFiles(Part));
 		for (const TCHAR* One : { TEXT("/Engine/BasicShapes/Sphere"), TEXT("/Engine/BasicShapes/Cylinder"), TEXT("/Engine/BasicShapes/Cone") }) All.AddUnique(FSoftObjectPath(One));
 		int32 Missing = 0;
