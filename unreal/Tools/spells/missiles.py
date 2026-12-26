@@ -1,5 +1,5 @@
 # Models what spells throw, in Blender. Everything flies along +X and is about a metre long.
-# The last four stand or hang instead: crag and thicket grow out of the ground (+Z) in a circle of one metre, chain is one metre of it, harpoon points along +X.
+# The last five stand or hang instead: bloom is a small plant, crag and thicket grow out of the ground (+Z) in a circle of one metre, chain is one metre of it, harpoon points along +X.
 #   D:\Blender\blender.exe -b --factory-startup -P missiles.py -- OUTFOLDER [names]
 # writes one .fbx for each and a picture of all of them. import_missiles.py then takes them into Unreal.
 # The colour of the corners tells the material what to do: red is how much of the spell's own colour, green how bright it glows, blue how dark it is.
@@ -439,6 +439,23 @@ def thicket():
     return join('thicket', parts)
 
 
+def bloom():
+    """A small plant that says: here you are healed. Three open flowers of different height over a rosette of leaves."""
+    parts = []
+    def blade(length, width, up, turn, at, how, curl=0.5, cup=0.35):
+        one = leaf(length, width, curl, cup, 4, 6)
+        one.data.transform(Matrix.Translation(at) @ Matrix.Rotation(turn, 4, 'Z') @ Matrix.Rotation(-up, 4, 'Y'))
+        parts.append(paint(one, how))
+    green = lambda p, n: (0, 0.02 + 0.10 * max(0, p.z), 0.25 * max(0, 0.12 - p.z) / 0.12)
+    for i in range(6): blade(0.30 + 0.05 * (i % 2), 0.055, math.radians(12 + 16 * (i % 2)), i * TAU / 6 + 0.2, (0, 0, 0.0), green, 0.3, 1.2)
+    for k, (turn, lean, high, wide) in enumerate([(0.3, 0.09, 0.50, 0.21), (2.5, 0.17, 0.36, 0.17), (4.5, 0.19, 0.27, 0.15)]):
+        top = Vector((math.cos(turn) * lean, math.sin(turn) * lean, high))
+        parts.append(paint(smooth(tube([(0, 0, 0), (top.x * 0.35, top.y * 0.35, high * 0.55), top], [0.016, 0.013, 0.011], 5)), green))
+        for i in range(6): blade(wide, wide * 0.36, math.radians(22), i * TAU / 6 + k, top, lambda p, n, t=top, w=wide: (1, 0.10 + 0.22 * min(1, (p - t).length / w), 0), 0.45, 0.3)
+        parts.append(paint(move(smooth(ball(wide * 0.26, 1)), top + Vector((0, 0, wide * 0.10)), size=(1, 1, 0.7)), lambda p, n: (0.55, 1, 0)))
+    return join('bloom', parts)
+
+
 def steel(p, n): return (0.12, 0.10, 0.34 + 0.30 * noise.noise(p * 11) - 0.12 * n.z)
 
 
@@ -477,7 +494,7 @@ def harpoon():
     return join('harpoon', parts)
 
 
-ALL = [flame, ice, seed, blossom, star, skull, water, venom, thorn, axe, shield, gem, crag, thicket, chain, harpoon]
+ALL = [flame, ice, seed, blossom, star, skull, water, venom, thorn, axe, shield, gem, crag, thicket, chain, harpoon, bloom]
 
 
 def picture(things):
@@ -507,7 +524,7 @@ def picture(things):
         one.location = ((i % 4) * 1.5, -(i // 4) * 1.0, 0)
         one.rotation_euler = (0.5, 0, -0.35) if flat else (0.35, 0, -0.35)
         if one.name in ('crag', 'thicket'): one.rotation_euler, one.scale = (-0.95, 0, 0.3), (0.55,) * 3
-        if one.name in ('crag', 'thicket'): one.rotation_euler, one.scale = (-0.95, 0, 0.3), (0.55,) * 3
+        if one.name == 'bloom': one.rotation_euler, one.location.y = (-0.95, 0, 0.3), one.location.y - 0.6
         if one.name == 'gem': one.rotation_euler = (-1.2, 0, 0.3)
         if one.name in ('skull', 'blossom', 'shield'): one.rotation_euler = (0, -0.95, -0.55) if one.name != 'shield' else (0.4, 0, 0)
     world = bpy.data.worlds.new('w'); scene.world = world; world.use_nodes = True

@@ -138,6 +138,8 @@ private:
 	void Tell(int32 From);
 	void PlaceAll(bool bSnap);
 	void MarkZones();
+	/** Tells an area about others of its kind that it overlaps, so that they look like one. */
+	void Join(const struct RfZone& Zone, class UMaterialInstanceDynamic& Paint) const;
 	/** Before the pull everybody goes where the player had put them against this boss. Whoever is new takes the place of somebody missing with the same role. */
 	void RecallPlaces();
 	void WalkToPlaces();
