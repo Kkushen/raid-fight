@@ -48,9 +48,10 @@ def make_rune():
         float lines = smoothstep(0.012 * fine, 0.003 * fine, abs(max(k1.x, k1.y) - 0.60)) + smoothstep(0.012 * fine, 0.003 * fine, abs(max(k2.x, k2.y) - 0.60));
         s += 0.8 * teeth + lerp(0.35, 0.8, fine) * lines * step(r, 0.86);
         s += 0.10 * smoothstep(1, 0.2, r) + 0.18 * exp(-abs(0.95 - r) * 14) * step(r, 0.96);
+        if (Plain > 0.5) s = RING(0.96, 0.02 * fine) * step(0.4, frac(a * round(14 / fine) / 6.2831853)) + 0.05 * step(r, 0.96); // a thin broken line
         float open = smoothstep(Grow * 1.06, Grow, r);                // it spreads from the middle
         return saturate(s * step(r, 0.985)) * open * Fade * (0.85 + 0.15 * sin(T * 3));
-        """, 1, UV=k.node(unreal.MaterialExpressionTextureCoordinate), T=k.node(unreal.MaterialExpressionTime), Metres=number(k, 'Metres', 8), Grow=number(k, 'Grow', 1), Fade=number(k, 'Fade', 1))
+        """, 1, UV=k.node(unreal.MaterialExpressionTextureCoordinate), T=k.node(unreal.MaterialExpressionTime), Metres=number(k, 'Metres', 8), Grow=number(k, 'Grow', 1), Fade=number(k, 'Fade', 1), Plain=number(k, 'Plain', 0))
     k.out(k.code('return Colour * Shape * 2.4;', 3, Colour=rgb(colour(k)), Shape=shape), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     k.out(shape, unreal.MaterialProperty.MP_OPACITY)
     k.done()
@@ -97,7 +98,7 @@ def make_blade():
 
 def make_missile():
     k = Paint('M_Missile')   # on the models of Tools/spells: red is how much of the spell's colour, green how bright, blue how dark
-    tune(k.m, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    tune(k.m, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED, shading_model=unreal.MaterialShadingModel.MSM_DEFAULT_LIT, used_with_instanced_static_meshes=True)
     v, own, T, at = k.node(unreal.MaterialExpressionVertexColor), rgb(colour(k)), k.node(unreal.MaterialExpressionTime), k.node(unreal.MaterialExpressionLocalPosition)
     solid = number(k, 'Solid', 0)          # 1 is a thing of steel, wood or leaves, 0 is made of fire, water or souls
     edge = k.node(unreal.MaterialExpressionFresnel, exponent=2.0, base_reflect_fraction=0.0)
@@ -108,7 +109,7 @@ def make_missile():
         CLOUD(d, float2(At.x * 0.12 + T * 9, a * 3.2 + 4), 2)
         return saturate(c * 0.65 + d * 0.35);
         """, 1, At=at, T=T)
-    body = k.code('return lerp(lerp(float3(0.30, 0.31, 0.34), Colour * Colour * 0.22 + Colour * 0.10, saturate(V.r * 1.4)), float3(0.05, 0.030, 0.018), saturate(V.b * 1.25)) + Colour * 0.02;', 3, V=(v, ''), Colour=own)
+    body = k.code('return lerp(lerp(lerp(float3(0.30, 0.31, 0.34), float3(0.07, 0.22, 0.03), Leaf), Colour * Colour * 0.22 + Colour * 0.10, saturate(V.r * 1.4)), float3(0.05, 0.030, 0.018), saturate(V.b * 1.25)) + Colour * 0.02;', 3, V=(v, ''), Colour=own, Leaf=number(k, 'Leaf', 0))   # Leaf: what has no colour of its own is green
     k.out(k.code('return Body * Solid;', 3, Body=body, Solid=solid), unreal.MaterialProperty.MP_BASE_COLOR)
     k.out(k.code("""
         float3 deep = Colour * Colour * 0.22 + Colour * 0.03, mid = Colour * 1.25, hot = pow(Colour, 0.6) * 2.3;

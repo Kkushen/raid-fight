@@ -36,7 +36,7 @@ struct FSpellArt
 	float GroundSize = 1;
 	const TCHAR* Self = nullptr;     // around whoever casts it
 	float SelfSize = 1;
-	float Rune = 0;                  // a circle on the ground for as long as it lasts
+	float Rune = 0;                  // a circle on the ground for as long as it lasts. Only for what the player has to see: a mark of the boss, or a place to stand in
 	float Shell = 0;                 // a dome of light for as long as it lasts
 	float Strength = 1;              // how bright those two are
 	const FSpellShape* Around = nullptr; // grows out of the ground around them for as long as it lasts
@@ -57,6 +57,9 @@ struct FSpellArt
 	bool bWall = false;              // only the front of it
 	bool bStays = false;             // where it was cast, instead of going along
 	bool bLasts = false;             // Rune and Shell stay until the effect is gone
+	bool bPlain = false;             // the circle is a thin broken line. The one with the star is a mark of the boss
+	bool bHeals = false;             // whoever stands in the circle is healed, so flowers grow in it
+	bool bFoe = false;               // from a boss. What raiders do gets quieter the more of them there are, this does not
 };
 
 /** One of the things the tables use, for lights that belong to no spell. */
@@ -65,6 +68,7 @@ const FSpellShape& SkullShape();
 const FSpellShape& ThicketShape();
 const FSpellShape& ChainShape();
 const FSpellShape& HarpoonShape();
+const FSpellShape& BloomShape();
 
 /** Null if a spell has nothing of its own; then its school decides. */
 const FSpellArt* ArtOf(FName Spell);

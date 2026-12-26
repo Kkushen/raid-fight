@@ -10,6 +10,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UFXSystemAsset;
 class UFXSystemComponent;
+class UInstancedStaticMeshComponent;
 class UParticleSystem;
 class UParticleSystemComponent;
 class USceneComponent;
@@ -88,6 +89,7 @@ struct FSpellStay
 	UPROPERTY(Transient) TArray<TObjectPtr<UFXSystemComponent>> Worn;
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Stands;
 	UPROPERTY(Transient) FSpellGlow Around;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Flowers;
 	float Heading = 0;
 };
 
@@ -166,6 +168,8 @@ public:
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(USpellFx, STATGROUP_Tickables); }
 	virtual bool DoesSupportWorldType(const EWorldType::Type Type) const override { return Type == EWorldType::Game || Type == EWorldType::PIE; }
 
+	/** How many raiders there are. The more, the smaller and fainter is what each of them does, so that the boss and the floor stay easy to read. */
+	void Crowd(int32 Raiders);
 	UParticleSystemComponent* Glow(int32 School, USceneComponent* On, FName Bone);
 	void Gather(FName Spell, const AFighter* By, float Seconds);
 	void Scatter(const AFighter* By);
@@ -240,6 +244,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Ball;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Cone;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Tube;
+	float Loud(const struct FSpellArt& Art) const;
+
 	int32 Bursts = 0;   // this frame
+	float Quiet = 1;    // 1 for a small group
+	double LastHit = 0;
 	double Clock = 0;
 };

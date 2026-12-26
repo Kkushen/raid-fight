@@ -21,6 +21,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
+#include "Ground.h"
 #include "Rules.h"
 #include "SpellFx.h"
 #include "SpellArt.h"
@@ -46,7 +47,7 @@ namespace
 			default: return FLinearColor(1.0f, 0.07f, 0.02f);
 		}
 	}
-	const FLinearColor Safe(0.15f, 1.0f, 0.25f);
+	const FLinearColor Safe = SignOf(EGround::Share).Colour;
 
 	/** How far a decal reaches, in centimetres. A new size makes the renderer build it again, so only when it is one. */
 	void Widen(ADecalActor& Mark, double Reach)
@@ -101,6 +102,7 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 		Behind->Await(Here);
 		Behind->Expect(BossName); // whoever comes later is loaded during the entrance
 	}
+	if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Crowd(Raiders);
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
 	while (Fight->State.Time < StartAt && !Fight->State.Over) Step(true);
 	PlaceAll(true);
@@ -759,6 +761,20 @@ void AFightDirector::Crumble()
 	}
 }
 
+void AFightDirector::Join(const RfZone& Zone, UMaterialInstanceDynamic& Paint) const
+{
+	static const FName Names[] = { TEXT("Near0"), TEXT("Near1"), TEXT("Near2"), TEXT("Near3"), TEXT("Near4"), TEXT("Near5"), TEXT("Near6"), TEXT("Near7") };
+	int32 Count = 0;
+	for (const RfZone& Other : Fight->Zones) // the one that was there first paints what they share
+	{
+		if (Count >= UE_ARRAY_COUNT(Names) || GroundOf(Zone) == EGround::Carry) break; // each of those has to be seen, they must get apart
+		if (Other.Id == Zone.Id || Other.Shape != 0 || Other.Spell != Zone.Spell || Other.Impacted != Zone.Impacted || Other.Soak || Zone.Soak) continue;
+		if (FVector2f(Other.X - Zone.X, Other.Y - Zone.Y).Size() >= Other.Radius + Zone.Radius) continue;
+		Paint.SetVectorParameterValue(Names[Count++], FLinearColor(Other.X - Zone.X, Other.Y - Zone.Y, Other.Radius, Other.Id < Zone.Id ? 1 : 0));
+	}
+	for (; Count < UE_ARRAY_COUNT(Names); Count++) Paint.SetVectorParameterValue(Names[Count], FLinearColor(0, 0, 0, 0));
+}
+
 void AFightDirector::MarkZones()
 {
 	if (!ZonePaint) return;
@@ -860,7 +876,7 @@ void AFightDirector::MarkZones()
 		}
 		const bool bLine = Zone.Shape == 3; // it runs from its place on, the paint from the middle to both sides
 		const float Reach = FMath::Max(bLine ? Zone.Radius / 2 : Zone.Radius, 0.5f);
-		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX));
+		const float Angle = Zone.Shape == 0 ? 0 : FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)); // circles lie as the world does, so that their patterns fit together
 		// a decal looks down its own X, and its Y and Z lie on the ground
 		Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X + (bLine ? Zone.DirX * Reach : 0), Zone.Y + (bLine ? Zone.DirY * Reach : 0), 0) * Metre, FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
 		Widen(*Mark->Decal, Reach * Metre);
@@ -868,6 +884,9 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("HalfAngle"), Zone.HalfAngle);
 		Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("Metres"), Reach);
+		Mark->Paint->SetScalarParameterValue(TEXT("Kind"), SignOf(GroundOf(Zone)).Pattern);
+		Mark->Paint->SetVectorParameterValue(TEXT("Place"), FLinearColor(Zone.X, Zone.Y, 0));
+		if (Zone.Shape == 0) Join(Zone, *Mark->Paint);
 		Mark->Paint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
 		if (bLine && Zone.Radius <= 0) Mark->Decal->SetActorHiddenInGame(true); // no rock, no safe place
 		if (Mark->Floor) if (UMaterialInstanceDynamic* Red = Cast<UMaterialInstanceDynamic>(Mark->Floor->GetDecal()->GetDecalMaterial()))

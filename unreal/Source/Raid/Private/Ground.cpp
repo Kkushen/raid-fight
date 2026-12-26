@@ -1,15 +1,29 @@
 #include "Ground.h"
+
+#include "Rules.h"
+
 const TArray<FGroundSign>& GroundSigns()
 {
-	static const TArray<FGroundSign> All = {
-		{ TEXT("get_out"), TEXT("Danger"), TEXT("Hits everybody who stands in it when it is full."), EAnswer::GetOut, TEXT("Boss"), FLinearColor(1, 0.1f, 0.05f) },
-		{ TEXT("stays"), TEXT("Burning ground"), TEXT("Stays there and hurts as long as you stand in it."), EAnswer::GetOut, TEXT("Boss"), FLinearColor(1, 0.3f, 0.05f) },
-		{ TEXT("share"), TEXT("Shared hit"), TEXT("The more stand in it, the less each of them takes."), EAnswer::Share, TEXT("Boss"), FLinearColor(0.1f, 0.8f, 0.3f) },
-		{ TEXT("shelter"), TEXT("Shelter"), TEXT("The only safe place while the rest is hit."), EAnswer::GoIn, TEXT("Boss"), FLinearColor(0.1f, 0.8f, 0.3f) },
-		{ TEXT("carry"), TEXT("Marked"), TEXT("Goes off around one raider, so they walk away."), EAnswer::CarryAway, TEXT("Boss"), FLinearColor(1, 0.7f, 0.1f) },
-		{ TEXT("heal_ground"), TEXT("Healing ground"), TEXT("Heals everybody who stands in it."), EAnswer::GoIn, TEXT("Yours"), FLinearColor(0.3f, 1, 0.4f) },
-		{ TEXT("boss_mark"), TEXT("Aim"), TEXT("The boss is after this raider."), EAnswer::None, TEXT("Boss"), FLinearColor(0.7f, 0.2f, 1) },
-		{ TEXT("pull"), TEXT("Pull range"), TEXT("Whoever steps in starts the fight."), EAnswer::None, TEXT("Boss"), FLinearColor(0.7f, 0.7f, 0.7f) },
+	static const FLinearColor Red(1.0f, 0.07f, 0.02f), Green(0.15f, 1.0f, 0.25f);
+	static const TArray<FGroundSign> All = { // in the order of EGround
+		{ EGround::GetOut, TEXT("get_out"), TEXT("Danger"), TEXT("Stripes: something lands here soon. Red or purple."), EAnswer::GetOut, TEXT("Boss"), Red, 0 },
+		{ EGround::Stays, TEXT("stays"), TEXT("Burning ground"), TEXT("It has landed and keeps hurting whoever stands in it."), EAnswer::GetOut, TEXT("Boss"), Red, 0 },
+		{ EGround::Share, TEXT("share"), TEXT("Shared hit"), TEXT("Arrows run in: enough raiders have to stand inside."), EAnswer::Share, TEXT("Boss"), Green, 1 },
+		{ EGround::Shelter, TEXT("shelter"), TEXT("Shelter"), TEXT("The only safe place. Everywhere else is hit."), EAnswer::GoIn, TEXT("Boss"), Green, 1 },
+		{ EGround::Carry, TEXT("carry"), TEXT("Cursed raider"), TEXT("Arrows run out: this raider has to leave the others."), EAnswer::CarryAway, TEXT("Boss"), FLinearColor(0.62f, 0.04f, 0.75f), 2 },
+		{ EGround::Heals, TEXT("heal_ground"), TEXT("Healing ground"), TEXT("Flowers: it heals everybody who stands among them."), EAnswer::GoIn, TEXT("Yours"), FLinearColor(0.35f, 1.0f, 0.50f), 1 },
+		{ EGround::Marked, TEXT("boss_mark"), TEXT("Marked"), TEXT("A star around one raider: the boss has picked them."), EAnswer::None, TEXT("Boss"), Red, 0 },
+		{ EGround::Pull, TEXT("pull"), TEXT("Pull range"), TEXT("Whoever steps inside starts the fight."), EAnswer::None, TEXT("Boss"), Red, 0 },
 	};
 	return All;
+}
+
+const FGroundSign& SignOf(EGround Kind) { return GroundSigns()[(int32)Kind]; }
+
+EGround GroundOf(const RfZone& Zone)
+{
+	if (Zone.Soak) return Zone.Shape == 3 ? EGround::Shelter : EGround::Share;
+	if (Zone.Impacted) return EGround::Stays;
+	const FString Spell = FRules::Text(Zone.Spell);
+	return Spell == TEXT("rime_brand") || Spell == TEXT("spore_seeds") ? EGround::Carry : EGround::GetOut;
 }
