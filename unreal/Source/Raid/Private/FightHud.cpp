@@ -513,7 +513,7 @@ void AFightHud::DrawEnd()
 		TMap<FString, int32> Causes;
 		for (const FFall& Fall : Falls) if (Fall.Hits.Num()) Causes.FindOrAdd(FRules::Text(Fall.Hits.Last().What))++;
 		Causes.ValueSort([](int32 A, int32 B) { return A > B; });
-		if (const auto Worst = Causes.CreateConstIterator(); Worst && Worst->Value * 3 >= Falls.Num())
+		if (const auto Worst = Causes.CreateConstIterator(); Worst && Worst->Value >= 3 && Worst->Value * 3 >= Falls.Num())
 			Below = FString::Printf(TEXT("%ls killed %d of %d."), *Worst->Key, Worst->Value, Director->RaidSize()) + (Meanwhile.IsEmpty() ? FString() : TEXT("   ") + Meanwhile);
 	}
 	if (!Below.IsEmpty()) Say(Below, Middle, 238, 12, Faded(bWon || Below == Meanwhile ? Grey : White, In(0.8f)), 0.5f, false);
