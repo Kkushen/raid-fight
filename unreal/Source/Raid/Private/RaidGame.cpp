@@ -65,8 +65,13 @@ void AFightCamera::Tick(float Seconds)
 	if (ARaidCommander* Leader = Cast<ARaidCommander>(GetController())) Leader->ShowMarks(Seconds);
 	if (APlayerController* Player = Cast<APlayerController>(GetController()))
 	{
-		if (Player->WasInputKeyJustPressed(EKeys::MouseScrollUp)) Zoom *= 0.88f;
-		if (Player->WasInputKeyJustPressed(EKeys::MouseScrollDown)) Zoom *= 1.14f;
+		const ARaidCommander* Leader = Cast<ARaidCommander>(Player);
+		const AFightHud* Hud = Cast<AFightHud>(Player->GetHUD());
+		if (!Leader || !Hud || !Hud->Scrolls(Leader->Mouse)) // over a list the wheel is for the list
+		{
+			if (Player->WasInputKeyJustPressed(EKeys::MouseScrollUp)) Zoom *= 0.88f;
+			if (Player->WasInputKeyJustPressed(EKeys::MouseScrollDown)) Zoom *= 1.14f;
+		}
 		Zoom = FMath::Clamp(Zoom, 0.25f, 2.5f);
 		const FVector Ahead = FRotator(0, Yaw, 0).Vector(), Right = FRotator(0, Yaw + 90, 0).Vector();
 		FVector Go = FVector::ZeroVector;

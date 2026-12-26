@@ -37,7 +37,9 @@ public:
 	/** The player said this out loud. */
 	void Decided(const FString& Words);
 	/** Shows this list of the meter, or folds it away. */
-	void ShowMeter(int32 Which) { Meter = Meter == Which ? -1 : Which; }
+	void ShowMeter(int32 Which) { Meter = Meter == Which ? -1 : Which; MeterFrom = 0; }
+	/** The wheel turns a list here, and not the camera. */
+	bool Scrolls(const FVector2D& Pixel) const { return Rolls.bIsValid && Rolls.IsInside(Pixel); }
 	/** Moves the part under the mouse along, or puts it back. */
 	void MoveParts(bool bPressed, bool bHeld, bool bBack);
 	/** A short remark to the player. */
@@ -109,6 +111,10 @@ private:
 	/** Answers where the next one would begin. */
 	float DrawFall(const FFall& Fall, float X, float Y, float W, int32 Most = 5);
 	void DrawMeter(float X, float Y, float W, int32 Rows);
+	/** The deaths, the latest first. Pointing at one shows what led to it. */
+	void DrawDeaths(float X, float Y, float W, int32 Rows);
+	/** Lets the wheel turn a list that is longer than its place. Answers which line is the first. */
+	int32 Roll(float X, float Y, float W, int32 Rows, int32 All);
 	bool Above(const AFighter* Who, float Up, FVector2D& At) const;
 
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
@@ -152,7 +158,11 @@ private:
 	TArray<FFall> Falls;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	FString SecondName;             // of whoever leads next to the player
-	int32 Meter = 0;                // damage, healing, taken, kicks, or -1: folded away
+	int32 Meter = 0;                // damage, healing, taken, kicks, deaths, or -1: folded away
+	int32 MeterFrom = 0;            // its first line
+	FBox2D Rolls = FBox2D(ForceInit); // where the wheel turns it, in pixels. Not valid while everything fits
+	static constexpr int32 Timers = 5;
+	FString TimerOf[Timers];        // what each place in the list of timers is for, also while nothing is there
 	int32 LostOf = 0;
 	float Lost = 1;                 // the health of the boss a moment ago
 	float ShieldWas = 0;            // the most that what protects the boss could take

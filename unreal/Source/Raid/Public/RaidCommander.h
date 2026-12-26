@@ -29,8 +29,8 @@ enum class EButton : int32
 	LastOption = Option + 3,
 	Pause, Lead, Options,
 	Again, Next, Leave, Abandon,                               // once it is over, or before
-	Meter,                                                     // damage, healing, taken, kicks
-	LastMeter = Meter + 3,
+	Meter,                                                     // damage, healing, taken, kicks, deaths
+	LastMeter = Meter + 4,
 	Arranged, Unmoved,                                         // everything has its place, or gets the old one back
 	Covered,                                                   // a window. It only keeps clicks from what lies behind
 	Extra,                                                     // the places of the main bar after the fifth, as long as they are empty
