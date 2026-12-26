@@ -11,6 +11,7 @@
 #include "FightDirector.h"
 #include "Fighter.h"
 #include "Kismet/GameplayStatics.h"
+#include "Ground.h"
 #include "LoungeParts.h"
 #include "Looks.h"
 #include "Misc/ConfigCacheIni.h"
@@ -424,7 +425,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		else if (WasInputKeyJustPressed(EKeys::Q) || WasInputKeyJustPressed(EKeys::Left)) Step(-1);
 	}
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
-	if (WasInputKeyJustPressed(EKeys::Tab)) bTraining = !bTraining;
+	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else bTraining = !bTraining; }
 	if (Opened == EPlace::Loot)
 	{
 		Game->Loot.Turn((WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0));
@@ -433,11 +434,11 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (Opened == EPlace::War)
 	{
 		const int32 Step = (WasInputKeyJustPressed(EKeys::Down) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::Up) ? 1 : 0), All = ALoungeGame::Bosses().Num();
-		if (Step) { Game->Boss = (Game->Boss + Step + All) % All; Game->Leading = 0; }
+		if (Step) { Game->Boss = (Game->Boss + Step + All) % All; Game->Leading = 0; bGround = false; }
 		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
 		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero };
-		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), ALoungeGame::Bosses().Num()); i++) if (WasInputKeyJustPressed(Numbers[i])) { Game->Boss = i; Game->Leading = 0; }
-		if (WasInputKeyJustPressed(EKeys::Enter)) Game->SetOut();
+		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), ALoungeGame::Bosses().Num()); i++) if (WasInputKeyJustPressed(Numbers[i])) { Game->Boss = i; Game->Leading = 0; bGround = false; }
+		if (WasInputKeyJustPressed(EKeys::Enter)) { if (bGround) bGround = false; else Game->SetOut(); }
 	}
 }
 
@@ -520,6 +521,14 @@ void ALoungeHud::DrawWar()
 	Page();
 	const int32 Count = ALoungeGame::Bosses().Num();
 	Section(TEXT("War table"), PX, 118, LW);
+	{
+		constexpr float W = 236;
+		const float X = PX + LW - W;
+		const bool bOver = Spot(X, 108, W, 36, [this] { Player->bGround = !Player->bGround; Game->Leading = 0; });
+		Slab(X, 108, W, 36, 8, Player->bGround ? ESlab::Chosen : ESlab::Button, bOver ? Glint : FLinearColor::Transparent, Shown);
+		KeyBox(X + 12, 114, TEXT("Tab"), Faded(White, Shown));
+		Say(TEXT("Areas on the ground"), X + 62, 116, 12, Faded(bOver || Player->bGround ? FLinearColor::White : White, Shown));
+	}
 	// the bosses of a stage stay together
 	constexpr float Apart = 8;
 	TArray<float> Tops;
@@ -540,7 +549,7 @@ void ALoungeHud::DrawWar()
 	for (int32 i = 0; i < Count; i++)
 	{
 		const float Y = Tops[i], Middle = Y + Tall / 2;
-		const bool bOn = Game->Boss == i && !Game->Leading, bOver = Spot(PX, Y, LW, Tall - 4, [this, i] { Game->Boss = i; Game->Leading = 0; });
+		const bool bOn = Game->Boss == i && !Game->Leading, bOver = Spot(PX, Y, LW, Tall - 4, [this, i] { Game->Boss = i; Game->Leading = 0; Player->bGround = false; });
 		if (bOn) Slab(PX - 12, Y - 1, LW + 26, Tall - 4, 24, ESlab::Chosen, FLinearColor::Transparent, Shown);
 		else Slab(PX, Y + 2, LW, Tall - 9, 6, ESlab::Dull, bOver ? Brass : FLinearColor::Transparent, Shown);
 		FString First, Second;
@@ -578,6 +587,7 @@ void ALoungeHud::DrawWar()
 	}
 	DrawLeaders(PX, 864, LW, 174);
 	if (const RfLeader* Lead = Game->Leaders.FindByPredicate([this](const RfLeader& One) { return One.Id == Game->Leading; })) { DrawLeader(*Lead); return; }
+	if (Player->bGround) { DrawGround(); return; }
 
 	const ALoungeGame::FGoal& Goal = ALoungeGame::Bosses()[Game->Boss];
 	const float In = SX + 40, Room = SW - 80, Middle = SX + SW / 2;
@@ -664,6 +674,28 @@ void ALoungeHud::DrawWar()
 	const bool bOver = Spot(In, Y, Room, H, [this] { Game->SetOut(); });
 	Press(In, Y, Room, H, TEXT("Set out"), bOver && bCan, bCan, true);
 	KeyBox(In + Room - 80, Y + H / 2 - 12, TEXT("Enter"), Faded(bCan ? OnGold : White, Shown));
+}
+
+void ALoungeHud::DrawGround()
+{
+	Sheet(SX, 118, SW, 920);
+	const TArray<FGroundSign>& Signs = GroundSigns();
+	const float In = SX + 40, Room = SW - 80, Top = 206, Tall = FMath::Min(110.f, (1010 - Top) / FMath::Max(1, Signs.Num())), Size = Tall - 14;
+	Section(TEXT("Areas on the ground"), In, 152, Room);
+	for (int32 i = 0; i < Signs.Num(); i++)
+	{
+		const FGroundSign& Sign = Signs[i];
+		const float Y = Top + i * Tall, Middle = Y + Tall / 2, X = In + Size + 22;
+		const struct { const TCHAR* Text; FLinearColor Colour; } Answers[] = { { TEXT("Get out"), Hurt }, { TEXT("Go in"), Better }, { TEXT("Share it"), Better }, { TEXT("Carry it away"), Glint }, { TEXT("Just know it"), Grey } }; // in the order of EAnswer
+		const auto& Answer = Answers[(int32)Sign.Answer];
+		if (i) Fill(In, Y, Room, 1, Faded(Hair, 0.5f * Shown));
+		Slab(In, Y + 7, Size, Size, 8, ESlab::Hollow, FLinearColor::Transparent, Shown);
+		if (!Picture(FString(TEXT("Ground/")) + Sign.Id, In + 3, Y + 10, Size - 6, Size - 6, Shown)) Diamond(In + Size / 2, Middle, Size * 0.3f, Faded(Sign.Colour, Shown), 3);
+		Say(Sign.Name, X, Middle - 27, 15, Faded(FLinearColor::White, Shown));
+		Say(Sign.Whose, X + Wide(Sign.Name, 15) + 14, Middle - 24, 11, Faded(Brass, Shown));
+		Say(Sign.Line, X, Middle + 3, Fit(Sign.Line, 12, Room - Size - 180), Faded(White, Shown));
+		Head(Answer.Text, In + Room, Middle - 10, 20, Faded(Answer.Colour, Shown), 1);
+	}
 }
 
 void ALoungeHud::DrawParty(bool bAll, float X, float Y, float W)

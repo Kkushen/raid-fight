@@ -186,6 +186,7 @@ public:
 	EPlace Hovered = EPlace::Nothing, Opened = EPlace::Nothing;
 	float Since = 0;            // seconds the open screen has been there
 	bool bTraining = false;     // the second page of a raider
+	bool bGround = false;       // the war table explains the areas on the ground instead of the boss
 	int32 Page = 1;             // of the roster: the party with this number, or 0 for the raid
 
 private:
@@ -265,6 +266,8 @@ private:
 	/** Where a party goes and who leads it: everything there is to choose from in one row. */
 	void DrawOrders(int32 Page, float Y);
 	void DrawWar();
+	/** What the areas on the ground mean, on the sheet of the war table. */
+	void DrawGround();
 	/** The hall, the news, and the other guild. In GuildPage.cpp. */
 	void DrawGuild();
 	void DrawHall(float X, float Y, float W);
