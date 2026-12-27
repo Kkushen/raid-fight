@@ -491,7 +491,7 @@ void ALoungeHud::DrawCharacter(const RfMember& Who, bool bRecruit, float In, flo
 		if (Has) Treasure(*Has, X + 4, Y + 4, Size - 8, Size - 8, Size * 0.82f);
 		else Symbol(FString::Printf(TEXT("slot/%d"), Slot), X + Size / 2, Y + Size / 2, Size * 0.5f, Faded(White, 0.12f * Shown));
 		if (Has) ItemStats(*Has, X + Size / 2, Y + Size + 10);
-		if (Has && Over(X, Y, Size, Size)) Tip(FRules::Text(Has->Name), Has->Text ? FGuild::Says(*Has) + TEXT(". ") + FRules::Text(Has->Text) : FGuild::Says(*Has), X + Size / 2 - 170, Y + Size + 40);
+		if (Has && Over(X, Y, Size, Size)) ItemTip(*Has, X + Size / 2 - 170, Y + Size + 40);
 	}
 
 	// ---- what they are, and how they play. What it means shows under the mouse ----

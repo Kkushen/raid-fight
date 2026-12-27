@@ -219,6 +219,8 @@ class RAID_API ALoungeHud : public APaintedHud
 
 public:
 	virtual void DrawHUD() override;
+	virtual bool CanSwitch() const override { return true; }
+	virtual void Switched() override;
 
 	/** While nobody does anything: portraits of all the looks nobody has seen yet, so the recruits of tomorrow already have theirs. */
 	void MeetTheRest();

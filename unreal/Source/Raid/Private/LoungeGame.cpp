@@ -51,7 +51,11 @@ namespace
 	}
 }
 
-namespace { int32 LastBoss = 0, LastDifficulty = 0; } // chosen on the war table, for the next evening
+namespace
+{
+	int32 LastBoss = 0, LastDifficulty = 0; // chosen on the war table, for the next evening
+	bool bOffered = false;                  // the opening, once before the first fight of a new guild
+}
 
 const TArray<ALoungeGame::FGoal>& ALoungeGame::Bosses()
 {
@@ -315,6 +319,13 @@ void ALoungeGame::GoHome(const UObject* From)
 	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Lounge"));
 }
 
+void ALoungeHud::Switched()
+{
+	LastBoss = LastDifficulty = 0;
+	bOffered = false;
+	ALoungeGame::GoHome(this);
+}
+
 void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 {
 	LastBoss = Which;
@@ -417,7 +428,6 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		if (WasInputKeyJustPressed(EKeys::Down)) Hud->Turn(1);
 		if (WasInputKeyJustPressed(EKeys::Up)) Hud->Turn(-1);
 	}
-	static bool bOffered = false; // once, before the first fight of a new guild
 	if (!bOffered && Game->Town.CanMakeOwn && Game->Rounds.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Opening);
 	bOffered = true;
 	if (Opened == EPlace::Opening) // nothing else until it is read

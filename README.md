@@ -45,6 +45,7 @@ The training yard is the last entry on the war table: one hero against dummies t
 | Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |
 | Settings, Buttons | Step by step (a few new ones with every stage), the basics, or all of them |
 | Settings, Autopilot, then L | For testing: a script gives the orders. In the game that is what a co-leader is for |
+| Settings, Saves | Start a new game, or go on with another one. Each has a file of its own, and only the lounge lets you change |
 | Enter | Before the fight: pull, after a countdown of 3. Place your raiders first if you like. After the fight: go again. Backspace goes back to the lounge |
 
 ## The code

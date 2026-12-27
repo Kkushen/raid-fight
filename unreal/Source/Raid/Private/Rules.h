@@ -147,11 +147,25 @@ struct FPractice
 	static bool Measure(const FString& Class, const FString& Talents, int32 Targets, RfMeasured& Into);
 };
 
+/** One of the player's games, for choosing between them. */
+struct FSave
+{
+	int32 Number = 0;
+	bool bPlaying = false, bDamaged = false; // a damaged one cannot be loaded
+	FDateTime Played;                        // the last time, by the clock on the wall
+	RfSave Has{};
+};
+
 /** The five between fights: who they are, what they wear, and the chest. Every change is saved at once. */
 struct FGuild
 {
 	/** Loads the guild or founds one. -Guild=file uses another file, for trying things out. */
 	static bool Open();
+	/** Every game there is, the open one first and then the one played last. Reads all of them, so not in every frame. */
+	static TArray<FSave> Saves();
+	/** Goes on with another game, or begins a new one in a file of its own. The one before stays as it is. Then the level has to be opened again. */
+	static bool Load(int32 Number);
+	static bool Begin();
 	static TArray<RfMember> Members();
 	static TArray<RfItem> Chest();
 	static TArray<RfItem> Worn(const FString& Member);

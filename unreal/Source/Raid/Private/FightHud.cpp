@@ -431,6 +431,7 @@ float AFightHud::DrawTakers(float Y, float Room, const TArray<FString>& Risen)
 		const FString Class = FRules::Text(Who.Class), Name = FRules::Text(Who.Name);
 		const bool bOver = bCan && Spot(X, Top, W, H, [this, To] { Loot.Give(To); });
 		Slab(X, Top, W, H, 7, bOver ? ESlab::Chosen : ESlab::Dull, bOver ? Glint : FLinearColor::Transparent, Lit);
+		if (Over(X, Top, W, H) && Load.Kind.IsNone()) Inspect(Who, Loot.Worn[To], Now ? Now->Slot : INDEX_NONE, (Across - InspectW) / 2, Y + Lines * (H + Gap));
 		if (bCan) Land(X, Top, W, H, TEXT("loot"), [this, To](int32 Which) { Loot.Pick(Which); Loot.Give(To); });
 		Face(Who.Id, Class, X + R + 10, Top + H / 2, R, ClassColour(Class), false, Lit);
 		const bool bRose = Risen.Contains(FRules::Text(Who.Id));
@@ -450,9 +451,6 @@ float AFightHud::DrawTakers(float Y, float Room, const TArray<FString>& Risen)
 		{
 			Say(FHandout::Step(Rows[k].Much, Rows[k].What), In, First + 22 + k * 18, 11, Faded(FMath::Abs(Rows[k].Much) < 0.05f ? Grey : Rows[k].Much > 0 ? Better : Worse, Lit));
 		}
-		if (!bOver || Carries(TEXT("loot"))) continue;
-		const RfItem* Has = Loot.Worn[To].FindByPredicate([&](const RfItem& One) { return One.Slot == Now->Slot; });
-		if (Has) Tip(FRules::Text(Has->Name), FGuild::Says(*Has), X + W / 2 - 170, Top + H + 8); // what would go
 	}
 	return Y + Lines * (H + Gap) - Gap;
 }
@@ -562,6 +560,7 @@ void AFightHud::DrawEnd()
 			const float X = Middle - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), Top = Y + 20 * (1 - Shown);
 			const bool bWaits = bBooked && Waits(Drops[i].Id), bOver = bWaits && Spot(X, Top, W, H, [this, Id = Drops[i].Id] { Loot.Pick(Id); });
 			ItemCard(Drops[i], X, Top, W, H, bWaits && Drops[i].Id == Picked);
+			if (Over(X, Top, W, H)) TipAbove(Top - 8); // below it stand those it is for
 			if (bOver) Slab(X, Top, W, H, 12, ESlab::Rim, Glint, Shown);
 			if (bWaits) Lift(X, Top, W, H, TEXT("loot"), Drops[i].Id, [this, One = Drops[i]](float MX, float MY) { DrawPiece(One, MX, MY); });
 			if (bBooked) DrawDrop(i, X, Top + H + 4, W, 28);
@@ -972,7 +971,7 @@ void AFightHud::DrawComing()
 		Slant(X, Y, W, H, Faded(Night, 0.86f));
 		if (bSoon) Slant(X, Y, W, H, Faded(Blood, 0.35f * Beat));
 		constexpr float Track = W - R - 10;
-		if (FOptions::Get().bCurve) DrawCurve(X + R + 4, Y + H - 15, W - R - 26, 13, In, bCalled);
+		if (FOptions::Get().bCurve) DrawCurve(X + 2, Y, W - 2 - H * 0.32f, H, In, bCalled); // behind the name and the seconds
 		else
 		{
 			Thin(X + R - 6, Y + H - 5, Track, 1 - In / 20, FMath::Lerp(School, FLinearColor::White, 0.05f));
@@ -993,24 +992,25 @@ void AFightHud::DrawCurve(float X, float Y, float W, float H, float In, bool bCa
 {
 	// how well a call would get through, from twelve seconds ahead on the left to the moment itself on the right
 	constexpr float Span = 12;
-	constexpr int32 Parts = 48;
-	const float Each = W / Parts, Floor = Y + H;
+	constexpr int32 Parts = 60;
+	const float Each = W / Parts, Floor = Y + H - 2, Most = H - 8;
 	const bool bGood = Rules->IsTime(In);
-	Fill(X, Y, W, H + 2, Faded(Night, 0.8f));
+	float Before = 0;
 	for (int32 i = 0; i < Parts; i++)
 	{
-		const float Ahead = Span * (1 - (i + 0.5f) / Parts), High = Rules->Fits(Ahead) * (H - 4);
-		const bool bGone = Ahead > In, bBest = Rules->IsTime(Ahead);
-		if (High < 0.5f) continue;
-		const FLinearColor Colour = bBest ? Better : Glint;
-		Fill(X + i * Each, Floor - High, Each, High, Faded(Colour, bCalled ? 0.14f : bGone ? 0.16f : 0.36f));
-		Fill(X + i * Each, Floor - High - 1, Each, 2, Faded(Colour, bCalled || bGone ? 0.4f : 1));
+		const float Ahead = Span * (1 - (i + 0.5f) / Parts), High = Rules->Fits(Ahead) * Most, Left = X + i * Each;
+		const bool bGone = Ahead > In;
+		const FLinearColor Colour = Rules->IsTime(Ahead) ? Better : Glint;
+		Fill(Left, Floor - High, Each, High, Faded(Colour, bCalled ? 0.10f : bGone ? 0.09f : 0.26f));
+		const float Up = FMath::Max(High, Before), Low = FMath::Min(High, Before); // the line has no gaps where it is steep
+		Fill(Left, Floor - Up - 1, Each, Up - Low + 1.5f, Faded(Colour, bCalled || bGone ? 0.3f : 0.85f));
+		Before = High;
 	}
 	Fill(X, Floor, W, 2, Faded(Bronze, 0.8f));
 	if (In > Span) return;
-	const float At = X + W * (1 - FMath::Max(0.f, In) / Span), Top = Floor - Rules->Fits(In) * (H - 4);
-	Fill(At - 1, Y, 2, H + 2, Faded(FLinearColor::White, 0.8f));
-	Diamond(At, Top, 6, bGood && !bCalled ? Better : FLinearColor::White);
+	const float At = X + W * (1 - FMath::Max(0.f, In) / Span), Top = Floor - Rules->Fits(In) * Most;
+	Fill(At - 1, Y, 2, H, Faded(FLinearColor::White, 0.55f));
+	Diamond(At, Top, 5, bGood && !bCalled ? Better : FLinearColor::White);
 }
 
 void AFightHud::Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, bool bSquare)

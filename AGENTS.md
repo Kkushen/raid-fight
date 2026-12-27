@@ -61,7 +61,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `Content/PolyHaven` | Furniture and surfaces of the lounge (CC0) | From the main folder: `python unreal/Tools/get_furniture.py fetch/polyhaven`, then `Tools/thin_furniture.py` in Blender, then `Tools/import_furniture.py` in the editor |
 | `ThirdParty/RaidRules` | The rules as a library, `RaidRules.dll` | `tools\rules.cmd` |
 | `Packed` | The finished game | `tools\pack.cmd` |
-| `Saved` | The player's guild and settings. Never delete it | The game writes it |
+| `Saved` | The player's guilds and settings: `Guild.json` is their first game, `Guild 2.json` the next. Never delete it | The game writes it |
 
 Epic's content may be used in an Unreal game but not passed on as files. This repository is public, so nothing of it may be committed, and no level that contains it.
 

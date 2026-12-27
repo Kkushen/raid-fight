@@ -394,16 +394,16 @@ void APaintedHud::Face(int32 Id, const FString& Class, float X, float Y, float R
 	FString Sort, Name;
 	if (!Class.Split(TEXT("/"), &Sort, &Name)) Name = Class;
 	const FColor Of = ClassColour(Name).ToFColorSRGB();
-	const float Out = R * Unit, Half = FMath::CeilToFloat(Out) + 1, Scale = 0.36f / Out; // only the face
+	const float Out = R * Unit, Half = FMath::CeilToFloat(Out) + 1, Scale = 0.31f / Out; // only the face
 	const int32 Size = FMath::RoundToInt(Half * 2);
 	UTexture2D* Picture = Painted(FString::Printf(TEXT("face %d %.1f"), Id, Out), Size, Size, [&](float PX, float PY)
 	{
 		const float DX = PX - Half, DY = PY - Half, In = FMath::Clamp(0.5f + (Out - FMath::Abs(DX) - FMath::Abs(DY)) * UE_INV_SQRT_2, 0.f, 1.f);
 		if (In <= 0) return FColor(0, 0, 0, 0);
-		FColor Is = InFront(*Shot, 0.5f + DX * Scale, 0.43f + DY * Scale, Scale, Of);
+		FColor Is = InFront(*Shot, 0.5f + DX * Scale, 0.44f + DY * Scale, Scale, Of);
 		Is.A = FMath::RoundToInt(255 * In);
 		return Is;
-	});
+	}, false, true);
 	Stamp(Picture, FVector2D(FMath::RoundToDouble(X * Unit) - Half, FMath::RoundToDouble(Y * Unit) - Half), FVector2D(Size), FLinearColor(Strength, Strength, Strength));
 	Mount(X, Y, R, Line, bLit, Strength);
 }
@@ -416,7 +416,7 @@ void APaintedHud::Painting(int32 Id, const FString& Class, float X, float Y, flo
 	{
 		const FColor Of = ClassColour(Class).ToFColorSRGB();
 		const int32 W = FMath::Max(1, FMath::RoundToInt(To.X - From.X)), H = FMath::Max(1, FMath::RoundToInt(To.Y - From.Y));
-		Stamp(Painted(FString::Printf(TEXT("painting %d %d %d"), Id, W, H), W, H, [&](float PX, float PY) { return InFront(*Shot, PX / W, PY / H, 1.f / W, Of); }), From, To - From, FLinearColor(Strength, Strength, Strength));
+		Stamp(Painted(FString::Printf(TEXT("painting %d %d %d"), Id, W, H), W, H, [&](float PX, float PY) { return InFront(*Shot, PX / W, PY / H, 1.f / W, Of); }, false, true), From, To - From, FLinearColor(Strength, Strength, Strength));
 		return;
 	}
 	Mist(X, Y, Size, Size, ClassColour(Class), Strength);
@@ -460,7 +460,7 @@ void APaintedHud::Medal(int32 Id, const FString& Boss, float X, float Y, float R
 			if (There > 0) Over1(FVector3f(Is.X, Is.Y, Is.Z) / There * ((bLit ? 1.12f : 0.95f) * (1 - 0.5f * FMath::Clamp(DY / Out, 0.f, 1.f))), There * Free);
 		}
 		return FColor(FMath::Clamp(FMath::RoundToInt(Colour.X), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Y), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Z), 0, 255), FMath::RoundToInt(Alpha * 255));
-	});
+	}, false, true);
 	Stamp(Picture, FVector2D(FMath::RoundToDouble(X * Unit) - Half, FMath::RoundToDouble(Y * Unit) - Half), FVector2D(Size), FLinearColor(1, 1, 1, Shown));
 	if (!Shot) Relic(TEXT("boss/") + Boss, X, Y, R * 1.1f, Shown, TEXT("boss/other"));
 }
@@ -480,5 +480,5 @@ void APaintedHud::Figure(int32 Id, const FString& Boss, float X, float Y, float 
 		if (There <= 0) return FColor(0, 0, 0, 0);
 		auto To = [&](float Value) { return (uint8)FMath::Clamp(FMath::RoundToInt(Value / There * 1.08f), 0, 255); };
 		return FColor(To(Is.X), To(Is.Y), To(Is.Z), FMath::RoundToInt(255 * There * Free));
-	}), Snap(X, Y), FVector2D(Pixels), FLinearColor(1, 1, 1, Shown));
+	}, false, true), Snap(X, Y), FVector2D(Pixels), FLinearColor(1, 1, 1, Shown));
 }

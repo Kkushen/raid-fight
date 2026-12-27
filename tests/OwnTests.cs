@@ -112,6 +112,36 @@ public class OwnTests
     }
 
     [Fact]
+    public unsafe void SeveralGamesDoNotTouchEachOther()
+    {
+        string folder = Directory.CreateTempSubdirectory("games").FullName, first = Path.Combine(folder, "Guild.json"), second = Path.Combine(folder, "Guild 2.json");
+        delegate* unmanaged[Cdecl]<byte*, int> open = &Exports.GuildOpen;
+        delegate* unmanaged[Cdecl]<byte*, RfSave*, int> peek = &Exports.GuildPeek;
+        try
+        {
+            Guild old = Guild.FoundFive("Old", 5);
+            old.Gold = 1234;
+            File.WriteAllText(first, old.Save());
+            RfSave has;
+            fixed (byte* a = Text(first), b = Text(second))
+            {
+                Assert.Equal(1, open(a));
+                string before = File.ReadAllText(first);
+                Assert.Equal((0, 1), (open(b), peek(a, &has))); // a new one, and the old one can still be looked at
+                Assert.Equal((1234, 5, 1, 0, 0), (has.Gold, has.Raiders, has.Level, has.Bosses, has.Own));
+                Assert.Equal((before, 1, Prices.Start), (File.ReadAllText(first), peek(b, &has), has.Gold));
+                File.WriteAllText(second, "{ broken");
+                Assert.Equal((0, "{ broken"), (peek(b, &has), File.ReadAllText(second))); // looking does not move it away
+                Assert.Equal(1, open(a));
+                Assert.Equal(before, File.ReadAllText(first));
+            }
+        }
+        finally { Directory.Delete(folder, true); }
+
+        static byte[] Text(string s) => [.. Encoding.UTF8.GetBytes(s), 0];
+    }
+
+    [Fact]
     public unsafe void TheScreenCanMakeThem()
     {
         string path = Path.Combine(Path.GetTempPath(), $"own_{Guid.NewGuid():n}.json");
