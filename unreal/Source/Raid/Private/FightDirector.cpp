@@ -245,6 +245,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 	AFighter* Fighter = GetWorld()->SpawnActor<AFighter>();
 	const float Scale = bDummies ? 1 : SizeOf(Unit);
 	Fighter->Dress(LookFor(Wears(Index)), Scale);
+	Fighter->Body->SetBoundsScale(1.8f); // a swung weapon reaches far out of them, and out there old shadows are never wiped away
 	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 10; // it leaves out poses, and a blow is over in a few of them
 	Fighter->bRaider = Unit.Role < RoleBoss;
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
@@ -848,27 +849,6 @@ void AFightDirector::MarkZones()
 				const FVector Way(Zone.DirX, Zone.DirY, 0), From = Her->Chest() + Way * 40;
 				Fx->Ray(Zone.Id + 1, From, FVector(Zone.X * Metre, Zone.Y * Metre, 70) + Way * FMath::Min(Zone.Radius, Fight->State.ArenaRadius * 1.6f) * Metre, FLinearColor(0.45f, 1, 0.85f), Zone.Impacted ? 0.75f : 0.08f);
 			}
-		if (Zone.Turns != 0 && (bShines || !Zone.Impacted)) // which way will it turn?
-		{
-			if (!Mark->Sweep)
-			{
-				Mark->Sweep = GetWorld()->SpawnActor<ADecalActor>();
-				UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(ZonePaint, Mark->Sweep);
-				Paint->SetScalarParameterValue(TEXT("Shape"), 1);
-				Mark->Sweep->GetDecal()->SetDecalMaterial(Paint);
-			}
-			const float Part = FMath::Frac(Now * 0.8f), Far = FMath::Min(Zone.Radius, Fight->State.ArenaRadius);
-			Mark->Sweep->SetActorLocationAndRotation(FVector(Zone.X, Zone.Y, 0) * Metre, FQuat(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)) + FMath::Sign(Zone.Turns) * (4 + 50 * Part), 0)) * FQuat(FRotator(-90, 0, 0)));
-			Widen(*Mark->Sweep, Far * Metre);
-			if (UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Mark->Sweep->GetDecal()->GetDecalMaterial()))
-			{
-				Paint->SetVectorParameterValue(TEXT("Colour"), Danger(Zone.School) * (1 - Part) * 1.4f);
-				Paint->SetScalarParameterValue(TEXT("HalfAngle"), 0.07f);
-				Paint->SetScalarParameterValue(TEXT("Metres"), Far);
-				Paint->SetScalarParameterValue(TEXT("Fill"), 1);
-			}
-		}
-		else if (Mark->Sweep) { Mark->Sweep->Destroy(); Mark->Sweep = nullptr; }
 		if (FRules::Text(Zone.Spell) == TEXT("soul_harvest") && !Zone.Impacted)
 		{
 			if (!Mark->Owner) Mark->Owner = SoulOf.FindRef(Zone.Id);
@@ -885,6 +865,7 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("Metres"), Reach);
 		Mark->Paint->SetScalarParameterValue(TEXT("Kind"), SignOf(GroundOf(Zone)).Pattern);
+		Mark->Paint->SetScalarParameterValue(TEXT("Turns"), Zone.Turns > 0 ? 1 : Zone.Turns < 0 ? -1 : 0); // arrows inside, the way the beam will go
 		Mark->Paint->SetVectorParameterValue(TEXT("Place"), FLinearColor(Zone.X, Zone.Y, 0));
 		if (Zone.Shape == 0) Join(Zone, *Mark->Paint);
 		Mark->Paint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
@@ -917,5 +898,5 @@ void AFightDirector::MarkZones()
 		Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
 	}
 	for (auto It = Zones.CreateIterator(); It; ++It)
-		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) { if (It->Value.bLay) Break(*It->Value.Rock); It->Value.Rock->Destroy(); } if (It->Value.Floor) It->Value.Floor->Destroy(); if (It->Value.Sweep) It->Value.Sweep->Destroy(); It.RemoveCurrent(); }
+		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) { if (It->Value.bLay) Break(*It->Value.Rock); It->Value.Rock->Destroy(); } if (It->Value.Floor) It->Value.Floor->Destroy(); It.RemoveCurrent(); }
 }
