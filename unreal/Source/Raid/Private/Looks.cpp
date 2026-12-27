@@ -349,7 +349,7 @@ FFighterLook LoadLook(FName Part, bool bFace)
 	auto Move = [&](const TCHAR* Clip) { return !Clip ? nullptr : Load<UAnimSequenceBase>(FCString::Strchr(Clip, TEXT('/')) ? Home / Clip : Home / TEXT("Animations") / Clip); };
 	Look.Mesh = Load<USkeletalMesh>(Home / Skin->Mesh);
 	if (Look.Mesh && SkinName == TEXT("BattleQueen")) MendCape(Look.Mesh);
-	if (Name == TEXT("Phase")) { Look.Stuff = Load<UMaterialInterface>(TEXT("/Game/Raid/M_Ghost")); Look.Hovers = 24; }
+	if (Name == TEXT("Phase")) { Look.Stuff = Load<UMaterialInterface>(TEXT("/Game/Raid/M_Ghost")); Look.Hovers = 5; }
 	Look.bSinks = SkinName == TEXT("BattleQueen"); // her clip for dying ends before she lies on the ground
 	Look.bClimbs = SkinName == TEXT("Albino");     // the drowned, out of the ice
 	if (SkinName == TEXT("Frostwalker") && !bFace)

@@ -31,6 +31,9 @@ float arrows = inside * smoothstep(0.30, 0.22, abs(frac(run / 1.1) - 0.5)) * smo
 // stripes: keep out
 float2 w0 = m + Place.xy;
 float stripes = inside * smoothstep(0.20, 0.26, abs(frac((w0.x + w0.y) * 0.62) - 0.5)) * step(0, Fill);
+// a beam that turns: arrows across it, the way it goes
+float aside = abs(frac(m.x / 3.0) - 0.5) * 3.0;
+float turning = abs(Turns) * inside * smoothstep(0.30, 0.22, abs(frac((m.y * Turns + aside * 0.8 - T * 1.1) / 1.1) - 0.5)) * smoothstep(1.05, 0.95, aside);
 float2 q = p * Metres * 0.9;
 float n = 0, amp = 0.55;
 for (int i = 0; i < 4; i++)
@@ -43,11 +46,11 @@ for (int i = 0; i < 4; i++)
     q = q * 2.03 + 17; amp *= 0.5;
 }
 float full = step(f, Fill);
-float warn = Kind < 0.5 ? inside * (0.05 + 0.05 * full) + stripes * (0.20 + 0.26 * full) : inside * (0.05 + 0.10 * full) + arrows * 0.55;
+float warn = Kind < 0.5 ? inside * (0.05 + 0.05 * full) + stripes * (0.20 + 0.26 * full) * (1 - abs(Turns)) + turning * 0.7 : inside * (0.05 + 0.10 * full) + arrows * 0.55;
 warn += rim * (0.75 + 0.15 * sin(T * 9)) + (Kind > 0.5 && Kind < 1.5 ? inside * step(d, 0.22) * 0.5 : 0);
 float front = inside * exp(-abs(f - Fill) * Metres * 5) * 0.6;
 float veins = pow(saturate(1 - abs(n - 0.5) * 5), 3);
-float burn = inside * (0.28 * n + 0.8 * veins) * lerp(1, 0.45, saturate((Metres - 8) / 16)) + rim * 0.45; // a whole arena of it would drown everything else
+float burn = inside * (0.28 * n + 0.8 * veins) * lerp(1, 0.45, saturate((Metres - 8) / 16)) + rim * 0.45 + turning * 0.8; // a whole arena of it would drown everything else
 return lerp(warn + front, burn, Burning);
 """
 
@@ -64,14 +67,14 @@ m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
 custom = lib.create_material_expression(m, unreal.MaterialExpressionCustom, -300, 0)
 custom.set_editor_property('code', CODE)
 custom.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-names = ['UV', 'T', 'Shape', 'Inner', 'HalfAngle', 'HalfWidth', 'Metres', 'Fill', 'Burning', 'Kind', 'Place'] + [f'N{i}' for i in range(8)]
+names = ['UV', 'T', 'Shape', 'Inner', 'HalfAngle', 'HalfWidth', 'Metres', 'Fill', 'Burning', 'Kind', 'Turns', 'Place'] + [f'N{i}' for i in range(8)]
 inputs = []
 for n in names:
     i = unreal.CustomInput()
     i.set_editor_property('input_name', n)
     inputs.append(i)
 custom.set_editor_property('inputs', inputs)
-defaults = dict(Shape=0, Inner=0, HalfAngle=0.6, HalfWidth=0.1, Metres=4, Fill=0.5, Burning=0, Kind=0)
+defaults = dict(Shape=0, Inner=0, HalfAngle=0.6, HalfWidth=0.1, Metres=4, Fill=0.5, Burning=0, Kind=0, Turns=0)
 for row, n in enumerate(names):
     if n == 'UV': e = lib.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -700, row * 90)
     elif n == 'T': e = lib.create_material_expression(m, unreal.MaterialExpressionTime, -700, row * 90)
