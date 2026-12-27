@@ -458,24 +458,15 @@ void ALoungePlayer::PlayerTick(float Seconds)
 
 ALoungeCamera::ALoungeCamera()
 {
-	PrimaryActorTick.bCanEverTick = true;
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
 	Camera->FieldOfView = 60;
 }
 
-void ALoungeCamera::Tick(float Seconds)
+void ALoungeCamera::BeginPlay()
 {
-	Super::Tick(Seconds);
-	FVector2D Want = FVector2D::ZeroVector;
-	if (const ALoungePlayer* Player = Cast<ALoungePlayer>(GetController()))
-	{
-		int32 W = 0, H = 0;
-		Player->GetViewportSize(W, H);
-		if (W > 0 && H > 0 && !Player->Mouse.IsZero()) Want = FVector2D(FMath::Clamp(Player->Mouse.X / W, 0.0, 1.0) - 0.5, FMath::Clamp(Player->Mouse.Y / H, 0.0, 1.0) - 0.5);
-	}
-	Lean = FMath::Vector2DInterpTo(Lean, Want, Seconds, 2.5f);
-	const FVector From(Lean.X * 90, 1260 + Lean.Y * 40, 770), At(Lean.X * 40, -100, 105);
+	Super::BeginPlay();
+	const FVector From(0, 1260, 770), At(0, -100, 105);
 	SetActorLocationAndRotation(From, (At - From).Rotation());
 }
 

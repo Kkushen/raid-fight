@@ -1,6 +1,7 @@
 @echo off
 rem Starts the game: the packed one in unreal\Packed, with the guild and settings in unreal\Saved. Close it with Alt+F4.
 rem For testing it takes a level and switches, see AGENTS.md:  play.cmd /Game/Raid/Arena -FightBoss=ashka -FightSize=5
+rem How it fills the screen is in the settings. With -windowed -ResX=1920 -ResY=1080 it is a window of that size, whatever they say.
 setlocal
 set GAME=%~dp0unreal\Packed\RaidFight\Binaries\Win64\RaidFight.exe
 if not exist "%GAME%" (
@@ -19,4 +20,4 @@ if defined VERSION if not "%VERSION%"=="%PACKED%" (
 )
 set LEVEL=
 if "%~1"=="" set LEVEL=/Game/Raid/Lounge
-start "" "%GAME%" %LEVEL% %* -windowed -ResX=1920 -ResY=1080 -ExecCmds="DisableAllScreenMessages" -UserDir="%~dp0unreal/" -GameUserSettingsINI="%~dp0unreal\Saved\Config\WindowsEditor\GameUserSettings.ini" -handleensurepercent=0
+start "" "%GAME%" %LEVEL% %* -ExecCmds="DisableAllScreenMessages" -UserDir="%~dp0unreal/" -GameUserSettingsINI="%~dp0unreal\Saved\Config\WindowsEditor\GameUserSettings.ini" -handleensurepercent=0

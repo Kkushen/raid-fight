@@ -1,6 +1,7 @@
 #include "Options.h"
 
 #include "Engine/Engine.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
@@ -16,6 +17,7 @@ FOptions& FOptions::Get()
 	bLoaded = true;
 	GConfig->GetInt(Section, TEXT("Quality"), The.Quality, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Picture"), The.Picture, GGameUserSettingsIni);
+	GConfig->GetInt(Section, TEXT("Window"), The.Window, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Frames"), The.Frames, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Pace"), The.Pace, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Buttons"), The.Buttons, GGameUserSettingsIni);
@@ -29,6 +31,7 @@ FOptions& FOptions::Get()
 	if (FString Bench; FParse::Value(Line, TEXT("-FightBench="), Bench)) The.Frames = 0;
 	The.Quality = FMath::Clamp(The.Quality, 0, 3);
 	The.Picture = FMath::Clamp(The.Picture, 50, 100);
+	The.Window = FMath::Clamp(The.Window, 0, 2);
 	The.Pace = FMath::Clamp(The.Pace, 40, 100);
 	The.Apply();
 	return The;
@@ -42,6 +45,26 @@ void FOptions::Apply() const
 	Levels.ResolutionQuality = Picture;
 	Scalability::SetQualityLevels(Levels);
 	if (GEngine) GEngine->SetMaxFPS(Frames);
+	Place();
+}
+
+void FOptions::Place() const
+{
+	static int32 Placed = INDEX_NONE;
+	UGameUserSettings* Screen = GEngine && !GIsEditor ? GEngine->GetGameUserSettings() : nullptr;
+	const TCHAR* Line = FCommandLine::Get();
+	if (!Screen || Placed == Window || FParse::Param(Line, TEXT("windowed")) || FParse::Param(Line, TEXT("RenderOffscreen"))) return;
+	const EWindowMode::Type Mode = EWindowMode::ConvertIntToWindowMode(Window);
+	const bool bStart = Placed == INDEX_NONE;
+	Placed = Window;
+	if (bStart && Mode == EWindowMode::Windowed && Screen->GetFullscreenMode() == Mode) return; // it keeps the size it was dragged to
+	const FIntPoint All = Screen->GetDesktopResolution();
+	if (All.X <= 0) return;
+	Screen->SetFullscreenMode(Mode);
+	Screen->SetScreenResolution(Mode == EWindowMode::Windowed ? All * 4 / 5 : All);
+	Screen->ApplyResolutionSettings(false);
+	Screen->ConfirmVideoMode();
+	Screen->SaveSettings();
 }
 
 void FOptions::Settle(int32 Reached)
@@ -55,6 +78,7 @@ void FOptions::Save() const
 {
 	GConfig->SetInt(Section, TEXT("Quality"), Quality, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Picture"), Picture, GGameUserSettingsIni);
+	GConfig->SetInt(Section, TEXT("Window"), Window, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Frames"), Frames, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Pace"), Pace, GGameUserSettingsIni);
 	if (Buttons >= 0) GConfig->SetInt(Section, TEXT("Buttons"), Buttons, GGameUserSettingsIni);

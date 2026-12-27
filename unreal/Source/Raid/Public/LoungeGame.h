@@ -205,11 +205,13 @@ class RAID_API ALoungeCamera : public APawn
 
 public:
 	ALoungeCamera();
-	virtual void Tick(float Seconds) override;
+
+protected:
+	/** It stands still: whatever moves in the picture gets blurred and flickers. */
+	virtual void BeginPlay() override;
 
 private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
-	FVector2D Lean = FVector2D::ZeroVector;
 };
 
 UCLASS(Transient)

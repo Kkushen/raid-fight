@@ -281,7 +281,7 @@ to('Edge')
 def trough(x, y, w, d, yaw):
     m = at(x, y, 0, yaw); stack(cut(w, d, .10), [(0, 0), (0, .50), (.03, .50), (.03, .44)], 'black', m, bevel=.01); frame(inset(cut(w, d, .10), -.006), .014, .40, .42, 'gold', m, bevel=.003)
 haven('steel_frame_shelves_03', -8.05, 1.55, 0, 90, 1.0)
-for y, z in ((.95, 1.16), (2.1, .66), (2.1, 1.52)): haven('book_encyclopedia_set_01', -8.02, y, z, 90, 1.1)
+haven('wine_bottles_01', -8.0, .95, 1.32, 90, 1.1); haven('brass_vase_03', -8.0, 1.9, 1.755, 30, 1.9); haven('brass_vase_03', -8.05, 2.3, 1.755, 100, 1.3); haven('brass_vase_03', -8.02, 2.0, 1.09, 70, 1.9)   # smooth things only: pages and engravings are finer than a pixel from up here, and flicker
 haven('bronze_whale_statue', -8.02, 1.2, 2.31, 60, 1.05)
 haven('modern_wooden_cabinet', 8.0, 1.35, 0, -90, 1.0)
 haven('mid_century_lounge_chair', -5.9, -4.35, 0, 140, 1.15)

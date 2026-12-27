@@ -807,6 +807,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	const FRow Rows[] = {
 		{ TEXT("Graphics"), TEXT("The biggest difference for your graphics card."), &Options.Quality, { { TEXT("Low"), 0 }, { TEXT("Medium"), 1 }, { TEXT("High"), 2 }, { TEXT("Best"), 3 } } },
 		{ TEXT("Picture"), TEXT("Draws the world with fewer pixels. Text and buttons stay sharp."), &Options.Picture, { { TEXT("60%"), 60 }, { TEXT("75%"), 75 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
+		{ TEXT("Window"), TEXT("Borderless fills the screen too, and lets you change to other programs faster."), &Options.Window, { { TEXT("Fullscreen"), 0 }, { TEXT("Borderless"), 1 }, { TEXT("Window"), 2 } } },
 		{ TEXT("Frame limit"), TEXT("Fewer frames a second, a cooler and quieter computer."), &Options.Frames, { { TEXT("30"), 30 }, { TEXT("60"), 60 }, { TEXT("90"), 90 }, { TEXT("120"), 120 }, { TEXT("None"), 0 } } },
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Step by step brings a few new ones with every stage. The basics are only the calls and orders."), &Options.Buttons, { { TEXT("Step by step"), 0 }, { TEXT("The basics"), 1 }, { TEXT("All of them"), 2 } } },
@@ -814,7 +815,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Autopilot"), TEXT("For testing: a script can lead the fight. In the game, hire a co-leader at the war table instead."), &Pilots, { { TEXT("Off"), 0 }, { TEXT("On"), 1 } } },
 	};
 	constexpr float W = 1000;
-	const float H = CanArrange() ? 920 : 822;
+	const float H = CanArrange() ? 1018 : 920;
 	const float X = (Across - W) / 2, Y = (Lowest - H) / 2, Was = Shown;
 	Shown = 1;
 	Settings.Reset();
