@@ -292,6 +292,7 @@ private:
 	void DrawEmpty(const FString& Symbol, const FString& Text);
 	void DrawNames();
 	/** Whoever comes along to this boss. Click one to see them. */
+	void DrawTag(const FString& Tag, float X, float Y);
 	void DrawTags(const RfMove& Move, float X, float Y, float W);
 	void DrawParty(bool bAll, float X, float Y, float W);
 	FString Named(int32 Member) const;

@@ -806,6 +806,8 @@ void ALoungeHud::DrawBriefing(float X, float Y, float W, float End)
 			Sign(Move, Middle, Tall - 8);
 			Say(FRules::Text(Move.Name), X + 62, Middle - 11, 13, Faded(i == Reading ? FLinearColor::White : White, Shown));
 			Starts(Move, X + List - 48, Middle - 9);
+			const FString Kind = FRules::Text(Move.Tags); // the casts are what one looks for
+			if (Kind.StartsWith(TEXT("Cast")) || Kind.StartsWith(TEXT("Channel"))) DrawTag(Kind.Left(Kind.Find(TEXT("|")) >= 0 ? Kind.Find(TEXT("|")) : Kind.Len()), X + 74 + Wide(FRules::Text(Move.Name), 13), Middle - 11);
 		}
 		const RfMove& Move = BossMoves[Reading];
 		Fill(X + List + 13, Y, 1, Tall * BossMoves.Num(), Faded(Hair, Shown));
@@ -827,25 +829,32 @@ void ALoungeHud::DrawBriefing(float X, float Y, float W, float End)
 		Starts(Move, Along, Down + 3);
 		if (Move.From < 1) Along += 44;
 		DrawTags(Move, Along, Down, X + W - Along);
-		Tell(FRules::Text(Move.Text), In, Down + 26, Room, 11, Faded(Grey, Shown));
+		Tell(FRules::Text(Move.Text), In, Down + 26, Room, 11, Faded(White, Shown));
 		Y += Tall;
 	}
 }
 
-/** What kind of thing it is, in a word or two each. What can be interrupted stands out. */
+/** What can be interrupted stands out. */
+void ALoungeHud::DrawTag(const FString& Tag, float X, float Y)
+{
+	const float Long = Wide(Tag, 11) + 16;
+	const bool bStops = Tag == TEXT("Cast") || Tag == TEXT("Channel");
+	Fill(X, Y, Long, 22, Faded(Hex(TEXT("2b2c30")), Shown));
+	Fill(X, Y + 20, Long, 2, Faded(bStops ? Glint : Bronze, Shown));
+	Say(Tag, X + 8, Y + 1, 11, Faded(bStops ? Glint : White, Shown));
+}
+
+/** What kind of thing it is, in a word or two each. */
 void ALoungeHud::DrawTags(const RfMove& Move, float X, float Y, float W)
 {
-	TArray<FString> Tags;
-	FRules::Text(Move.Tags).ParseIntoArray(Tags, TEXT("|"));
+	TArray<FString> Kinds; // Tags is what Unreal calls something of its own
+	FRules::Text(Move.Tags).ParseIntoArray(Kinds, TEXT("|"));
 	float Along = X;
-	for (const FString& Tag : Tags)
+	for (const FString& Tag : Kinds)
 	{
 		const float Long = Wide(Tag, 11) + 16;
 		if (Along > X && Along + Long > X + W) { Along = X; Y += 26; }
-		const bool bStops = Tag == TEXT("Cast") || Tag == TEXT("Channel");
-		Fill(Along, Y, Long, 22, Faded(Hex(TEXT("2b2c30")), Shown));
-		Fill(Along, Y + 20, Long, 2, Faded(bStops ? Glint : Bronze, Shown));
-		Say(Tag, Along + 8, Y + 1, 11, Faded(bStops ? Glint : White, Shown));
+		DrawTag(Tag, Along, Y);
 		Along += Long + 6;
 	}
 }
