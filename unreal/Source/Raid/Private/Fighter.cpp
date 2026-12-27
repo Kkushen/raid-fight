@@ -63,7 +63,7 @@ void AFighter::Haunt()
 	{
 		const UMaterialInterface* Old = Body->GetMaterial(i);
 		UMaterialInstanceDynamic* New = UMaterialInstanceDynamic::Create(Look.Stuff, this);
-		New->SetScalarParameterValue(TEXT("Tall"), Tall);
+		New->SetScalarParameterValue(TEXT("Tall"), Tall * 0.36f); // only the feet fade into mist: with all of it, she had no legs
 		if (Old)
 		{
 			UTexture* Paper = nullptr;

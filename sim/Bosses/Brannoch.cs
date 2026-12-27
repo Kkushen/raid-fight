@@ -36,14 +36,14 @@ public static class Brannoch
         Story = "Brannoch was the smallest of three brothers, and he asked to be strong. He broke the valley gate in one night and killed the six guards who held it. The first twenty beat him in the ruins.",
         Briefing =
         [
-            "Boulder Toss: a rock lands on somebody. Call Dodge while it is coming.",
-            "From 72%, War Chant: he sings himself strong. Call Kick, then interrupt him.",
-            "From 40%, Great Roar: it hits everybody. Call Brace.",
+            "Boulder Toss: Throws a rock at the spot where a random raider stands. It lands 3 seconds later and damages everybody within 4 metres.",
+            "War Chant: After 5 seconds, damages the whole raid.",
+            "Great Roar: Draws breath for 4 seconds, then damages the whole raid. Cannot be interrupted.",
         ],
         Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
         EnrageAt = 165f,
         Hardnesses = [1f, 2.85f, 3.6f],
-        Harder = b => b.Change("boulder", "Heroic, Boulder Toss: he throws two at once.", a => a.Its<Zone>(z => z with { Count = 2 })),
+        Harder = b => b.Change("boulder", "Heroic, Boulder Toss: Two rocks at once, at two different raiders.", a => a.Its<Zone>(z => z with { Count = 2 })),
         IsLesson = true,
         Tuning = [new(1.885f, 2.65f, 0.95f, 2.6f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
         Drops = new(["Shield of the Broken Gate", "Battering Beam", "Hinge-Iron Blades", "Gatewatch Bow", "Branch from the Broken Gate"], ["Gatekeeper's Breastplate", "Doorman's Leathers", "Vest of Patched Banners"],

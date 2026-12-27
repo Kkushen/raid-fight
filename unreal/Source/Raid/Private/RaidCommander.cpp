@@ -126,7 +126,8 @@ void ARaidCommander::Teach()
 	static TSet<FName> Learned; // once an evening is enough
 	const FRules& Rules = *Director->Rules();
 	static const bool bMute = FParse::Param(FCommandLine::Get(), TEXT("FightMute")); // for pictures
-	const bool bTeaches = !bMute && Rules.State.Teaches && !Director->bLead && !Rules.State.Over;
+	const bool bTeaches = !bMute && Director->IsLesson() && Rules.State.Teaches && // only the very first boss stops to explain
+		 !Director->bLead && !Rules.State.Over;
 	if (!bTeaches) Card.Reset();
 	else if (!Card)
 	{
@@ -137,15 +138,6 @@ void ARaidCommander::Teach()
 			Card = FLessonCard{ Id, Title, Text, Answer };
 		};
 		auto bSaid = [this](const FComing& Next) { const AFightHud* Hud = Screen(); return Hud && Hud->IsCalled(Next); }; // no need to teach what they just did
-		if (!Director->IsLesson())
-		{
-			for (const FLesson& One : Rules.Lessons())
-				for (const FComing& Next : Rules.Coming)
-					if (const float In = Next.At - Rules.State.Time; Next.Spell == One.Spell && In >= Rules.Late && In <= Rules.Best && Rules.Engaged() && !bSaid(Next))
-						Show(One.Spell, One.Title, One.Text, (EButton)((int32)EButton::Dodge + (int32)One.Answer));
-			Director->bHold = Card.IsSet();
-			return;
-		}
 		if (!Rules.Engaged() && Rules.State.PullAt < 0 && Director->Arrived())
 			Show(TEXT("welcome"), TEXT("You are the raid leader"), TEXT("Your five know how to fight, so let them. Your job is to see what the boss does next and to warn them in time. The list on the right tells you what is coming. The fight stops whenever there is something new to learn."), EButton::Pull);
 		const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
@@ -166,6 +158,7 @@ void ARaidCommander::Teach()
 void ARaidCommander::SlowDown()
 {
 	constexpr float Think = 10; // seconds on the player's own clock
+	constexpr float Slow = 0.4f; // the fight goes on while they think. The rules wait 4 of its seconds for an answer, so both run out together
 	const float Real = FMath::Min(0.1f, (float)FApp::GetDeltaTime());
 	const bool bAsked = Director->Rules()->Choice.Options.Num() > 0;
 	if (!bAsked) Thinking = 0;
@@ -176,7 +169,7 @@ void ARaidCommander::SlowDown()
 		Director->Choose(-1);
 		if (AFightHud* Hud = Screen()) Hud->Hint(TEXT("You said nothing. They carry on."));
 	}
-	const float Normal = FOptions::Get().Pace / 100.f, Want = bAsked || Card ? 0.025f : Normal;
+	const float Normal = FOptions::Get().Pace / 100.f, Want = Card ? 0.025f : bAsked ? FMath::Min(Slow, Normal) : Normal;
 	Speed = FMath::FInterpTo(Speed, Want, Real, Want < Normal ? 9 : 5);
 	if (FMath::IsNearlyEqual(Speed, Normal, 0.01f)) Speed = Normal;
 	if (AWorldSettings* World = GetWorldSettings(); World && World->TimeDilation != Speed) World->SetTimeDilation(Speed);
@@ -273,6 +266,17 @@ void ARaidCommander::Buttons(float Seconds)
 			Hud->Loot.Turn((WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0));
 			return;
 		}
+		if (AFightHud* Hud = Screen(); Hud && Hud->bLog)
+		{
+			const FKey Tabs[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+			for (int32 i = 0; i < 4; i++) if (WasInputKeyJustPressed(Tabs[i])) Hud->TurnLog(i);
+			if (WasInputKeyJustPressed(EKeys::Tab)) Hud->SwapLog();
+			if (WasInputKeyJustPressed(EKeys::Up)) Hud->StepLog(-1);
+			if (WasInputKeyJustPressed(EKeys::Down)) Hud->StepLog(1);
+			if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::BackSpace) || WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::L)) Hud->bLog = false;
+			return;
+		}
+		if (WasInputKeyJustPressed(EKeys::L)) { if (AFightHud* Hud = Screen()) Hud->bLog = true; return; }
 		if (WasInputKeyJustPressed(EKeys::Enter)) Press(EButton::Again);
 		else if (WasInputKeyJustPressed(EKeys::N)) Press(EButton::Next);
 		else if (WasInputKeyJustPressed(EKeys::BackSpace)) Press(EButton::Leave);

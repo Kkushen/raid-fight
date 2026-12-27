@@ -66,12 +66,14 @@ public static class Voltharax
         Story = "Hunters put a harpoon through Skerry's chest, and she lived. The storm stayed with her. She sank eleven ships and burned their harbour. She was the last one the twenty beat before they set out and didn't come back.",
         Briefing =
         [
-            "Static Charge piles up on the tank. Swap tanks before it kills them.",
-            "Arc Sweep turns around the boss. Walk ahead of it, not through it.",
-            "Thunder Ring rolls outward with three gaps. Stand in a gap.",
-            "Tempest Call hits everybody. Kick it.",
-            "Below 65% The Harpoon still hangs in her, with its chain on the ground. Send people to pull it, and she crashes and lies open for eight seconds. If nobody does, lightning runs down it and hits everybody.",
-            "Below 65% Repulse throws you back and leaves pools where you land. Whoever stands in one keeps burning until dispelled.",
+            "Static Charge: Hits the tank every 7 seconds and leaves a charge for 22 seconds. Each charge means 15% more damage taken, up to 7 times. With only one tank it is 35% for 6 seconds.",
+            "Arc Sweep: A beam as long as the arena turns around her for 8 seconds, left or right at random. It burns whoever stands in it. Below 30% there are two beams.",
+            "Thunder Ring: A ring of lightning rolls outwards from her and damages everybody it passes. It has three gaps.",
+            "Tempest Call: After 3 seconds, damages the whole raid heavily.",
+            "The Harpoon: Its chain lies on the ground for 8 seconds, and the damage is split between those who hold it. With enough of them, she crashes, is stunned for 8 seconds and takes double damage. With too few, the whole raid takes damage.",
+            "Repulse: Throws everybody 8 metres away from her for light damage, and Void Pools appear under several raiders.",
+            "Void Pool [Area]: After 2 seconds, damages everybody within 3 metres and burns there for 7 seconds. Whoever is hit takes damage for 18 more seconds, which can be dispelled.",
+            "Discharge: Damages the whole raid every 6 seconds. Cannot be avoided.",
         ],
         Phases =
         [

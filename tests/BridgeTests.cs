@@ -68,6 +68,44 @@ public unsafe class BridgeTests
     }
 
     [Fact]
+    public void TheLogArrives()
+    {
+        delegate* unmanaged[Cdecl]<int, int, byte*, int, float, float, RfSum*, int, int> sums = &Exports.Sums;
+        delegate* unmanaged[Cdecl]<int, int, byte*, float*, int, int> flow = &Exports.Flow;
+        delegate* unmanaged[Cdecl]<int, RfMeter*, int, int> meters = &Exports.Meters;
+        int h = Begin("morvane", 10, 3);
+        for (int i = 0; i < 600; i++) Step(h, 1);
+        var all = new RfMeter[10];
+        var some = new RfSum[64];
+        var seconds = new float[600];
+        fixed (RfMeter* m = all) fixed (RfSum* s = some) fixed (float* f = seconds)
+        {
+            Assert.Equal(10, meters(h, m, 10));
+            Assert.InRange(sums(h, 0, null, 0, 0, 1e9f, s, 64), 1, 10);
+            RfMeter best = all.MaxBy(x => x.Damage);
+            Assert.Equal((best.Unit, best.Damage), (s[0].Key, s[0].Amount), new Near());
+            fixed (byte* who = Encoding.UTF8.GetBytes(Say(best.Unit) + "\0"))
+            {
+                int n = sums(h, 0, who, 1, 0, 1e9f, s, 64);
+                Assert.InRange(n, 2, 64);
+                Assert.Equal(best.Damage, some.Take(n).Sum(x => x.Amount), 0.5f);
+                Assert.Equal(1, sums(h, 0, who, 1, 0, 1e9f, s, 1)); // never writes past the room it was given
+                n = flow(h, 0, who, f, 600);
+                Assert.InRange(n, 25, 31);
+                Assert.Equal(best.Damage, seconds.Take(n).Sum(), 0.5f);
+            }
+            Assert.Equal(-1, sums(h, 9, null, 0, 0, 1, s, 64));
+        }
+        End(h);
+    }
+
+    private sealed class Near : IEqualityComparer<(int, float)>
+    {
+        public bool Equals((int, float) a, (int, float) b) => a.Item1 == b.Item1 && MathF.Abs(a.Item2 - b.Item2) < 0.5f;
+        public int GetHashCode((int, float) a) => a.Item1;
+    }
+
+    [Fact]
     public void OrdersArrive()
     {
         int h = Begin("morvane", 10, 3);
@@ -105,7 +143,7 @@ public unsafe class BridgeTests
     }
 
     [Theory]
-    [InlineData(typeof(RfState)), InlineData(typeof(RfUnit)), InlineData(typeof(RfZone)), InlineData(typeof(RfEvent)), InlineData(typeof(RfTimer)), InlineData(typeof(RfPerson)), InlineData(typeof(RfAura)), InlineData(typeof(RfMeter)), InlineData(typeof(RfHit)), InlineData(typeof(RfBoss)), InlineData(typeof(RfMove))]
+    [InlineData(typeof(RfState)), InlineData(typeof(RfUnit)), InlineData(typeof(RfZone)), InlineData(typeof(RfEvent)), InlineData(typeof(RfTimer)), InlineData(typeof(RfPerson)), InlineData(typeof(RfAura)), InlineData(typeof(RfMeter)), InlineData(typeof(RfSum)), InlineData(typeof(RfHit)), InlineData(typeof(RfBoss)), InlineData(typeof(RfMove))]
     public void TheHeaderDescribesTheSameStructs(Type type)
     {
         string header = Source("bridge", "RaidRules.h");
@@ -122,6 +160,8 @@ public unsafe class BridgeTests
         string body = Regex.Match(code, @"enum class EHappening : int32\s*\{(.*?)\}", RegexOptions.Singleline).Groups[1].Value;
         Assert.Equal(Enum.GetNames<EventKind>(), body.Split(',').Select(n => n.Trim()));
         Assert.Equal(Enum.GetNames<OrderKind>(), Regex.Match(code, @"enum class EOrder : int32 \{(.*?)\}").Groups[1].Value.Split(',').Select(n => n.Trim()));
+        Assert.Equal(Enum.GetNames<LogKind>(), Regex.Match(code, @"enum class ELog : int32 \{(.*?)\}").Groups[1].Value.Split(',').Select(n => n.Trim()));
+        Assert.Equal(Enum.GetNames<LogSplit>(), Regex.Match(code, @"enum class ESplit : int32 \{(.*?)\}").Groups[1].Value.Split(',').Select(n => n.Trim()));
         Assert.Equal([.. Enum.GetNames<CallKind>(), "Count"], Regex.Match(code, @"enum class ECall : int32 \{(.*?)\}").Groups[1].Value.Split(',').Select(n => n.Trim()));
     }
 

@@ -20,14 +20,14 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 
 | Folder | What is in it |
 |---|---|
-| `sim/Fight/` | One fight. `Fight.cs` holds the state and the step, `Raiders.cs` how raiders think, `Paths.cs` their way around rocks and fire, `Combat.cs` damage and healing, `Hazards.cs` danger on the ground, `Orders.cs`, `Calls.cs` and `Commands.cs` what the player says, `Encounter.cs` the pieces a boss is made of |
+| `sim/Fight/` | One fight. `Fight.cs` holds the state and the step, `Raiders.cs` how raiders think, `Paths.cs` their way around rocks and fire, `Combat.cs` damage and healing, `Hazards.cs` danger on the ground, `Orders.cs`, `Calls.cs` and `Commands.cs` what the player says, `Encounter.cs` the pieces a boss is made of, `Log.cs` every hit, heal and cast, line by line |
 | `sim/Bosses/` | One file per boss. `Stages.cs` is the order in which they are met, `Encounters.cs` the lists made from it, `BossMoves.cs` moves that several bosses share |
 | `sim/Classes/` | One file per class. `Classes.cs` is the list, `Spells.cs`, `Talents.cs` and `Skills.cs` the pieces |
 | `sim/Guild/` | What lasts between fights. `Guild.cs` people and saving, `Results.cs` what a fight leaves behind, `Town.cs` levels, quests and shop, `Items.cs` loot, `Prices.cs` every number of the economy, `World.cs` the pool of raiders and the rival, `Manager.cs` how the rival plays, `Machine.cs` what its leader says, `Story.cs` the story that is told in the news |
 | `bridge/` | The C functions, `rf_...`, and the headers Unreal reads: `RaidRules.h` (fight), `GuildRules.h` (guild), `PracticeRules.h` (training yard) |
 | `tests/` | xunit tests. They also check that the numbers in `bridge/` and `unreal/` match those in `sim/` |
 | `tools/` | Scripts for building, `balance/`, which prints what every class does against dummies, and `playtest/`, which plays fights and guilds by the thousand |
-| `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `Looks.cpp` and `BossLooks.cpp` say who looks like what, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `PaintedHud.cpp` what every screen is drawn with |
+| `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `Looks.cpp` and `BossLooks.cpp` say who looks like what, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `FightLog.cpp` which ability did how much and the page after a fight, `PaintedHud.cpp` what every screen is drawn with |
 | `unreal/Source/RaidLoading/` | The loading screen |
 | `unreal/Interface/` | Fonts, pictures of items and spells, `symbols.txt` with the drawn symbols. Plain files, read while the game runs |
 | `unreal/Content/Raid/` | Levels and materials. Made by the scripts in `unreal/Tools/`, so change the script and not the file |
@@ -78,6 +78,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 ## How to add a boss
 
 1. Write `sim/Bosses/<Name>.cs`. Copy one that is close, such as `Ashka.cs` for five raiders or `Morvane.cs` for a raid. `Boss` has everything: health, abilities, story, briefing, phases, how hard it is for each size (`Tuning`) and what it carries (`Drops`).
+   `Briefing` is one line for each ability: who it hits, how, when, and what it leaves behind, in numbers where they help. It never says what to call or order, the player draws that conclusion. Tags such as Cast or Heal come from the ability itself (`Preview.cs`).
 2. Abilities are made of pieces: `Zone`, `HitRaid`, `HitTarget`, `Summon`, `Repel`, `MendBoss` and more in `Encounter.cs`. A new kind of mechanic is a new `Piece`.
 3. Put it into a stage in `sim/Bosses/Stages.cs`. All lists follow from that.
 4. Give the boss, and everybody who comes along, a row in `unreal/Source/Raid/Private/BossLooks.cpp`: figure, size, colour, helpers. The war table takes its list from the rules.

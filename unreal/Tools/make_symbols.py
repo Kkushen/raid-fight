@@ -673,6 +673,13 @@ four_hundredth_coin two-coins gold
 whistle_for_drowned_men whistle steel+gold
 the_drowned drowning
 thunderclap thunder-struck
+bonelings raise-skeleton
+cinderlings imp-laugh
+collision shield-impact
+smouldering burning-embers
+spore_rot mushrooms-cluster
+spell/bonecrusher skull-crack
+spell/shatterline ice-spear
 blade_ward bolt-shield
 boss/edric black-knight-helm iron+ice
 boss/drowned drowning ice

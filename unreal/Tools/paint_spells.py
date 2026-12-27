@@ -41,7 +41,8 @@ OWN = [('Poison', re.compile('poison|venom|toxic|serpent|leaky_flask')), ('Blood
 SIGNS = re.compile('(call|order|stat|trait|habit|lead)/')
 LIKE = {'call/2': 'Storm', 'call/3': 'Shadow', 'call/4': 'Nature', 'order/5': 'Blood', 'order/7': 'Holy', 'order/8': 'Blood', 'order/21': 'Fire', 'order/22': 'Holy', 'order/23': 'Nature', 'order/24': 'Holy', 'order/26': 'Holy',
         'stat/haste': 'Storm', 'stat/main/3': 'Arcane', 'stat/spirit': 'Frost', 'stat/power': 'Holy', 'trait/rotation': 'Arcane', 'trait/footwork': 'Nature', 'trait/awareness': 'Holy', 'trait/composure': 'Frost', 'trait/greed': 'Holy',
-        'habit/mood': 'Blood', 'lead/attention': 'Holy', 'lead/late': 'Storm', 'lead/cool': 'Frost'}
+        'habit/mood': 'Blood', 'lead/attention': 'Holy', 'lead/late': 'Storm', 'lead/cool': 'Frost',
+        'smouldering': 'Fire', 'cinderlings': 'Fire', 'bonelings': 'Shadow', 'spore_rot': 'Nature', 'the_drowned': 'Frost'}
 
 Y, X = np.mgrid[0:N, 0:N].astype(np.float32)
 ACROSS, DOWN = X / N - 0.5, Y / N - 0.5
@@ -54,6 +55,7 @@ def drawings():
     for line in (HERE / 'Interface' / 'symbols.txt').read_text(encoding='utf-8').splitlines():
         names, *rounds = line.split('|')
         for name in names.split(' '):
+            name = name.removeprefix('spell/')  # has the name of a piece of gear, and a drawing of its own
             if (sign := SIGNS.match(name)): name = name.split(':')[0]
             if ('/' in name or ':' in name) and not sign: continue  # gear and signs have their own look
             found[name] = [list(zip(*[iter(map(int, one.split()))] * 2)) for one in rounds]
@@ -229,7 +231,7 @@ def main():
             paint(name, rounds, LIKE.get(name, 'Physical'), fills).save(into / f"{name.replace('/', '_')}.jpg", quality=92, subsampling=0)
             continue
         if not school: unknown.append(name)
-        school = next((own for own, words in OWN if words.search(name)), school or 'Physical')
+        school = LIKE.get(name) or next((own for own, words in OWN if words.search(name)), school or 'Physical')
         paint(name, rounds, school).save(into / f'{name}.jpg', quality=92, subsampling=0)
     print(len(list(into.glob('*.jpg'))), 'pictures.', 'Not in the rules, taken as physical: ' + ', '.join(unknown) if unknown else '')
 

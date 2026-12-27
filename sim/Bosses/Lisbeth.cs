@@ -28,19 +28,15 @@ public static class Lisbeth
         Story = "Lisbeth sang on the river ferry until it sank with forty people on board. She asked to be heard again. Boats that followed her lantern at night were found empty. The twenty came by daylight.",
         Briefing =
         [
-            "Grasp: a thread pulls one raider to her. Call Kick, then interrupt her before they arrive.",
-            "From 75%, Sweeping Light: a beam turns around her. Call Dodge, look which way it turns, then send everybody left or right, ahead of it.",
-            "From 40%, Last Note: her voice hits everybody. Call Brace.",
+            "Grasp: Pulls a random raider towards her for 5.5 seconds. They cannot move or cast meanwhile, and take heavy damage at the end.",
+            "Sweeping Light: A beam as long as the arena turns around her for 8 seconds, left or right at random. It damages whoever it passes, and they take 35% more damage for 60 seconds.",
+            "Last Note: After 4 seconds, her voice damages the whole raid. Cannot be interrupted.",
         ],
         Phases = [new(0.75f, "Lisbeth lights her lantern!"), new(0.4f, "Lisbeth begins to sing!")],
         EnrageAt = 123f,
         Hardnesses = [1f, 2.4f, 3.3f],
-        Harder = b => b.Change("sweeping_light", "Heroic, Sweeping Light: the beam turns faster.", a => a.Its<Zone>(z => z with { TurnRate = 0.6f })),
+        Harder = b => b.Change("sweeping_light", "Heroic, Sweeping Light: The beam turns 20% faster.", a => a.Its<Zone>(z => z with { TurnRate = 0.6f })),
         Asks = false,
-        Teaches =
-        [
-            new("sweeping_light", "Something new: Sweeping Light", "A beam of light will turn around her. Warn them, then look at the arrow and send everybody the same way, left or right. They will walk around her, ahead of the light.", CallKind.Dodge),
-        ],
         Tuning = TunedForFive(2.9f, 2.65f, 0.95f, 2.25f),
         Drops = new(["Shipwreck Shield", "Anchor Splinter", "Glass Fishing Knives", "Harpoon Bow", "Staff of the Last Boat"], ["Barnacle Plate", "Drowned Sailor's Coat", "Gown of Still Water"],
             ["Diver's Leaden Greaves", "Saltstiff Leathers", "Tideline Leggings"], ["Ring of the Front Row", "Pearl She Cried"],

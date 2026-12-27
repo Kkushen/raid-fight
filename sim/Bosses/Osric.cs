@@ -32,19 +32,15 @@ public static class Osric
         Story = "Osric rang the bell for the town's dead for forty years, and he asked not to lose anybody else. So he kept their souls, and stopped waiting for people to die. The twenty found a third of the town in his lantern.",
         Briefing =
         [
-            "Ghost Hand: a huge hand pushes everybody back. Call Brace.",
-            "From 75%, Soul Harvest: a soul floats towards him. Call Gather, and send somebody into it. Each soul he eats makes him stronger.",
-            "At 25% he lifts his hammer for the Last Toll. You decide who takes it.",
+            "Ghost Hand: After 3 seconds, a huge hand damages everybody and pushes them 9 metres away from him. Cannot be interrupted.",
+            "Soul Harvest: Pulls the soul out of a random raider, who then deals half damage and half healing. It floats to Osric for 8 seconds, and any other raider who touches it sends it back. If it reaches him, he deals 38% more damage for the rest of the fight. Stacks up to 4 times.",
+            "Last Toll: Lifts his hammer for 7 seconds, once in the fight. You decide: the tank takes all of it, everybody shares it, or he gets a soul instead and grows by two stacks. Without an answer it hits the whole raid.",
         ],
         Phases = [new(0.75f, "Osric opens his lantern!"), new(0.25f, "Osric lifts his hammer!")],
         EnrageAt = 143f,
         Hardnesses = [1f, 1.7f, 2.1f],
-        Harder = b => b.Change("soul_harvest", "Heroic, Soul Harvest: he pulls two souls at once. Somebody has to catch each of them.", a => a.Its<Soul>(s => s with { Count = 2 })),
+        Harder = b => b.Change("soul_harvest", "Heroic, Soul Harvest: Pulls two souls at once.", a => a.Its<Soul>(s => s with { Count = 2 })),
         Asks = false,
-        Teaches =
-        [
-            new("soul_harvest", "Something new: Soul Harvest", "He pulls a soul out of somebody, and it floats to him. If he eats it, he grows and hits harder until the end. Ask for somebody to catch it, or pick one yourself and send them into it.", CallKind.Gather),
-        ],
         Tuning = TunedForFive(3.41f, 4.94f, 1.77f, 4.24f),
         Drops = new(["Shield of the Last Guard", "Bell Clapper", "Lantern Hooks", "Bow of the Long Goodbye", "Staff of the Last Hour"], ["Soulkeeper's Plate", "Coat with Someone in It", "Robes of the Kindly End"],
             ["Pallbearer's Greaves", "Quiet Leathers", "Procession Leggings"], ["Ring of Everyone He Met", "Band of Borrowed Breath"],

@@ -94,6 +94,7 @@ public sealed partial class Fight
             }
             if (Time < r.CastEndsAt) return;
             r.Casting = null;
+            Note(LogKind.Casts, r, r.CastTarget, spell.Name, spell.School);
             Emit(EventKind.CastDone, r.Id, r.CastTargetId, spell.Id, school: spell.School);
         }
         else if (Time >= r.CastEndsAt)
@@ -107,6 +108,7 @@ public sealed partial class Fight
         SpellDef spell = r.Casting!;
         ForgetPromisedHeal(r);
         r.Casting = null;
+        Note(LogKind.Casts, r, r.CastTarget, spell.Name, spell.School);
         Emit(EventKind.CastDone, r.Id, r.CastTargetId, spell.Id, school: spell.School);
         if (spell == RaiseSpell) { GetUp(r); return; }
         Pay(r, spell);
@@ -374,7 +376,8 @@ public sealed partial class Fight
     private float Hurt(Unit target, float amount, Unit? source, string what, School school)
     {
         if (!target.Alive || target is Enemy { Def.Twin: true } || target.Casting is { Aloft: true }) return 0f;
-        if (source is not null) amount *= source.DamageDoneMod * Luck(source, target);
+        float luck = 1f;
+        if (source is not null) amount *= source.DamageDoneMod * (luck = Luck(source, target));
         if (target.Bonded) amount = PayTolls(target, amount, source);
         amount *= target.DamageTakenMod;
         if (target.Marked && source is not null)
@@ -398,12 +401,14 @@ public sealed partial class Fight
         if (source is Raider dealer)
         {
             dealer.DamageDone += real;
+            Note(LogKind.Damage, dealer, target, what, school, real, 0f, luck > 1f);
             if (dealer.Has(Quirk.Vampiric) && dealer.Alive) Heal(dealer, real * 0.12f, dealer, "Vampirism", School.Shadow);
         }
         target.Hp = MathF.Max(0f, target.Hp - amount);
         if (raider is not null && amount > 0f)
         {
             raider.DamageTaken += real;
+            Note(LogKind.Taken, raider, source, what, school, real, _careless == raider ? real : 0f, luck > 1f);
             if (raider.LastHits.Count == Raider.HitsKept) raider.LastHits.RemoveAt(0);
             raider.LastHits.Add(new HitTaken(Time, source?.Id ?? raider.Id, source?.Name ?? raider.Name, what, school, amount, target.Hp));
         }
@@ -502,7 +507,11 @@ public sealed partial class Fight
             if (a.AbsorbLeft <= 0f) continue;
             float taken = MathF.Min(a.AbsorbLeft, amount);
             a.AbsorbLeft -= taken;
-            if (a.Source is Raider shielder && target is Raider) shielder.HealingDone += taken;
+            if (a.Source is Raider shielder && target is Raider)
+            {
+                shielder.HealingDone += taken;
+                Note(LogKind.Healing, shielder, target, a.Def.Name, a.Def.School, taken);
+            }
             amount -= taken;
             if (a.AbsorbLeft <= 0f) RemoveAura(target, i--);
         }
@@ -522,10 +531,12 @@ public sealed partial class Fight
     private void Heal(Raider target, float amount, Raider healer, string what, School school)
     {
         if (!target.Alive) return;
-        amount *= healer.HealingDoneMod * Luck(healer, target);
+        float luck = Luck(healer, target);
+        amount *= healer.HealingDoneMod * luck;
         float real = MathF.Min(amount, target.MaxHp - target.Hp);
         target.Hp += real;
         healer.HealingDone += real;
+        Note(LogKind.Healing, healer, target, what, school, real, amount - real, luck > 1f);
         Emit(EventKind.Heal, healer.Id, target.Id, what, real, school: school);
         if (amount > real && healer.Has(Quirk.Overflow)) GiveOverflow(target, amount - real, healer);
     }

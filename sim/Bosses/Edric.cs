@@ -36,19 +36,15 @@ public static class Edric
         Story = "Edric led the army that met Halvard on the frozen lake. The ice broke, and he went down with four hundred men. He asked for one more battle, and got his men back for it. The twenty had to beat them all again.",
         Briefing =
         [
-            "The Drowned: his men climb out of the ice, many and weak. Call Adds, and let your tank gather them.",
-            "From 75%, Planted Blade: his sword stands in the ice, and near it almost nothing hurts him. Call Dodge, then order your tank to drag him out of the circle.",
-            "From 35%, Thunderclap: lightning hits everybody. Call Brace.",
+            "The Drowned: Six drowned soldiers with little health climb out of the ice at the edge.",
+            "Planted Blade: Drives his sword into the ice. After 3 seconds the ground within 7 metres of it damages everybody inside, and burns for 14 seconds. While Edric stands in it, he takes 90% less damage and deals 35% more.",
+            "Thunderclap: After 4 seconds, lightning damages the whole raid. Cannot be interrupted.",
         ],
         Phases = [new(0.75f, "Edric turns his sword to the ice!"), new(0.35f, "The sky over the lake goes dark!")],
         EnrageAt = 131f,
         Hardnesses = [1f, 2.05f, 2.5f],
-        Harder = b => b.Change("planted_blade", "Heroic, Planted Blade: the circle is wider, and the tank has to drag him further.", a => a.Its<Zone>(z => z with { Radius = 9f })),
+        Harder = b => b.Change("planted_blade", "Heroic, Planted Blade: The circle reaches 9 metres instead of 7.", a => a.Its<Zone>(z => z with { Radius = 9f })),
         Asks = false,
-        Teaches =
-        [
-            new("planted_blade", "Something new: Planted Blade", "He will drive his sword into the ice, and the ground around it burns. As long as he stands in that circle, almost nothing hurts him. Warn them, then order your tank to drag him out of it, well clear of the edge.", CallKind.Dodge),
-        ],
         Tuning = TunedForFive(3.36f, 3.05f, 1.12f, 2.95f),
         Drops = new(["Shield of the Four Hundred", "Sword They Let Him Keep", "Ice-Chipped Blades", "Bow of the Far Shore", "Standard of the Drowned"], ["Cuirass Full of Lake", "Scout's Frozen Coat", "Robes of the Field Chaplain"],
             ["Marching Greaves", "Leathers of the Rear Guard", "Leggings of Thin Ice"], ["Ring of the Lost Regiment", "Band of the Last Order"],

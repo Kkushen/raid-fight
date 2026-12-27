@@ -485,6 +485,7 @@ void AFightHud::DrawEnd()
 		DrawHandout(Loot, Left, Half, Left + Half + 40, All - Half - 40, true, [this] { bHanding = false; });
 		return;
 	}
+	if (bLog) { DrawLog(); return; }
 	const float Age = Clock - EndedAt, Middle = Across / 2;
 	auto In = [Age](float From) { return FMath::Clamp((Age - From) * 4, 0.f, 1.f); }; // one row after the other
 	const TArray<RfItem>& Drops = Director->Drops();
@@ -648,12 +649,20 @@ void AFightHud::DrawEnd()
 	{
 		// how it went: who did how much on the left, who fell to what on the right
 		const float W = FMath::Min(400.f, (Across - 860) / 2 - 60);
-		DrawMeter(40, Lists, W, FMath::Clamp((int32)((1050 - Lists - 27) / 23), 3, 10));
+		DrawMeter(40, Lists, W, FMath::Clamp((int32)((980 - Lists - 27) / 23), 3, 10));
 		float Down = Lists;
 		for (int32 i = 0; i < Falls.Num() && Down < (bLow ? 930 : 780); i++) Down = DrawFall(Falls[i], Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
 	}
 	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Next, TEXT("N"), TEXT("Next boss") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
 	const int32 Many = bNext ? 3 : 2;
+	{
+		constexpr float H = 60, Top = 996;
+		const float W = FMath::Min(260.f, Middle - Many / 2.f * 330 - 45), Long = HeadWide(TEXT("Fight log"), 22), Left = 40 + (W - Long - 36) / 2;
+		const bool bOver = Spot(40, Top, W, H, [this] { bLog = true; });
+		Press(40, Top, W, H, FString(), bOver);
+		KeyBox(Left, Top + 18, TEXT("L"), White);
+		Head(TEXT("Fight log"), Left + 36, Top + 23, 22, bOver ? FLinearColor::White : White);
+	}
 	for (int32 i = 0, At = 0; i < 3; i++)
 	{
 		if (Offers[i].What == EButton::Next && !bNext) continue;
@@ -1374,10 +1383,14 @@ void AFightHud::DrawMeter(float X, float Y, float W, int32 Rows)
 	List.Sort([](const FRow& A, const FRow& B) { return A.Much > B.Much; });
 	const float Seconds = FMath::Max(1.f, Rules->Clock());
 	const int32 From = Roll(X, Y + 27, W, Rows, List.Num());
+	const RfUnit* Asked = nullptr;
+	float AskedAt = 0;
 	for (int32 i = From; i < FMath::Min(From + Rows, List.Num()); i++)
 	{
 		const FRow& Row = List[i];
 		const float Top = Y + 27 + (i - From) * 23;
+		const bool bOver = Meter < 3 && Over(X, Top, W, 23);
+		if (bOver) { Asked = Row.Who; AskedAt = Top; }
 		const FLinearColor Class = ClassColour(FRules::Text(Row.Who->Kind));
 		Fill(X, Top, W, 21, Faded(Night, 0.84f));
 		Fill(X, Top, W * Row.Much / List[0].Much, 21, FLinearColor(Class.R * 0.34f, Class.G * 0.34f, Class.B * 0.34f, 0.95f));
@@ -1400,7 +1413,9 @@ void AFightHud::DrawMeter(float X, float Y, float W, int32 Rows)
 			if (Row.Of.Avoidable >= 0.5f) Say(FString::FormatAsNumber(FMath::RoundToInt(Row.Of.Avoidable)), X + W - 52, Top + 1, 11, Hex(TEXT("ff7a5a")), 1);
 		}
 		Say(FString::Printf(TEXT("%.0f%%"), 100 * Row.Much / FMath::Max(1.f, All)), X + W - 8, Top + 1, 11, White, 1);
+		if (bOver) Frame(X, Top, W, 21, 1, Glint);
 	}
+	if (Asked) DrawWork(*Asked, X > Across / 2 ? X - 392 : X + W + 16, AskedAt, 380);
 }
 
 void AFightHud::DrawSpecials()
