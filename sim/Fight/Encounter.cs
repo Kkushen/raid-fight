@@ -59,16 +59,16 @@ public sealed record PhaseDef(float BelowHealth, string Announce)
     public Piece[] OnEnter { get; init; } = [];
 }
 
-/// <summary>A card for something new: shown once, a few seconds before SpellId comes. Answer is what to press.</summary>
-public sealed record Teaching(string SpellId, string Title, string Text, CallKind Answer);
-
 public sealed record EncounterDef(string Id, string Name, string Title, EnemyDef Boss)
 {
     public float Health => Boss.Health;
     public string Intro { get; init; } = "";
     /// <summary>Who he is and why the raid is here, in a few sentences.</summary>
     public string Story { get; init; } = "";
-    /// <summary>What a raid leader should know, one line per mechanic.</summary>
+    /// <summary>
+    /// What he does, one line for each ability: "Name: who it hits, how and when". It informs and never says what to call or order, that is for the player to find out.
+    /// What is no ability of its own, such as a helper, says what kind of thing it is: "Name [Tag, Tag]: ...", see <see cref="Preview"/>.
+    /// </summary>
     public string[] Briefing { get; init; } = [];
     public PhaseDef[] Phases { get; init; } = [];
     public float EnrageAt { get; init; } = 240f;
@@ -78,8 +78,6 @@ public sealed record EncounterDef(string Id, string Name, string Title, EnemyDef
     public bool Asks { get; init; } = true;
     /// <summary>What it carries.</summary>
     internal Loot.Set Drops { get; init; } = Loot.Nothing;
-    /// <summary>What to explain the first time somebody meets it.</summary>
-    public Teaching[] Teaches { get; init; } = [];
     public Difficulty Difficulty { get; init; } = Difficulty.Normal;
     /// <summary>How much more health and punch everything has than on normal.</summary>
     public float Hardness { get; init; } = 1f;

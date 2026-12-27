@@ -32,19 +32,15 @@ public static class Brothers
         Story = "Krag and Dorn robbed the north road and hung the toll keepers from their own gate. They were looking for whoever had killed their brother Brannoch. Then the twenty came up the road and saved them the trouble.",
         Briefing =
         [
-            "Four Strikes: Dorn hits the tank four times in a row. Call Brace.",
-            "From 75%, Stampede: Krag aims at one raider and charges, up to three times. Call Dodge, then send them behind Dorn.",
-            "When Krag runs into Dorn, both lie dazed for eight seconds and take double damage. That is the time for Bloodlust.",
+            "Four Strikes: Dorn winds up for 2.4 seconds, then hits the tank four times in a row. Cannot be interrupted.",
+            "Stampede: Krag aims at a random raider for 5.5 seconds and then charges along that line. Whoever stands in it takes damage, and 35% more damage from then on, for 60 seconds. He charges up to three times.",
+            "Collision [Stun]: If Dorn stands between Krag and his target, Krag runs into him. Both are stunned for 8 seconds and take double damage, and the charges end.",
         ],
         Phases = [new(0.75f, "Krag has seen enough!") { OnEnter = [new Join(Krag)] }, new(0.35f, "The brothers are furious!") { Pace = 0.9f }],
         EnrageAt = 139f,
         Hardnesses = [1f, 2.1f, 2.7f],
-        Harder = b => b.Change("stampede", "Heroic, Stampede: Krag does not wait. He comes almost at once, and charges from then on.", a => a) with { Phases = [b.Phases[0] with { BelowHealth = 0.95f }, .. b.Phases[1..]] },
+        Harder = b => b.Change("stampede", "Heroic, Stampede: Krag joins at 95% health instead of 75%.", a => a) with { Phases = [b.Phases[0] with { BelowHealth = 0.95f }, .. b.Phases[1..]] },
         Asks = false,
-        Teaches =
-        [
-            new("stampede", "Something new: Stampede", "Krag will aim at one of your raiders and run through everything in his way. Warn them, then call everybody behind Dorn. Krag runs into his brother instead, and both of them lie there.", CallKind.Dodge),
-        ],
         Tuning = TunedForFive(4.15f, 4.88f, 1.63f, 5.21f),
         Drops = new(["Warchief's Wall", "Older Brother's Fist", "Younger Brother's Knives", "Horn-Tipped Bow", "Staff of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
             ["Hoof-Dented Greaves", "Stampede Leathers", "Leggings for Standing Behind Someone"], ["Ring They Fought Over", "Band of the Other One"],

@@ -33,19 +33,15 @@ public static class Halvard
         Story = "Halvard met Edric's army on the lake, and the ice broke under both sides. He asked to come back. It took a hundred winters, and then he froze everybody who crossed the lake, until twenty of them came at once.",
         Briefing =
         [
-            "Cold Coffin: ice closes around one raider. Call Adds, then send everybody at the ice.",
-            "From 75%, Four Shots: he names four raiders and fires at them one by one. The last shot kills. Select that raider and order a defensive just before it.",
-            "From 33%, Winter Court: the cold hits everybody. Call Brace.",
+            "Cold Coffin: Freezes a random raider in a block of ice. They can do nothing and lose health every second, until the others destroy the ice.",
+            "Four Shots: Numbers four random raiders and shoots them in that order, the first after 4 seconds, then one every 2.5 seconds. The last shot deals 140% of its target's full health.",
+            "Winter Court: After 4 seconds, the cold damages the whole raid. Cannot be interrupted.",
         ],
         Phases = [new(0.75f, "Halvard loads four bullets!"), new(0.33f, "Halvard opens his court!")],
         EnrageAt = 133f,
         Hardnesses = [1f, 1.95f, 2.6f],
-        Harder = b => b.Change("four_shots", "Heroic, Four Shots: the last two kill. Both need a defensive, each at its own moment.", a => a.Its<Shots>(s => s with { Deadly = 2 })),
+        Harder = b => b.Change("four_shots", "Heroic, Four Shots: The last two shots deal 140% of their target's full health.", a => a.Its<Shots>(s => s with { Deadly = 2 })),
         Asks = false,
-        Teaches =
-        [
-            new("four_shots", "Something new: Four Shots", "He will name four raiders and shoot them one after the other. Nobody survives the last shot without a defensive. Find the raider he names last, select them, and order the defensive about two seconds before it comes. Too early, and it has run out again.", CallKind.Brace),
-        ],
         Tuning = TunedForFive(3.67f, 2.65f, 1.11f, 2.66f),
         Drops = new(["Door of the Frozen Hall", "Crown Splitter", "Icicles That Never Fell", "Bow of the Silent Hunt", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
             ["Glacier Greaves", "Leathers of the Silent Hunt", "Leggings of Black Ice"], ["Ring with Your Name on It", "Signet of the Last Guest"],

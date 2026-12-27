@@ -59,11 +59,13 @@ public static class Gravemaw
         Story = "The plague filled the pits at Hollow Hill, and nobody buried the dead properly. They got up as one body and took the living from the farms. The twenty buried him properly. It took a lot of shovels.",
         Briefing =
         [
-            "Bonecrusher nearly kills a tank and crushes their armor. Order a defensive, and have the other tank taunt before the next one.",
-            "Grave Pact needs people standing in every circle, or everybody pays. Out of each one that stays empty climbs a Boneling, so decide which ones to fill.",
-            "Gravecallers heal the boss, two at a time. Kick both, then kill them.",
-            "Bonelings chase one person each and cannot be taunted.",
-            "Bone Spikes come up under people. Step off.",
+            "Bonecrusher: Winds up for 2.6 seconds, then nearly kills the tank, who takes 60% more damage for 28 seconds. With only one tank it is 20% for 10 seconds. Cannot be interrupted.",
+            "Grave Pact: Opens several graves around him. After 6 seconds, the damage of each is split between those who stand in it. Each one with too few inside damages the whole raid, and a Boneling climbs out.",
+            "Raise Dead: Calls Bonelings and Gravecallers from the edge of the pit.",
+            "Bonelings [Summon]: Each one chases a random raider until that raider is dead. Tanks cannot taunt them.",
+            "Dark Mending [Cast, Heal]: Every 9 seconds, all living Gravecallers together heal Barrow for 2.5% of his health.",
+            "Bone Spikes: Shoot up under several random raiders after 2 seconds. Damages everybody within 3 metres of the spot.",
+            "Grave Wind: Damages the whole raid every 6 seconds. Cannot be avoided.",
         ],
         Phases =
         [

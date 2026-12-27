@@ -35,19 +35,15 @@ public static class Ashka
         Story = "Trappers took one of Grenna's pups and sold it. She killed them, and then every caravan that used the pass. She had eleven before the twenty got there. She never asked anybody for anything.",
         Briefing =
         [
-            "Pounce: a ring under somebody, then she lands on it. Call Dodge.",
-            "From 75%, The Pack: her pups hunt one raider. Call Adds, so that your tank grabs them quickly, then send everybody at them. While they live, she gets stronger.",
-            "From 30%, Blood Scent: she leaves the tank for whoever is hurt most. Call Brace, then order your tank to taunt her back.",
+            "Pounce: Picks the spot where a random raider near her stands, and lands on it 3 seconds later. Damages everybody within 4 metres of it.",
+            "The Pack: Calls two pups that hunt the same random raider until a tank gets hold of them. While a pup lives, Grenna deals 25% more damage every 5 seconds, up to 6 times.",
+            "Blood Scent: Leaves the tank and attacks the raider with the least health, for 9 seconds or until a tank taunts her.",
         ],
         Phases = [new(0.75f, "Grenna calls her pups!"), new(0.3f, "Grenna smells blood!") { Pace = 0.85f }],
         EnrageAt = 130f,
         Hardnesses = [1f, 3.25f, 4.3f],
-        Harder = b => b.Change("the_pack", "Heroic, The Pack: three pups come instead of two.", a => a.Its<Summon>(s => s with { Count = new(3, 6, 10, 12) })),
+        Harder = b => b.Change("the_pack", "Heroic, The Pack: Three pups instead of two.", a => a.Its<Summon>(s => s with { Count = new(3, 6, 10, 12) })),
         Asks = false,
-        Teaches =
-        [
-            new("the_pack", "Something new: The Pack", "Her pups are coming. They hunt one of your raiders until the tank gets hold of them, and as long as they live she hits harder and harder. Warn your people, then send everybody at the pups until they are gone.", CallKind.Adds),
-        ],
         Tuning = TunedForFive(1.72f, 3.35f, 1.13f, 2.48f),
         Drops = new(["Shield of the Old Alpha", "Alpha's Jawbone", "Milk Teeth", "Howling Bow", "Moonlit Antler"], ["Packleader's Hauberk", "Shed Winter Fur", "Howler's Mantle"],
             ["Wolfhide Greaves", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Band Cut from a Collar"],

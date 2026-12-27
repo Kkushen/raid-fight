@@ -28,21 +28,17 @@ public static class Nettle
         Story = "Nettle was the herb woman of a village by the mire. The harvest failed, and she asked for fields that grow. They grew through the houses. The twenty needed three days to cut a path to her.",
         Briefing =
         [
-            "Bitter Brew heals her. Call Kick, then interrupt her.",
-            "From 75%, Spore Seeds: vines drag everybody into one heap, and two carry a seed that bursts. Call Dodge, then Spread.",
-            "Thorns grow where a seed bursts, and stay for a while. Spread out early, so that they grow at the edge.",
-            "Spore Rot stays on whoever stood too close to a seed. Order a dispel.",
-            "From 45%, Bog Leap: a ring under somebody, then she lands on it. Call Dodge.",
+            "Bitter Brew: After 5 seconds, she heals herself for 9% of her health.",
+            "Spore Seeds: Vines drag everybody but the tank into one heap and hold them for up to 6 seconds. Two random raiders carry a seed that bursts after 5.5 seconds and damages everybody within 4 metres.",
+            "Thorns [Area]: Grow where a seed bursts, for 40 seconds. Whoever stands in them takes damage.",
+            "Spore Rot [Debuff]: Stays for 24 seconds on everybody hit by the seed of somebody else, and hurts every 2 seconds. Stacks up to 4 times. Can be dispelled.",
+            "Bog Leap: Picks the spot where a random raider stands, and lands on it 3 seconds later. Damages everybody within 4 metres of it. She does not follow whoever walks away.",
         ],
         Phases = [new(0.75f, "Nettle opens her seed pods!"), new(0.45f, "Nettle leaves the mire!")],
         EnrageAt = 164f,
         Hardnesses = [1f, 2.25f, 2.6f],
-        Harder = b => b.Change("spore_seeds", "Heroic, Spore Seeds: three carry a seed instead of two.", a => a.Its<Zone>(z => z with { Count = new(3, 6, 9, 14) })),
+        Harder = b => b.Change("spore_seeds", "Heroic, Spore Seeds: Three raiders carry a seed instead of two.", a => a.Its<Zone>(z => z with { Count = new(3, 6, 9, 14) })),
         Asks = false,
-        Teaches =
-        [
-            new("spore_seeds", "Something new: Spore Seeds", "Her vines drag everybody into one heap, and two of them carry a seed. When it bursts, everybody close by is hit. Warn them, and as soon as you see the rings, spread them out.", CallKind.Dodge),
-        ],
         Tuning = TunedForFive(2.5f, 4.45f, 2f, 4.4f),
         Drops = new(["Barkwall Shield", "Root That Bit Back", "Reed-Thin Blades", "Willow Recurve", "Staff of Slow Rot"], ["Barkmail Hauberk", "Mudlark's Coat", "Robes of Wet Moss"],
             ["Stilts of the Mire", "Leech-Proof Leathers", "Fen-Walker Leggings"], ["Ring of Clinging Ivy", "Toadstool Signet"],

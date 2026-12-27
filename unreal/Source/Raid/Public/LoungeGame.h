@@ -292,6 +292,7 @@ private:
 	void DrawEmpty(const FString& Symbol, const FString& Text);
 	void DrawNames();
 	/** Whoever comes along to this boss. Click one to see them. */
+	void DrawTags(const RfMove& Move, float X, float Y, float W);
 	void DrawParty(bool bAll, float X, float Y, float W);
 	FString Named(int32 Member) const;
 
@@ -299,8 +300,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<ALoungePlayer> Player;
 	bool bFull = false;         // a page covers the room
 	float PX = 0, LW = 0, SX = 0, SW = 0;
-	int32 BriefOf = INDEX_NONE; // the boss these belong to
+	int32 BriefOf = INDEX_NONE, BriefHard = 0; // the boss and the difficulty these belong to
 	RfBoss Brief{};
 	TArray<RfMove> BossMoves;
+	int32 Reading = 0;          // the move whose text is shown, when there is no room for all
 	int32 Sacking = 0;          // who is dismissed with one more click
 };

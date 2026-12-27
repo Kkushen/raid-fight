@@ -27,14 +27,6 @@ struct FComing
 	FName Spell;
 };
 
-/** Something new about a boss, told a moment before it happens for the first time. */
-struct FLesson
-{
-	FName Spell;
-	FString Title, Text;
-	ECall Answer = ECall::Dodge;
-};
-
 /** A turning point the player decides. Empty when there is none. */
 struct FChoice
 {
@@ -82,7 +74,6 @@ public:
 	void Choose(int32 Option);
 	/** What the raiders are like, in raid order. */
 	TArray<RfPerson> People() const;
-	TArray<FLesson> Lessons() const;
 	/** What everybody has done and suffered so far, in raid order. */
 	TArray<RfMeter> Meters() const;
 	/** The latest hits on this raider, oldest first. */
@@ -135,7 +126,7 @@ struct FBriefing
 	RfBoss Boss{};
 	TArray<RfMove> Moves;
 	/** False for what is no boss. */
-	static bool Read(const FString& Id, FBriefing& Into);
+	static bool Read(const FString& Id, FBriefing& Into, int32 Difficulty = 0);
 };
 
 /** What there is to practise, and what it is worth. */

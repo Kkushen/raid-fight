@@ -78,6 +78,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 ## How to add a boss
 
 1. Write `sim/Bosses/<Name>.cs`. Copy one that is close, such as `Ashka.cs` for five raiders or `Morvane.cs` for a raid. `Boss` has everything: health, abilities, story, briefing, phases, how hard it is for each size (`Tuning`) and what it carries (`Drops`).
+   `Briefing` is one line for each ability: who it hits, how, when, and what it leaves behind, in numbers where they help. It never says what to call or order, the player draws that conclusion. Tags such as Cast or Heal come from the ability itself (`Preview.cs`).
 2. Abilities are made of pieces: `Zone`, `HitRaid`, `HitTarget`, `Summon`, `Repel`, `MendBoss` and more in `Encounter.cs`. A new kind of mechanic is a new `Piece`.
 3. Put it into a stage in `sim/Bosses/Stages.cs`. All lists follow from that.
 4. Give the boss, and everybody who comes along, a row in `unreal/Source/Raid/Private/BossLooks.cpp`: figure, size, colour, helpers. The war table takes its list from the rules.

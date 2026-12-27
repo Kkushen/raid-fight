@@ -66,13 +66,15 @@ public static class Ysolde
         Story = "Hedda asked the winter to stop her enemies at the door. It killed them, and her people too, and then it went on to the farms. The twenty fought her in her own hall. They write that it was draughty.",
         Briefing =
         [
-            "Rime Brand bursts around whoever carries it. Marked raiders run out, or call Spread.",
-            "Shared Winter is split by everybody in the circle. Gather them on the marked one.",
-            "Shatterline sends walls of ice at people. Step sideways.",
-            "Cold Coffin freezes people in blocks of ice, far apart. Break them out, those who reach far first.",
-            "Glacial Hymn chills everybody for a long time. Kick it, or dispel the worst.",
-            "Below 60% she closes herself in ice for the Hymn of the Hall. Nobody can kick her through it: keep big spells to break the ice, then kick.",
-            "Below 60% Whiteout freezes everything far from her. Come in close.",
+            "Glacial Hymn: After 3 seconds, damages the whole raid and gives everybody Bone Chill.",
+            "Bone Chill [Debuff]: For 20 seconds, hurts every 2 seconds and slows by 7%. Stacks up to 5 times. Can be dispelled.",
+            "Rime Brand: Marks several random raiders. After 4 seconds, each mark bursts and damages everybody within 4 metres of whoever carries it.",
+            "Shared Winter: Marks a random raider. After 7 seconds, the damage is split between everybody within 4 metres of them. With too few inside, the whole raid takes damage on top.",
+            "Shatterline: Walls of ice shoot from her towards several random raiders after 2 seconds. They damage whoever stands in the way, and stay for 5 seconds.",
+            "Cold Coffin: Freezes several random raiders in blocks of ice. They can do nothing and lose health every second, until the others destroy the ice.",
+            "Hymn of the Hall: Closes herself in ice worth 5% of her health and sings for 12 seconds. She cannot be interrupted until the ice is broken. At the end, heavy damage and Bone Chill for the whole raid.",
+            "Whiteout: After 3 seconds, a storm damages everybody more than 9 metres away from her. It stays there for 5 seconds.",
+            "Biting Cold: Damages the whole raid every 6 seconds. Cannot be avoided.",
         ],
         Phases =
         [

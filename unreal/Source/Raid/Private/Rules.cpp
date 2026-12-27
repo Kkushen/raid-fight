@@ -24,7 +24,6 @@ namespace
 		rf_calls_t Calls = nullptr;
 		rf_curve_t Curve = nullptr;
 		rf_timers_t Timers = nullptr;
-		rf_lessons_t Lessons = nullptr;
 		rf_boss_t Boss = nullptr;
 		rf_boss_moves_t BossMoves = nullptr;
 		rf_meters_t Meters = nullptr;
@@ -122,7 +121,7 @@ namespace
 			};
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events")); Find(Auras, TEXT("rf_auras"));
-			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Curve, TEXT("rf_curve")); Find(Timers, TEXT("rf_timers")); Find(Lessons, TEXT("rf_lessons"));
+			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Curve, TEXT("rf_curve")); Find(Timers, TEXT("rf_timers"));
 			Find(Boss, TEXT("rf_boss")); Find(BossMoves, TEXT("rf_boss_moves")); Find(Meters, TEXT("rf_meters")); Find(Recap, TEXT("rf_recap"));
 			Find(Place, TEXT("rf_place")); Find(Pull, TEXT("rf_pull")); Find(Prices, TEXT("rf_prices")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
@@ -442,13 +441,13 @@ void FRules::Read()
 	}
 }
 
-bool FBriefing::Read(const FString& Id, FBriefing& Into)
+bool FBriefing::Read(const FString& Id, FBriefing& Into, int32 Difficulty)
 {
 	const FLibrary& L = Library();
 	Into = FBriefing();
 	if (!L.bReady || L.Boss(TCHAR_TO_UTF8(*Id), &Into.Boss) < 0) return false;
-	Into.Moves.SetNumZeroed(Into.Boss.Moves);
-	Into.Moves.SetNum(FMath::Max(0, L.BossMoves(TCHAR_TO_UTF8(*Id), Into.Moves.GetData(), Into.Moves.Num())));
+	Into.Moves.SetNumZeroed(Into.Boss.Moves + 4); // harder ones do more
+	Into.Moves.SetNum(FMath::Max(0, L.BossMoves(TCHAR_TO_UTF8(*Id), Difficulty, Into.Moves.GetData(), Into.Moves.Num())));
 	return true;
 }
 
@@ -491,15 +490,6 @@ float FRules::PriceAt(int32 Which) const
 	float All[(int32)ECall::Count + OrderKinds] = {};
 	Library().Prices(Handle, All, UE_ARRAY_COUNT(All));
 	return All[Which];
-}
-
-TArray<FLesson> FRules::Lessons() const
-{
-	RfLesson Raw[8];
-	const int32 Count = Library().Lessons(Handle, Raw, UE_ARRAY_COUNT(Raw));
-	TArray<FLesson> All;
-	for (int32 i = 0; i < Count; i++) All.Add({ *Text(Raw[i].Spell), Text(Raw[i].Title), Text(Raw[i].Text), (ECall)Raw[i].Call });
-	return All;
 }
 
 void FRules::ReadCurve()

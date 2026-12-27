@@ -37,9 +37,6 @@ public struct RfEvent { public int Kind, Source, Target, Text, Zone, School; pub
 public struct RfTimer { public int Spell, Name, School, Call; public float At; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfLesson { public int Spell, Title, Text, Call; }
-
-[StructLayout(LayoutKind.Sequential)]
 public unsafe struct RfChoice { public int Title, Text; public fixed int Names[4]; public fixed int Texts[4]; }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -58,7 +55,7 @@ public struct RfHit { public int Source, What, School; public float Time, Amount
 public struct RfBoss { public int Name, Title, Intro, Story, Moves; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfMove { public int Spell, Name, School, Call, Text; public float From; }
+public struct RfMove { public int Spell, Name, School, Call, Text, Tags; public float From; }
 
 /// <summary>
 /// The fight behind a handful of C functions. Every function answers -1 when something went wrong and never lets an
@@ -439,27 +436,13 @@ public static unsafe partial class Exports
 
     /// <summary>What a boss does, for reading before the fight.</summary>
     [UnmanagedCallersOnly(EntryPoint = "rf_boss_moves", CallConvs = [typeof(CallConvCdecl)])]
-    public static int BossMoves(byte* boss, RfMove* into, int room)
+    public static int BossMoves(byte* boss, int difficulty, RfMove* into, int room)
     {
         try
         {
             int n = 0;
-            foreach (PreviewLine p in Preview.Of(Encounters.Get(Read(boss))))
-                if (n < room) into[n++] = new RfMove { Spell = Number(p.SpellId), Name = Number(p.Name), School = (int)p.School, Call = (int?)p.Call ?? -1, Text = Number(p.Text), From = p.From };
-            return n;
-        }
-        catch (Exception e) { return Fail(e); }
-    }
-
-    /// <summary>The cards for what is new about this boss.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "rf_lessons", CallConvs = [typeof(CallConvCdecl)])]
-    public static int Lessons(int fight, RfLesson* into, int room)
-    {
-        try
-        {
-            int n = 0;
-            Fight f = Get(fight).Fight;
-            if (f.Teaches) foreach (Teaching t in f.Encounter.Teaches) if (n < room) into[n++] = new RfLesson { Spell = Number(t.SpellId), Title = Number(t.Title), Text = Number(t.Text), Call = (int)t.Answer };
+            foreach (PreviewLine p in Preview.Of(Encounters.Get(Read(boss)).At((Difficulty)Math.Clamp(difficulty, 0, 2))))
+                if (n < room) into[n++] = new RfMove { Spell = Number(p.SpellId), Name = Number(p.Name), School = (int)p.School, Call = (int?)p.Call ?? -1, Text = Number(p.Text), Tags = Number(string.Join("|", p.Tags)), From = p.From };
             return n;
         }
         catch (Exception e) { return Fail(e); }

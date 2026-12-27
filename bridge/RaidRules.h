@@ -39,9 +39,6 @@ typedef struct RfEvent { int32_t Kind, Source, Target, Text, Zone, School; float
 // What the boss does next. Call: 0 dodge, 1 brace, 2 kick, 3 adds, 4 gather. At is when the raid has to react.
 typedef struct RfTimer { int32_t Spell, Name, School, Call; float At; } RfTimer;
 
-// Something new about this boss: a card to show before Spell comes, and the call that answers it.
-typedef struct RfLesson { int32_t Spell, Title, Text, Call; } RfLesson;
-
 // Something the player has to decide while the game crawls.
 typedef struct RfChoice { int32_t Title, Text, Names[4], Texts[4]; } RfChoice;
 
@@ -58,9 +55,10 @@ typedef struct RfMeter { int32_t Unit, Kicks, Dispels, Falls; float Damage, Heal
 typedef struct RfHit { int32_t Source, What, School; float Time, Amount, HpAfter; } RfHit;
 
 // Who a boss is, and what he does. Intro is one line, Story a few sentences, Moves how many lines rf_boss_moves has.
-// A move without Spell and Name is general advice. Call is -1 when no call answers it. From: the share of health at which it starts.
+// Text says what a move does. Tags: what kind of thing it is, such as "Cast|Heal". Spell is empty for what is no ability of its own, and Call is -1 when no call
+// answers it: that is for choosing buttons and never shown. From: the share of health at which it starts. Harder ones have a line more than Moves.
 typedef struct RfBoss { int32_t Name, Title, Intro, Story, Moves; } RfBoss;
-typedef struct RfMove { int32_t Spell, Name, School, Call, Text; float From; } RfMove;
+typedef struct RfMove { int32_t Spell, Name, School, Call, Text, Tags; float From; } RfMove;
 
 // Loaded from the dll by name.
 typedef int32_t (*rf_start_t)(const char* Boss, int32_t Difficulty, int32_t Size, int32_t Seed, int32_t Waits);
@@ -82,8 +80,7 @@ typedef int32_t (*rf_curve_t)(int32_t Fight, float* Into, int32_t Room);
 typedef int32_t (*rf_timers_t)(int32_t Fight, RfTimer* Into, int32_t Room);
 // Boss is the id, such as "ashka". These need no fight.
 typedef int32_t (*rf_boss_t)(const char* Boss, RfBoss* Into);
-typedef int32_t (*rf_boss_moves_t)(const char* Boss, RfMove* Into, int32_t Room);
-typedef int32_t (*rf_lessons_t)(int32_t Fight, RfLesson* Into, int32_t Room);
+typedef int32_t (*rf_boss_moves_t)(const char* Boss, int32_t Difficulty, RfMove* Into, int32_t Room);
 typedef int32_t (*rf_people_t)(int32_t Fight, RfPerson* Into, int32_t Room);
 typedef int32_t (*rf_choice_t)(int32_t Fight, RfChoice* Into);
 typedef int32_t (*rf_choose_t)(int32_t Fight, int32_t Option);

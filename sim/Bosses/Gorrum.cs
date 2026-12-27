@@ -29,19 +29,15 @@ public static class Gorrum
         Story = "The quarrymen dug into the cave where Gorrum slept. He killed the day shift, and nobody went down to look for them. The twenty did. The first line of their report says: \"He throws rocks.\"",
         Briefing =
         [
-            "Rock Throw: a rock lands on somebody and stays there. Call Dodge. Nobody can shoot or heal through a rock.",
-            "From 75%, Earthshaker: only the space behind a rock is safe. Call Gather, then send everybody behind the same one. The quake breaks them.",
-            "From 30%, Pummel: he stands up and beats the tank. Call Brace.",
+            "Rock Throw: Throws a rock at the spot where a random raider stands. It lands 3 seconds later and damages everybody within 4 metres. The rock stays there, and nobody can shoot, cast or heal through it.",
+            "Earthshaker: After 6 seconds, damages everybody who has no rock between him and them. Whoever is hit takes 35% more damage for 50 seconds. All rocks break. Cannot be interrupted.",
+            "Pummel: Winds up for 2.6 seconds, then hits the tank very hard. Cannot be interrupted.",
         ],
         Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!")],
         EnrageAt = 145f,
         Hardnesses = [1f, 2.9f, 3.9f],
-        Harder = b => b.Change("earthshaker", "Heroic, Earthshaker: it comes much sooner after he raises his fists. Call Gather in time.", a => a with { Spell = a.Spell with { CastTime = 4.6f } }),
+        Harder = b => b.Change("earthshaker", "Heroic, Earthshaker: Comes after 4.6 seconds instead of 6.", a => a with { Spell = a.Spell with { CastTime = 4.6f } }),
         Asks = false,
-        Teaches =
-        [
-            new("earthshaker", "Something new: Earthshaker", "He is about to shake the whole floor. The rocks he threw are still lying there, and behind one of them nothing can hit you. Get everybody behind the same rock, the tank too.", CallKind.Gather),
-        ],
         Tuning = TunedForFive(2.41f, 4.04f, 1.15f, 3.57f),
         Drops = new(["Slab That Held", "Unfinished Statue's Arm", "Chipped Obsidian", "Quarry Longbow", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
             ["Rubble Greaves", "Sure-Foot Leathers", "Leggings of the Deep Vein"], ["Ring He Could Not Chew", "Band of Fool's Gold"],

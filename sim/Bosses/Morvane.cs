@@ -49,12 +49,13 @@ public static class Morvane
         Story = "Masons built Torrick to guard the cinder gate, and a fire got into him. He burned the garrison in their beds. The twenty had to put him out in pieces, because the pieces kept crawling away.",
         Briefing =
         [
-            "Soul Scorch burns everybody. Kick it.",
-            "Cinder Slam hits everything in front of the tank. Stand to the side.",
-            "Falling Embers land on people and keep burning. Walk out. Whoever is hit smoulders until dispelled.",
-            "He draws strength from fire that burns close to him. Order your tank to drag him away from it.",
-            "Cinderlings crawl out twice and go for the soft ones. Switch to them.",
-            "When a whole wave of Cinderlings is dead, his fire goes out for eight seconds and he takes double damage. Keep the big spells for it.",
+            "Soul Scorch: After 3 seconds, burns the whole raid for heavy damage.",
+            "Cinder Slam: Winds up for 2.4 seconds, then hits everybody in a wide cone towards the tank, up to 14 metres.",
+            "Falling Embers: Fire falls on the spots where several random raiders stand, 2 seconds later. It damages everybody within 3 metres and burns there for 8 seconds.",
+            "Smouldering [Debuff]: Stays for 16 seconds on everybody hit by falling embers, and hurts every 2 seconds. Stacks up to 3 times. Can be dispelled.",
+            "Stoked [Buff]: While Torrick stands in burning embers, he deals 7% more damage every 1.5 seconds, up to 6 times. It fades 7 seconds after he leaves the fire.",
+            "Cinderlings [Summon]: Crawl out at 68% and at 40% and attack healers first. When the whole wave is dead, Torrick is stunned for 8 seconds and takes double damage.",
+            "Heat Wave: Damages the whole raid every 6 seconds. Cannot be avoided.",
         ],
         Phases =
         [

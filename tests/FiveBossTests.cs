@@ -49,8 +49,8 @@ public class FiveBossTests(ITestOutputHelper output)
     public void ItIsExplainedAndItDropsSomething(string id)
     {
         EncounterDef boss = Encounters.Get(id);
-        Assert.NotEmpty(boss.Teaches);
-        Assert.All(boss.Teaches, t => Assert.Equal(t.Answer, Fight.CallFor(boss.Boss.Abilities.First(a => a.Spell.Id == t.SpellId))));
+        PreviewLine[] lines = Preview.Of(boss);
+        Assert.All(boss.Boss.Abilities, a => Assert.Contains(lines, l => l.SpellId == a.Spell.Id));
         Wearer[] five = [.. Roster.Starting.Select(r => Classes.Get(r.Class).Wears)];
         for (int seed = 0; seed < 50; seed++) Assert.Equal(Loot.DropsFor(5), Loot.Drop(boss, five, new Random(seed)).Count);
     }
@@ -80,7 +80,7 @@ public class FiveBossTests(ITestOutputHelper output)
     {
         foreach (EncounterDef boss in Encounters.Five)
         {
-            string[] taught = [.. boss.Teaches.Select(t => boss.Boss.Abilities.First(a => a.Spell.Id == t.SpellId).Spell.Name)];
+            string[] taught = [Preview.Of(boss).First(l => l.From < 1f).Name];
             int felled = Enumerable.Range(0, 100).AsParallel().Sum(seed =>
             {
                 Fight fight = Pupil.Start(boss.Id, seed);
