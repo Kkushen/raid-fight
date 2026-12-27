@@ -28,6 +28,8 @@ namespace
 		rf_boss_moves_t BossMoves = nullptr;
 		rf_meters_t Meters = nullptr;
 		rf_recap_t Recap = nullptr;
+		rf_sums_t Sums = nullptr;
+		rf_flow_t Flow = nullptr;
 		rf_place_t Place = nullptr;
 		rf_pull_t Pull = nullptr;
 		rf_prices_t Prices = nullptr;
@@ -122,7 +124,7 @@ namespace
 			Find(Start, TEXT("rf_start")); Find(Step, TEXT("rf_step")); Find(State, TEXT("rf_state"));
 			Find(Units, TEXT("rf_units")); Find(Zones, TEXT("rf_zones")); Find(Events, TEXT("rf_events")); Find(Auras, TEXT("rf_auras"));
 			Find(Call, TEXT("rf_call")); Find(Calls, TEXT("rf_calls")); Find(Curve, TEXT("rf_curve")); Find(Timers, TEXT("rf_timers"));
-			Find(Boss, TEXT("rf_boss")); Find(BossMoves, TEXT("rf_boss_moves")); Find(Meters, TEXT("rf_meters")); Find(Recap, TEXT("rf_recap"));
+			Find(Boss, TEXT("rf_boss")); Find(BossMoves, TEXT("rf_boss_moves")); Find(Meters, TEXT("rf_meters")); Find(Recap, TEXT("rf_recap")); Find(Sums, TEXT("rf_sums")); Find(Flow, TEXT("rf_flow"));
 			Find(Place, TEXT("rf_place")); Find(Pull, TEXT("rf_pull")); Find(Prices, TEXT("rf_prices")); Find(Ready, TEXT("rf_ready"));
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
@@ -456,6 +458,22 @@ TArray<RfMeter> FRules::Meters() const
 	TArray<RfMeter> All;
 	All.SetNumZeroed(Units.Num());
 	All.SetNum(FMath::Max(0, Library().Meters(Handle, All.GetData(), All.Num())));
+	return All;
+}
+
+TArray<RfSum> FRules::Sums(ELog Kind, ESplit By, const FString& Who, float From, float To) const
+{
+	TArray<RfSum> All;
+	All.SetNumZeroed(128);
+	All.SetNum(FMath::Max(0, Library().Sums(Handle, (int32)Kind, TCHAR_TO_UTF8(*Who), (int32)By, From, To, All.GetData(), All.Num())));
+	return All;
+}
+
+TArray<float> FRules::Flow(ELog Kind, const FString& Who) const
+{
+	TArray<float> All;
+	All.SetNumZeroed(FMath::Max(1, FMath::CeilToInt(Clock()) + 1));
+	All.SetNum(FMath::Max(0, Library().Flow(Handle, (int32)Kind, TCHAR_TO_UTF8(*Who), All.GetData(), All.Num())));
 	return All;
 }
 

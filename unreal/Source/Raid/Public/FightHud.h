@@ -47,6 +47,12 @@ public:
 	/** After the fight: what is to be handed out, and whether its page is open. */
 	FHandout Loot;
 	bool bHanding = false;
+	/** After the fight: the page that says who did what with which ability, and when. */
+	bool bLog = false;
+	void TurnLog(int32 Tab);
+	void StepLog(int32 By);
+	/** Abilities, or whom they went to. */
+	void SwapLog() { bLogEnds = !bLogEnds; LogRow = 0; }
 	/** Nobody can hear that. */
 	void Muted() { Hush = 0.4f; }
 
@@ -111,6 +117,14 @@ private:
 	/** Answers where the next one would begin. */
 	float DrawFall(const FFall& Fall, float X, float Y, float W, int32 Most = 5);
 	void DrawMeter(float X, float Y, float W, int32 Rows);
+	/** Which abilities this list of the meter comes from, for one raider. In FightLog.cpp, like the page. */
+	void DrawWork(const RfUnit& Who, float X, float Y, float W);
+	void ReadLog();
+	void DrawLog();
+	void DrawFlow(float X, float Y, float W, float Long);
+	void DrawLogDeaths(float X, float Y, float W);
+	/** Lets the wheel turn a list of the page. First is the line on top. */
+	void Wheel(int32& First, int32 Rows, int32 All, float X, float Y, float W, float H);
 	/** The deaths, the latest first. Pointing at one shows what led to it. */
 	void DrawDeaths(float X, float Y, float W, int32 Rows);
 	/** Lets the wheel turn a list that is longer than its place. Answers which line is the first. */
@@ -160,6 +174,15 @@ private:
 	FString SecondName;             // of whoever leads next to the player
 	int32 Meter = 0;                // damage, healing, taken, kicks, deaths, or -1: folded away
 	int32 MeterFrom = 0;            // its first line
+	int32 LogTab = 0, LogWho = 0;   // damage, healing, taken or deaths, and of whom. 0 is everybody
+	bool bLogEnds = false;          // by whoever was at the other end, and not by ability
+	int32 LogFirst = 0, LogRow = 0; // the first line of both lists
+	float LogFrom = 0, LogTo = 0;   // the part of the fight that is looked at, in seconds since the pull. LogTo 0 is all of it
+	float LogGrab = -1;             // where the mouse went down on the curve
+	FString LogAsked;               // what the lists below were added up for
+	TArray<RfSum> LogRaid, LogRows;
+	TArray<float> LogFlow;
+	TArray<int32> LogOrder;         // the raiders as they stand there
 	FBox2D Rolls = FBox2D(ForceInit); // where the wheel turns it, in pixels. Not valid while everything fits
 	static constexpr int32 Timers = 5;
 	FString TimerOf[Timers];        // what each place in the list of timers is for, also while nothing is there

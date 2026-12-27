@@ -149,7 +149,7 @@ public sealed partial class Fight
             if (!h.Contains(r.Pos)) h.Struck &= ~bit;
             if (!r.Alive || (h.Struck & bit) != 0 || !h.Contains(r.Pos)) continue;
             h.Struck |= bit;
-            r.AvoidableTaken += Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            HurtCareless(r, h.ImpactDamage, Boss, h.Name, h.School);
             if (h.Leaves is not null && r.Alive) ApplyAura(r, h.Leaves, Boss);
         }
     }
@@ -301,7 +301,7 @@ public sealed partial class Fight
         foreach (Raider r in Raiders)
         {
             if (!r.Alive || IsCovered(r)) continue;
-            r.AvoidableTaken += Hurt(r, h.ImpactDamage, Boss, h.Name, h.School);
+            HurtCareless(r, h.ImpactDamage, Boss, h.Name, h.School);
             if (h.Leaves is not null && r.Alive) ApplyAura(r, h.Leaves, Boss);
         }
     }
