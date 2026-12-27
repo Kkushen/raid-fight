@@ -124,4 +124,5 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 - `-FightMoves` counts figures that turn too fast or slide, and writes it into the log as `MOVES` when the fight ends.
 - With `/Game/Raid/Arena?game=/Script/Raid.LookGame`: `-LookSpells=fireball,soul_bolt` shows what spells throw, `-LookFx=/Game/...` effects, `-LookRuns=Fey/Plain` a hero running in every direction, `-LookGround=heal_ground` one kind of area on the ground with nobody in it, each with `-LookShot=file.png`.
 - `play.cmd /Game/Raid/Lounge -ShowEnding` opens the page with the end of the story, however far the guild is.
+- `-windowed -ResX=1920 -ResY=1080` for a window of that size. Without it the game fills the screen the way the settings say.
 - `-Guild=file` uses another save, so that the player's own stays as it is.

@@ -193,7 +193,8 @@ protected:
 	void Inspect(const RfMember& Who, const TArray<RfItem>& Has, int32 Slot, float X, float Y) { Inspected = Who; InspectedHas = Has; InspectedSlot = Slot; InspectedAt = FVector2D(X, Y); }
 	/** The Tip of this frame goes above this line instead. */
 	void TipAbove(float Y) { TipFoot = Y; }
-	static constexpr float InspectW = 940, InspectH = 226;
+	static constexpr float InspectW = 940; // on a line of its own: together the compiler takes the second one for an export
+	static constexpr float InspectH = 226;
 	void DrawTip();
 	bool Over(float X, float Y, float W, float H) const;
 	/** Something to click on that draws itself. True while the mouse is on it. */

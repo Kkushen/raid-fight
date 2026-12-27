@@ -85,7 +85,7 @@ def coal():
     k.out(k.code('float low = saturate(1 - (W.z - 62) / 75); float v = smoothstep(0.45, 0.8, N.r + 0.07 * sin(T * 1.7 + W.x * 0.09)); return float3(1, 0.20, 0.035) * (v * 1.6 + 0.12) * low * low;', 3, W=W, N=t, T=T), P.MP_EMISSIVE_COLOR); return k.done()
 
 for name, _ in SCREEN.values():
-    t = bring(FROM + name, 'T_' + name[:-4]); tune(t, srgb=True); assets.save_loaded_asset(t)
+    t = bring(FROM + name, 'T_' + name[:-4]); tune(t, srgb=True, never_stream=True); assets.save_loaded_asset(t)
 bring(FROM + 'mirror.hdr', 'T_Hub_Mirror')
 def instance(name, parent, numbers={}, colours={}, pictures={}):
     path = TO + 'MI_Hub_' + name
