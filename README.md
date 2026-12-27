@@ -32,6 +32,7 @@ The training yard is the last entry on the war table: one hero against dummies t
 | After a win: N | On to the next boss, without going home first |
 | Before the pull: right click, Usual spots | Everybody keeps the place you gave them, and goes there again the next time you meet this boss. Usual spots forgets it |
 | Rage meter | Every call and order heats it up, big ones more, and it cools when you are quiet. A perfectly timed call costs half, a useless one double. Hot: slower raiders, and some ignore you. Full: you are silent for 5 seconds |
+| Fight log | Point at a raider on the meter to see their abilities. After a fight, L opens the whole log: every ability with casts, hits, crits and overhealing, the targets, the deaths, and a curve. Drag over the curve to look at one part of the fight |
 | Click a special on the right | That raider uses it as soon as possible. With somebody else selected, protective ones go to them |
 | J, K | Everybody uses their special now; everybody saves it for your call, or stops saving |
 | U, or click a fallen raider | Bring them back. Two per fight with 20 raiders, and one returns after 150 seconds |

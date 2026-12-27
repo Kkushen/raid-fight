@@ -9,6 +9,8 @@
 enum class EOrder : int32 { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt, TurnBoss, DragBoss, Shift, GetIn, GetOut, Behind, Hold, Home, Burn, PlaySafe, HealUp, Calm, Hype, Special, Save, Raise, Dispel };
 constexpr int32 OrderKinds = 25;
 enum class ECall : int32 { Dodge, Brace, Kick, Adds, Gather, Count };
+enum class ELog : int32 { Damage, Healing, Taken, Casts };
+enum class ESplit : int32 { Raider, Ability, Other };
 enum class EHappening : int32
 {
 	CastStart, CastDone, CastCancelled, Interrupted, Launch, Damage, Heal, Swing,
@@ -85,6 +87,10 @@ public:
 	TArray<FLesson> Lessons() const;
 	/** What everybody has done and suffered so far, in raid order. */
 	TArray<RfMeter> Meters() const;
+	/** The log added up, the largest first. Who is an id, or empty for everybody. The times are those of State. */
+	TArray<RfSum> Sums(ELog Kind, ESplit By, const FString& Who = FString(), float From = 0, float To = 1e9f) const;
+	/** How much of it there was in each second since the pull. */
+	TArray<float> Flow(ELog Kind, const FString& Who = FString()) const;
 	/** The latest hits on this raider, oldest first. */
 	TArray<RfHit> Recap(const FString& Who) const;
 	bool Engaged() const { return State.PulledAt >= 0; }

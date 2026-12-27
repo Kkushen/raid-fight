@@ -273,6 +273,17 @@ void ARaidCommander::Buttons(float Seconds)
 			Hud->Loot.Turn((WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0));
 			return;
 		}
+		if (AFightHud* Hud = Screen(); Hud && Hud->bLog)
+		{
+			const FKey Tabs[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+			for (int32 i = 0; i < 4; i++) if (WasInputKeyJustPressed(Tabs[i])) Hud->TurnLog(i);
+			if (WasInputKeyJustPressed(EKeys::Tab)) Hud->SwapLog();
+			if (WasInputKeyJustPressed(EKeys::Up)) Hud->StepLog(-1);
+			if (WasInputKeyJustPressed(EKeys::Down)) Hud->StepLog(1);
+			if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::BackSpace) || WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::L)) Hud->bLog = false;
+			return;
+		}
+		if (WasInputKeyJustPressed(EKeys::L)) { if (AFightHud* Hud = Screen()) Hud->bLog = true; return; }
 		if (WasInputKeyJustPressed(EKeys::Enter)) Press(EButton::Again);
 		else if (WasInputKeyJustPressed(EKeys::N)) Press(EButton::Next);
 		else if (WasInputKeyJustPressed(EKeys::BackSpace)) Press(EButton::Leave);
