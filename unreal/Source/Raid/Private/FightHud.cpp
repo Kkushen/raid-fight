@@ -1018,7 +1018,7 @@ void AFightHud::DrawCurve(float X, float Y, float W, float H, float In, bool bCa
 	Fill(X, Floor, W, 2, Faded(Bronze, 0.8f));
 	if (In > Span) return;
 	const float At = X + W * (1 - FMath::Max(0.f, In) / Span), Top = Floor - Rules->Fits(In) * Most;
-	Fill(At - 1, Y, 2, H, Faded(FLinearColor::White, 0.55f));
+	Fill(At - 1, Top, 2, Floor - Top, Faded(FLinearColor::White, 0.55f)); // not up into the seconds
 	Diamond(At, Top, 5, bGood && !bCalled ? Better : FLinearColor::White);
 }
 
