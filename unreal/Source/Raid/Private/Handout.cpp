@@ -101,6 +101,48 @@ void APaintedHud::DrawPiece(const RfItem& Item, float X, float Y)
 	Treasure(Item, X - 56, Y - 56, 112, 112, 100);
 }
 
+void APaintedHud::DrawInspect()
+{
+	const RfMember Who = Inspected;
+	Inspected.Id = 0;
+	if (!Who.Id) return;
+	const float X = FMath::Clamp(InspectedAt.X, 12.0, Across - InspectW - 12.0), Y = FMath::Clamp(InspectedAt.Y, 12.0, 1068.0 - InspectH);
+	const FString Class = FRules::Text(Who.Class), Name = FRules::Text(Who.Name);
+	const FLinearColor Of = ClassColour(Class);
+	Slab(X, Y, InspectW, InspectH, 10, ESlab::Key, Brass);
+	Face(Who.Id, Class, X + 56, Y + 60, 40, Of);
+	Say(Name, X + 108, Y + 34, Fit(Name, 15, 126), FLinearColor::White);
+	Say(FString::Printf(TEXT("Level %d"), Who.Level), X + 108, Y + 60, 11, Grey, 0, false);
+	const struct { FString Drawn; int32 Much; const TCHAR* Behind; } Sums[] = { { FString::Printf(TEXT("stat/main/%d"), Who.Main), Who.Power, TEXT("") }, { TEXT("stat/stamina"), Who.Stamina, TEXT("") }, { TEXT("stat/crit"), Who.Crit, TEXT("%") }, { TEXT("stat/haste"), Who.Haste, TEXT("%") } };
+	for (int32 i = 0; i < 4; i++)
+	{
+		const float SX = X + 34 + i % 2 * 104, SY = Y + 134 + i / 2 * 38;
+		Symbol(Sums[i].Drawn, SX, SY + 10, 22, White);
+		Say(FString::Printf(TEXT("+%d%ls"), Sums[i].Much, Sums[i].Behind), SX + 20, SY, 12, White);
+	}
+	constexpr float First = 250, Each = (InspectW - First - 14) / 5, Size = 92;
+	for (int32 Slot = 0; Slot < 5; Slot++)
+	{
+		const RfItem* Has = InspectedHas.FindByPredicate([Slot](const RfItem& One) { return One.Slot == Slot; });
+		const float Left = X + First + Slot * Each, Middle = Left + Each / 2;
+		if (Slot == InspectedSlot) Fill(Left + 3, Y + 8, Each - 6, InspectH - 16, Faded(Brass, 0.2f)); // this is what would go
+		Slab(Middle - Size / 2, Y + 16, Size, Size, 7, ESlab::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent);
+		if (!Has)
+		{
+			Symbol(FString::Printf(TEXT("slot/%d"), Slot), Middle, Y + 16 + Size / 2, Size * 0.5f, Faded(White, 0.15f));
+			Say(TEXT("Nothing"), Middle, Y + 116, 11, Grey, 0.5f, false);
+			continue;
+		}
+		Treasure(*Has, Middle - Size / 2 + 4, Y + 20, Size - 8, Size - 8, Size * 0.82f);
+		const TArray<FString> Lines = Broken(FRules::Text(Has->Name), 11, Each - 12);
+		const int32 Many = FMath::Min(2, Lines.Num());
+		for (int32 i = 0; i < Many; i++) Say(i == 1 && Lines.Num() > 2 ? Cut(Lines[1] + TEXT(" ") + Lines[2], 11, Each - 12) : Lines[i], Middle, Y + 114 + i * 19, 11, QualityColour(Has->Quality), 0.5f);
+		TArray<FString> Gives;
+		FGuild::Says(*Has).ParseIntoArray(Gives, TEXT(", "));
+		for (int32 i = 0; i < Gives.Num(); i++) Say(Gives[i], Middle, Y + 118 + Many * 19 + i * 19, 11, White, 0.5f, false);
+	}
+}
+
 void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, float H, TFunction<void(int32)> Do, FName Kind, TFunction<void(int32, int32)> Get)
 {
 	// ---- the item ----
@@ -112,6 +154,7 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 	const float Beside = X + Large + 24, Room = W - Large - 24, Long = HeadWide(Name, 28);
 	Head(Name, Beside, Y + 10, Long > Room ? 28 * Room / Long : 28, Faded(FLinearColor::White, Shown));
 	Say(FGuild::Says(Item), Beside, Y + 48, 14, Faded(White, Shown), 0, false);
+	if (Over(X, Y, W, Large)) ItemTip(Item, Beside, Y + Large + 8);
 	if (Item.Text) Tell(FRules::Text(Item.Text), Beside, Y + 74, Room, 12, Faded(Glint, Shown));
 
 	// ---- everybody who can use it, in the order of the roster. Nobody is marked as the best choice ----
@@ -148,7 +191,8 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		Slab(OX, Middle - Old / 2, Old, Old, 5, ESlab::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent, Shown);
 		if (Has) Treasure(*Has, OX + 3, Middle - Old / 2 + 3, Old - 6, Old - 6, Old * 0.8f);
 		else Symbol(FString::Printf(TEXT("slot/%d"), Item.Slot), OX + Old / 2, Middle, Old * 0.55f, Faded(White, 0.15f * Shown));
-		if (Has && Over(OX, Middle - Old / 2, Old, Old)) Tip(FRules::Text(Has->Name), FGuild::Says(*Has), OX + Old / 2 - 170, Middle + Old / 2 + 8);
+		if (Has && Over(OX, Middle - Old / 2, Old, Old)) ItemTip(*Has, OX + Old / 2 - 170, Middle + Old / 2 + 8);
+		else if (Over(Left, Top, OX - Left, Tall) && Load.Kind.IsNone()) Inspect(Who, Of.Worn[i], Item.Slot, X - 80 - InspectW, 1038 - 100 - InspectH); // beside the sheet
 		const float NX = Left + 2 * R + 24;
 		Say(Called, NX, Middle - (bLow ? 11 : 21), Fit(Called, bLow ? 13 : 14, OX - NX - 8), Faded(FLinearColor::White, Shown));
 		if (!bLow) Say(FString::Printf(TEXT("Level %d"), Who.Level), NX, Middle + 3, 11, Faded(Grey, Shown), 0, false);

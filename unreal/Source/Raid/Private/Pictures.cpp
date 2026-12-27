@@ -73,6 +73,6 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 				R += At.R * Part; G += At.G * Part; B += At.B * Part; All += Part;
 			}
 		return FColor(FMath::RoundToInt(R / All), FMath::RoundToInt(G / All), FMath::RoundToInt(B / All), FMath::RoundToInt(255 * Covers));
-	}), From, FVector2D(PW, PH), FLinearColor(1, 1, 1, Strength));
+	}, false, true), From, FVector2D(PW, PH), FLinearColor(1, 1, 1, Strength));
 	return true;
 }

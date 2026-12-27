@@ -9,6 +9,8 @@
 enum class EOrder : int32 { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt, TurnBoss, DragBoss, Shift, GetIn, GetOut, Behind, Hold, Home, Burn, PlaySafe, HealUp, Calm, Hype, Special, Save, Raise, Dispel };
 constexpr int32 OrderKinds = 25;
 enum class ECall : int32 { Dodge, Brace, Kick, Adds, Gather, Count };
+enum class ELog : int32 { Damage, Healing, Taken, Casts };
+enum class ESplit : int32 { Raider, Ability, Other };
 enum class EHappening : int32
 {
 	CastStart, CastDone, CastCancelled, Interrupted, Launch, Damage, Heal, Swing,
@@ -25,14 +27,6 @@ struct FComing
 	ECall Call = ECall::Dodge;
 	float At = 0;
 	FName Spell;
-};
-
-/** Something new about a boss, told a moment before it happens for the first time. */
-struct FLesson
-{
-	FName Spell;
-	FString Title, Text;
-	ECall Answer = ECall::Dodge;
 };
 
 /** A turning point the player decides. Empty when there is none. */
@@ -82,9 +76,12 @@ public:
 	void Choose(int32 Option);
 	/** What the raiders are like, in raid order. */
 	TArray<RfPerson> People() const;
-	TArray<FLesson> Lessons() const;
 	/** What everybody has done and suffered so far, in raid order. */
 	TArray<RfMeter> Meters() const;
+	/** The log added up, the largest first. Who is an id, or empty for everybody. The times are those of State. */
+	TArray<RfSum> Sums(ELog Kind, ESplit By, const FString& Who = FString(), float From = 0, float To = 1e9f) const;
+	/** How much of it there was in each second since the pull. */
+	TArray<float> Flow(ELog Kind, const FString& Who = FString()) const;
 	/** The latest hits on this raider, oldest first. */
 	TArray<RfHit> Recap(const FString& Who) const;
 	bool Engaged() const { return State.PulledAt >= 0; }
@@ -135,7 +132,7 @@ struct FBriefing
 	RfBoss Boss{};
 	TArray<RfMove> Moves;
 	/** False for what is no boss. */
-	static bool Read(const FString& Id, FBriefing& Into);
+	static bool Read(const FString& Id, FBriefing& Into, int32 Difficulty = 0);
 };
 
 /** What there is to practise, and what it is worth. */
@@ -147,11 +144,25 @@ struct FPractice
 	static bool Measure(const FString& Class, const FString& Talents, int32 Targets, RfMeasured& Into);
 };
 
+/** One of the player's games, for choosing between them. */
+struct FSave
+{
+	int32 Number = 0;
+	bool bPlaying = false, bDamaged = false; // a damaged one cannot be loaded
+	FDateTime Played;                        // the last time, by the clock on the wall
+	RfSave Has{};
+};
+
 /** The five between fights: who they are, what they wear, and the chest. Every change is saved at once. */
 struct FGuild
 {
 	/** Loads the guild or founds one. -Guild=file uses another file, for trying things out. */
 	static bool Open();
+	/** Every game there is, the open one first and then the one played last. Reads all of them, so not in every frame. */
+	static TArray<FSave> Saves();
+	/** Goes on with another game, or begins a new one in a file of its own. The one before stays as it is. Then the level has to be opened again. */
+	static bool Load(int32 Number);
+	static bool Begin();
 	static TArray<RfMember> Members();
 	static TArray<RfItem> Chest();
 	static TArray<RfItem> Worn(const FString& Member);

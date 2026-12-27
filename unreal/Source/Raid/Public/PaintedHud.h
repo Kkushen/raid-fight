@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "GuildRules.h"
 #include "InputCoreTypes.h"
 #include "PaintedHud.generated.h"
 
@@ -67,6 +68,9 @@ protected:
 	/** Whether this screen can be taken apart in the settings, and what begins it. */
 	virtual bool CanArrange() const { return false; }
 	virtual void StartArranging() {}
+	/** Whether the player can go to another of their games from here, and what shows it once it is open. */
+	virtual bool CanSwitch() const { return false; }
+	virtual void Switched() {}
 	/** Call first in DrawHUD. A page that needs more room across than a narrow window has gets smaller as a whole. */
 	void Measure(float Least = 0);
 	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
@@ -183,6 +187,13 @@ protected:
 	float NavTab(float X, const FString& Key, const FString& Text, bool bOn, TFunction<void()> Do, bool bRight = false);
 	/** A note next to what the mouse is on. Drawn on top by DrawTip, which comes last. */
 	void Tip(const FString& Title, const FString& Text, float X, float Y) { TipTitle = Title; TipText = Text; TipAt = FVector2D(X, Y); }
+	/** The same about an item: what it gives, and what that means. */
+	void ItemTip(const RfItem& Item, float X, float Y);
+	/** Who somebody is and everything they wear, on top like a Tip. Slot is marked. In Handout.cpp. */
+	void Inspect(const RfMember& Who, const TArray<RfItem>& Has, int32 Slot, float X, float Y) { Inspected = Who; InspectedHas = Has; InspectedSlot = Slot; InspectedAt = FVector2D(X, Y); }
+	/** The Tip of this frame goes above this line instead. */
+	void TipAbove(float Y) { TipFoot = Y; }
+	static constexpr float InspectW = 940, InspectH = 226;
 	void DrawTip();
 	bool Over(float X, float Y, float W, float H) const;
 	/** Something to click on that draws itself. True while the mouse is on it. */
@@ -219,12 +230,20 @@ private:
 	float Veil = 1;             // how much of it lies over the screen
 	int32 Fresh = 0;            // frames so far, up to the first smooth one
 	FString TipTitle, TipText;
+	float TipFoot = 0;          // where it ends, for one that stands above something
+	struct FTipRow { FString Drawn, Gives, Means; };
+	TArray<FTipRow> TipRows;    // below its text
+	RfMember Inspected{};          // see Inspect. Without an Id nobody is
+	TArray<RfItem> InspectedHas;
+	int32 InspectedSlot = INDEX_NONE;
+	FVector2D InspectedAt = FVector2D::ZeroVector;
+	void DrawInspect();
 	FVector2D TipAt = FVector2D::ZeroVector;
 
 	/** A white picture of this many pixels, worked out once: How gives how much of a pixel is covered. */
 	UTexture2D* Made(const FString& Name, int32 W, int32 H, TFunctionRef<float(float X, float Y)> How);
 	/** The same with colours. */
-	UTexture2D* Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How, bool bMany = false); // bMany: on all cores, so How only reads
+	UTexture2D* Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How, bool bMany = false, bool bCrisp = false); // bMany: on all cores, so How only reads. bCrisp: for what was large before, because getting smaller makes it soft
 	void Stamp(UTexture2D* Picture, const FVector2D& At, const FVector2D& Size, const FLinearColor& Colour);
 	UPROPERTY(Transient) TMap<FString, TObjectPtr<UTexture2D>> Pictures;
 
@@ -252,6 +271,8 @@ private:
 
 	struct FSetting { FBox2D Where; TFunction<bool()> Do; }; // Do answers whether that closes the settings
 	void DrawKeys(float X, float Y, float W, const FVector2D& Mouse);
+	void DrawSaves(float X, float Y, float W, float H, const FVector2D& Mouse);
+	int32 SavesPage = 0;
 	int32 OptionsTab = 0;
 	int32 Listening = 0;        // the button that gets the next key, see FFightKeys
 	TArray<FSetting> Settings;  // as last drawn, in pixels

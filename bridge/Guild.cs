@@ -15,6 +15,9 @@ public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, A
 [StructLayout(LayoutKind.Sequential)]
 public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste; public float Damage, Healing, Survival; }
 
+[StructLayout(LayoutKind.Sequential)]
+public struct RfSave { public int Name, Own, Raiders, Level, Gold, Bosses, Hall; }
+
 /// <summary>The guild between fights. One at a time, saved whenever it changes.</summary>
 public static unsafe partial class Exports
 {
@@ -58,6 +61,23 @@ public static unsafe partial class Exports
             SaveGuild();
             return damaged ? 2 : found is null ? 0 : 1;
         }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_peek", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildPeek(byte* path, RfSave* into)
+    {
+        try
+        {
+            Guild g = Guild.Load(File.ReadAllText(Path.GetFullPath(Read(path))));
+            *into = new RfSave
+            {
+                Name = Number(g.Name), Own = Number(g.Own?.Name), Raiders = g.Members.Count, Level = g.Members.Select(Guild.LevelOf).DefaultIfEmpty(1).Max(),
+                Gold = g.Gold, Bosses = g.Beaten, Hall = Number(g.Hall.Name),
+            };
+            return 1;
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidDataException) { return 0; }
         catch (Exception e) { return Fail(e); }
     }
 

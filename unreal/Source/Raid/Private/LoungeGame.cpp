@@ -51,7 +51,11 @@ namespace
 	}
 }
 
-namespace { int32 LastBoss = 0, LastDifficulty = 0; } // chosen on the war table, for the next evening
+namespace
+{
+	int32 LastBoss = 0, LastDifficulty = 0; // chosen on the war table, for the next evening
+	bool bOffered = false;                  // the opening, once before the first fight of a new guild
+}
 
 const TArray<ALoungeGame::FGoal>& ALoungeGame::Bosses()
 {
@@ -315,6 +319,13 @@ void ALoungeGame::GoHome(const UObject* From)
 	UGameplayStatics::OpenLevel(From, TEXT("/Game/Raid/Lounge"));
 }
 
+void ALoungeHud::Switched()
+{
+	LastBoss = LastDifficulty = 0;
+	bOffered = false;
+	ALoungeGame::GoHome(this);
+}
+
 void ALoungeGame::GoTo(const UObject* From, int32 Which, int32 In)
 {
 	LastBoss = Which;
@@ -417,7 +428,6 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		if (WasInputKeyJustPressed(EKeys::Down)) Hud->Turn(1);
 		if (WasInputKeyJustPressed(EKeys::Up)) Hud->Turn(-1);
 	}
-	static bool bOffered = false; // once, before the first fight of a new guild
 	if (!bOffered && Game->Town.CanMakeOwn && Game->Rounds.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Opening);
 	bOffered = true;
 	if (Opened == EPlace::Opening) // nothing else until it is read
@@ -599,11 +609,13 @@ void ALoungeHud::DrawWar()
 	const float Low = bHard ? 0 : 50; // without the difficulties there is more room
 	FString First, Second;
 	Halves(ALoungeGame::Called(Game->Boss), First, Second);
-	if (BriefOf != Game->Boss)
+	if (BriefOf != Game->Boss || BriefHard != Game->Difficulty)
 	{
 		FBriefing Now;
-		FBriefing::Read(Goal.Id, Now);
+		FBriefing::Read(Goal.Id, Now, Game->Difficulty);
+		if (BriefOf != Game->Boss) Reading = 0;
 		BriefOf = Game->Boss;
+		BriefHard = Game->Difficulty;
 		Brief = Now.Boss;
 		BossMoves = Now.Moves;
 	}
@@ -771,29 +783,80 @@ void ALoungeHud::DrawBriefing(float X, float Y, float W, float End)
 {
 	const bool bMany = BossMoves.Num() > 4;
 	Y = FMath::Max(bMany ? 388.f : 436.f, Tell(FRules::Text(Brief.Story), X, Y, W - (bMany ? 250 : 360), 12, Faded(White, Shown)) + 14); // next to the one it is about
-	const float Room = W - 74 - 66;
-	auto Needs = [&](const RfMove& Move) { return (Move.Name && !FRules::Text(Move.Name).IsEmpty() ? 24 : 0) + 21.5f * Broken(FRules::Text(Move.Text), 11, Room).Num(); };
+	if (BossMoves.IsEmpty()) return;
+	const float Room = W - 74;
+	auto Needs = [&](const RfMove& Move) { return 26 + 21.5f * Broken(FRules::Text(Move.Text), 11, Room).Num(); };
+	auto Sign = [&](const RfMove& Move, float Middle, float Size)
+	{
+		const FLinearColor School = FMath::Lerp(FMath::Lerp(AFightDirector::ColourOf(Move.School), FLinearColor::White, 0.05f), Bronze, 0.35f);
+		Tile(FRules::Text(Move.Name), X + 32, Middle, Size, School, Shown, FString::Printf(TEXT("school/%d"), Move.School));
+	};
+	auto Starts = [&](const RfMove& Move, float From, float Down) { if (Move.From < 1) Say(FString::Printf(TEXT("%.0f%%"), Move.From * 100), From, Down, 11, Faded(Brass, Shown)); };
 	float All = 0;
 	for (const RfMove& Move : BossMoves) All += Needs(Move);
-	const float Spare = FMath::Min(26.f, (End - Y - All) / FMath::Max(1, BossMoves.Num())); // each is as high as its text, and shares what is left
+	if (All + 10 * BossMoves.Num() > End - Y) // a raid boss does too much for one page: all the names, and the text of the one under the mouse
+	{
+		const float Tall = FMath::Min(46.f, (End - Y) / BossMoves.Num()), List = 312, In = X + List + 28;
+		Reading = FMath::Clamp(Reading, 0, BossMoves.Num() - 1);
+		for (int32 i = 0; i < BossMoves.Num(); i++) if (Over(X, Y + i * Tall, List, Tall)) Reading = i;
+		for (int32 i = 0; i < BossMoves.Num(); i++)
+		{
+			const RfMove& Move = BossMoves[i];
+			const float Top = Y + i * Tall, Middle = Top + Tall / 2;
+			if (i == Reading) Slab(X, Top + 1, List, Tall - 2, 6, ESlab::Chosen, FLinearColor::Transparent, Shown);
+			Sign(Move, Middle, Tall - 8);
+			Say(FRules::Text(Move.Name), X + 62, Middle - 11, 13, Faded(i == Reading ? FLinearColor::White : White, Shown));
+			Starts(Move, X + List - 48, Middle - 9);
+			const FString Kind = FRules::Text(Move.Tags); // the casts are what one looks for
+			if (Kind.StartsWith(TEXT("Cast")) || Kind.StartsWith(TEXT("Channel"))) DrawTag(Kind.Left(Kind.Find(TEXT("|")) >= 0 ? Kind.Find(TEXT("|")) : Kind.Len()), X + 74 + Wide(FRules::Text(Move.Name), 13), Middle - 11);
+		}
+		const RfMove& Move = BossMoves[Reading];
+		Fill(X + List + 13, Y, 1, Tall * BossMoves.Num(), Faded(Hair, Shown));
+		Head(FRules::Text(Move.Name), In, Y + 4, 26, Faded(FLinearColor::White, Shown));
+		DrawTags(Move, In, Y + 44, X + W - In);
+		Tell(FRules::Text(Move.Text), In, Y + 84, X + W - In, 12, Faded(White, Shown));
+		return;
+	}
+	const float Spare = FMath::Min(26.f, (End - Y - All) / BossMoves.Num()); // each is as high as its text, and shares what is left
 	for (const RfMove& Move : BossMoves)
 	{
 		const FString Name = FRules::Text(Move.Name);
-		const float Tall = Needs(Move) + Spare, Middle = Y + Tall / 2, R = FMath::Min(27.f, Tall * 0.4f), In = X + 74;
-		const FLinearColor School = Name.IsEmpty() ? Bronze : FMath::Lerp(AFightDirector::ColourOf(Move.School), FLinearColor::White, 0.05f);
+		const float Tall = Needs(Move) + Spare, Middle = Y + Tall / 2, In = X + 74;
 		if (&Move != &BossMoves[0]) Fill(X, Y, W, 1, Faded(Hair, 0.5f * Shown));
-		Tile(Name.IsEmpty() ? FString(TEXT("trait/awareness")) : Name, X + 32, Middle, 2 * R, FMath::Lerp(School, Bronze, 0.35f), Shown, FString::Printf(TEXT("school/%d"), Move.School));
-		const FString Text = FRules::Text(Move.Text);
-		float Down = Middle - Needs(Move) / 2;
-		if (!Name.IsEmpty())
-		{
-			Say(Name, In, Down, 13, Faded(FLinearColor::White, Shown));
-			if (Move.From < 1) Say(FString::Printf(TEXT("%.0f%%"), Move.From * 100), In + Wide(Name, 13) + 14, Down + 3, 11, Faded(Brass, Shown));
-			Down += 24;
-		}
-		Tell(Text, In, Down, Room, 11, Faded(Grey, Shown));
-		if (Move.Call >= 0) Tile(FString::Printf(TEXT("call/%d"), Move.Call), X + W - 22, Middle, FMath::Min(42.f, Tall - 6), Bronze, Shown);
+		Sign(Move, Middle, FMath::Min(54.f, Tall * 0.8f));
+		const float Down = Middle - Needs(Move) / 2;
+		float Along = In + Wide(Name, 13) + 14;
+		Say(Name, In, Down, 13, Faded(FLinearColor::White, Shown));
+		Starts(Move, Along, Down + 3);
+		if (Move.From < 1) Along += 44;
+		DrawTags(Move, Along, Down, X + W - Along);
+		Tell(FRules::Text(Move.Text), In, Down + 26, Room, 11, Faded(White, Shown));
 		Y += Tall;
+	}
+}
+
+/** What can be interrupted stands out. */
+void ALoungeHud::DrawTag(const FString& Tag, float X, float Y)
+{
+	const float Long = Wide(Tag, 11) + 16;
+	const bool bStops = Tag == TEXT("Cast") || Tag == TEXT("Channel");
+	Fill(X, Y, Long, 22, Faded(Hex(TEXT("2b2c30")), Shown));
+	Fill(X, Y + 20, Long, 2, Faded(bStops ? Glint : Bronze, Shown));
+	Say(Tag, X + 8, Y + 1, 11, Faded(bStops ? Glint : White, Shown));
+}
+
+/** What kind of thing it is, in a word or two each. */
+void ALoungeHud::DrawTags(const RfMove& Move, float X, float Y, float W)
+{
+	TArray<FString> Kinds; // Tags is what Unreal calls something of its own
+	FRules::Text(Move.Tags).ParseIntoArray(Kinds, TEXT("|"));
+	float Along = X;
+	for (const FString& Tag : Kinds)
+	{
+		const float Long = Wide(Tag, 11) + 16;
+		if (Along > X && Along + Long > X + W) { Along = X; Y += 26; }
+		DrawTag(Tag, Along, Y);
+		Along += Long + 6;
 	}
 }
 

@@ -40,6 +40,10 @@ typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Stamina, Spi
 
 // Loads the guild from this file (UTF-8 path), or founds one. Answers 1 loaded, 0 new, 2 new because the file was damaged (it is kept as .broken).
 typedef int32_t (*rf_guild_open_t)(const char* Path);
+// What is in such a file, for choosing between several. It changes neither the file nor the guild that is open. Answers 1, or 0 if the file is damaged.
+// Own is the name of the raider the player made, or 0. Level is the highest of any raider, Bosses how many are beaten, each difficulty counts.
+typedef struct RfSave { int32_t Name, Own, Raiders, Level, Gold, Bosses, Hall; } RfSave;
+typedef int32_t (*rf_guild_peek_t)(const char* Path, RfSave* Into);
 // Like rf_start, but with the guild's party, or its raid if the boss is one for raids. Fails if the boss is still locked, see RfRung.
 // They have their gear, training and what was bought for the fight. Answers a fight for all the functions in RaidRules.h.
 typedef int32_t (*rf_guild_fight_t)(const char* Boss, int32_t Difficulty, int32_t Seed, int32_t Waits);

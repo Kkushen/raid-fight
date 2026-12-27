@@ -373,6 +373,7 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 		Stay.Stands = NewObject<USkeletalMeshComponent>(Stage);
 		Stay.Stands->SetSkeletalMesh(Shape);
 		Stay.Stands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Stay.Stands->SetBoundsScale(2); // or its shadow stays behind when it goes
 		Stay.Stands->SetReceivesDecals(false);
 		Stay.Stands->RegisterComponent();
 		if (UAnimSequenceBase* Clip = Load<UAnimSequenceBase>(Art->Moves)) 

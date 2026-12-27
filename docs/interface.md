@@ -41,6 +41,8 @@ Beside those there are the colours of classes (`ClassColour`), of an item's qual
 | A value | `Thin` | A thin light bar on a dark grey track |
 | How well somebody does something | `Pieces` | Twenty small pieces in the colour of the class |
 | What a thing means | `Tip` | Under the mouse, beside what it is about and never over it |
+| What an item gives | `ItemTip` | Each of its stats and what that means, wherever an item is shown |
+| What somebody wears | `Inspect` | While the mouse is on a raider and there is loot to hand out. The slot of the picked item is marked |
 
 The health of a boss and Bloodlust have a frame of their own. Nothing else has.
 

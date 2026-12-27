@@ -166,7 +166,24 @@ public class SightTests(ITestOutputHelper output)
             Assert.True(e.Story.Length is > 100 and < 230, e.Id); // short enough to be read
             PreviewLine[] lines = Preview.Of(e);
             Assert.True(lines.Count(l => l.SpellId is not null) >= 2, e.Id);
-            foreach (PreviewLine l in lines) output.WriteLine($"{e.Id} | {l.Name} | {l.Call} | {l.From:0%} | {l.Text}");
+            foreach (PreviewLine l in lines) output.WriteLine($"{e.Id} | {l.Name} | {string.Join(", ", l.Tags)} | {l.Call} | {l.From:0%} | {l.Text}");
         }
+    }
+
+    /// <summary>The player decides how to answer an ability. The texts say what it does.</summary>
+    [Fact]
+    public void ThePreviewInformsAndGivesNoOrders()
+    {
+        foreach (EncounterDef boss in Encounters.All)
+            foreach (Difficulty d in Enum.GetValues<Difficulty>())
+            {
+                PreviewLine[] lines = Preview.Of(boss.At(d));
+                foreach (PreviewLine l in lines)
+                {
+                    Assert.True(l.Tags.Length > 0, $"{boss.Id}: {l.Name} has no tag");
+                    Assert.DoesNotMatch(@"(?i)\b(call (dodge|brace|kick|adds|gather|spread|it)|kick (it|him|her)|dodge|brace|send|must|has to|have to|should|need|somebody has|make sure|stand (to|behind|near|close|still)|stay (away|close|near))\b", l.Text);
+                }
+                foreach (BossAbility a in boss.Boss.Abilities) Assert.True(lines.Any(l => l.SpellId == a.Spell.Id || l.Name == a.Spell.Name), $"{boss.Id} says nothing about {a.Spell.Name}");
+            }
     }
 }

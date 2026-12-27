@@ -303,7 +303,7 @@ UTexture2D* APaintedHud::Made(const FString& Name, int32 W, int32 H, TFunctionRe
 	return Painted(Name, W, H, [&How](float X, float Y) { return FColor(255, 255, 255, FMath::RoundToInt(255 * FMath::Clamp(How(X, Y), 0.f, 1.f))); });
 }
 
-UTexture2D* APaintedHud::Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How, bool bMany)
+UTexture2D* APaintedHud::Painted(const FString& Name, int32 W, int32 H, TFunctionRef<FColor(float X, float Y)> How, bool bMany, bool bCrisp)
 {
 	if (const TObjectPtr<UTexture2D>* Known = Pictures.Find(Name)) return *Known;
 	if (Pictures.Num() > 600) Pictures.Reset(); // another window size, over and over
@@ -317,6 +317,19 @@ UTexture2D* APaintedHud::Painted(const FString& Name, int32 W, int32 H, TFunctio
 	auto Line = [&](int32 Y) { for (int32 X = 0; X < W; X++) Into[Y * W + X] = How(X + 0.5f, Y + 0.5f); };
 	if (bMany) ParallelFor(H, Line);
 	else for (int32 Y = 0; Y < H; Y++) Line(Y);
+	if (bCrisp) // every pixel a little further from its neighbours
+	{
+		const TArray<FColor> Soft(Into, W * H);
+		for (int32 Y = 1; Y < H - 1; Y++)
+			for (int32 X = 1; X < W - 1; X++)
+			{
+				const int32 At = Y * W + X;
+				const FColor &Is = Soft[At], &Up = Soft[At - W], &Down = Soft[At + W], &Left = Soft[At - 1], &Right = Soft[At + 1];
+				if (!Up.A || !Down.A || !Left.A || !Right.A) continue; // there is nothing beside an edge
+				auto More = [](int32 One, int32 Four) { return (uint8)FMath::Clamp(FMath::RoundToInt(One + 0.4f * (One - Four / 4.f)), 0, 255); };
+				Into[At] = FColor(More(Is.R, Up.R + Down.R + Left.R + Right.R), More(Is.G, Up.G + Down.G + Left.G + Right.G), More(Is.B, Up.B + Down.B + Left.B + Right.B), Is.A);
+			}
+	}
 	Mip.BulkData.Unlock();
 	Picture->UpdateResource();
 	Pictures.Add(Name, Picture);
@@ -629,6 +642,24 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 		for (int32 i = 0; i < FMath::Min(2, Lines.Num()); i++) Say(Lines[i], Middle, Y + H - 86 + i * 20, Fit(Lines[i], 11, W - 18), Faded(White, Shown), 0.5f);
 	}
 	ItemStats(Item, Middle, Y + H - 40);
+	if (Over(X, Y, W, H)) ItemTip(Item, Middle - 170, Y + H + 8);
+}
+
+void APaintedHud::ItemTip(const RfItem& Item, float X, float Y)
+{
+	static const TCHAR* Names[] = { TEXT("main stat"), TEXT("Strength"), TEXT("Agility"), TEXT("Intellect") };
+	Tip(FRules::Text(Item.Name), Item.Text ? FRules::Text(Item.Text) : FString(), X, Y);
+	const int32 Main = FMath::Clamp(Item.Main, 0, 3);
+	TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
+		FString::Printf(TEXT("%d%% more damage, healing and health.%ls"), Item.Power, Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
+	switch (Item.Amount ? Item.Bonus : 0)
+	{
+		case 1: TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Amount), TEXT("A higher chance that a hit or heal counts double.") }); break;
+		case 2: TipRows.Add({ TEXT("stat/stamina"), FString::Printf(TEXT("+%d stamina"), Item.Amount), FString::Printf(TEXT("%.3g%% more health."), Item.Amount * 1.5f) }); break;
+		case 3: TipRows.Add({ TEXT("stat/spirit"), FString::Printf(TEXT("+%d spirit"), Item.Amount), FString::Printf(TEXT("%d more mana a minute, out of 100. Only for those who use mana."), Item.Amount) }); break;
+		case 4: TipRows.Add({ TEXT("stat/haste"), FString::Printf(TEXT("+%d%% haste"), Item.Amount), TEXT("Attacks, casts and everything over time are that much faster.") }); break;
+		default: break;
+	}
 }
 
 void APaintedHud::Strip()
@@ -655,13 +686,28 @@ float APaintedHud::NavTab(float X, const FString& Key, const FString& Text, bool
 
 void APaintedHud::DrawTip()
 {
-	if (TipTitle.IsEmpty()) return;
+	DrawInspect();
+	if (TipTitle.IsEmpty()) { TipRows.Reset(); TipFoot = 0; return; }
 	constexpr float Room = 300;
 	const TArray<FString> Lines = Broken(TipText, 11, Room);
-	const float W = Room + 40, H = 52 + Lines.Num() * 22 + (Lines.Num() ? 10 : 0), X = FMath::Clamp(TipAt.X, 12.0, Across - W - 12.0), Y = FMath::Clamp(TipAt.Y, 12.0, 1068.0 - H);
+	const float W = Room + 40;
+	float H = 52 + Lines.Num() * 22 + (Lines.Num() ? 10 : 0);
+	TArray<TArray<FString>> Means;
+	for (const FTipRow& One : TipRows) H += 34 + Means.Add_GetRef(Broken(One.Means, 11, Room - 34)).Num() * 20;
+	const float X = FMath::Clamp(TipAt.X, 12.0, Across - W - 12.0), Y = FMath::Clamp(TipFoot > 0 ? TipFoot - H : (float)TipAt.Y, 12.f, 1068 - H);
 	Slab(X, Y, W, H, 8, ESlab::Key);
 	Say(TipTitle, X + 20, Y + 14, 13, FLinearColor::White);
 	for (int32 i = 0; i < Lines.Num(); i++) Say(Lines[i], X + 20, Y + 46 + i * 22, 11, Grey, 0, false);
+	float Down = Y + 48 + Lines.Num() * 22 + (Lines.Num() ? 6 : 0);
+	for (int32 i = 0; i < TipRows.Num(); i++)
+	{
+		Symbol(TipRows[i].Drawn, X + 31, Down + 11, 22, White);
+		Say(TipRows[i].Gives, X + 54, Down, 12, White);
+		for (int32 k = 0; k < Means[i].Num(); k++) Say(Means[i][k], X + 54, Down + 23 + k * 20, 11, Grey, 0, false);
+		Down += 34 + Means[i].Num() * 20;
+	}
+	TipRows.Reset();
+	TipFoot = 0;
 	TipTitle.Empty();
 }
 
@@ -797,6 +843,49 @@ void APaintedHud::DrawKeys(float X, float Y, float W, const FVector2D& Mouse)
 	}
 }
 
+void APaintedHud::DrawSaves(float X, float Y, float W, float H, const FVector2D& Mouse)
+{
+	// read when the page opens, and not in every frame
+	static TArray<FSave> All;
+	static uint64 Last = 0;
+	if (GFrameCounter > Last + 1) { All = FGuild::Saves(); SavesPage = 0; }
+	Last = GFrameCounter;
+	constexpr int32 Rows = 6;
+	constexpr float Step = 98, Tall = 86;
+	const bool bCan = CanSwitch();
+	const FDateTime Now = FDateTime::Now();
+	for (int32 n = 0; n < Rows && SavesPage * Rows + n < All.Num(); n++)
+	{
+		const FSave& One = All[SavesPage * Rows + n];
+		const float Top = Y + n * Step;
+		Slab(X, Top, W, Tall, 10, One.bPlaying ? ESlab::Chosen : ESlab::Dull);
+		const FString Own = One.Has.Own ? FRules::Text(One.Has.Own) : FString();
+		Say(FString::Printf(TEXT("Game %d"), One.Number) + (Own.IsEmpty() ? FString() : TEXT("   ") + Own), X + 24, Top + 16, 16, FLinearColor::White);
+		Say(One.bDamaged ? FString(TEXT("This file is damaged.")) : FString::Printf(TEXT("%d raiders, best level %d, %d %ls beaten, %ls"), One.Has.Raiders, One.Has.Level, One.Has.Bosses, One.Has.Bosses == 1 ? TEXT("boss") : TEXT("bosses"), *FRules::Text(One.Has.Hall)), X + 24, Top + 47, 12, One.bDamaged ? Worse : Grey, 0, false);
+		const int32 Days = (Now.GetDate() - One.Played.GetDate()).GetDays();
+		const FString Day = Days == 0 ? FString(TEXT("Today")) : Days == 1 ? FString(TEXT("Yesterday")) : One.Played.ToString(TEXT("%d.%m.%Y"));
+		Say(Day + One.Played.ToString(TEXT(", %H:%M")), X + W - 220, Top + 32, 12, Grey, 1, false);
+		if (One.bPlaying) { Say(TEXT("Playing now"), X + W - 105, Top + 31, 13, Glint, 0.5f); continue; }
+		const FBox2D Where(Snap(X + W - 190, Top + 19), Snap(X + W - 20, Top + 67));
+		const bool bLoads = bCan && !One.bDamaged;
+		Press(X + W - 190, Top + 19, 170, 48, TEXT("Load"), Where.IsInside(Mouse), bLoads);
+		if (bLoads) Settings.Add({ Where, [this, Number = One.Number] { if (!FGuild::Load(Number)) return false; Switched(); return true; } });
+	}
+	const int32 Pages = FMath::DivideAndRoundUp(All.Num(), Rows);
+	for (int32 i = 0; Pages > 1 && i < Pages; i++)
+	{
+		const float DX = X + W / 2 + (i - (Pages - 1) / 2.f) * 34, DY = Y + Rows * Step + 8;
+		const FBox2D Where(Snap(DX - 16, DY - 16), Snap(DX + 16, DY + 16));
+		Diamond(DX, DY, 7, i == SavesPage || Where.IsInside(Mouse) ? Glint : Bronze);
+		Settings.Add({ Where, [this, i] { SavesPage = i; return false; } });
+	}
+	const float Low = Y + H - 60;
+	const FBox2D New(Snap(X + W - 300, Low), Snap(X + W, Low + 60));
+	Press(X + W - 300, Low, 300, 60, TEXT("New game"), New.IsInside(Mouse), bCan, true);
+	Say(bCan ? TEXT("A new game starts from nothing. The others stay here.") : TEXT("You can change games in the lounge."), X, Low + 20, 12, bCan ? Grey : Glint, 0, false);
+	if (bCan) Settings.Add({ New, [this] { if (!FGuild::Begin()) return false; Switched(); return true; } });
+}
+
 void APaintedHud::DrawOptions(const FVector2D& Mouse)
 {
 	FOptions& Options = FOptions::Get();
@@ -824,8 +913,8 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	Sheet(X, Y, W, H);
 	Head(TEXT("Settings"), X + 40, Y + 36, 34, FLinearColor::White);
 	float Along = X + 80 + HeadWide(TEXT("Settings"), 34);
-	const TCHAR* Pages[] = { TEXT("Game"), TEXT("Keys") };
-	for (int32 i = 0; i < 2; i++)
+	const TCHAR* Pages[] = { TEXT("Game"), TEXT("Keys"), TEXT("Saves") };
+	for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Pages); i++)
 	{
 		const float Long = HeadWide(Pages[i], 20) + 32;
 		const FBox2D Where(Snap(Along, Y + 26), Snap(Along + Long, Y + 70));
@@ -841,6 +930,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	Head(TEXT("Close"), X + W - 40 - Room + 36, Y + 41, 22, Shut.IsInside(Mouse) ? FLinearColor::White : White);
 	Settings.Add({ Shut, [] { return true; } });
 	if (OptionsTab == 1) { DrawKeys(X + 40, Y + 92, W - 80, Mouse); DrawTip(); Shown = Was; return; }
+	if (OptionsTab == 2) { DrawSaves(X + 40, Y + 106, W - 80, H - 146, Mouse); Shown = Was; return; }
 	float Down = Y + 112;
 	for (const FRow& Row : Rows)
 	{
