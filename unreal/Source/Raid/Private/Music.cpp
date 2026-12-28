@@ -1,5 +1,6 @@
 #include "Music.h"
 
+#include "Interfaces/IAudioFormat.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 

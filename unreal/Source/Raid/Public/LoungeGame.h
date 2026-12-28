@@ -267,7 +267,7 @@ private:
 	/** One line of somebody's sheet. Part is how full its bar is, or -1 without one. Do pays for a drill, and without it there is no button. */
 	void DrawStat(const RfStat& Stat, const FString& Drawn, float X, float Y, float W, float Part, const FLinearColor& Bar, TFunction<void()> Do);
 	/** Rows of two. Do chooses one, and without it they can only be looked at. */
-	void DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do);
+	void DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do, float TipX = 0);
 	void DrawMerchant();
 	void DrawQuests();
 	/** The page where the player makes a raider of their own. In OwnRaider.cpp. */

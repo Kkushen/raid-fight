@@ -142,9 +142,10 @@ void ARaidCommander::Teach()
 		{
 			Show(TEXT("welcome"), TEXT("You are the raid leader"), TEXT("Your five know how to fight, so let them. You see what the boss does next, and warn them in time. This first fight stops whenever there is something new."), EButton::Continue);
 			Show(TEXT("raid"), TEXT("Your raid"), TEXT("Everybody's health. The healer looks after it, but can only do so much at once. With somebody down, the others have to do their work."), EButton::Continue, EPart::Raid);
-			Show(TEXT("coming"), TEXT("What comes next"), TEXT("Every attack of the boss, and the seconds until it comes. A warning helps most while its line is lit. Too early and they forget it, too late and they can't react."), EButton::Continue, EPart::Coming);
 			Show(TEXT("pull"), TEXT("Ready?"), TEXT("Nothing happens until you say so. After the pull it counts down from three."), EButton::Pull);
 		}
+		if (Rules.Engaged() && Rules.Coming.Num()) // the list is empty before the pull
+			Show(TEXT("coming"), TEXT("What comes next"), TEXT("Every attack of the boss, and the seconds until it comes. A warning helps most while its line is lit. Too early and they forget it, too late and they can't react."), EButton::Continue, EPart::Coming);
 		const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
 		if (Boss && Boss->Casting && Boss->CanStop && Rules.State.Time - Boss->CastStart > 0.7f)
 			Show(TEXT("interrupt"), TEXT("He is chanting"), TEXT("If he finishes, it hurts everybody. A blue bar under his name always means that somebody can interrupt it."), EButton::Kick, EPart::Boss);

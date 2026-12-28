@@ -103,10 +103,13 @@ void ALoungeHud::IntroFive(float X, float W)
 	Tell(TEXT("They fight on their own judgement, with good habits and bad ones. You lead them, and you never swing a sword yourself."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 200);
 	if (!Who) return;
-	Say(FRules::Text(Who->Temper), X, 474, 15, Faded(Glint, Shown));
+	Say(FRules::Text(Who->Name) + TEXT(", ") + FRules::Text(Who->Temper), X, 474, 15, Faded(Glint, Shown));
 	Section(TEXT("Abilities"), X, 510, W);
-	constexpr float Gap = 16, Tall = 118;
+	constexpr float Gap = 16;
 	const float Each = (W - 2 * Gap) / 3;
+	int32 Most = 1;
+	for (int32 i = 0; i < Game->Skills.Num() && i < 9; i++) Most = FMath::Clamp(Broken(FRules::Text(Game->Skills[i].Text), 12, Each - 96).Num(), Most, 4);
+	const float Tall = FMath::Max(74.f, 46 + Most * 19.f);
 	for (int32 i = 0; i < Game->Skills.Num() && i < 9; i++)
 	{
 		const RfSkill& Skill = Game->Skills[i];
@@ -123,11 +126,11 @@ void ALoungeHud::IntroFive(float X, float W)
 
 void ALoungeHud::IntroTalents(float X, float W)
 {
-	Tell(TEXT("Every fight teaches them something, a lost one too. With a new level comes a point for an ability, and some levels open a row of talents. One of each row can be chosen."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
-	const RfMember* Who = IntroFaces(X, W, 190, 130);
+	Tell(TEXT("Every fight teaches them something, even a lost one. New levels bring points for abilities and a choice of talents."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	const RfMember* Who = IntroFaces(X, W, 180, 130);
 	if (!Who) return;
 	Section(Pretty(ClassOf(*Who)), X, 410, W);
-	DrawTalents(X + W * 0.15f, 462, W * 0.7f, 480, nullptr); // only to look at
+	DrawTalents(X + W * 0.2f, 462, W * 0.6f, 480, nullptr, X + W + 20); // only to look at, and what a talent does is said on its right
 }
 
 void ALoungeHud::IntroGear(float X, float W)
@@ -155,7 +158,7 @@ void ALoungeHud::IntroGear(float X, float W)
 
 void ALoungeHud::IntroManager(float X, float W)
 {
-	Tell(TEXT("You learn from every fight as well. Each of your levels gives a point for a talent of your own. What you learn stays for good, so there is no way to have them all."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("You learn from every fight as well. Each level is a point for a talent of your own, and what you pick stays for good."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const TCHAR* Names[] = { TEXT("Fights"), TEXT("Gold"), TEXT("Recruiting") };
 	constexpr float Gap = 60;
 	const float Each = (W - 2 * Gap) / 3;
