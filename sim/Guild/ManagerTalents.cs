@@ -17,7 +17,7 @@ public sealed record Backing(float Damage = 1f, float Healing = 1f, float Health
 
 /// <summary>
 /// The player levels up like their raiders and gets a point for each level, which is there for good: nothing is ever unlearned. All of it is small, a
-/// full fight branch is worth about one level. The points reach for one and a half of the three branches, and that is the choice.
+/// full fight branch is worth a little more than half a level. The points reach for one and a half of the three branches, and that is the choice.
 /// </summary>
 public static class ManagerTalents
 {
