@@ -23,6 +23,12 @@ namespace Paints
 	inline FLinearColor Hex(const TCHAR* Colour, float Alpha = 1) { FLinearColor Is(FColor::FromHex(Colour)); Is.A = Alpha; return Is; }
 	inline const FLinearColor Night = Hex(TEXT("141517")), Plate = Hex(TEXT("27282b")), White = Hex(TEXT("e9e6df")), Grey = Hex(TEXT("b0aeaa")), Hair = Hex(TEXT("ffffff"), 0.2f), Brass = Hex(TEXT("d0ad70")), Bronze = Hex(TEXT("8f7850")),
 		Glint = Hex(TEXT("f2ddb0")), Better = Hex(TEXT("79c98a")), Worse = Hex(TEXT("ec7c62")), Hurt = Hex(TEXT("d8542c")), OnGold = Hex(TEXT("211d15")); // the last is for what stands on a gold button
+	// in a fight: what hits or kills now, the health of whoever is against the raid, and what can be interrupted
+	inline const FLinearColor Danger = Hex(TEXT("e8442a")), Foe = Hex(TEXT("b5301d")), Stops = Hex(TEXT("5aa9ff"));
+	/** The colour of a class or a school as the ground of a bar, dark enough for white letters and for many beside each other. */
+	inline FLinearColor Worn(const FLinearColor& Of, float Alpha = 0.95f) { const float Grey1 = Of.GetLuminance(); return FLinearColor(FMath::Lerp(Of.R, Grey1, 0.18f) * 0.24f, FMath::Lerp(Of.G, Grey1, 0.18f) * 0.24f, FMath::Lerp(Of.B, Grey1, 0.18f) * 0.24f, Alpha); }
+	/** Mana, energy, focus and rage, as RfUnit has them. */
+	inline FLinearColor Fuel(int32 Resource) { static const FLinearColor Is[] = { Grey, Stops, Hex(TEXT("e8c95a")), Hex(TEXT("e0914a")), Hex(TEXT("c9523c")) }; return Is[FMath::Clamp(Resource, 0, 4)]; }
 	inline FLinearColor Faded(FLinearColor Colour, float Part) { Colour.A *= FMath::Clamp(Part, 0.f, 1.f); return Colour; }
 	/** "bone_armor" as "Bone armor". */
 	FString Pretty(const FString& Id);

@@ -1,6 +1,23 @@
-# How the interface looks
+# How the game looks
+
+The first part is about screens, the last one about everything else that is seen: the hub, items, fights.
+
+## A new screen in ten lines
+
+1. `Measure`, then `Wall`, or the lounge behind it at half its light. Never a picture or a colour of its own as the ground.
+2. `Strip` with `NavTab` on top if there is somewhere else to go. A page that has to be read first (a story, an end) has none, and one gold button at its foot.
+3. One `Sheet` for what the page is about, on the right if there is a list, in the middle if there is none. The list stands on the left on the bare ground, under a `Section`.
+4. People are `Face`, never a drawing. Spells and talents are `Gem` or `Tile` with their painting, gear is `ItemCard`. Something that has no painting yet gets one (see New pictures) before the screen goes in.
+5. A tree of talents is `Tree`, whosever talents they are. What is taken is `Glint`, what can be taken `Brass`, the rest steps back.
+6. Headings are `Head`, everything somebody reads is `Say` or `Tell`. A text has at most three lines, then comes the next page.
+7. One `Press` with `bMain`. Going back is a key in the `Strip`, or a plain `Press`.
+8. Nothing flies in, turns or pulses. A page fades in with `Shown`, and that is all.
+9. Stopping a fight to explain something uses the card of the first fight (`DrawCard`): one line, one key, the fight still visible behind it.
+10. Take a picture at 2560x1440 and put it beside the roster. If it is clear which one is new, it is not finished.
 
 Every screen and every new part of one follows this page. Look here first, use the helper that is there, and hold the result against a finished screen before it goes in.
+
+## The look
 
 **In one sentence:** calm dark grey, old gold for what is chosen or matters, painted pictures, clear capitals. A little past, a little future.
 
@@ -18,8 +35,12 @@ All in `Paints` in `unreal/Source/Raid/Public/PaintedHud.h`. No other colours in
 | `Glint` | `f2ddb0` | What waits for the player, and what is lit |
 | `Better`, `Worse` | `79c98a`, `ec7c62` | More and less, can and can't |
 | `OnGold` | `211d15` | Letters on a gold button |
+| `Danger` | `e8442a` | In a fight: this hits or kills now. Nothing else is this red |
+| `Hurt` | `d8542c` | Damage, and what a boss does |
+| `Foe` | `b5301d` | The health of a boss and of those with him |
+| `Stops` | `5aa9ff` | What can be interrupted, and who can do it |
 
-Beside those there are the colours of classes (`ClassColour`), of an item's quality (`QualityColour`) and of the schools of magic. They mark whose or what something is, and are never decoration.
+Beside those there are the colours of classes (`ClassColour`), of an item's quality (`QualityColour`) and of the schools of magic. They mark whose or what something is, and are never decoration. A class colour that fills a bar goes through `Worn`, which takes the glare out of it. As a line or a name it stays as it is.
 
 ## Parts
 
@@ -58,7 +79,22 @@ The health of a boss and Bloodlust have a frame of their own. Nothing else has.
 - Numbers that change stand at the right edge, so that they don't jump.
 - Light is still. Something moves or glows only to say that it has just happened or that it waits.
 - Over a fight there are no large plates. What is behind matters more.
+- A bar or a name over a fight lies on a `Slant`: dark, and cut at the lower right like every other plate.
+- Buttons for calls and orders show their painting, as everywhere else. Their edge is quiet until they are wanted, then it is gold and glows. Colours of their own they have none, the painting has enough.
 
 ## New pictures
 
 Spells, talents, stats, habits, calls and orders are painted from the drawings in `unreal/Interface/symbols.txt` by `unreal/Tools/paint_spells.py`. Items are made in `unreal/Tools/items/`. Whatever comes from somewhere else has to be free to pass on and stands in `CREDITS.md`.
+
+## Everything that is not a screen
+
+The figures are Epic's Paragon heroes, and everything else has to look as if it came from the same hands: real materials with wear at the edges and dirt in the corners, muted colours, metal and leather and stone. Fantasy things, made with modern tools.
+
+- **One accent.** Old gold (`Brass`) is the colour of the guild, in the lounge as on the screens. Cold light belongs to the map on the war table. Neon belongs nowhere.
+- **Shapes** repeat those of the interface: eight corners, cut edges, a thin gold line let into something dark. Nothing round and soft, no plain boxes.
+- **Screens in the lounge** show what the real page shows: the same signs, faces and pictures, in the same colours. `unreal/Tools/hub/screens.py` draws them from the files of the interface, so nothing is drawn twice.
+- **Items** are modelled in Blender, one design for each name, in daylight on dark grey. Light only as an accent. `unreal/Tools/items/README.md` says how.
+- **Spells** have the colour of their school (`AFightDirector::ColourOf`), and paintings of them the same one. An effect is bright where it hits and for as long as it hits, and thin on its way.
+- **Areas on the ground** have the pattern that says what to do (`Ground.cpp`). What nobody has to react to leaves no mark.
+- **Nothing may look made by a script**: no even rows of the same thing, no flat colour without a surface, no default material. What is not good enough is left out.
+- Only free things, and only what may be passed on or fetched by everybody. They stand in `CREDITS.md`.
