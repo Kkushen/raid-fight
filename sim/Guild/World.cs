@@ -97,6 +97,7 @@ public sealed partial class Guild
         Applicants = [.. before.Where(m => --m.Stays > 0)];
         List<Role[]> places = [.. Enumerable.Range(0, OnTheBoard).Select(i => Seeks is Role wish && i < 3 ? new[] { wish } : i == 0 ? [Role.Tank] : i == 1 ? [Role.Healer] : [Role.Melee, Role.Ranged])];
         foreach (Member m in Applicants) places.RemoveAt(places.FindIndex(p => p.Contains(m.Role)) is >= 0 and int at ? at : places.Count - 1);
+        int scouted = Knows("manager_scouts") && places.Count > 0 ? rng.Next(places.Count) : -1;
         foreach (Role[] roles in places)
         {
             Member[] fit = [.. pool.Where(m => roles.Contains(m.Role))];
@@ -105,9 +106,9 @@ public sealed partial class Guild
             // Nobody needs a second one of somebody they have.
             Member[] others = [.. fit.Where(m => Members.Concat(Applicants).All(o => o.Def.Class != m.Def.Class || (o.Trait != m.Trait && Apart(o.Def, m.Def) >= Distinct)))];
             if (others.Length > 0) fit = others;
-            Member who = fit[rng.Next(fit.Length)];
+            Member who = scouted-- == 0 ? rng.GetItems(fit, ManagerTalents.LooksAt).MaxBy(m => Rating(m.Def))! : fit[rng.Next(fit.Length)];
             pool.Remove(who);
-            who.Stays = TierOf(who.Def) == 2 ? StarsStay : 1;
+            who.Stays = TierOf(who.Def) == 2 ? StarsWait : 1;
             Applicants.Add(who);
         }
         pool.AddRange(before.Except(Applicants)); // only now, so that they do not come right back

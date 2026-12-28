@@ -55,13 +55,14 @@ public sealed record CoLead(string Id, string Name, string Temper, LeadSkill Ski
     }
 
     /// <summary>What they do well and badly, in the same form as a raider's sheet.</summary>
-    public List<StatLine> Sheet()
+    /// <param name="guild">Where they are drilled, because prices differ.</param>
+    public List<StatLine> Sheet(Guild? guild = null)
     {
         LeadSkill s = Leads;
         StatLine Line(string id, string name, Func<LeadSkill, string> value, string means, Func<LeadSkill, string> now)
         {
             var line = new StatLine(id, name, value(s), means, now(s), true);
-            return CanDrill(id) ? line with { DrillPrice = Prices.ForDrill(Drills.Count), AfterDrill = now((this with { Drills = [.. Drills, id] }).Leads) } : line;
+            return CanDrill(id) ? line with { DrillPrice = guild?.DrillPrice(Drills.Count) ?? Prices.ForDrill(Drills.Count), AfterDrill = now((this with { Drills = [.. Drills, id] }).Leads) } : line;
         }
         return
         [
@@ -198,8 +199,8 @@ public sealed partial class Guild
     /// <summary>Pays for a drill that makes a co-leader better at one thing: attention, late, off or cool.</summary>
     public bool DrillLeader(CoLead who, string habit)
     {
-        if (!Staff.Contains(who) || !who.CanDrill(habit) || Gold < Prices.ForDrill(who.Drills.Count)) return false;
-        Gold -= Prices.ForDrill(who.Drills.Count);
+        if (!Staff.Contains(who) || !who.CanDrill(habit) || Gold < DrillPrice(who.Drills.Count)) return false;
+        Gold -= DrillPrice(who.Drills.Count);
         who.Drills.Add(habit);
         return true;
     }

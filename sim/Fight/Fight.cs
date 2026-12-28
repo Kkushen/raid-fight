@@ -37,6 +37,8 @@ public sealed partial class Fight
     public List<FightEvent> Events { get; } = new(); // events of the most recent step
     /// <summary>False for a raid that has beaten this boss before: the same fight, but it does not stop to explain anything.</summary>
     public bool Teaches { get; init; } = true;
+    /// <summary>The boss gives up when so much of his health is left. 0: never.</summary>
+    public float BossFallsAt { get; init; }
     public bool Over { get; private set; }
     public bool Won { get; private set; }
 
@@ -75,7 +77,7 @@ public sealed partial class Fight
     {
         ClassDef cls = Classes.Get(def.Class);
         (SpellDef[] kit, Quirk quirks) = Talents.Apply(cls, def.Talents);
-        Gain gains = Talents.Gains(cls, def.Talents);
+        Gain gains = Talents.Gains(cls, def.Talents).With(new Gain { Damage = def.Backing.Damage, Healing = def.Backing.Healing });
         int special = SpecialOf(kit);
         kit = Skills.Trained(kit, def.Ranks);
         var raider = new Raider
@@ -125,8 +127,15 @@ public sealed partial class Fight
 
         Separate();
         StepOutOfRocks();
+        if (Boss.Alive && Boss.HpFraction <= BossFallsAt && Boss.Casting is not { Aloft: true }) GiveUp(Boss);
         if (!Boss.Alive) End(won: true);
         else if (!AnyoneAlive()) End(won: false);
+    }
+
+    private void GiveUp(Enemy boss)
+    {
+        boss.Hp = 0f;
+        Die(boss);
     }
 
     private bool AnyoneAlive()

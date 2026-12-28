@@ -85,7 +85,8 @@ typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, Party
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
 // Shared is what the co-leader took, already taken off Gold.
 // Bounty is the part of Gold for being the first guild to beat this boss, or 0. Others: how many other parties fought, see rf_guild_others.
-typedef struct RfReport { int32_t Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; float Seconds, BossLeft; int32_t Shared, Bounty, Others; } RfReport;
+// ManagerLevel is the level the player reached as a manager with this fight, or 0. See "the manager" below.
+typedef struct RfReport { int32_t Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; float Seconds, BossLeft; int32_t Shared, Bounty, Others, ManagerLevel; } RfReport;
 // A line on somebody's sheet. Value is text, such as "+3" or "4%". Means explains the stat, Now says what it does for this raider in real
 // numbers. Habit 1: how they play. Those with a DrillPrice above 0 can be improved for gold, and AfterDrill is what Now would become.
 typedef struct RfStat { int32_t Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; } RfStat;
@@ -239,6 +240,22 @@ typedef int32_t (*rf_guild_own_stats_t)(const char* Class, const int32_t* Points
 typedef int32_t (*rf_guild_own_problem_t)(const char* Name, const char* Class, int32_t Outfit);
 // They join, on the bench if the party is full. Answers 1, or 0 if there is a problem. Outfit is the number of the look, as in RfMember.
 typedef int32_t (*rf_guild_own_make_t)(const char* Name, const char* Class, const char* Trait, int32_t Outfit, const int32_t* Points);
+
+// ---- the manager ----
+// The player has a level too, and learns from every fight they lead like a raider who is in it. Each level gives a point for the talents, 9 in all. What is
+// learned stays: there is no way to get a point back, so ask before spending one.
+
+// Xp counts from the last level, out of XpNeeded, which is 0 at the highest. Points are free. CanSpend 0: nothing is left that a point could go into.
+typedef struct RfManager { int32_t Level, Xp, XpNeeded, Points, Spent, CanSpend; } RfManager;
+// One talent. Branch: 0 the fight, 1 the purse, 2 the roster, and Spent is how many points are in it. Row is 0 to 3, open once Needs points are in the branch.
+// Two in one row exclude each other: RuledOut 1 if the other one was chosen. Rank of MostRanks. Text says what it does now, or at rank 1 if it is not learned yet,
+// and Next what one more rank would make of it, or is 0. CanLearn 1: a point can go into it now.
+typedef struct RfManagerTalent { int32_t Id, Name, Text, Next, Branch, Row, Rank, MostRanks, Needs, Spent, RuledOut, CanLearn; } RfManagerTalent;
+typedef int32_t (*rf_guild_manager_t)(RfManager* Into);
+// Branch by branch, each from its first row to the last.
+typedef int32_t (*rf_guild_manager_talents_t)(RfManagerTalent* Into, int32_t Room);
+// Spends a point, for good. Answers 1, or 0 if that is not possible.
+typedef int32_t (*rf_guild_manager_learn_t)(const char* Talent);
 
 #ifdef __cplusplus
 }

@@ -166,9 +166,10 @@ public sealed partial class Guild
             (Quests[i], bool done) = Quests[i].After(fight, pays);
             if (done) finished.Add(Quests[i]);
         }
+        Quests.RemoveAll(finished.Contains);
+        finished = [.. finished.Select(q => q with { Gold = Earn(q.Gold) })];
         foreach (Quest q in finished)
         {
-            Quests.Remove(q);
             Gold += q.Gold;
             Tell(NewsKind.Good, $"\"{q.Name}\" is done: {q.Gold} gold. {q.Thanks}");
         }

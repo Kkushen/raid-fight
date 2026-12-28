@@ -17,8 +17,10 @@ public static class Sheet
 {
     private static string S(float seconds) => MathF.Max(0f, seconds).ToString("0.0", CultureInfo.InvariantCulture) + " s";
 
-    public static List<StatLine> Of(Member m)
+    /// <param name="guild">Where they are, or null: its manager's talents change health and what a drill costs.</param>
+    public static List<StatLine> Of(Member m, Guild? guild = null)
     {
+        float health = m.Def.MaxHp * (guild?.Backing.Health ?? 1f);
         ClassDef cls = Classes.Get(m.Def.Class);
         Stats s = m.AllStats;
         int main = (int)MathF.Round((m.Power - 1f) * 100f);
@@ -29,30 +31,30 @@ public static class Sheet
         var lines = new List<StatLine>
         {
             new(m.Main.ToString().ToLowerInvariant(), m.Main.ToString(), $"+{main}", $"One point is 1% more damage, healing and health. {cls.Name}s use only {m.Main}.",
-                $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Without stamina, health would be {Skills.Num(m.Def.MaxHp * m.Power)} instead of {Skills.Num(m.Def.MaxHp)}.", false),
+                $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Without stamina, health would be {Skills.Num(health * m.Power)} instead of {Skills.Num(health)}.", false),
             new("crit", "Crit", $"{s.Crit}%", $"The chance that a hit or heal counts double.{gives}",
                 s.Crit == 0 ? "Nothing yet. Look for gear with crit." : $"About one in {MathF.Round(100f / s.Crit)} hits counts double.", false),
             new("haste", "Haste", $"{s.Haste}%", $"One point makes attacks, casts and everything over time 1% faster.{(cls.Resource == Resource.Mana ? " Mana runs out sooner. Crit and spirit bring it back." : "")}",
                 s.Haste == 0 ? "Nothing yet. Look for gear with haste." : $"What took 10 seconds takes {S(10f / (1f + s.Haste / 100f))}.", false),
-            new("stamina", "Stamina", $"+{s.Stamina}", "One point is 1.5% more health, on top of what the main stat and levels give.", $"Health is {Skills.Num(m.Def.MaxHp * (m.Power + s.MoreHealth))} instead of {Skills.Num(m.Def.MaxHp * m.Power)}.", false),
+            new("stamina", "Stamina", $"+{s.Stamina}", "One point is 1.5% more health, on top of what the main stat and levels give.", $"Health is {Skills.Num(health * (m.Power + s.MoreHealth))} instead of {Skills.Num(health * m.Power)}.", false),
         };
         if (cls.Resource == Resource.Mana)
             lines.Add(new("spirit", "Spirit", s.Spirit.ToString(), "One point is one more mana a minute.", $"{Skills.Num((cls.ComesBack + s.ManaPerSecond) * 60f)} mana come back every minute, out of 100.", false));
 
-        lines.Add(Habit(m, "rotation", "Rotation", p => p.Rotation, "How well they play their class: the right spell, no gaps, and cooldowns used at once.",
+        lines.Add(Habit(m, guild, "rotation", "Rotation", p => p.Rotation, "How well they play their class: the right spell, no gaps, and cooldowns used at once.",
             p => (Habits.WrongSpell(p) > 0.02f ? $"Presses the wrong spell {MathF.Round(100f * Habits.WrongSpell(p))}% of the time, leaves cooldowns lying {MathF.Round(100f * Habits.ForgetsCooldown(p))}% longer, and loses" : "Always picks the right spell, and loses")
                 + $" about {S(MathF.Max(0f, Habits.Gap(p)))} between two spells." + (Habits.Overlaps(p) > 0.005f ? $" Has the next one ready {MathF.Round(100f * Habits.Overlaps(p))}% sooner." : "")));
         bool close = cls.UpClose || m.Role is Role.Tank or Role.Melee;
-        lines.Add(Habit(m, "footwork", "Footwork", p => p.Footwork, "How well they move. Bad feet mean more running, fewer spells, and more hits taken.",
+        lines.Add(Habit(m, guild, "footwork", "Footwork", p => p.Footwork, "How well they move. Bad feet mean more running, fewer spells, and more hits taken.",
             p => $"Runs at {MathF.Round(100f * Habits.Pace(p))}% speed{(!close ? $", and moves without need every {S(Habits.StandsStill(p))}" : p.Footwork < Personality.Usual ? $", and shuffles about without need every {S(Habits.ShufflesEvery(p))}" : "")}."
                 + (Habits.RunsTooFar(p) > 0.2f ? $" Runs up to {Skills.Num(2f * Habits.RunsTooFar(p))} m too far, and needs {S(Habits.FindsFeet(p))} to get back to work." : "")));
-        lines.Add(Habit(m, "awareness", "Awareness", p => p.Awareness, "How soon they see danger, stray casts and adds, and how late a call still helps them.",
+        lines.Add(Habit(m, guild, "awareness", "Awareness", p => p.Awareness, "How soon they see danger, stray casts and adds, and how late a call still helps them.",
             p => $"Starts to run about {S(Habits.NoticesAfter(p))} after danger shows. Wants a call about {S(Habits.BestCall(p))} ahead, and {S(Habits.CallWindow(p).Latest)} is nearly too late."));
-        lines.Add(Habit(m, "discipline", "Discipline", p => p.Discipline, "How fast and exactly they do what you say, how long they remember it, and whether they soak for the others.",
+        lines.Add(Habit(m, guild, "discipline", "Discipline", p => p.Discipline, "How fast and exactly they do what you say, how long they remember it, and whether they soak for the others.",
             p => $"Follows an order after about {S(Habits.FollowsAfter(p))}. Has half forgotten a call after {S(Habits.CallWindow(p).Earliest)}."));
-        lines.Add(Habit(m, "composure", "Composure", p => p.Composure, "How calm pain leaves them. Stress slows them down and makes them run the wrong way.",
+        lines.Add(Habit(m, guild, "composure", "Composure", p => p.Composure, "How calm pain leaves them. Stress slows them down and makes them run the wrong way.",
             p => $"Losing half their health adds {MathF.Round(50f * (1.2f - p.Composure))}% stress. Likes about {Skills.Num(Habits.KeepsAway(p))} m between themselves and the next raider."));
-        lines.Add(Habit(m, "greed", "Greed", p => p.Greed, "How much they risk to finish a cast. It cannot be drilled out of anybody.",
+        lines.Add(Habit(m, guild, "greed", "Greed", p => p.Greed, "How much they risk to finish a cast. It cannot be drilled out of anybody.",
             p => 0.7f - p.Greed is float spare and > 0.05f ? $"Leaves danger with about {S(spare)} to spare." : "Finishes the cast, even if that hurts."));
         lines.Add(new("mood", "Mood", $"{MathF.Round(m.Mood * 100f)}", "Wins, loot and ale lift it. Losing and seeing others get the loot lower it.",
             m.Mood < 0.5f ? $"Too low: reacts {S((0.5f - m.Mood) * 0.6f)} later and takes longer between casts." : "Good enough. Only below 50 does it slow them down.", true));
@@ -61,13 +63,13 @@ public static class Sheet
 
     private static string Singular(string charges) => charges.EndsWith('s') && !charges.EndsWith("ss") ? charges[..^1].ToLowerInvariant() : charges.ToLowerInvariant();
 
-    private static StatLine Habit(Member m, string id, string name, Func<Personality, float> of, string means, Func<Personality, string> now)
+    private static StatLine Habit(Member m, Guild? guild, string id, string name, Func<Personality, float> of, string means, Func<Personality, string> now)
     {
         Personality p = m.Def.Personality;
         var line = new StatLine(id, name, $"{MathF.Round(of(p) * 100f)}", means, now(p), true);
         if (!Guild.CanDrill(m, id)) return line;
         float up = MathF.Min(Prices.DrillsUpTo, of(p) + Prices.DrillGives);
         Personality after = id switch { "awareness" => p with { Awareness = up }, "composure" => p with { Composure = up }, "rotation" => p with { Rotation = up }, "footwork" => p with { Footwork = up }, _ => p with { Discipline = up } };
-        return line with { DrillPrice = Prices.ForDrill(m.Drills), AfterDrill = now(after) };
+        return line with { DrillPrice = guild?.DrillPrice(m.Drills) ?? Prices.ForDrill(m.Drills), AfterDrill = now(after) };
     }
 }
