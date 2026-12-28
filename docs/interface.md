@@ -40,7 +40,7 @@ All in `Paints` in `unreal/Source/Raid/Public/PaintedHud.h`. No other colours in
 | `Foe` | `b5301d` | The health of a boss and of those with him |
 | `Stops` | `5aa9ff` | What can be interrupted, and who can do it |
 
-Beside those there are the colours of classes (`ClassColour`), of an item's quality (`QualityColour`) and of the schools of magic. They mark whose or what something is, and are never decoration. A class colour that fills a bar goes through `Worn`, which takes the glare out of it. As a line or a name it stays as it is.
+Beside those there are the colours of classes (`ClassColour`), of an item's quality (`QualityColour`) and of the schools of magic. They mark whose or what something is, and are never decoration. A class colour that fills a bar goes through `Dulled`, which takes the glare out of it. As a line or a name it stays as it is.
 
 ## Parts
 

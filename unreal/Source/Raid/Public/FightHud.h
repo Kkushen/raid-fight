@@ -74,7 +74,9 @@ private:
 	void DrawParts();
 	/** Which corner the meter has, and how many lines. */
 	FBox2D MeterHome(int32& Rows) const;
-	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, const FLinearColor& Colour, float Cool, float Lit, bool bSquare);
+	void Button(EButton What, int32 Icon, float X, float Y, float Size, const FString& Key, const FString& Name, float Cool, float Lit, bool bSquare);
+	/** What a boss is about to do, in a diamond: its painting, or that of the Else that answers it. */
+	void Sign(const FString& Name, float X, float Y, float R, const FLinearColor& Line, const FString& Else);
 	/** Whoever stands at this place now, with their key. */
 	void Slot(EButton Place, float X, float Y, float Size, bool bSquare);
 	/** Whether anybody stands there who has a use in this fight. */

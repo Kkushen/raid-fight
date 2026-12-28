@@ -18,7 +18,6 @@ struct RfItem;
 
 namespace Paints
 {
-	inline const FLinearColor Ink(0.012f, 0.011f, 0.014f, 0.82f), Edge(0.42f, 0.30f, 0.14f, 0.9f), Paper(0.93f, 0.89f, 0.80f), Dim(0.55f, 0.52f, 0.46f), Gold(1, 0.72f, 0.24f), Blood(0.9f, 0.09f, 0.04f);
 	// the style of the screens: dark grey, gold for what is chosen, painted pictures. See docs/interface.md. As on the web, so what a design shows is what comes out.
 	inline FLinearColor Hex(const TCHAR* Colour, float Alpha = 1) { FLinearColor Is(FColor::FromHex(Colour)); Is.A = Alpha; return Is; }
 	inline const FLinearColor Night = Hex(TEXT("141517")), Plate = Hex(TEXT("27282b")), White = Hex(TEXT("e9e6df")), Grey = Hex(TEXT("b0aeaa")), Hair = Hex(TEXT("ffffff"), 0.2f), Brass = Hex(TEXT("d0ad70")), Bronze = Hex(TEXT("8f7850")),
@@ -26,9 +25,9 @@ namespace Paints
 	// in a fight: what hits or kills now, the health of whoever is against the raid, and what can be interrupted
 	inline const FLinearColor Danger = Hex(TEXT("e8442a")), Foe = Hex(TEXT("b5301d")), Stops = Hex(TEXT("5aa9ff"));
 	/** The colour of a class or a school as the ground of a bar, dark enough for white letters and for many beside each other. */
-	inline FLinearColor Worn(const FLinearColor& Of, float Alpha = 0.95f) { const float Grey1 = Of.GetLuminance(); return FLinearColor(FMath::Lerp(Of.R, Grey1, 0.18f) * 0.24f, FMath::Lerp(Of.G, Grey1, 0.18f) * 0.24f, FMath::Lerp(Of.B, Grey1, 0.18f) * 0.24f, Alpha); }
+	inline FLinearColor Dulled(const FLinearColor& Of, float Alpha = 0.95f) { const float Grey1 = Of.GetLuminance(); return FLinearColor(FMath::Lerp(Of.R, Grey1, 0.18f) * 0.24f, FMath::Lerp(Of.G, Grey1, 0.18f) * 0.24f, FMath::Lerp(Of.B, Grey1, 0.18f) * 0.24f, Alpha); }
 	/** Mana, energy, focus and rage, as RfUnit has them. */
-	inline FLinearColor Fuel(int32 Resource) { static const FLinearColor Is[] = { Grey, Stops, Hex(TEXT("e8c95a")), Hex(TEXT("e0914a")), Hex(TEXT("c9523c")) }; return Is[FMath::Clamp(Resource, 0, 4)]; }
+	inline FLinearColor FuelColour(int32 Resource) { static const FLinearColor Is[] = { Grey, Stops, Hex(TEXT("e8c95a")), Hex(TEXT("e0914a")), Hex(TEXT("c9523c")) }; return Is[FMath::Clamp(Resource, 0, 4)]; }
 	inline FLinearColor Faded(FLinearColor Colour, float Part) { Colour.A *= FMath::Clamp(Part, 0.f, 1.f); return Colour; }
 	/** "bone_armor" as "Bone armor". */
 	FString Pretty(const FString& Id);
@@ -79,9 +78,6 @@ protected:
 	virtual void Switched() {}
 	/** Call first in DrawHUD. A page that needs more room across than a narrow window has gets smaller as a whole. */
 	void Measure(float Least = 0);
-	void Box(float X, float Y, float W, float H, const FLinearColor& Colour);
-	void Outline(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour);
-	void Bar(float X, float Y, float W, float H, float Part, const FLinearColor& Colour);
 	/** Align 0 starts at X, 0.5 is centred on it, 1 ends there. */
 	void Say(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Colour, float Align = 0, bool bBold = true);
 	float Wide(const FString& Text, int32 Size) const;
@@ -95,7 +91,7 @@ protected:
 
 	// ---- the style ----
 
-	/** One colour, exactly as given. Box is a little deeper than its colour. */
+	/** One colour, exactly as given. */
 	void Fill(float X, float Y, float W, float H, const FLinearColor& Colour);
 	void Frame(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour);
 	/** A shape without dents, its corners clockwise. Thick draws only its edge, Glow a light around it. Its edges are smooth, so do not let it grow: it is worked out anew for every size. */
@@ -129,14 +125,14 @@ protected:
 	void Painting(int32 Id, const FString& Class, float X, float Y, float Size, float Strength = 1);
 	/** A box without its lower right corner. */
 	void Card(float X, float Y, float W, float H, float Cut, const FLinearColor& Colour, float Thick = 0);
-	/** A box with a slanted right end. */
+	/** A bar or plate over a fight: a box whose lower right corner is cut. Any length is cheap, so it can grow. */
 	void Slant(float X, float Y, float W, float H, const FLinearColor& Colour);
-	/** Part of a circle, from the top. */
-	void Ring(float X, float Y, float R, float Thick, float Part, const FLinearColor& Colour);
 	/** A round light that fades out. */
 	void Shine(float X, float Y, float R, const FLinearColor& Colour);
 	/** Fades out upwards, or downwards. */
 	void Fade(float X, float Y, float W, float H, const FLinearColor& Colour, bool bDown = false);
+	/** Whether there is a painting of this spell or sign. */
+	static bool IsPainted(const FString& Name);
 	/** The painting of a spell, stat, habit, call or order in a small square around X and Y, or its drawing if there is none. */
 	void Tile(const FString& Name, float X, float Y, float Size, const FLinearColor& Line, float Strength = 1, const FString& Else = FString());
 	/** A drawing from unreal/Interface/symbols.txt around X and Y, else the other one. "Twin Stab" finds twin_stab. */
@@ -203,11 +199,9 @@ protected:
 	static constexpr float InspectH = 226;
 	void DrawTip();
 	bool Over(float X, float Y, float W, float H) const;
-	/** Something to click on that draws itself. True while the mouse is on it. */
+	/** Something to click on that draws itself. True while the mouse is on it. Empty Spots first in every frame. */
 	bool Spot(float X, float Y, float W, float H, TFunction<void()> Do);
 
-	/** Something to click on, lit when chosen or under the mouse. True while the mouse is on it. Empty Spots first in every frame. */
-	bool Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do);
 	/** Something that can be dragged from here. Draw shows it around the mouse. */
 	void Lift(float X, float Y, float W, float H, FName Kind, int32 Which, TFunction<void(float X, float Y)> Draw);
 	/** Where things of a kind can be dropped. The last one drawn is on top. */
