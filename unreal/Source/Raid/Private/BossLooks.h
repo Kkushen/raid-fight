@@ -13,14 +13,15 @@ struct FBossSheet
 	FLinearColor Rope = FLinearColor(0, 0, 0, 0); // what they drag people with, if they do
 };
 
-/** What the arena and the boss look like once the fight has turned. It stays like that until he falls. */
+/** A few bosses change the light of the arena when the fight turns, and it stays like that until they fall. Most have none of this. */
 struct FBossTurn
 {
 	FLinearColor Sun;      // colour of the daylight
 	float Day;             // how much of it is left
 	FLinearColor Air;      // of the haze and the light from the sky
 	float Haze;            // so many times as thick
-	const TCHAR* Wears;    // a row of SpellArt.cpp, or nothing
+	const TCHAR* Wears = nullptr; // a row of SpellArt.cpp: a glow that stays
+	float Grows = 1;
 };
 const FBossTurn* BossTurn(const FString& Kind);
 

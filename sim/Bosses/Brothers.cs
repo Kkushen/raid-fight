@@ -23,8 +23,8 @@ public static class Brothers
                 FourStrikes(9f, 20f) with { UntilPhase = 0 },
                 Stampede(9.2f, 42f) with { FromPhase = 1, UntilPhase = 1 },
                 FourStrikes(31f, 42f) with { FromPhase = 1, UntilPhase = 1 },
-                Stampede(9.2f, 40f) with { FromPhase = 2 },
-                FourStrikes(29f, 40f) with { FromPhase = 2 },
+                Stampede(9.2f, 43f, runs: 4, holds: 21f) with { FromPhase = 2 },
+                FourStrikes(32.5f, 43f) with { FromPhase = 2 },
             ],
         })
     {
@@ -33,7 +33,7 @@ public static class Brothers
         Briefing =
         [
             "Four Strikes: Dorn winds up for 2.4 seconds, then hits the tank four times in a row. Cannot be interrupted.",
-            "Stampede: Krag aims at a random raider for 5.5 seconds and then charges along that line. Whoever stands in it takes damage, and 35% more damage from then on, for 60 seconds. He charges up to three times.",
+            "Stampede: Krag aims at a random raider for 5.5 seconds and then charges along that line. Whoever stands in it takes damage, and 35% more damage from then on, for 60 seconds. He charges up to three times, and below 35% up to four times.",
             "Collision [Stun]: If Dorn stands between Krag and his target, Krag runs into him. Both are stunned for 8 seconds and take double damage, and the charges end.",
         ],
         Phases = [new(0.75f, "Krag has seen enough!") { OnEnter = [new Join(Krag)] }, new(0.35f, "The brothers are furious!") { Turns = true, Pace = 0.9f }],
@@ -41,15 +41,15 @@ public static class Brothers
         Hardnesses = [1f, 2.1f, 2.7f],
         Harder = b => b.Change("stampede", "Heroic, Stampede: Krag joins at 95% health instead of 75%.", a => a) with { Phases = [b.Phases[0] with { BelowHealth = 0.95f }, .. b.Phases[1..]] },
         Asks = false,
-        Tuning = TunedForFive(4.15f, 4.88f, 1.63f, 5.21f),
+        Tuning = TunedForFive(4.05f, 4.88f, 1.63f, 5.21f),
         Drops = new(["Warchief's Wall", "Older Brother's Fist", "Younger Brother's Knives", "Horn-Tipped Bow", "Staff of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
             ["Hoof-Dented Greaves", "Stampede Leathers", "Leggings for Standing Behind Someone"], ["Ring They Fought Over", "Band of the Other One"],
             [("Tooth, Lent by Dorn", Quirk.KillRush), ("Letter About Brannoch", Quirk.Unshaken)]),
     };
 
-    private static BossAbility Stampede(float first, float every) => new(new("stampede", "Stampede", Physical, 1.4f), first, every)
+    private static BossAbility Stampede(float first, float every, int runs = 3, float holds = 17f) => new(new("stampede", "Stampede", Physical, 1.4f), first, every)
     {
-        Holds = 17f, OnFinish = [new Charge("stampede", "Stampede", Physical, 40f) { Leaves = Trampled }],
+        Holds = holds, OnFinish = [new Charge("stampede", "Stampede", Physical, 40f) { Leaves = Trampled, Runs = runs }],
     };
 
     private static AuraDef Trampled => new("trampled", "Trampled", Physical, 60f) { Harmful = true, MaxStacks = 3, DamageTaken = 1.35f };
@@ -70,6 +70,7 @@ public sealed record Join(EnemyDef Who) : Piece
 public sealed record Charge(string Id, string Name, School School, float Damage) : Piece
 {
     public AuraDef? Leaves { get; init; }
+    public int Runs { get; init; } = 3;
     internal override void Run(Fight fight, Enemy by) => fight.TakeAim(this);
 }
 
@@ -176,7 +177,7 @@ public sealed partial class Fight
             if (Time + Dt < _rushUntil) return;
             if (!_crashes)
             {
-                if (_runs < 3) TakeAim(_charge!, AimAgainFor);
+                if (_runs < _charge!.Runs) TakeAim(_charge!, AimAgainFor);
                 return;
             }
             Daze(e, Boss);

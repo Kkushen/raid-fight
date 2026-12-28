@@ -372,33 +372,35 @@ bool AFightDirector::HasTurned() const { return Fight && Fight->State.Turned != 
 
 void AFightDirector::ShowTurn(float Seconds)
 {
-	const FBossTurn* Turn = BossTurn(BossName_);
 	AFighter* Him = Find(BossId);
-	if (!Turn || !Him) return;
+	if (!Him) return;
+	USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>();
+	const FBossTurn* Turn = BossTurn(BossName_);
 	const bool bOn = HasTurned() && !Him->IsDown(); // the day comes back when he falls
-	if (bOn && !Halo)
+	if (bOn && !bChanged)
 	{
-		bRoars = true;
-		Quake = 0.7f;
-		Halo = NewObject<UPointLightComponent>(Him);
-		Halo->SetupAttachment(Him->GetRootComponent());
-		Halo->SetRelativeLocation(FVector(0, 0, 130));
-		Halo->SetCastShadows(false);
-		Halo->SetAttenuationRadius(900);
-		Halo->SetLightColor(Turn->Sun);
-		Halo->SetIntensity(0);
-		Halo->RegisterComponent();
-		for (const TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters)
-			if (const RfUnit* U = Fight->Units.FindByPredicate([&](const RfUnit& One) { return One.Id == Pair.Key; }); U && (U->Role == RoleBoss || FRules::Text(U->Kind) == TEXT("krag"))) Pair.Value->Swell(1.12f);
-		if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>(); Fx && Turn->Wears) Fx->Begin(Turn->Wears, Him, 3600);
+		bChanged = bRoars = true;
+		if (Turn && Turn->Grows > 1) Him->Swell(Turn->Grows);
+		if (Turn && Turn->Wears && Fx) Fx->Begin(Turn->Wears, Him, 3600);
+		if (Turn && Turn->Wears)
+		{
+			Halo = NewObject<UPointLightComponent>(Him);
+			Halo->SetupAttachment(Him->GetRootComponent());
+			Halo->SetRelativeLocation(FVector(0, 0, 130));
+			Halo->SetCastShadows(false);
+			Halo->SetAttenuationRadius(900);
+			Halo->SetLightColor(Turn->Sun);
+			Halo->SetIntensity(0);
+			Halo->RegisterComponent();
+		}
 	}
 	if (bRoars && !Him->IsCasting()) // what he is casting matters more, so it can wait
 	{
 		bRoars = false;
-		Him->Act(TEXT("phase"));
-		if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
+		if (Him->Act(TEXT("phase")) && Fx) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
 	}
-	if (!bOn && Halo && Mood >= 1) if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>(); Fx && Turn->Wears) Fx->End(Turn->Wears, Him);
+	if (!Turn) return;
+	if (!bOn && bChanged && Mood >= 1 && Turn->Wears && Fx) Fx->End(Turn->Wears, Him);
 	const float Was = Mood;
 	Mood = FMath::FInterpConstantTo(Mood, bOn ? 1.f : 0.f, Seconds, 1 / 3.f);
 	if (Mood == Was) return; // a light that does not change costs nothing
@@ -526,7 +528,7 @@ void AFightDirector::Step(bool bQuiet)
 			{
 				Phase++;
 				NextChange = Fight->State.NextPhase; // the turn itself is up to ShowTurn
-				if (AFighter* Him = Find(BossId); Him && !bQuiet && (!HasTurned() || Halo) && Him->Act(TEXT("phase")) && Fx) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
+				if (AFighter* Him = Find(BossId); Him && !bQuiet && (!HasTurned() || bChanged) && Him->Act(TEXT("phase")) && Fx) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
 			}
 		}
 		if (Kind == EHappening::Death && Source) Source->Fall();

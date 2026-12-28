@@ -47,13 +47,14 @@ public class LooksTests
     }
 
     [Fact]
-    public void EveryBossChangesTheArenaWhenTheFightTurns()
+    public void EveryBossRoarsWhenTheFightTurnsAndAFewChangeTheLight()
     {
         string[] turns = [.. Regex.Matches(Sheets, @"^\t\t\{ TEXT\(""(\w+)""\),\s+\{ \w+,", RegexOptions.Multiline).Select(m => m.Groups[1].Value)];
-        Assert.Equal(Encounters.All.Select(b => b.Id).Order(), turns.Order());
+        Assert.InRange(turns.Length, 1, 4);
+        Assert.Empty(turns.Except(Encounters.All.Select(b => b.Id)));
         string art = Code("SpellArt.cpp");
         Assert.All(Regex.Matches(Sheets, @"TEXT\(""(turned_\w+)""\)").Select(m => m.Groups[1].Value), id => Assert.Contains($".Spell = TEXT(\"{id}\")", art));
-        Assert.All(turns, id => Assert.Contains($".Spell = TEXT(\"phase:{id}\")", art));
+        Assert.All(Encounters.All.Select(b => b.Id), id => Assert.Contains($".Spell = TEXT(\"phase:{id}\")", art));
     }
 
     [Fact]

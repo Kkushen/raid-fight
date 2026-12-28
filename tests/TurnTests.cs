@@ -83,6 +83,32 @@ public class TurnTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void KragChargesMoreOftenAndTheIceTakesTwo()
+    {
+        int most = 0, pairs = 0;
+        for (int seed = 0; seed < 20; seed++)
+        {
+            int runs = 0;
+            Sim.Run(Pupil.Start("brothers", seed), f =>
+            {
+                if (f.Events.Any(e => e is { Kind: EventKind.CastDone, Text: "stampede" })) runs = 0;
+                runs += f.Events.Count(e => e is { Kind: EventKind.HazardSpawn, Text: "Stampede" });
+                Assert.True(runs <= (f.Turned ? 4 : 3));
+                most = Math.Max(most, runs);
+            });
+            Action<Fight> leads = Pupil.Leads();
+            Sim.Run(Pupil.Start("halvard", seed), f =>
+            {
+                leads(f);
+                int ice = f.Events.Count(e => e.Kind == EventKind.AddSpawn);
+                Assert.True(ice <= (f.Turned ? 2 : 1));
+                if (ice == 2) pairs++;
+            });
+        }
+        Assert.True(most > 3 && pairs > 5, $"{most}, {pairs}");
+    }
+
+    [Fact]
     public void GravesStayOpenOnlyInTheSecondStage()
     {
         int open = 0;

@@ -156,7 +156,7 @@ private:
 	void Crumble();
 	void FindPortal();
 	void ShowThreat(float Seconds);
-	/** The arena takes the colour of the boss. Nobody loses the camera or a command for that. */
+	/** He roars, and with a few bosses the light changes. Nobody loses the camera or a command for that. */
 	void ShowTurn(float Seconds);
 	void ShowEntrance(float Seconds);
 	/** With -FightMoves: how abruptly the raiders turn and how often their feet slide. In the log at the end. */
@@ -216,6 +216,7 @@ private:
 	FLinearColor SunColour, SkyColour, FogColour, FogGlow;
 	float SunPower = 0, SkyPower = 0, FogThick = 0;
 	float Mood = 0;            // 0 as always, 1 turned
+	bool bChanged = false;     // seen, once
 	bool bRoars = false;       // he still has to, but not in the middle of a cast
 	float NextChange = -1;     // the health at which the rules change him next
 	float Entrance = 1, Quake = 0, Roar = 0;   // Entrance: 0 inside the ring, 1 landed

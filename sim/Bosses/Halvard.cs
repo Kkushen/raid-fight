@@ -25,7 +25,7 @@ public static class Halvard
                 ColdCoffin(31f, 46f) with { FromPhase = 1, UntilPhase = 1 },
                 WinterCourt(9.2f, 58f) with { FromPhase = 2 },
                 FourShots(23f, 58f) with { FromPhase = 2 },
-                ColdCoffin(45f, 58f) with { FromPhase = 2 },
+                ColdCoffin(45f, 58f, count: 2) with { FromPhase = 2 },
             ],
         })
     {
@@ -33,7 +33,7 @@ public static class Halvard
         Story = "Halvard met Edric's army on the lake, and the ice broke under both sides. He asked to come back. It took a hundred winters, and then he froze everybody who crossed the lake, until twenty of them came at once.",
         Briefing =
         [
-            "Cold Coffin: Freezes a random raider in a block of ice. They can do nothing and lose health every second, until the others destroy the ice.",
+            "Cold Coffin: Freezes a random raider in a block of ice. They can do nothing and lose health every second, until the others destroy the ice. Below 33% it freezes two at once.",
             "Four Shots: Numbers four random raiders and shoots them in that order, the first after 4 seconds, then one every 2.5 seconds. The last shot deals 140% of its target's full health.",
             "Winter Court: After 4 seconds, the cold damages the whole raid. Cannot be interrupted.",
         ],
@@ -42,7 +42,7 @@ public static class Halvard
         Hardnesses = [1f, 1.95f, 2.6f],
         Harder = b => b.Change("four_shots", "Heroic, Four Shots: The last two shots deal 140% of their target's full health.", a => a.Its<Shots>(s => s with { Deadly = 2 })),
         Asks = false,
-        Tuning = TunedForFive(3.67f, 2.65f, 1.11f, 2.66f),
+        Tuning = TunedForFive(3.55f, 2.65f, 1.11f, 2.66f),
         Drops = new(["Door of the Frozen Hall", "Crown Splitter", "Icicles That Never Fell", "Bow of the Silent Hunt", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
             ["Glacier Greaves", "Leathers of the Silent Hunt", "Leggings of Black Ice"], ["Ring with Your Name on It", "Signet of the Last Guest"],
             [("The Fifth Bullet", Quirk.KillRush), ("Frozen Heartbeat", Quirk.CheatDeath)]),
@@ -53,9 +53,9 @@ public static class Halvard
         Holds = 13.5f, OnFinish = [new Shots("four_shots", "Four Shots", Frost, 16f, 1.4f, 4, 4f, 2.5f)],
     };
 
-    private static BossAbility ColdCoffin(float first, float every) => new(new("cold_coffin", "Cold Coffin", Frost, 1.8f), first, every)
+    private static BossAbility ColdCoffin(float first, float every, int count = 1) => new(new("cold_coffin", "Cold Coffin", Frost, 1.8f), first, every)
     {
-        Holds = 11f, OnFinish = [new Cage(Coffin, new("frozen", "Frozen", Frost, 40f) { Harmful = true, TickEvery = 1f, TickAmount = 4f })],
+        Holds = 11f, OnFinish = [new Cage(Coffin, new("frozen", "Frozen", Frost, 40f) { Harmful = true, TickEvery = 1f, TickAmount = count > 1 ? 3f : 4f }) { Count = count }],
     };
 
     private static BossAbility WinterCourt(float first, float every) => new(new("winter_court", "Winter Court", Frost, 4f) { Danger = Danger.RaidHit }, first, every)

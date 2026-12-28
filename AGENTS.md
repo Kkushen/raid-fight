@@ -82,7 +82,7 @@ Epic's content may be used in an Unreal game but not passed on as files. This re
 2. Abilities are made of pieces: `Zone`, `HitRaid`, `HitTarget`, `Summon`, `Repel`, `MendBoss` and more in `Encounter.cs`. A new kind of mechanic is a new `Piece`.
    One of the `Phases` has `Turns`: from there on the fight is different for good, without a pause. Best is something that changes the place, see `sim/Bosses/Turns.cs`: ground that is lost (`CloseIn`), something that strikes again and again (`Weather`), or a mechanic that is no longer the same.
 3. Put it into a stage in `sim/Bosses/Stages.cs`. All lists follow from that.
-4. Give the boss, and everybody who comes along, a row in `unreal/Source/Raid/Private/BossLooks.cpp`: figure, size, colour, helpers. A second row in `BossTurn` says which light the arena gets when the fight turns. The war table takes its list from the rules.
+4. Give the boss, and everybody who comes along, a row in `unreal/Source/Raid/Private/BossLooks.cpp`: figure, size, colour, helpers. Only for an exception: a row in `BossTurn`, for other light once the fight turns. The change of mechanic is what makes a stage. The war table takes its list from the rules.
 5. Pictures: `boss/<id>` in `unreal/Tools/make_symbols.py`, the items in `unreal/Tools/items/bosses/<id>.py`, see the README there.
 6. If a spell of theirs should look special, `Moves.cpp` has the movement and `SpellArt.cpp` the light and what flies (`unreal/Tools/spells/missiles.py` models those things in Blender). Without that it gets what its school of magic looks like.
 7. `dotnet test tests -c Release`. `LooksTests` says which parts are missing, `StageTests` whether the boss is beatable at its stage and not before.

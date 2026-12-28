@@ -191,14 +191,8 @@ const TArray<FSpellArt>& AllArt()
 		{ .Spell = TEXT("rock_throw"), .Colour = Amber, .Ground = RAMPAGE("RipNToss/FX/P_Rampage_Rock_HitWorld"), .GroundSize = 2, .bFoe = true },
 		{ .Spell = TEXT("earthshaker"), .Colour = Amber, .Self = MAGIC("Attack1"), .SelfSize = 2, .Rune = 24, .bFoe = true },
 		{ .Spell = TEXT("pummel"), .Colour = Amber, .Hit = RAMPAGE("Primary/FX/P_Rampage_Melee_Impact"), .HitSize = 1.8f, .bFoe = true },
-		// once the fight has turned, for the rest of it
-		{ .Spell = TEXT("turned_embers"), .Colour = Fire, .Wears = { { SPELLS("Aura_Fire"), TEXT(""), 1.3f } }, .bLasts = true, .bFoe = true },
+		// when the fight turns
 		{ .Spell = TEXT("turned_storm"), .Colour = Volt, .Wears = { { SPELLS("Aura_Lightning"), TEXT(""), 1.3f } }, .bLasts = true, .bFoe = true },
-		{ .Spell = TEXT("turned_winter"), .Colour = Ice, .Wears = { { SPELLS("Aura_Mana"), TEXT(""), 1.3f } }, .bLasts = true, .bFoe = true },
-		{ .Spell = TEXT("turned_grave"), .Colour = Souls, .Wears = { { SPELLS("Aura_Soul"), TEXT(""), 1.3f } }, .bLasts = true, .bFoe = true },
-		{ .Spell = TEXT("turned_deep"), .Colour = Drowned, .Wears = { { SPELLS("Aura_Mana"), TEXT(""), 1.2f } }, .bLasts = true, .bFoe = true },
-		{ .Spell = TEXT("turned_halo"), .Colour = Gold, .Wears = { { SPELLS("Aura_Mana"), TEXT(""), 1.2f } }, .bLasts = true, .bFoe = true },
-		{ .Spell = TEXT("turned_marsh"), .Colour = Venom, .Wears = { { SPELLS("Aura_Soul"), TEXT(""), 1.2f } }, .bLasts = true, .bFoe = true },
 		{ .Spell = TEXT("phase:brannoch"), .Colour = Amber, .Self = GRUX("Ultimate/FX/P_Execute_Roar_Shockwave"), .SelfSize = 1.6f, .bFoe = true },
 		{ .Spell = TEXT("phase:ashka"), .Colour = FLinearColor(1, 0.04f, 0.04f), .Self = GRUX("Ultimate/FX/P_Execute_Roar_Shockwave"), .SelfSize = 1.4f, .bFoe = true },
 		{ .Spell = TEXT("phase:brothers"), .Colour = FLinearColor(1, 0.04f, 0.04f), .Self = GRUX("Ultimate/FX/P_Execute_Roar_Shockwave"), .SelfSize = 1.6f, .bFoe = true },

@@ -628,10 +628,10 @@ public class FiveBossTests(ITestOutputHelper output)
                     if (spots.TryAdd(r.Id, r.Pos)) frozen++;
                     Assert.True(Vector2.Distance(spots[r.Id], r.Pos) < 0.5f && r.Casting is null);
                 }
-                Assert.True(f.Enemies.Count(e => !e.IsBoss && e.Alive) <= 1);
+                Assert.True(f.Enemies.Count(e => !e.IsBoss && e.Alive) <= (f.Turned ? 2 : 1));
             }));
         }
         output.WriteLine($"{freed} of {frozen} freed");
-        Assert.True(frozen > 40 && freed > frozen * 0.7f);
+        Assert.True(frozen > 40 && freed > frozen * 0.7f, $"{freed} of {frozen}");
     }
 }
