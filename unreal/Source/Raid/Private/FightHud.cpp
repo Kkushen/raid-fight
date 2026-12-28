@@ -1430,7 +1430,7 @@ void AFightHud::DrawSpecials()
 		if (const float Flash = Flashes.FindRef((int32)What); Flash > 0) Slant(X, Y, W, H, Faded(FLinearColor::White, 0.5f * Flash));
 		Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
 		const FString Special = FRules::Text(Who.Special);
-		Tile(Special, X + 21, Y + H / 2, FMath::Min(28.f, H - 6), Faded(Bronze, 0.6f), bReady ? 1 : 0.35f);
+		Tile(Special, X + 21, Y + H / 2, FMath::Min(28.f, H - 6), Faded(Bronze, 0.6f), bReady ? 1 : 0.5f);
 		Say(Special, X + 42, Y + 1, Size, bReady ? FLinearColor::White : Grey);
 		Say(FRules::Text(Who.Name), X + 42, Y + H - 16, 9, Who.Alive ? FMath::Lerp(Class, White, 0.35f) : Grey, 0, false);
 		if (bWaits) Head(FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Wait)), X + W - 14, Y + H / 2 - 8, 22, White, 1, false);
