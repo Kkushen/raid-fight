@@ -25,6 +25,11 @@ public static class Gravemaw
 
     private static readonly AuraDef Crushed = new("crushed", "Crushed Armor", Physical, 28f) { Harmful = true, DamageTaken = 1.6f }; // nobody takes two in a row
 
+    private static readonly Zone Graves = new("grave_pact", "Grave Pact", Shadow, HazardShape.Circle, 3f)
+    {
+        Place = Place.Open, Count = new(1, 2, 3, 5), Delay = 6f, Damage = 52f, MissDamage = 30f, Soak = true, SoakNeeded = new(2, 2, 3, 4), Rises = Boneling,
+    };
+
     public static readonly EncounterDef Boss = new("gravemaw", "Barrow, Dead of Hollow Hill", "The plague pits of Hollow Hill",
         new("gravemaw", "Barrow, Dead of Hollow Hill", 2620f)
         {
@@ -40,12 +45,11 @@ public static class Gravemaw
                 {
                     OnFinish = [new Summon(Boneling, new(2, 3, 5, 7)), new Summon(Gravecaller, new(1, 2, 3, 4))],
                 },
-                new(new("grave_pact", "Grave Pact", Shadow, 1.2f), 22f, 27f)
+                new(new("grave_pact", "Grave Pact", Shadow, 1.2f), 22f, 27f) { UntilPhase = 0, OnFinish = [Graves] },
+                new(new("grave_pact", "Grave Pact", Shadow, 1.2f), 5f, 27f)
                 {
-                    OnFinish = [new Zone("grave_pact", "Grave Pact", Shadow, HazardShape.Circle, 3f)
-                    {
-                        Place = Place.Open, Count = new(1, 2, 3, 5), Delay = 6f, Damage = 52f, MissDamage = 30f, Soak = true, SoakNeeded = new(2, 2, 3, 4), Rises = Boneling,
-                    }],
+                    FromPhase = 1,
+                    OnFinish = [Graves with { Sprouts = new("open_grave", "Open Grave", Shadow, HazardShape.Circle, 3f) { Delay = 2.3f, Lasts = 40f, Damage = 12f, Burn = 10f } }],
                 },
                 new(new("bone_spikes", "Bone Spikes", Physical, 0.9f), 7f, 11f)
                 {
@@ -61,6 +65,7 @@ public static class Gravemaw
         [
             "Bonecrusher: Winds up for 2.6 seconds, then nearly kills the tank, who takes 60% more damage for 28 seconds. With only one tank it is 20% for 10 seconds. Cannot be interrupted.",
             "Grave Pact: Opens several graves around him. After 6 seconds, the damage of each is split between those who stand in it. Each one with too few inside damages the whole raid, and a Boneling climbs out.",
+            "Open Grave [Area]: Below 50%, no grave closes any more. 2 seconds after a pact, the ground in it starts to damage whoever stands there, for 40 seconds.",
             "Raise Dead: Calls Bonelings and Gravecallers from the edge of the pit.",
             "Bonelings [Summon]: Each one chases a random raider until that raider is dead. Tanks cannot taunt them.",
             "Dark Mending [Cast, Heal]: Every 9 seconds, all living Gravecallers together heal Barrow for 2.5% of his health.",
@@ -69,7 +74,7 @@ public static class Gravemaw
         ],
         Phases =
         [
-            new(0.5f, "The floor gives up its dead!") { Pace = 0.9f },
+            new(0.5f, "The floor gives up its dead!") { Turns = true, Pace = 0.9f },
             new(0.2f, "Barrow begins to come apart!") { Pace = 0.75f },
         ],
         EnrageAt = 215f,

@@ -55,12 +55,13 @@ public static class Morvane
             "Smouldering [Debuff]: Stays for 16 seconds on everybody hit by falling embers, and hurts every 2 seconds. Stacks up to 3 times. Can be dispelled.",
             "Stoked [Buff]: While Torrick stands in burning embers, he deals 7% more damage every 1.5 seconds, up to 6 times. It fades 7 seconds after he leaves the fire.",
             "Cinderlings [Summon]: Crawl out at 68% and at 40% and attack healers first. When the whole wave is dead, Torrick is stunned for 8 seconds and takes double damage.",
+            "Closing Fire [Area]: At 40%, the edge of the arena catches fire. Within 17 seconds it comes in until about half of the ground is left, and it stays. It burns whoever stands in it.",
             "Heat Wave: Damages the whole raid every 6 seconds. Cannot be avoided.",
         ],
         Phases =
         [
             new(0.68f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8)) { LeavesOpen = "The fire in him goes out!" }] },
-            new(0.4f, "Cinderlings crawl from the cracks!") { OnEnter = [new Summon(Cinderling, new(2, 3, 5, 8)) { LeavesOpen = "The fire in him goes out!" }] },
+            new(0.4f, "The gate burns, and the fire comes closer!") { Turns = true, OnEnter = [new CloseIn("closing_fire", "Closing Fire", Fire, 0.72f, 14f, 16f), new Summon(Cinderling, new(2, 3, 5, 8)) { LeavesOpen = "The fire in him goes out!" }] },
             new(0.25f, "Torrick burns brighter!") { Pace = 0.75f },
         ],
         EnrageAt = 210f,

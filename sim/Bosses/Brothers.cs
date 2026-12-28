@@ -36,7 +36,7 @@ public static class Brothers
             "Stampede: Krag aims at a random raider for 5.5 seconds and then charges along that line. Whoever stands in it takes damage, and 35% more damage from then on, for 60 seconds. He charges up to three times.",
             "Collision [Stun]: If Dorn stands between Krag and his target, Krag runs into him. Both are stunned for 8 seconds and take double damage, and the charges end.",
         ],
-        Phases = [new(0.75f, "Krag has seen enough!") { OnEnter = [new Join(Krag)] }, new(0.35f, "The brothers are furious!") { Pace = 0.9f }],
+        Phases = [new(0.75f, "Krag has seen enough!") { OnEnter = [new Join(Krag)] }, new(0.35f, "The brothers are furious!") { Turns = true, Pace = 0.9f }],
         EnrageAt = 139f,
         Hardnesses = [1f, 2.1f, 2.7f],
         Harder = b => b.Change("stampede", "Heroic, Stampede: Krag joins at 95% health instead of 75%.", a => a) with { Phases = [b.Phases[0] with { BelowHealth = 0.95f }, .. b.Phases[1..]] },

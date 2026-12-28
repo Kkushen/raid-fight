@@ -28,7 +28,8 @@ public sealed partial class Fight
     public EncounterDef Encounter { get; }
     /// <summary>0..3 for a raid of about 5, 10, 20 or 40.</summary>
     public int Tier { get; }
-    public float ArenaRadius { get; }
+    /// <summary>How far from the middle anybody can go. Some bosses take a part of it away.</summary>
+    public float ArenaRadius { get; private set; }
     public float Time => _tick * Dt;
     public List<Raider> Raiders { get; } = new();
     public List<Enemy> Enemies { get; } = new(); // the dead stay listed
@@ -148,6 +149,7 @@ public sealed partial class Fight
     /// <summary>One step of running. True once there.</summary>
     private bool MoveToward(Unit who, Vector2 spot, float speed, float tolerance = 0.15f)
     {
+        if (_wall is not null) spot = ClampToArena(spot); // their place may have burned
         Vector2 d = spot - who.Pos;
         float dist = d.Length();
         if (dist <= tolerance)
@@ -158,7 +160,7 @@ public sealed partial class Fight
         if (who.Casting is { Mobile: false }) CancelCast(who);
         who.Moving = true;
         who.Facing = d / dist;
-        who.Pos = ClampToArena(who.Pos + d / dist * MathF.Min(speed * Dt, dist));
+        who.Pos = ClampToArena(who.Pos + d / dist * MathF.Min(speed * Dt, dist), who.Pos);
         return false;
     }
 
@@ -178,8 +180,8 @@ public sealed partial class Fight
                 if (distSq is >= room * room or < 0.000001f || !b.Alive || b.Casting is not null) continue;
                 float dist = MathF.Sqrt(distSq);
                 Vector2 push = d / dist * (room - dist) * 0.1f;
-                a.Pos = ClampToArena(a.Pos - push);
-                b.Pos = ClampToArena(b.Pos + push);
+                a.Pos = ClampToArena(a.Pos - push, a.Pos);
+                b.Pos = ClampToArena(b.Pos + push, b.Pos);
             }
         }
     }

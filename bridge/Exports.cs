@@ -9,7 +9,7 @@ namespace RaidFight.Bridge;
 // Names travel as numbers: ask rf_text once for what a number says. 0 means nobody or nothing.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; public int NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed, Teaches; public float SilentUntil, CoLeaderRage, EnrageAt; }
+public struct RfState { public float Time, ArenaRadius, BurstAt, BurstUntil, NextPhase, PulledAt, PullAt, Rage, RaiseAt, PullRadius; public int NextPhaseCall, Over, Won, Units, Zones, Events, Raises, BurstArmed, Teaches; public float SilentUntil, CoLeaderRage, EnrageAt; public int Turned; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfUnit
@@ -141,7 +141,7 @@ public static unsafe partial class Exports
         try
         {
             Fight f = Get(fight).Fight;
-            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, RaiseAt = f.RaiseBackAt, Raises = f.Raises, PullRadius = f.PullRadius, BurstArmed = f.BurstArmed ? 1 : 0, Teaches = f.Teaches ? 1 : 0, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count, SilentUntil = f.SilentUntil, CoLeaderRage = f.CoLeaderRage, EnrageAt = f.Encounter.EnrageAt < 3600f ? f.Encounter.EnrageAt : 0f };
+            *into = new RfState { Time = f.Time, ArenaRadius = f.ArenaRadius, BurstAt = f.BurstReadyAt, BurstUntil = f.BurstUntil, NextPhase = f.NextPhase().Health, PulledAt = f.PulledAt, PullAt = f.PullAt, Rage = f.Rage, RaiseAt = f.RaiseBackAt, Raises = f.Raises, PullRadius = f.PullRadius, BurstArmed = f.BurstArmed ? 1 : 0, Teaches = f.Teaches ? 1 : 0, NextPhaseCall = (int?)f.NextPhase().Call ?? -1, Over = f.Over ? 1 : 0, Won = f.Won ? 1 : 0, Units = f.Raiders.Count + f.Enemies.Count, Zones = f.Hazards.Count, Events = f.Events.Count, SilentUntil = f.SilentUntil, CoLeaderRage = f.CoLeaderRage, EnrageAt = f.Encounter.EnrageAt < 3600f ? f.Encounter.EnrageAt : 0f, Turned = f.Turned ? 1 : 0 };
             return 0;
         }
         catch (Exception e) { return Fail(e); }

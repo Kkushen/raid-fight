@@ -19,7 +19,7 @@ public static class Lisbeth
                 SweepingLight(9.2f, 42f) with { FromPhase = 1, UntilPhase = 1 },
                 Grasp(29f, 42f) with { FromPhase = 1, UntilPhase = 1 },
                 LastNote(9.2f, 56f) with { FromPhase = 2 },
-                SweepingLight(22f, 56f) with { FromPhase = 2 },
+                SweepingLight(22f, 56f, back: 2.5f) with { FromPhase = 2 },
                 Grasp(42f, 56f) with { FromPhase = 2 },
             ],
         })
@@ -29,10 +29,10 @@ public static class Lisbeth
         Briefing =
         [
             "Grasp: Pulls a random raider towards her for 5.5 seconds. They cannot move or cast meanwhile, and take heavy damage at the end.",
-            "Sweeping Light: A beam as long as the arena turns around her for 8 seconds, left or right at random. It damages whoever it passes, and they take 35% more damage for 60 seconds.",
+            "Sweeping Light: A beam as long as the arena turns around her for 8 seconds, left or right at random. It damages whoever it passes, and they take 35% more damage for 60 seconds. Below 40%, it turns back after 2.5 seconds and moves 40% faster from then on.",
             "Last Note: After 4 seconds, her voice damages the whole raid. Cannot be interrupted.",
         ],
-        Phases = [new(0.75f, "Lisbeth lights her lantern!"), new(0.4f, "Lisbeth begins to sing!")],
+        Phases = [new(0.75f, "Lisbeth lights her lantern!"), new(0.4f, "Lisbeth begins to sing!") { Turns = true }],
         EnrageAt = 123f,
         Hardnesses = [1f, 2.4f, 3.3f],
         Harder = b => b.Change("sweeping_light", "Heroic, Sweeping Light: The beam turns 20% faster.", a => a.Its<Zone>(z => z with { TurnRate = 0.6f })),
@@ -45,12 +45,12 @@ public static class Lisbeth
 
     private static AuraDef Dazzled => new("dazzled", "Dazzled", Holy, 60f) { Harmful = true, MaxStacks = 3, DamageTaken = 1.35f };
 
-    private static BossAbility SweepingLight(float first, float every) => new(new("sweeping_light", "Sweeping Light", Holy, 1.4f), first, every)
+    private static BossAbility SweepingLight(float first, float every, float back = 0f) => new(new("sweeping_light", "Sweeping Light", Holy, 1.4f), first, every)
     {
         Holds = 12f,
         OnFinish = [new Zone("sweeping_light", "Sweeping Light", Holy, HazardShape.Line, 45f)
         {
-            Place = Place.OnCaster, HalfWidth = 1.1f, TurnRate = 0.5f, Delay = 3f, Lasts = 8f, Damage = 32f, Dazzles = true, Leaves = Dazzled,
+            Place = Place.OnCaster, HalfWidth = 1.1f, TurnRate = 0.5f, Delay = 3f, Lasts = 8f, Damage = 32f, TurnsBack = back, Dazzles = true, Leaves = Dazzled,
         }],
     };
 

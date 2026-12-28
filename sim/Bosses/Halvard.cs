@@ -37,7 +37,7 @@ public static class Halvard
             "Four Shots: Numbers four random raiders and shoots them in that order, the first after 4 seconds, then one every 2.5 seconds. The last shot deals 140% of its target's full health.",
             "Winter Court: After 4 seconds, the cold damages the whole raid. Cannot be interrupted.",
         ],
-        Phases = [new(0.75f, "Halvard loads four bullets!"), new(0.33f, "Halvard opens his court!")],
+        Phases = [new(0.75f, "Halvard loads four bullets!"), new(0.33f, "Halvard opens his court!") { Turns = true }],
         EnrageAt = 133f,
         Hardnesses = [1f, 1.95f, 2.6f],
         Harder = b => b.Change("four_shots", "Heroic, Four Shots: The last two shots deal 140% of their target's full health.", a => a.Its<Shots>(s => s with { Deadly = 2 })),

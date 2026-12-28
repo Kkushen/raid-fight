@@ -39,8 +39,9 @@ public static class Edric
             "The Drowned: Six drowned soldiers with little health climb out of the ice at the edge.",
             "Planted Blade: Drives his sword into the ice. After 3 seconds the ground within 7 metres of it damages everybody inside, and burns for 14 seconds. While Edric stands in it, he takes 90% less damage and deals 35% more.",
             "Thunderclap: After 4 seconds, lightning damages the whole raid. Cannot be interrupted.",
+            "Lightning [Area]: Below 35%, it strikes two spots near random raiders every 6 seconds, 2 seconds after they light up. It damages everybody within 3 metres.",
         ],
-        Phases = [new(0.75f, "Edric turns his sword to the ice!"), new(0.35f, "The sky over the lake goes dark!")],
+        Phases = [new(0.75f, "Edric turns his sword to the ice!"), new(0.35f, "The sky over the lake goes dark!") { Turns = true, Weather = new(Lightning, 5f, 6f) }],
         EnrageAt = 131f,
         Hardnesses = [1f, 2.05f, 2.5f],
         Harder = b => b.Change("planted_blade", "Heroic, Planted Blade: The circle reaches 9 metres instead of 7.", a => a.Its<Zone>(z => z with { Radius = 9f })),
@@ -49,6 +50,11 @@ public static class Edric
         Drops = new(["Shield of the Four Hundred", "Sword They Let Him Keep", "Ice-Chipped Blades", "Bow of the Far Shore", "Standard of the Drowned"], ["Cuirass Full of Lake", "Scout's Frozen Coat", "Robes of the Field Chaplain"],
             ["Marching Greaves", "Leathers of the Rear Guard", "Leggings of Thin Ice"], ["Ring of the Lost Regiment", "Band of the Last Order"],
             [("Four Hundredth Coin", Quirk.CheatDeath), ("Whistle for Drowned Men", Quirk.KillRush)]),
+    };
+
+    private static Zone Lightning => new("lightning", "Lightning", Storm, HazardShape.Circle, 2.6f)
+    {
+        Place = Place.Near, Target = TargetRule.Random, Count = new(2, 4, 8, 14), Delay = 2.2f, Damage = 15f,
     };
 
     /// <summary>What the sword gives him while he is near it.</summary>

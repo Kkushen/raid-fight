@@ -16,6 +16,8 @@ public enum HazardShape { Circle, Cone, Ring, Line }
 /// </summary>
 public sealed class Hazard
 {
+    private readonly float _turnRate;
+    private const float ComesBack = 1.4f;  // so much faster than it went
     private const float LookAhead = 1.15f; // seconds of warning a moving hazard gives those in its path
 
     public required int Id { get; init; }
@@ -31,7 +33,7 @@ public sealed class Hazard
     public float HalfWidth { get; init; }
     public int Gaps { get; init; }
     public float GrowSpeed { get; init; }   // metres per second outward, after impact
-    public float TurnRate { get; init; }    // radians per second, after impact
+    public float TurnRate { get => HasTurned ? -_turnRate * ComesBack : _turnRate; init => _turnRate = value; } // radians per second, after impact
     public string? FollowId { get; init; }  // stays centred on this unit
 
     public required float SpawnedAt { get; init; }
@@ -69,6 +71,9 @@ public sealed class Hazard
     internal Raider? SoulOf { get; init; }           // floats to the boss unless somebody else catches it
     internal Unit? Aims { get; init; }               // points at this one until just before it goes off
     internal Unit? Follow { get; init; }
+    internal float TurnsBackAt { get; init; } = float.MaxValue;
+    internal bool HasTurned { get; set; }
+    internal float Pace { get; set; } = 1f;          // of its turning, while it slows down to go back
     internal float[] NoticedAt { get; init; } = [];  // per raider: when they react to it
     internal ulong Struck { get; set; }              // raiders an expanding ring has already hit
 
@@ -148,7 +153,7 @@ public sealed class Hazard
             Radius += GrowSpeed * dt;
             InnerRadius += GrowSpeed * dt;
         }
-        if (Rotating) Direction = Vector2.Normalize(Geometry.Rotate(Direction, TurnRate * dt));
+        if (Rotating) Direction = Vector2.Normalize(Geometry.Rotate(Direction, TurnRate * Pace * dt));
     }
 
     private bool InGap(Vector2 d, float dist, float margin)

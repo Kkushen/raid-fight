@@ -78,7 +78,7 @@ public static class Ysolde
         ],
         Phases =
         [
-            new(0.6f, "The windows burst. Winter comes in!"),
+            new(0.6f, "The windows burst. Winter comes in!") { Turns = true },
             new(0.25f, "Hedda calls the winter in!") { Pace = 0.8f },
         ],
         EnrageAt = 210f,

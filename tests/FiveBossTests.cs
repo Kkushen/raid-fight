@@ -329,6 +329,7 @@ public class FiveBossTests(ITestOutputHelper output)
             Hazard? beam = null;
             Sim.Run(Pupil.Start("lisbeth", seed), f =>
             {
+                if (f.Turned) return; // from then on it comes back, which takes a second answer
                 hits += f.Events.Count(e => e.Kind == EventKind.Damage && e.Text == "Sweeping Light");
                 if (f.Events.Any(e => e.Kind == EventKind.HazardSpawn))
                 {

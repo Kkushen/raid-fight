@@ -32,12 +32,14 @@ public class FightTests(ITestOutputHelper output)
     {
         for (int seed = 0; seed < 60; seed++)
         {
-            Fight f = Run(New(seed), f =>
+            Fight start = New(seed);
+            float room = start.ArenaRadius; // the fire takes some of it later on
+            Fight f = Run(start, f =>
             {
                 foreach (Raider r in f.Raiders)
                 {
                     Assert.InRange(r.Hp, 0f, r.MaxHp);
-                    Assert.True(r.Pos.Length() <= f.ArenaRadius + 0.01f);
+                    Assert.True(r.Pos.Length() <= room + 0.01f);
                     Assert.False(r.Moving && r.Casting is { Mobile: false }, $"{r.Name} casts while running");
                 }
             });

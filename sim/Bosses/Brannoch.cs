@@ -40,7 +40,7 @@ public static class Brannoch
             "War Chant: After 5 seconds, damages the whole raid.",
             "Great Roar: Draws breath for 4 seconds, then damages the whole raid. Cannot be interrupted.",
         ],
-        Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!")],
+        Phases = [new(0.72f, "Brannoch starts to chant!"), new(0.4f, "Brannoch takes a deep breath!") { Turns = true }],
         EnrageAt = 165f,
         Hardnesses = [1f, 2.85f, 3.6f],
         Harder = b => b.Change("boulder", "Heroic, Boulder Toss: Two rocks at once, at two different raiders.", a => a.Its<Zone>(z => z with { Count = 2 })),

@@ -32,7 +32,7 @@ public static class Ordane
             "Judgement: Marks a random raider, follows them, and comes down on them 6 seconds later. The damage is split between everybody within 4 metres. With fewer than four inside, the whole raid takes damage on top.",
             "Holy Ground: The floor within 7 metres of her glows. After 3 seconds it damages everybody inside, and then it burns for 6 seconds.",
         ],
-        Phases = [new(0.75f, "Aldith spreads her wings!"), new(0.4f, "The temple floor begins to glow!")],
+        Phases = [new(0.75f, "Aldith spreads her wings!"), new(0.4f, "The temple floor begins to glow!") { Turns = true }],
         EnrageAt = 135f,
         Hardnesses = [1f, 2.2f, 2.6f],
         Harder = b => b.Change("judgement", "Heroic, Judgement: Takes all five to share it instead of four.", a => a.Its<Zone>(z => z with { SoakNeeded = new(5, 10, 18, 34) })),

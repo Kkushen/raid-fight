@@ -36,7 +36,7 @@ public static class Osric
             "Soul Harvest: Pulls the soul out of a random raider, who then deals half damage and half healing. It floats to Osric for 8 seconds, and any other raider who touches it sends it back. If it reaches him, he deals 38% more damage for the rest of the fight. Stacks up to 4 times.",
             "Last Toll: Lifts his hammer for 7 seconds, once in the fight. You decide: the tank takes all of it, everybody shares it, or he gets a soul instead and grows by two stacks. Without an answer it hits the whole raid.",
         ],
-        Phases = [new(0.75f, "Osric opens his lantern!"), new(0.25f, "Osric lifts his hammer!")],
+        Phases = [new(0.75f, "Osric opens his lantern!"), new(0.25f, "Osric lifts his hammer!") { Turns = true }],
         EnrageAt = 143f,
         Hardnesses = [1f, 1.7f, 2.1f],
         Harder = b => b.Change("soul_harvest", "Heroic, Soul Harvest: Pulls two souls at once.", a => a.Its<Soul>(s => s with { Count = 2 })),

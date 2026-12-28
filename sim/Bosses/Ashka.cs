@@ -39,7 +39,7 @@ public static class Ashka
             "The Pack: Calls two pups that hunt the same random raider until a tank gets hold of them. While a pup lives, Grenna deals 25% more damage every 5 seconds, up to 6 times.",
             "Blood Scent: Leaves the tank and attacks the raider with the least health, for 9 seconds or until a tank taunts her.",
         ],
-        Phases = [new(0.75f, "Grenna calls her pups!"), new(0.3f, "Grenna smells blood!") { Pace = 0.85f }],
+        Phases = [new(0.75f, "Grenna calls her pups!"), new(0.3f, "Grenna smells blood!") { Turns = true, Pace = 0.85f }],
         EnrageAt = 130f,
         Hardnesses = [1f, 3.25f, 4.3f],
         Harder = b => b.Change("the_pack", "Heroic, The Pack: Three pups instead of two.", a => a.Its<Summon>(s => s with { Count = new(3, 6, 10, 12) })),

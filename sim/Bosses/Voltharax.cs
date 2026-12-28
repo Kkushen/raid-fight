@@ -78,7 +78,7 @@ public static class Voltharax
         Phases =
         [
             new(0.65f, "The air itself pushes back!"),
-            new(0.3f, "The storm splits in two!") { Pace = 0.85f },
+            new(0.3f, "The storm splits in two!") { Turns = true, Pace = 0.85f },
         ],
         EnrageAt = 210f,
         Hardnesses = [1f, 4f, 5f],

@@ -34,7 +34,7 @@ public static class Nettle
             "Spore Rot [Debuff]: Stays for 24 seconds on everybody hit by the seed of somebody else, and hurts every 2 seconds. Stacks up to 4 times. Can be dispelled.",
             "Bog Leap: Picks the spot where a random raider stands, and lands on it 3 seconds later. Damages everybody within 4 metres of it. She does not follow whoever walks away.",
         ],
-        Phases = [new(0.75f, "Nettle opens her seed pods!"), new(0.45f, "Nettle leaves the mire!")],
+        Phases = [new(0.75f, "Nettle opens her seed pods!"), new(0.45f, "Nettle leaves the mire!") { Turns = true }],
         EnrageAt = 164f,
         Hardnesses = [1f, 2.25f, 2.6f],
         Harder = b => b.Change("spore_seeds", "Heroic, Spore Seeds: Three raiders carry a seed instead of two.", a => a.Its<Zone>(z => z with { Count = new(3, 6, 9, 14) })),

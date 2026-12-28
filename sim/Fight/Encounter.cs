@@ -57,6 +57,9 @@ public sealed record PhaseDef(float BelowHealth, string Announce)
 {
     public float Pace { get; init; } = 1f;
     public Piece[] OnEnter { get; init; } = [];
+    /// <summary>The point where the fight changes for good. One for each boss, and what is seen and heard follows it.</summary>
+    public bool Turns { get; init; }
+    public Weather? Weather { get; init; }
 }
 
 public sealed record EncounterDef(string Id, string Name, string Title, EnemyDef Boss)
@@ -135,6 +138,7 @@ public enum Place
     Aimed,     // from the caster towards a target
     OnCaster,  // around the caster, pointing a random way
     Open,      // on free ground around the caster
+    Near,      // a few metres from a target, and sometimes right on it
 }
 
 /// <summary>Draws hazards on the ground. Every shape and behaviour of <see cref="Hazard"/> is available as data.</summary>
@@ -154,6 +158,7 @@ public sealed record Zone(string Id, string Name, School School, HazardShape Sha
     public int Gaps { get; init; }
     public float GrowSpeed { get; init; }
     public float TurnRate { get; init; }         // the direction of the turn is random per cast
+    public float TurnsBack { get; init; }        // seconds after going off until it turns the other way, or 0
     public bool Soak { get; init; }
     public BySize SoakNeeded { get; init; } = 1;
     public float MissDamage { get; init; }
@@ -240,6 +245,8 @@ public sealed partial class Fight
         {
             PhaseDef phase = Encounter.Phases[_phase++];
             _pace = phase.Pace;
+            Turned |= phase.Turns;
+            if (phase.Weather is not null) (_weather, _nextWeatherAt) = (phase.Weather, Time + phase.Weather.First);
             Emit(EventKind.Phase, Boss.Id, text: phase.Announce);
             for (int i = 0; i < Boss.Def.Abilities.Length; i++)
             {
@@ -248,6 +255,7 @@ public sealed partial class Fight
             }
             foreach (Piece piece in phase.OnEnter) piece.Run(this, Boss);
         }
+        StepTurn();
         if (Time >= _nextRageAt)
         {
             if (Boss.FindAura(Fury.Id) is null) Emit(EventKind.Phase, Boss.Id, text: $"{Boss.Name} loses all patience!");
@@ -355,7 +363,8 @@ public sealed partial class Fight
         foreach (Raider r in _picked)
         {
             Vector2 way = Geometry.DirectionOr(r.Pos - by.Pos, by.Facing);
-            AddZone(z, by, z.Place == Place.Aimed ? by.Pos : r.Pos, way, turn, z.Place == Place.Carried ? r : null);
+            Vector2 at = z.Place switch { Place.Aimed => by.Pos, Place.Near => ClampToArena(r.Pos + Geometry.Rotate(new Vector2(0, Roll() * 4.5f), Roll() * MathF.Tau)), _ => r.Pos };
+            AddZone(z, by, at, way, turn, z.Place == Place.Carried ? r : null);
             if (z.Mark is not null) ApplyAura(r, z.Mark, by);
         }
     }
@@ -373,7 +382,7 @@ public sealed partial class Fight
             Id = _nextHazardId++, SpellId = z.Id, Name = z.Name, School = z.School, Shape = z.Shape, Center = at,
             Radius = z.Radius, InnerRadius = z.InnerRadius, Direction = way, HalfAngle = z.HalfAngle, HalfWidth = z.HalfWidth,
             Gaps = z.Gaps, GrowSpeed = z.GrowSpeed, TurnRate = z.TurnRate * turn, FollowId = follow?.Id, Follow = follow,
-            SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts,
+            SpawnedAt = Time, ImpactAt = impact, ExpiresAt = impact + z.Lasts, TurnsBackAt = z.TurnsBack > 0f ? impact + z.TurnsBack : float.MaxValue,
             ImpactDamage = z.Damage * _tuning.Mechanics, BurnPerSecond = z.Burn * _tuning.Mechanics,
             Soak = z.Soak, SoakNeeded = z.Soak ? HowManyToSoak(z) : 0, SoakMissDamage = miss,
             NoticedAt = noticed, Rock = z.Rock, Dazzles = z.Dazzles, Leaves = z.Leaves, Shelters = z.Shelters,
@@ -405,6 +414,7 @@ public sealed partial class Fight
                 Hazards.RemoveAt(i--); // a mark dies with its carrier
                 continue;
             }
+            if (h.TurnsBackAt < float.MaxValue) TurnBack(h);
             h.Advance(Dt);
             if (h.SoulOf is not null && !h.Impacted)
             {

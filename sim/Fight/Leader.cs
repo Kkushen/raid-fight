@@ -54,7 +54,7 @@ public sealed class Leader
         bool adds = false;
         foreach (FightEvent e in events)
         {
-            if (e.Kind == EventKind.HazardSpawn) WatchZone(f, f.Hazards.Find(h => h.Id == e.HazardId));
+            if (e.Kind == EventKind.HazardSpawn || (e.Kind == EventKind.Phase && e.HazardId >= 0)) WatchZone(f, f.Hazards.Find(h => h.Id == e.HazardId));
             else if (e.Kind == EventKind.AuraApplied && e.TargetId is string on) WatchMark(f, e, on);
             else if (e.Kind == EventKind.AddSpawn && !adds)
             {

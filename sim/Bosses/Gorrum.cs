@@ -33,7 +33,7 @@ public static class Gorrum
             "Earthshaker: After 6 seconds, damages everybody who has no rock between him and them. Whoever is hit takes 35% more damage for 50 seconds. All rocks break. Cannot be interrupted.",
             "Pummel: Winds up for 2.6 seconds, then hits the tank very hard. Cannot be interrupted.",
         ],
-        Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!")],
+        Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!") { Turns = true }],
         EnrageAt = 145f,
         Hardnesses = [1f, 2.9f, 3.9f],
         Harder = b => b.Change("earthshaker", "Heroic, Earthshaker: Comes after 4.6 seconds instead of 6.", a => a with { Spell = a.Spell with { CastTime = 4.6f } }),
