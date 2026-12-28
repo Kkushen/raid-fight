@@ -16,7 +16,7 @@ namespace
 	FString Minutes(float Seconds) { const int32 S = FMath::Max(0, FMath::FloorToInt(Seconds)); return FString::Printf(TEXT("%d:%02d"), S / 60, S % 60); }
 	FString Number(float Much) { return FString::FormatAsNumber(FMath::RoundToInt(Much)); }
 	FString Percent(float Part) { return FString::Printf(TEXT("%.0f%%"), 100 * Part); }
-	FLinearColor Deep(const FLinearColor& Colour, float Alpha = 0.95f) { return FLinearColor(Colour.R * 0.34f, Colour.G * 0.34f, Colour.B * 0.34f, Alpha); }
+	FLinearColor Deep(const FLinearColor& Colour, float Alpha = 0.95f) { return Dulled(Colour, Alpha); }
 }
 
 void AFightHud::DrawWork(const RfUnit& Who, float X, float Y, float W)
@@ -200,7 +200,7 @@ void AFightHud::DrawLog()
 		{
 			const FString Says = Columns[c].Says(One);
 			const bool bBad = Says != None && FCString::Strcmp(Columns[c].Name, TEXT("Avoidable")) == 0;
-			Say(Says, In + NameRoom + (c + 1) * Step1, Y + 7, 13, bBad ? Hex(TEXT("ff7a5a")) : c ? White : FLinearColor::White, 1);
+			Say(Says, In + NameRoom + (c + 1) * Step1, Y + 7, 13, bBad ? Worse : c ? White : FLinearColor::White, 1);
 		}
 	}
 }
