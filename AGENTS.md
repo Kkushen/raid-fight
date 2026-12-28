@@ -111,6 +111,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 | The lounge | `unreal/Tools/hub/hub.py` is the room in Blender, `looks.py` its materials and lights, `screens.py` the pictures on its screens. Then `hub/import_hub.py` and `make_lounge.py` in the editor. Each says at the top how to run it, and the packed game needs `tools\pack.cmd` |
 | How habits turn into seconds | `sim/Fight/Habits.cs` |
 | The story: the twenty's report, the last ride, the end | `sim/Guild/Story.cs`. What a boss once did is `Story` in its own file |
+| How big the packed game is | `unreal/Config/DefaultDeviceProfiles.ini` ends textures at 2048, `unreal/Tools/share_textures.py` finds textures that several of Epic's packs bring along. Run it again after adding a pack |
 | What raiders say | `sim/Fight/Callouts.cs` |
 | Areas on the ground: what each kind means, its name and pattern | `unreal/Source/Raid/Private/Ground.cpp`, painted by `unreal/Tools/make_zone.py`. One pattern for each answer a raider can give, and nothing else may put a ring on the ground: what raiders do shows only if somebody can stand in it. Its picture is `unreal/Interface/Ground/<id>.jpg`, 512 wide, taken with `-LookGround=<id>` |
 
