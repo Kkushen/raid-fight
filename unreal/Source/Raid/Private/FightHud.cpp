@@ -1435,7 +1435,7 @@ void AFightHud::DrawSpecials()
 		if (const float Flash = Flashes.FindRef((int32)What); Flash > 0) Slant(X, Y, W, H, Faded(FLinearColor::White, 0.5f * Flash));
 		Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
 		const FString Special = FRules::Text(Who.Special);
-		Tile(Special, X + 21, Y + H / 2, FMath::Min(28.f, H - 6), Faded(Bronze, 0.6f), bReady ? 1 : 0.35f);
+		Tile(Special, X + 21, Y + H / 2, FMath::Min(28.f, H - 6), Faded(Bronze, 0.6f), bReady ? 1 : 0.5f);
 		Say(Special, X + 42, Y + 1, Size, bReady ? FLinearColor::White : Grey);
 		Say(FRules::Text(Who.Name), X + 42, Y + H - 16, 9, Who.Alive ? FMath::Lerp(Class, White, 0.35f) : Grey, 0, false);
 		if (bWaits) Head(FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Wait)), X + W - 14, Y + H / 2 - 8, 22, White, 1, false);
@@ -1657,7 +1657,8 @@ void AFightHud::DrawNews()
 	const FVector2D Loud = ShiftOf(EPart::Shout), By = ShiftOf(EPart::News);
 	const float Centre = Across / 2 + Loud.X;
 	if (Hush > 0) { Fade(0, 0, Across, 220, Faded(Foe, 0.7f * Hush), true); Fade(0, 860, Across, 220, Faded(Foe, 0.7f * Hush)); }
-	if (Shout.Age < 1.8f) Head(Shout.Text, Centre, 206 + Loud.Y - 12 * FMath::Clamp(Shout.Age, 0.f, 1.f), 46, Faded(FMath::Lerp(Shout.Colour, FLinearColor::White, 0.25f), (1.8f - Shout.Age) * 3), 0.5f);
+	const float Big = FMath::Min(46.f, 46 * 740 / FMath::Max(1.f, HeadWide(Shout.Text, 46))); // a long one gets smaller, or it runs into the timers
+	if (Shout.Age < 1.8f) Head(Shout.Text, Centre, 206 + Loud.Y - 12 * FMath::Clamp(Shout.Age, 0.f, 1.f), Big, Faded(FMath::Lerp(Shout.Colour, FLinearColor::White, 0.25f), (1.8f - Shout.Age) * 3), 0.5f);
 	if (Verdict.Age < 1.8f) Say(Verdict.Text, Centre, 262 + Loud.Y, 14, Faded(Verdict.Colour, (1.8f - Verdict.Age) * 3), 0.5f);
 	if (OtherShout.Age < 2.4f) Head(OtherShout.Text, Centre, 300 + Loud.Y, 20, Faded(FMath::Lerp(OtherShout.Colour, FLinearColor::White, 0.35f), (2.4f - OtherShout.Age) * 3), 0.5f);
 	float Y = 878 + By.Y;
