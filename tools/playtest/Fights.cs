@@ -49,6 +49,34 @@ internal static class Fights
         }
     }
 
+    /// <summary>What the manager's talents for the fight are worth, against what a level is worth and what calling well is worth.</summary>
+    public static void ByManager(int seeds)
+    {
+        string voice = "manager_voice", enough = "manager_enough";
+        (string Name, Backing Backing, string[] Knows, int Level)[] ways =
+        [
+            ("nothing", Backing.None, [], 0), ("damage", new(1.02f), [], 0), ("healing", new(1f, 1.03f), [], 0), ("health", new(1f, 1f, 1.02f), [], 0), ("voice", Backing.None, [voice], 0), ("falls at 3%", Backing.None, [enough], 0),
+            ("all of it", new(1.02f, 1f, 1.02f), [voice, enough], 0), ("a level", Backing.None, [], 1),
+        ];
+        Console.WriteLine($"Wins in percent, {seeds} fights each, at the level and with the gear of the stage.\n\n{"boss",-11}{string.Join("", ways.Select(w => $"{w.Name,13}"))}{"all, no calls",15}{"no calls",10}");
+        var sums = new float[ways.Length + 2];
+        foreach (EncounterDef boss in Bosses)
+        {
+            int s = Stages.Of(boss);
+            int W((string Name, Backing Backing, string[] Knows, int Level) way, bool calls) => Percent(seeds, seed =>
+            {
+                var f = new Fight(seed, boss, Party(boss, Math.Min(10, s + way.Level), s - 1, seed).Select(r => r with { Backing = way.Backing })) { Voice = new Voice(way.Knows.Contains(voice) ? 0.9f : 1f), BossFallsAt = way.Knows.Contains(enough) ? 0.03f : 0f };
+                Leader? lead = calls ? new Leader(seed) : null;
+                while (!f.Over && f.Time < 500f) { f.Step(); lead?.Lead(f); }
+                return f.Won;
+            });
+            int[] won = [.. ways.Select(w => W(w, true)), W(ways[^2], false), W(ways[0], false)];
+            for (int i = 0; i < won.Length; i++) sums[i] += (float)won[i] / Bosses.Length;
+            Console.WriteLine($"{boss.Id,-11}{string.Join("", won.Select((w, i) => i < ways.Length ? $"{w,13}" : i == ways.Length ? $"{w,15}" : $"{w,10}"))}");
+        }
+        Console.WriteLine($"{"average",-11}{string.Join("", sums.Select((w, i) => i < ways.Length ? $"{w,13:0.0}" : i == ways.Length ? $"{w,15:0.0}" : $"{w,10:0.0}"))}");
+    }
+
     /// <summary>The bosses for five on heroic and mythic, against the best five of a guild that has just got there and of one that has been there for a while.</summary>
     public static void Hard(int seeds)
     {

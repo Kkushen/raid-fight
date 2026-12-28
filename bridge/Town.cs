@@ -10,7 +10,7 @@ namespace RaidFight.Bridge;
 public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; public int InRaid, RaidSize, RaidWarning; public float RaidBestCall; public int Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; public int Shared, Bounty, Others; }
+public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; public int Shared, Bounty, Others, ManagerLevel; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfStat { public int Id, Name, Value, Means, Now, Habit, DrillPrice, AfterDrill; }
@@ -76,7 +76,7 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            foreach (StatLine l in Leading(leader).Sheet()) if (n < room) into[n++] = Line(l);
+            foreach (StatLine l in Leading(leader).Sheet(Ours)) if (n < room) into[n++] = Line(l);
             return n;
         }
         catch (Exception e) { return Fail(e); }
@@ -104,10 +104,10 @@ public static unsafe partial class Exports
         return changed ? 1 : 0;
     }
 
-    private static int Fill(IEnumerable<Quest> quests, RfQuest* into, int room)
+    private static int Fill(IEnumerable<Quest> quests, RfQuest* into, int room, bool done = false)
     {
         int n = 0;
-        foreach (Quest q in quests) if (n < room) into[n++] = new RfQuest { Id = Number(q.Id), Name = Number(q.Name), Text = Number(q.Text), Gold = q.Gold, Counts = q.Counts ? 1 : 0, Done = q.Done, Goal = q.Goal };
+        foreach (Quest q in quests) if (n < room) into[n++] = new RfQuest { Id = Number(q.Id), Name = Number(q.Name), Text = Number(q.Text), Gold = done ? q.Gold : Ours.RewardOf(q), Counts = q.Counts ? 1 : 0, Done = q.Done, Goal = q.Goal };
         return n;
     }
 
@@ -167,7 +167,7 @@ public static unsafe partial class Exports
             *into = new RfReport
             {
                 Won = r.Won ? 1 : 0, First = r.FirstKill ? 1 : 0, Gold = r.Gold, QuestGold = r.Quests.Sum(q => q.Gold), Sold = r.Sold, Xp = r.Xp,
-                Quests = Fill(r.Quests, quests, room), LevelUps = Number(string.Join(',', r.LevelUps.Select(m => m.Id))), Shared = r.Shared, Seconds = r.Seconds, BossLeft = r.BossHealthLeft, Bounty = r.Bounty, Others = r.Others.Count,
+                Quests = Fill(r.Quests, quests, room, done: true), LevelUps = Number(string.Join(',', r.LevelUps.Select(m => m.Id))), Shared = r.Shared, Seconds = r.Seconds, BossLeft = r.BossHealthLeft, Bounty = r.Bounty, Others = r.Others.Count, ManagerLevel = r.ManagerLevel,
             };
             return 1;
         }
@@ -180,7 +180,7 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            foreach (StatLine l in Sheet.Of(Anybody(member))) if (n < room) into[n++] = Line(l);
+            foreach (StatLine l in Sheet.Of(Anybody(member), Ours.Rival?.Find(Read(member)) is null ? Ours : Ours.Rival)) if (n < room) into[n++] = Line(l);
             return n;
         }
         catch (Exception e) { return Fail(e); }
@@ -252,7 +252,7 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            foreach (Offer o in Guild.Offers) if (n < room) into[n++] = new RfOffer { Id = Number(o.Id), Name = Number(o.Name), Text = Number(o.Text), Price = o.Price, Bought = Ours.Supplies.Contains(o.Id) ? 1 : 0 };
+            foreach (Offer o in Guild.Offers) if (n < room) into[n++] = new RfOffer { Id = Number(o.Id), Name = Number(o.Name), Text = Number(o.Text), Price = Ours.PriceOf(o), Bought = Ours.Supplies.Contains(o.Id) ? 1 : 0 };
             return n;
         }
         catch (Exception e) { return Fail(e); }

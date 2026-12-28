@@ -11,6 +11,8 @@ using namespace Lounge;
 void ALoungeGame::Reread()
 {
 	Town = FGuild::Town();
+	Manager = FGuild::Manager();
+	ManagerTalents = FGuild::ManagerTalents();
 	Members = FGuild::Members();
 	Recruits = FGuild::Recruits();
 	Shelf = FGuild::Shelf();
@@ -585,7 +587,7 @@ void ALoungeHud::DrawTraining(const RfMember& Who, bool bRecruit, float In, floa
 	DrawTalents(Right, 438, Half, 510, Learn);
 }
 
-void ALoungeHud::DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do)
+void ALoungeHud::DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do, float TipX)
 {
 	TMap<int32, int32> Count;
 	for (const RfPick& Pick : Game->Talents) Count.FindOrAdd(Pick.Row)++;
@@ -597,7 +599,7 @@ void ALoungeHud::DrawTalents(float X, float Y, float W, float H, TFunction<void(
 	}
 	const bool bWaits = Do && Game->Talents.ContainsByPredicate([&](const RfPick& One) { return One.Open && Count[One.Row] > 1 && !Game->Talents.ContainsByPredicate([&](const RfPick& Other) { return Other.Row == One.Row && Other.Chosen; }); });
 	if (bWaits) Say(TEXT("Choose one"), X + W, Y - 50, 14, Faded(Glint, Shown), 1);
-	Tree(Twigs, X, Y, W, H, X);
+	Tree(Twigs, X, Y, W, H, TipX ? TipX : X);
 }
 
 // ---- the merchant ----

@@ -109,7 +109,7 @@ public sealed partial class Guild
         {
             Member[] five = [.. GroupOf(n)];
             if (five.Length < PartySize || five.Any(m => ours.Find(m.Id) is Raider)) continue;
-            fights.Add((n, new Fight(Dice().Next(), Goal(n), five.Select(m => m.ForTheFight())) { CoLeader = LeaderOf(n)?.Leads }));
+            fights.Add((n, new Fight(Dice().Next(), Goal(n), five.Select(m => m.ForTheFight() with { Backing = Backing })) { CoLeader = LeaderOf(n)?.Leads, BossFallsAt = BossesFallAt }));
         }
         Parallel.ForEach(fights, f => { while (!f.Fight.Over && f.Fight.Time < 500f) f.Fight.Step(); });
         return fights;

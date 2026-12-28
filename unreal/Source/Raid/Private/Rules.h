@@ -166,6 +166,8 @@ struct FGuild
 	static TArray<RfMember> Members();
 	static TArray<RfItem> Chest();
 	static TArray<RfItem> Worn(const FString& Member);
+	/** Weapons they could win on the way, the first boss first. */
+	static TArray<RfItem> Path(const FString& Member);
 	/** What an item from the chest would mean for each of Members. */
 	static TArray<RfGain> Gains(const FString& Item);
 	/** For good, unless it is taken back at once. What they wore turns into gold. */
@@ -240,6 +242,10 @@ struct FGuild
 	static bool TeachLeader(const FString& Leader, const FString& Talent);
 	static bool LeadGroup(const FString& Leader, int32 Group);
 	static bool DismissLeader(const FString& Leader);
+	/** The player's own level, and the talents they spend its points on, for good. */
+	static RfManager Manager();
+	static TArray<RfManagerTalent> ManagerTalents();
+	static bool LearnAsManager(const FString& Talent);
 	/** The parties that go out at the same time. The first is the player's. */
 	static TArray<RfGroup> Groups();
 	/** Into a party, or with 0 into none. */

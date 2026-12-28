@@ -38,13 +38,14 @@ public static class Manager
     {
         var rng = new Random(unchecked(g.Seed + g.Rolls));
         g.SwapQuest(g.Quests[rng.Next(g.Quests.Count)].Id); // whatever hangs there for long is not for them
+        LearnTalents(g);
         g.GiveAll();
         while (g.Grow()) { }
         // Room for more comes first, then people to fill it. Only then better things.
         int saves = g.NextHall is Hall hall && g.HallNeeds == "" ? hall.Price : 0;
         if (saves == 0) Recruit(g);
         bool complete = saves == 0 && g.Members.Count >= Wants(g);
-        while (complete && g.Shelf.Where(i => Prices.ForItem(i) <= g.Gold && g.Wanting(i).Count > 0).MaxBy(i => g.Wanting(i)[0].Gain(i)) is Item buy && g.Buy(buy.Id)) g.Award(buy, g.Wanting(buy)[0]);
+        while (complete && g.Shelf.Where(i => g.PriceOf(i) <= g.Gold && g.Wanting(i).Count > 0).MaxBy(i => g.Wanting(i)[0].Gain(i)) is Item buy && g.Buy(buy.Id)) g.Award(buy, g.Wanting(buy)[0]);
 
         foreach (Member m in g.Members) Teach(g, m, rng);
         foreach (CoLead leader in g.Staff)
@@ -52,9 +53,24 @@ public static class Manager
         g.FillAll();
         for (int n = 2; n <= g.Groups; n++)
             if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.LeadersForHire.Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
-        if (complete && g.Gold >= Prices.ForDrill(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
-            foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= Prices.ForDrill(m.Drills) + KeepsGold && g.Drill(m, "rotation")) break;
+        if (complete && g.Gold >= g.DrillPrice(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
+            foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= g.DrillPrice(m.Drills) + KeepsGold && g.Drill(m, "rotation")) break;
+        if (g.PriceOf(Guild.Offers[1]) == 0) g.Buy(Guild.Offers[1].Id);
         Rethink(g, rng);
+    }
+
+    /// <summary>Ways through the talents of a manager: one branch to its end, and the start of another.</summary>
+    public static readonly string[][] Plans =
+    [
+        ["manager_standards", "manager_standards", "manager_breakfast", "manager_voice", "manager_voice", "manager_enough", "manager_books", "manager_books", "manager_haggling"],
+        ["manager_books", "manager_books", "manager_haggling", "manager_lessons", "manager_lessons", "manager_usual", "manager_name", "manager_name", "manager_scouts"],
+        ["manager_name", "manager_name", "manager_scouts", "manager_bench", "manager_bench", "manager_course", "manager_standards", "manager_standards", "manager_bandages"],
+    ];
+
+    private static void LearnTalents(Guild g)
+    {
+        string[] plan = g.Plan ?? Plans[(int)((uint)g.Seed % Plans.Length)];
+        while (g.ManagerPoints > 0 && g.Learned.Count < plan.Length && g.LearnAsManager(plan[g.Learned.Count])) { }
     }
 
     /// <summary>What failed twice does not work a third time: somebody from the bench gets a chance, more of them the longer it goes on, and always for the same job.</summary>
@@ -87,7 +103,7 @@ public static class Manager
             bool full = g.Members.Count >= Wants(g);
             Role needs = g.Scarcest();
             Member? Weakest(Role role) => g.Members.Where(m => (m.InParty || m.InRaid) && Same(m.Role, role)).MinBy(Guild.Value);
-            Member? recruit = g.Applicants.Where(a => Guild.TierOf(a.Def) >= g.Picky && g.Gold >= Prices.ForHiring(a) + (full ? KeepsGold : 0) && (!full || Weakest(a.Role) is not Member worst || Guild.Value(a) > Guild.Value(worst) * 1.03f))
+            Member? recruit = g.Applicants.Where(a => Guild.TierOf(a.Def) >= g.Picky && g.Gold >= g.FeeOf(a) + (full ? KeepsGold : 0) && (!full || Weakest(a.Role) is not Member worst || Guild.Value(a) > Guild.Value(worst) * 1.03f))
                 .OrderByDescending(a => !full && Same(a.Role, needs)).ThenByDescending(Guild.Value).FirstOrDefault();
             if (recruit is null) break;
             if (full && g.Members.Where(m => !m.InParty && !m.InRaid).MinBy(Guild.Value) is Member goes) g.LetGo(goes);

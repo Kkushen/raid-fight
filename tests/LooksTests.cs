@@ -96,6 +96,18 @@ public class LooksTests
     }
 
     [Fact]
+    public void EveryTalentOfTheManagerHasAPicture()
+    {
+        string spells = Path.GetDirectoryName(BridgeTests.Find("unreal", "Interface", "Spells", "fireball.jpg"))!;
+        Assert.All(ManagerTalents.All, t =>
+        {
+            string name = t.Name.ToLowerInvariant().Replace(' ', '_');
+            Assert.Contains(name, Symbols);
+            Assert.True(File.Exists(Path.Combine(spells, name + ".jpg")), $"no picture of {t.Name}");
+        });
+    }
+
+    [Fact]
     public void EveryKindOfGroundHasAPicture()
     {
         string pictures = Path.GetDirectoryName(BridgeTests.Find("unreal", "Interface", "Ground", "get_out.jpg"))!;

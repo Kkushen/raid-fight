@@ -419,8 +419,11 @@ void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, fl
 			const float At = Along(Row, i), Top = Y + Row * Tall, Each = FMath::Min(W / Rows[Row].Num(), 170.f), High = 2 * R + Letters + 8;
 			const bool bCan = One.bOpen && One.Do, bOver = Over(At - Each / 2, Top, Each, High);
 			if (bCan) Spot(At - Each / 2, Top, Each, High, One.Do);
-			const float Lit = Shown * (One.bOn || bOver || bWaits ? 1 : One.bOpen && !bTaken ? 0.75f : 0.35f); // what was not chosen steps back
-			Gem(At, Top + R, R, One.Name, One.bOn || (bWaits && bOver) ? Glint : bWaits || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
+			const bool bNew = bCan && !bTaken; // can be taken
+			const float Lit = Shown * (One.bOn || bOver || bNew ? 1 : One.bOpen && !bTaken ? 0.75f : 0.35f); // what was not chosen steps back
+			if (One.bPicked) Slab(At - Each / 2, Top - 7, Each, High + 12, 8, ESlab::Rim, Glint, Shown);
+			Gem(At, Top + R, R, One.Name, One.bOn || (bWaits && bOver) ? Glint : bNew || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
+			for (int32 n = 0; One.Ranks > 1 && n < One.Ranks; n++) Diamond(At + R + 14 + n * 18, Top + R, 6, Faded(n < One.Rank ? Glint : bCan ? Brass : Hair, Lit), n < One.Rank ? 0 : 1.5f);
 			Say(One.Name, At, Top + 2 * R + 2, Fit(One.Name, Letters, Each - 8), Faded(One.bOn ? Glint : White, Lit), 0.5f);
 			if (!One.bOpen && !i) // from which level on
 			{
@@ -846,6 +849,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Window"), TEXT("Borderless fills the screen too, and lets you change to other programs faster."), &Options.Window, { { TEXT("Fullscreen"), 0 }, { TEXT("Borderless"), 1 }, { TEXT("Window"), 2 } } },
 		{ TEXT("Frame limit"), TEXT("Fewer frames a second, a cooler and quieter computer."), &Options.Frames, { { TEXT("30"), 30 }, { TEXT("60"), 60 }, { TEXT("90"), 90 }, { TEXT("120"), 120 }, { TEXT("None"), 0 } } },
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
+		{ TEXT("Music"), TEXT("Plays from the pull until the fight is over."), &Options.Music, { { TEXT("Off"), 0 }, { TEXT("25%"), 25 }, { TEXT("50%"), 50 }, { TEXT("75%"), 75 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Step by step brings a few new ones with every stage. The basics are only the calls and orders."), &Options.Buttons, { { TEXT("Step by step"), 0 }, { TEXT("The basics"), 1 }, { TEXT("All of them"), 2 } } },
 		{ TEXT("Timing curve"), TEXT("On every timer: how well a call would work at each moment."), &Curves, { { TEXT("On"), 1 }, { TEXT("Off"), 0 } } },
 		{ TEXT("Autopilot"), TEXT("For testing: a script can lead the fight. In the game, hire a co-leader at the war table instead."), &Pilots, { { TEXT("Off"), 0 }, { TEXT("On"), 1 } } },
@@ -883,7 +887,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	{
 		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
 		Say(Row.Name, X + 40, Down + 34, 16, White);
-		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 96)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
+		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 86)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
 		constexpr float Gap = 8, All = 620;
 		const float Each = (All - (Row.Picks.Num() - 1) * Gap) / Row.Picks.Num();
 		float At = X + W - 40 - All;
@@ -905,7 +909,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 			} });
 			At += Each + Gap;
 		}
-		Down += 98;
+		Down += 88;
 	}
 	if (CanArrange())
 	{

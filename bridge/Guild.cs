@@ -132,6 +132,13 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_path", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildPath(byte* member, RfItem* into, int room)
+    {
+        try { return Fill(Loot.Path(Anybody(member).Wears), into, room); }
+        catch (Exception e) { return Fail(e); }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_gains", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildGains(byte* item, RfGain* into, int room)
     {
@@ -228,7 +235,7 @@ public static unsafe partial class Exports
                 Id = Number(m.Id), Name = Number(m.Name), Class = Number(m.Def.Class), Role = (int)m.Role, Main = (int)m.Main, Power = Percent(m),
                 Crit = s.Crit, Stamina = s.Stamina, Spirit = s.Spirit, Haste = s.Haste, Kills = m.Kills, Deaths = m.Deaths, Mood = m.Mood,
                 Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded, Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
-                InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Group = m.InParty ? 1 : m.Group, Fee = Prices.ForHiring(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
+                InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Group = m.InParty ? 1 : m.Group, Fee = Ours.FeeOf(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
                 Tier = Guild.TierOf(m.Def), TierName = Number(Guild.Tiers[Guild.TierOf(m.Def)]), Rotation = (int)MathF.Round(100f * m.Def.Personality.Rotation), Footwork = (int)MathF.Round(100f * m.Def.Personality.Footwork), Stays = m.Stays, Own = m.IsOwn ? 1 : 0,
             };
         }
@@ -245,7 +252,7 @@ public static unsafe partial class Exports
             {
                 Id = Number(i.Id), Name = Number(i.Name), Slot = (int)i.Slot, Quality = (int)i.Quality, Main = (int)i.Main, Power = Percent([i]),
                 Bonus = (int)i.Bonus, Amount = i.Amount, Text = Number(Loot.Describe(i.Boon)), From = Number(i.From),
-                Kind = (int)i.Kind, Look = Number(Loot.Look(i)), Price = forSale ? Prices.ForItem(i) : Prices.ForSelling(i),
+                Kind = (int)i.Kind, Look = Number(Loot.Look(i)), Price = forSale ? Ours.PriceOf(i) : Ours.SellsFor(i),
             };
         }
         return n;

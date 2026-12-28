@@ -20,6 +20,7 @@ FOptions& FOptions::Get()
 	GConfig->GetInt(Section, TEXT("Window"), The.Window, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Frames"), The.Frames, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Pace"), The.Pace, GGameUserSettingsIni);
+	GConfig->GetInt(Section, TEXT("Music"), The.Music, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Buttons"), The.Buttons, GGameUserSettingsIni);
 	if (bool bFew = false; The.Buttons < 0 && GConfig->GetBool(Section, TEXT("Few"), bFew, GGameUserSettingsIni) && bFew) The.Buttons = 1; // from an older version
 	GConfig->GetBool(Section, TEXT("Pilot"), The.bPilot, GGameUserSettingsIni);
@@ -33,6 +34,7 @@ FOptions& FOptions::Get()
 	The.Picture = FMath::Clamp(The.Picture, 50, 100);
 	The.Window = FMath::Clamp(The.Window, 0, 2);
 	The.Pace = FMath::Clamp(The.Pace, 40, 100);
+	The.Music = FMath::Clamp(The.Music, 0, 100);
 	The.Apply();
 	return The;
 }
@@ -81,6 +83,7 @@ void FOptions::Save() const
 	GConfig->SetInt(Section, TEXT("Window"), Window, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Frames"), Frames, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Pace"), Pace, GGameUserSettingsIni);
+	GConfig->SetInt(Section, TEXT("Music"), Music, GGameUserSettingsIni);
 	if (Buttons >= 0) GConfig->SetInt(Section, TEXT("Buttons"), Buttons, GGameUserSettingsIni);
 	GConfig->SetBool(Section, TEXT("Pilot"), bPilot, GGameUserSettingsIni);
 	GConfig->SetBool(Section, TEXT("Curve"), bCurve, GGameUserSettingsIni);

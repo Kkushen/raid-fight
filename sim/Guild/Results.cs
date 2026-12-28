@@ -12,6 +12,7 @@ public sealed record PullReport(EncounterDef Boss, bool Won, bool FirstKill, flo
     public string Leader { get; init; } = "";          // the co-leader, if there was one
     public List<PullReport> Others { get; init; } = []; // the other parties at the same time
     public PullReport? Theirs { get; init; }           // the fight of the rival guild at the same time
+    public int ManagerLevel { get; init; }             // the player's new level as a manager, or 0
     public int Sold { get; init; }                     // gold for things nobody had a use for
 }
 
@@ -107,7 +108,7 @@ public sealed partial class Guild
     {
         if (!item.Suits(to.Wears) || !Unclaimed.Contains(item)) return;
         Item? old = to.Worn(item.Slot);
-        var before = new Handout(item, to, old, old is null ? 0 : Prices.ForSelling(old), [.. Members.Select(m => (m, m.Mood, m.Def.Bonds))]) { At = Unclaimed.IndexOf(item) };
+        var before = new Handout(item, to, old, old is null ? 0 : SellsFor(old), [.. Members.Select(m => (m, m.Mood, m.Def.Bonds))]) { At = Unclaimed.IndexOf(item) };
         int gain = to.Gain(item);
         foreach (Member m in Wanting(item))
         {

@@ -1,6 +1,7 @@
 #include "RaidGame.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "FightDirector.h"
 #include "FightHud.h"
@@ -10,6 +11,8 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Music.h"
+#include "Options.h"
 #include "RaidCommander.h"
 #include "Rules.h"
 
@@ -153,6 +156,7 @@ void ARaidGame::BeginPlay()
 	Director = GetWorld()->SpawnActor<AFightDirector>();
 	Director->bLead = IsMeasuring() || FParse::Param(Line, TEXT("FightLead"));
 	if (!Director->Begin(Boss, Size, Seed, At, !IsMeasuring() && At <= 0 && !FParse::Param(Line, TEXT("FightNow")), Difficulty, bGuild)) { UE_LOGF(LogRaid, Error, "No fight."); return; }
+	if (!IsMeasuring() && !FParse::Param(Line, TEXT("RenderOffscreen"))) Track = UMusic::Load(this, TEXT("combat")); // nobody hears a game without a window
 	if (APlayerController* Player = GetWorld()->GetFirstPlayerController())
 	{
 		if (ARaidCommander* Leader = Cast<ARaidCommander>(Player)) Leader->Director = Director;
@@ -176,6 +180,31 @@ void ARaidGame::BeginPlay()
 			}
 		}
 	}
+}
+
+void ARaidGame::Tick(float Seconds)
+{
+	Super::Tick(Seconds);
+	PlayMusic();
+}
+
+void ARaidGame::PlayMusic()
+{
+	if (!Track || !Director || !Director->Rules()) return;
+	const bool bFights = Director->Rules()->Engaged() && !Director->Rules()->State.Over;
+	const float Set = FOptions::Get().Music / 100.f;
+	if (!Music)
+	{
+		if (!bFights || Set <= 0) return;
+		Music = UGameplayStatics::CreateSound2D(this, Track, 0.f, 1.f, 0.f, nullptr, false, false);
+		if (!Music) { Track = nullptr; return; } // a computer without sound
+		Music->Play();
+	}
+	Loud = FMath::FInterpConstantTo(Loud, bFights ? 1.f : 0.f, FApp::GetDeltaTime(), bFights ? 0.7f : 0.35f);
+	Music->SetVolumeMultiplier(Loud * Set);
+	if (bFights || Loud > 0) return;
+	Music->Stop();
+	Track = nullptr; // the next fight is another level
 }
 
 FString ARaidGame::Doing() const { return Director ? FString::Printf(TEXT("%d raiders, %.1f s into the fight, just after: %ls"), Director->RaidSize(), Director->Now(), *Director->Recent()) : FString(); }

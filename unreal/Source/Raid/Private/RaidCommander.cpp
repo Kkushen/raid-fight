@@ -131,26 +131,39 @@ void ARaidCommander::Teach()
 	if (!bTeaches) Card.Reset();
 	else if (!Card)
 	{
-		auto Show = [&](FName Id, const FString& Title, const FString& Text, EButton Answer)
+		auto Show = [&](FName Id, const FString& Title, const FString& Text, EButton Answer, TOptional<EPart> Shows = {})
 		{
 			if (Card || Learned.Contains(Id)) return;
 			Learned.Add(Id);
-			Card = FLessonCard{ Id, Title, Text, Answer };
+			Card = FLessonCard{ Id, Title, Text, Answer, Shows };
 		};
 		auto bSaid = [this](const FComing& Next) { const AFightHud* Hud = Screen(); return Hud && Hud->IsCalled(Next); }; // no need to teach what they just did
-		if (!Rules.Engaged() && Rules.State.PullAt < 0 && Director->Arrived())
-			Show(TEXT("welcome"), TEXT("You are the raid leader"), TEXT("Your five know how to fight, so let them. Your job is to see what the boss does next and to warn them in time. The list on the right tells you what is coming. The fight stops whenever there is something new to learn."), EButton::Pull);
+		if (!Rules.Engaged() && Rules.State.PullAt < 0 && Director->Arrived()) // one after the other
+		{
+			Show(TEXT("welcome"), TEXT("You are the raid leader"), TEXT("Your five know how to fight, so let them. You see what the boss does next, and warn them in time. This first fight stops whenever there is something new."), EButton::Continue);
+			Show(TEXT("raid"), TEXT("Your raid"), TEXT("Everybody's health. The healer looks after it, but can only do so much at once. With somebody down, the others have to do their work."), EButton::Continue, EPart::Raid);
+			Show(TEXT("pull"), TEXT("Ready?"), TEXT("Nothing happens until you say so. After the pull it counts down from three."), EButton::Pull);
+		}
+		if (Rules.Engaged() && Rules.Coming.Num()) // the list is empty before the pull
+			Show(TEXT("coming"), TEXT("What comes next"), TEXT("Every attack of the boss, and the seconds until it comes. A warning helps most while its line is lit. Too early and they forget it, too late and they can't react."), EButton::Continue, EPart::Coming);
 		const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
 		if (Boss && Boss->Casting && Boss->CanStop && Rules.State.Time - Boss->CastStart > 0.7f)
-			Show(TEXT("interrupt"), TEXT("He is chanting. Stop him!"), TEXT("If he finishes, it hurts everybody. A blue bar under his name always means that somebody can interrupt it."), EButton::Kick);
+			Show(TEXT("interrupt"), TEXT("He is chanting"), TEXT("If he finishes, it hurts everybody. A blue bar under his name always means that somebody can interrupt it."), EButton::Kick, EPart::Boss);
+		if (Rules.Zones.ContainsByPredicate([&](const RfZone& Z) { return !Z.Impacted && Z.ImpactAt - Rules.State.Time > 1.8f && Rules.State.Time - Z.SpawnedAt > 0.4f; }))
+			Show(TEXT("ring"), TEXT("The ring on the ground"), TEXT("This is where the rock lands. It hurts everybody who still stands inside. Your raiders run by themselves, and those who were warned start sooner."), EButton::Continue);
+		float Soonest = 100;
 		for (const FComing& Next : Rules.Coming)
 		{
 			const float In = Next.At - Rules.State.Time;
+			if (In > 0) Soonest = FMath::Min(Soonest, In);
 			if (In < Rules.Late || In > Rules.Best || !Rules.Engaged() || bSaid(Next)) continue;
-			if (Next.Call == ECall::Dodge) Show(TEXT("dodge"), TEXT("Boulder Toss is coming"), TEXT("In a moment he throws a rock at somebody. Everybody has to leave the ring on the ground before it lands. Warn them now and they react much faster."), EButton::Dodge);
-			if (Next.Call == ECall::Kick) Show(TEXT("kick"), TEXT("Something new: War Chant"), TEXT("He is about to sing himself strong. Call it out first, so that your people are ready to interrupt him."), EButton::Kick);
-			if (Next.Call == ECall::Brace) Show(TEXT("brace"), TEXT("The last one: Great Roar"), TEXT("Nobody can dodge this one and nobody can stop it. But people who brace themselves take much less from it."), EButton::Brace);
+			if (Next.Call == ECall::Dodge) Show(TEXT("dodge"), TEXT("Boulder Toss"), TEXT("He throws a rock at the spot where one of your raiders stands. It lands 3 seconds later and hurts everybody within 4 metres."), EButton::Dodge, EPart::Coming);
+			if (Next.Call == ECall::Kick) Show(TEXT("kick"), TEXT("Something new: War Chant"), TEXT("A song that hurts the whole raid if he gets to the end of it. Raiders who know that it is coming are ready to interrupt him."), EButton::Kick, EPart::Coming);
+			if (Next.Call == ECall::Brace) Show(TEXT("brace"), TEXT("The last one: Great Roar"), TEXT("Nobody can dodge it and nobody can stop it. It hits the whole raid, but whoever is braced takes much less."), EButton::Brace, EPart::Coming);
 		}
+		// in a quiet moment, once they have shouted a little
+		if (Rules.Engaged() && Rules.State.Rage > 0.15f && Rules.Zones.IsEmpty() && Boss && !Boss->Casting && Soonest > 5)
+			Show(TEXT("rage"), TEXT("Your voice"), TEXT("Every call fills this bar, and it empties by itself. Above the mark the raid minds your shouting. When it is full, nobody hears you for a while."), EButton::Continue, EPart::Calls);
 	}
 	Director->bHold = Card.IsSet();
 }
@@ -169,7 +182,7 @@ void ARaidCommander::SlowDown()
 		Director->Choose(-1);
 		if (AFightHud* Hud = Screen()) Hud->Hint(TEXT("You said nothing. They carry on."));
 	}
-	const float Normal = FOptions::Get().Pace / 100.f, Want = Card ? 0.025f : bAsked ? FMath::Min(Slow, Normal) : Normal;
+	const float Normal = FOptions::Get().Pace / 100.f, Want = Card ? 0.001f : bAsked ? FMath::Min(Slow, Normal) : Normal;
 	Speed = FMath::FInterpTo(Speed, Want, Real, Want < Normal ? 9 : 5);
 	if (FMath::IsNearlyEqual(Speed, Normal, 0.01f)) Speed = Normal;
 	if (AWorldSettings* World = GetWorldSettings(); World && World->TimeDilation != Speed) World->SetTimeDilation(Speed);
@@ -199,6 +212,7 @@ void ARaidCommander::Buttons(float Seconds)
 		return;
 	}
 	constexpr double Shake = 6; // pixels a hand moves during a click
+	if (Card && Card->Answer == EButton::Continue && WasInputKeyJustPressed(EKeys::Enter)) { Press(EButton::Continue); return; }
 
 	if (AFightHud* Hud = Screen(); Hud && Director->Rules()->State.Over && WasInputKeyJustReleased(EKeys::LeftMouseButton)) Hud->LetGo(Mouse);
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
@@ -335,6 +349,7 @@ void ARaidCommander::Press(EButton What)
 		Card.Reset();
 		Director->bHold = false;
 	}
+	if (What == EButton::Continue) return;
 	const bool bSpeaks = (What >= EButton::Dodge && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype) || (What >= EButton::AllSpecials && What <= EButton::Raise);
 	if (bSpeaks && IsMute()) return;
 	if (AFightHud* Hud = Screen()) Hud->Flash(FFightKeys::ButtonFor(What));

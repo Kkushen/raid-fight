@@ -176,6 +176,14 @@ public static class Loot
         return drops;
     }
 
+    /// <summary>One weapon from every second stage that somebody of this class could win. For showing how gear gets better, so nobody owns them.</summary>
+    public static Item[] Path(Wearer who) => [.. Stages.All.Where(s => s.Number % 2 == 1).Select(s =>
+    {
+        EncounterDef boss = s.Bosses[0];
+        int level = LevelOf(boss), points = PointsOf(level), might = points / 2;
+        return new Item($"path_{boss.Id}", boss.Drops.Weapons[(int)who.Weapon - 1], Slot.Weapon, Quality.Rare, level, who.Main) { Kind = who.Weapon, Points = might, Bonus = Bonus.Crit, Amount = points - might, From = boss.Name };
+    })];
+
     private static Item Roll(EncounterDef boss, Wearer wearer, Random rng)
     {
         Set set = boss.Drops;

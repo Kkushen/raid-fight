@@ -10,8 +10,9 @@ internal static class Careers
 
     /// <param name="Leader">As in <see cref="Fights.Leaders"/>.</param>
     /// <param name="Rushes">Always the next boss, ready or not. Otherwise the script decides when to go back for gear.</param>
+    /// <param name="Plan">The talents of the manager, in order. Null: one of <see cref="Manager.Plans"/>, by seed.</param>
     /// <param name="Farms">Wins every boss so often before going on.</param>
-    internal sealed record Way(string Name, int Leader = 2, bool Rushes = false, int Farms = 0, Loots Loot = Loots.Best, bool Hires = true, bool Own = false);
+    internal sealed record Way(string Name, int Leader = 2, bool Rushes = false, int Farms = 0, Loots Loot = Loots.Best, bool Hires = true, bool Own = false, string[]? Plan = null);
 
     private sealed class Seen
     {
@@ -28,6 +29,7 @@ internal static class Careers
     {
         var seen = new Seen();
         Guild g = Guild.FoundFive("Test", seed);
+        g.Plan = way.Plan;
         var rng = new Random(seed * 71 + 3);
         if (way.Own)
         {
@@ -126,6 +128,7 @@ internal static class Careers
             new("ordinary, every boss 6 times first", Farms: 6), new("nobody calls, every boss 6 times first", Leader: 0, Farms: 6),
             new("loot evenly", Loot: Loots.Evenly), new("loot at random", Loot: Loots.Random), new("all loot to the best dressed", Loot: Loots.One), new("all loot is sold", Loot: Loots.SellAll),
             new("never hires", Hires: false), new("with their own raider", Own: true),
+            new("manager: no talents", Plan: []), new("manager: fight", Plan: Manager.Plans[0]), new("manager: purse", Plan: Manager.Plans[1]), new("manager: roster", Plan: Manager.Plans[2]),
         ];
         if (only.Length > 0) ways = [.. ways.Where(w => only.Any(w.Name.Contains))];
         var all = new Seen[ways.Length][];

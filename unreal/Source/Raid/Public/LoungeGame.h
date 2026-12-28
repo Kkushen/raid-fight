@@ -106,6 +106,8 @@ public:
 	TArray<int32> LastSupplies() const;
 
 	RfTown Town{};
+	RfManager Manager{};        // the player's own level
+	TArray<RfManagerTalent> ManagerTalents;
 	RfPool Pool{};
 	RfRival Rival{};
 	TArray<RfRung> Ladder;
@@ -180,6 +182,10 @@ public:
 	void Step(int32 By);
 	/** Under which tab the open page lies. */
 	EPlace Tab() const;
+	/** The pages of the intro. After the last one comes the raider of their own. */
+	static int32 IntroPages();
+	void TurnIntro(int32 By);
+	void SkipIntro() { Intro = 0; Opened = EPlace::Own; }
 	/** The end was read. Back into the room. */
 	void CloseEnding();
 	virtual bool Types() const override { return Opened == EPlace::Own; }
@@ -191,6 +197,13 @@ public:
 	float Since = 0;            // seconds the open screen has been there
 	bool bTraining = false;     // the second page of a raider
 	bool bGround = false;       // the war table explains the areas on the ground instead of the boss
+	int32 Intro = 0;            // the page of the intro
+	bool bManager = false;      // the guild's second page: the player's own talents
+	FString Picked;             // the one of those that a point would go into. It is for good, so that takes a second step
+	/** Puts the point there. */
+	void Learn();
+	/** Picks the next talent that can be learned, or the one before. */
+	void Pick(int32 By);
 	int32 Page = 1;             // of the roster: the party with this number, or 0 for the raid
 
 private:
@@ -254,13 +267,24 @@ private:
 	/** One line of somebody's sheet. Part is how full its bar is, or -1 without one. Do pays for a drill, and without it there is no button. */
 	void DrawStat(const RfStat& Stat, const FString& Drawn, float X, float Y, float W, float Part, const FLinearColor& Bar, TFunction<void()> Do);
 	/** Rows of two. Do chooses one, and without it they can only be looked at. */
-	void DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do);
+	void DrawTalents(float X, float Y, float W, float H, TFunction<void(const FString&)> Do, float TipX = 0);
 	void DrawMerchant();
 	void DrawQuests();
 	/** The page where the player makes a raider of their own. In OwnRaider.cpp. */
 	void DrawOwn();
-	/** What a new guild reads first. In OwnRaider.cpp. */
+	/** What a new guild sees first, page by page. In Intro.cpp. */
 	void DrawOpening();
+	void IntroStory(float X, float W);
+	void IntroFive(float X, float W);
+	void IntroTalents(float X, float W);
+	void IntroGear(float X, float W);
+	void IntroManager(float X, float W);
+	void IntroWay(float X, float W);
+	/** The five in a row, to choose the one a page is about. */
+	const RfMember* IntroFaces(float X, float W, float Y, float Size);
+	int32 IntroWho = INDEX_NONE; // among Members
+	FString IntroPathOf;        // whose the next ones are
+	TArray<RfItem> IntroPath;
 	/** What the player reads after the last raid boss on heroic, once. In OwnRaider.cpp. */
 	void DrawEnding();
 	/** The sign of that raider. */
@@ -279,6 +303,10 @@ private:
 	/** The hall, the news, and the other guild. In GuildPage.cpp. */
 	void DrawGuild();
 	void DrawHall(float X, float Y, float W);
+	/** The player's own level and talents. In ManagerPage.cpp. */
+	void DrawManager();
+	/** The button that turns the page to those, and back. */
+	void TurnToManager(float X, float Y, float W);
 	/** Two numbers and a bar from the middle for each guild. */
 	void DrawAgainst(const FString& Name, float Ours, float Theirs, float X, float Y, float W, bool bWhole);
 	/** How many bosses each had beaten after every fight. */

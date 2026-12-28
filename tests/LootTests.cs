@@ -36,6 +36,17 @@ public class LootTests(ITestOutputHelper output)
         Assert.True(off < 0.08, $"{cls} is off by {off:0.0%}");
     }
 
+    /// <summary>What the intro shows of the way ahead.</summary>
+    [Theory, MemberData(nameof(Everybody))]
+    public void TheWeaponsAheadFitAndGetBetter(string cls)
+    {
+        Wearer who = Classes.Get(cls).Wears;
+        Item[] path = Loot.Path(who);
+        Assert.Equal(5, path.Length);
+        Assert.All(path, i => Assert.True(i.Suits(who) && i.Name.Length > 0));
+        Assert.All(path.Zip(path.Skip(1)), p => Assert.True(p.Second.Might > p.First.Might && p.Second.Amount > p.First.Amount));
+    }
+
     [Fact]
     public void CritAndHasteMakeEachOtherBetter()
     {
