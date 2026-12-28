@@ -42,6 +42,8 @@ namespace
 	}
 }
 
+bool APaintedHud::IsPainted(const FString& Name) { return HasPainting(PaintingFor(Name)); }
+
 bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float H, float Strength, bool bDiamond)
 {
 	if (!HasPainting(File)) return false;

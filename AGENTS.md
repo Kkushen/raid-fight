@@ -1,7 +1,7 @@
 # Guide for whoever works on the code
 
 Read this first, whether you are a person or a language model. What the game is and how it is played is in [README.md](README.md).
-Before you draw anything on a screen, read [docs/interface.md](docs/interface.md): every part of the interface follows it.
+Before you draw or model anything that is seen, read [docs/interface.md](docs/interface.md): every part of the interface follows it, and its last part is about the rest of the game.
 
 ## The idea in one minute
 
@@ -44,6 +44,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | Put changed rules into Unreal | `tools\rules.cmd` |
 | Put changed code, rules or interface into the packed game (2 minutes) | Commit, then `tools\update.cmd`, after `tools\rules.cmd` if the rules changed |
 | Pack everything (26 minutes, only when levels, materials, models or the plugins in `RaidFight.uproject` change. Without it the packed game does not start after a change of plugins) | `tools\pack.cmd` |
+| Make the zip for friends, who need nothing else to play | `tools\friends.cmd`, right after `tools\pack.cmd`. It ends up in `unreal/PackedFriends` |
 | Play | `play.cmd`. It opens the packed game and says so if that is missing or older than the last commit |
 | Try a raid boss without playing up to it | `test.cmd`, or `test.cmd hedda` (`new` behind it starts over). A guild of its own that is as strong as the boss is made for, or one with 20 raiders. The player's guild and settings stay as they are. After changes to classes, items or bosses make the guilds again: `dotnet run --project tools/playtest -c Release -- testguild` |
 
@@ -110,6 +111,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 | The lounge | `unreal/Tools/hub/hub.py` is the room in Blender, `looks.py` its materials and lights, `screens.py` the pictures on its screens. Then `hub/import_hub.py` and `make_lounge.py` in the editor. Each says at the top how to run it, and the packed game needs `tools\pack.cmd` |
 | How habits turn into seconds | `sim/Fight/Habits.cs` |
 | The story: the twenty's report, the last ride, the end | `sim/Guild/Story.cs`. What a boss once did is `Story` in its own file |
+| How big the packed game is | `unreal/Config/DefaultDeviceProfiles.ini` ends textures at 2048, `unreal/Tools/share_textures.py` finds textures that several of Epic's packs bring along. Run it again after adding a pack |
 | What raiders say | `sim/Fight/Callouts.cs` |
 | Areas on the ground: what each kind means, its name and pattern | `unreal/Source/Raid/Private/Ground.cpp`, painted by `unreal/Tools/make_zone.py`. One pattern for each answer a raider can give, and nothing else may put a ring on the ground: what raiders do shows only if somebody can stand in it. Its picture is `unreal/Interface/Ground/<id>.jpg`, 512 wide, taken with `-LookGround=<id>` |
 

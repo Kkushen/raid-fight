@@ -224,34 +224,6 @@ FLinearColor APaintedHud::QualityColour(int32 Quality)
 	return FLinearColor(FColor::FromHex(All[FMath::Clamp(Quality, 0, 4)]));
 }
 
-void APaintedHud::Box(float X, float Y, float W, float H, const FLinearColor& Colour)
-{
-	const FVector2D From = Snap(X, Y);
-	FVector2D Size = Snap(X + W, Y + H) - From;
-	if (W > 0.3f) Size.X = FMath::Max(1.0, Size.X); // thin lines stay
-	if (H > 0.3f) Size.Y = FMath::Max(1.0, Size.Y);
-	if (Size.X < 1 || Size.Y < 1) return;
-	FCanvasTileItem Item(From, Size, FLinearColor(Colour.R * Colour.R * 0.9f + Colour.R * 0.35f, Colour.G * Colour.G * 0.9f + Colour.G * 0.35f, Colour.B * Colour.B * 0.9f + Colour.B * 0.35f, Colour.A)); // deeper than the plain colour
-	Item.BlendMode = SE_BLEND_Translucent;
-	Canvas->DrawItem(Item);
-}
-
-void APaintedHud::Outline(float X, float Y, float W, float H, float Thick, const FLinearColor& Colour)
-{
-	Box(X, Y, W, Thick, Colour); Box(X, Y + H - Thick, W, Thick, Colour);
-	Box(X, Y + Thick, Thick, H - 2 * Thick, Colour); Box(X + W - Thick, Y + Thick, Thick, H - 2 * Thick, Colour);
-}
-
-void APaintedHud::Bar(float X, float Y, float W, float H, float Part, const FLinearColor& Colour)
-{
-	Box(X - 2, Y - 2, W + 4, H + 4, Edge);
-	Box(X - 1, Y - 1, W + 2, H + 2, FLinearColor(Ink.R, Ink.G, Ink.B, 1));
-	const float Full = W * FMath::Clamp(Part, 0.f, 1.f);
-	Box(X, Y, Full, H, Colour);
-	Box(X, Y, Full, H * 0.42f, FLinearColor(1, 1, 1, 0.07f));
-	Box(X, Y + H * 0.8f, Full, H * 0.2f, FLinearColor(0, 0, 0, 0.22f));
-}
-
 float APaintedHud::Wide(const FString& Text, int32 Size) const { return WideOf(Text, FontOf(Size * Unit, true)) / Unit; }
 
 void APaintedHud::Say(const FString& Text, float X, float Y, int32 Size, const FLinearColor& Colour, float Align, bool bBold)
@@ -478,27 +450,13 @@ void APaintedHud::Card(float X, float Y, float W, float H, float Cut, const FLin
 
 void APaintedHud::Slant(float X, float Y, float W, float H, const FLinearColor& Colour)
 {
-	const float End = H * 0.32f;
+	const float End = FMath::Min(H * 0.32f, 10.f);
 	if (W <= End) return;
 	const FVector2D From = Snap(X, Y), To = Snap(X + W - End, Y + H);
 	const int32 Pixels = FMath::Max(1, FMath::RoundToInt(End * Unit)), Rows = To.Y - From.Y;
 	if (Rows < 1) return;
 	Fill(X, Y, W - End, H, Colour);
-	Stamp(Made(FString::Printf(TEXT("slant %d %d"), Pixels, Rows), Pixels, Rows, [=](float PX, float PY) { return 0.5f + (1 - PY / Rows) * Pixels - PX; }), FVector2D(To.X, From.Y), FVector2D(Pixels, Rows), Colour);
-}
-
-void APaintedHud::Ring(float X, float Y, float R, float Thick, float Part, const FLinearColor& Colour)
-{
-	const int32 Size = FMath::CeilToInt(2 * R * Unit) + 2, Steps = FMath::RoundToInt(FMath::Clamp(Part, 0.f, 1.f) * 100);
-	const float Middle = Size / 2.f, Out = R * Unit, Line = FMath::Max(1.f, Thick * Unit);
-	if (!Steps) return;
-	Stamp(Made(FString::Printf(TEXT("ring %d %.1f %d"), Size, Line, Steps), Size, Size, [=](float PX, float PY)
-	{
-		const float Far = FMath::Sqrt(FMath::Square(PX - Middle) + FMath::Square(PY - Middle));
-		float Turn = FMath::Atan2(PX - Middle, Middle - PY) / UE_TWO_PI;
-		if (Turn < 0) Turn += 1;
-		return FMath::Clamp(Out + 0.5f - Far, 0.f, 1.f) * FMath::Clamp(Far - Out + Line + 0.5f, 0.f, 1.f) * (Steps == 100 ? 1 : FMath::Clamp((Steps / 100.f - Turn) * UE_TWO_PI * Out + 0.5f, 0.f, 1.f));
-	}), FVector2D(FMath::RoundToDouble(X * Unit - Middle), FMath::RoundToDouble(Y * Unit - Middle)), FVector2D(Size), Colour);
+	Stamp(Made(FString::Printf(TEXT("slant %d %d"), Pixels, Rows), Pixels, Rows, [=](float PX, float PY) { return 0.5f + (Rows - PY - PX) * UE_INV_SQRT_2; }), FVector2D(To.X, From.Y), FVector2D(Pixels, Rows), Colour);
 }
 
 void APaintedHud::Shine(float X, float Y, float R, const FLinearColor& Colour)
@@ -721,17 +679,6 @@ bool APaintedHud::Spot(float X, float Y, float W, float H, TFunction<void()> Do)
 {
 	Spots.Add({ FBox2D(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit), MoveTemp(Do) });
 	return Over(X, Y, W, H);
-}
-
-bool APaintedHud::Row(float X, float Y, float W, float H, bool bChosen, TFunction<void()> Do)
-{
-	const FBox2D Where(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit);
-	const AHandPlayer* Hand = Cast<AHandPlayer>(PlayerOwner);
-	const bool bOver = Hand && Where.IsInside(Hand->Mouse);
-	if (bChosen) { Box(X, Y, W, H, Faded(FLinearColor(0.42f, 0.20f, 0.05f, 0.75f), Shown)); Outline(X, Y, W, H, 1.5f, Faded(Gold, Shown)); }
-	else if (bOver) Box(X, Y, W, H, FLinearColor(1, 0.85f, 0.6f, 0.07f * Shown));
-	Spots.Add({ Where, MoveTemp(Do) });
-	return bOver;
 }
 
 bool APaintedHud::Click(const FVector2D& Pixel)
