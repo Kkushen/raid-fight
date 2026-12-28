@@ -10,7 +10,7 @@ using namespace Lounge;
 
 namespace
 {
-	const TCHAR* const IntroNames[] = { TEXT("The last ride"), TEXT("Your five"), TEXT("Talents"), TEXT("Gear"), TEXT("The way there") };
+	const TCHAR* const IntroNames[] = { TEXT("The last ride"), TEXT("Your five"), TEXT("Talents"), TEXT("Gear"), TEXT("You"), TEXT("The way there") };
 	constexpr float IntroFoot = 960;
 }
 
@@ -35,6 +35,7 @@ void ALoungeHud::DrawOpening()
 		case 1: IntroFive(Left, Room); break;
 		case 2: IntroTalents(Left, Room); break;
 		case 3: IntroGear(Left, Room); break;
+		case 4: IntroManager(Left, Room); break;
 		default: IntroWay(Left, Room); break;
 	}
 	for (int32 i = 0; i < ALoungePlayer::IntroPages(); i++)
@@ -152,9 +153,30 @@ void ALoungeHud::IntroGear(float X, float W)
 	}
 }
 
+void ALoungeHud::IntroManager(float X, float W)
+{
+	Tell(TEXT("You learn from every fight as well. Each of your levels gives a point for a talent of your own. What you learn stays for good, so there is no way to have them all."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	const TCHAR* Names[] = { TEXT("Fights"), TEXT("Gold"), TEXT("Recruiting") };
+	constexpr float Gap = 60;
+	const float Each = (W - 2 * Gap) / 3;
+	for (int32 Branch = 0; Branch < 3; Branch++)
+	{
+		const float Left = X + Branch * (Each + Gap);
+		TArray<FTwig> Twigs; // only to look at, points are spent on the page of the guild
+		for (const RfManagerTalent& One : Game->ManagerTalents)
+		{
+			if (One.Branch != Branch) continue;
+			FTwig& Twig = Twigs.Add_GetRef({ FRules::Text(One.Name), FRules::Text(One.Text), One.Row, One.Rank > 0, One.Spent >= One.Needs, One.Needs });
+			Twig.Rank = One.Rank;
+			Twig.Ranks = One.MostRanks;
+		}
+		Section(Names[Branch], Left, 230, Each);
+		Tree(Twigs, Left, 296, Each, 600, Branch ? Left : Left + Each + 380);
+	}
+}
+
 void ALoungeHud::IntroWay(float X, float W)
 {
-	// the manager's own talents belong here once they are there
 	const int32 First = ALoungeGame::PlaceOnTable(TEXT("brannoch"));
 	if (First != INDEX_NONE)
 	{

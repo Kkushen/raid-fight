@@ -42,6 +42,8 @@ SIGNS = re.compile('(call|order|stat|trait|habit|lead)/')
 LIKE = {'call/2': 'Storm', 'call/3': 'Shadow', 'call/4': 'Nature', 'order/5': 'Blood', 'order/7': 'Holy', 'order/8': 'Blood', 'order/21': 'Fire', 'order/22': 'Holy', 'order/23': 'Nature', 'order/24': 'Holy', 'order/26': 'Holy',
         'stat/haste': 'Storm', 'stat/main/3': 'Arcane', 'stat/spirit': 'Frost', 'stat/power': 'Holy', 'trait/rotation': 'Arcane', 'trait/footwork': 'Nature', 'trait/awareness': 'Holy', 'trait/composure': 'Frost', 'trait/greed': 'Holy',
         'habit/mood': 'Blood', 'lead/attention': 'Holy', 'lead/late': 'Storm', 'lead/cool': 'Frost',
+        'high_standards': 'Holy', 'clean_bandages': 'Nature', 'a_proper_breakfast': 'Fire', 'indoor_voice': 'Frost', 'good_enough': 'Holy',
+        'honest_books': 'Holy', 'flea_market': 'Holy', 'the_usual,_please': 'Holy', 'a_good_name': 'Holy', 'scouts': 'Frost', 'waiting_list': 'Arcane', 'eyes_on_the_field': 'Storm', 'crash_course': 'Nature',
         'smouldering': 'Fire', 'cinderlings': 'Fire', 'bonelings': 'Shadow', 'spore_rot': 'Nature', 'the_drowned': 'Frost'}
 
 Y, X = np.mgrid[0:N, 0:N].astype(np.float32)

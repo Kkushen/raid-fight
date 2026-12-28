@@ -544,6 +544,11 @@ void AFightHud::DrawEnd()
 		if (Report.Shared) Of += FString::Printf(TEXT("%ls%d for your co-leader"), Of.IsEmpty() ? TEXT("") : TEXT(", "), Report.Shared);
 		if (!Of.IsEmpty()) Say(Of, Middle, Y + 50, 12, Report.Bounty ? Brass : Grey, 0.5f, false);
 		Y += Of.IsEmpty() ? 76 : 88;
+		if (Report.ManagerLevel)
+		{
+			Say(FString::Printf(TEXT("You are a level %d manager now, with a talent point to spend"), Report.ManagerLevel), Middle, Y - 14, 14, Faded(Glint, In(0.8f)), 0.5f);
+			Y += 24;
+		}
 	}
 	if (Drops.Num() && Age > 0.4f)
 	{

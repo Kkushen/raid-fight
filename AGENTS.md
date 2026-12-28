@@ -27,7 +27,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `bridge/` | The C functions, `rf_...`, and the headers Unreal reads: `RaidRules.h` (fight), `GuildRules.h` (guild), `PracticeRules.h` (training yard) |
 | `tests/` | xunit tests. They also check that the numbers in `bridge/` and `unreal/` match those in `sim/` |
 | `tools/` | Scripts for building, `balance/`, which prints what every class does against dummies, and `playtest/`, which plays fights and guilds by the thousand |
-| `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `Intro.cpp` what a new guild sees first, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `Looks.cpp` and `BossLooks.cpp` say who looks like what, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `FightLog.cpp` which ability did how much and the page after a fight, `PaintedHud.cpp` what every screen is drawn with |
+| `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp`, `GuildPage.cpp` and `ManagerPage.cpp` are the guild's room, `Intro.cpp` what a new guild sees first, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `Looks.cpp` and `BossLooks.cpp` say who looks like what, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `FightLog.cpp` which ability did how much and the page after a fight, `PaintedHud.cpp` what every screen is drawn with |
 | `unreal/Source/RaidLoading/` | The loading screen |
 | `unreal/Interface/` | Fonts, pictures of items and spells, `symbols.txt` with the drawn symbols. Plain files, read while the game runs |
 | `unreal/Content/Raid/` | Levels and materials. Made by the scripts in `unreal/Tools/`, so change the script and not the file |
@@ -105,6 +105,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 |---|---|
 | Prices, rewards, experience | `sim/Guild/Prices.cs`. `dotnet test tests --filter AnEveningOfFights --logger "console;verbosity=detailed"` plays 40 fights and prints level, gear and gold |
 | Quests, traits, co-leaders | `Quests.cs`, `Traits.cs`, `Leaders.cs` in `sim/Guild/`. The picture of a quest comes from `unreal/Tools/quests/make.py` |
+| The player's own level and talents | `sim/Guild/ManagerTalents.cs`, shown by `ManagerPage.cpp`. Nothing is ever unlearned, so an id that is gone gives its points back when loading. `dotnet run --project tools/playtest -c Release -- manager` says what the fight branch is worth |
 | The raider the player makes | `sim/Guild/Own.cs` |
 | The three halls, how many raiders fit in, how big a raid is | `sim/Guild/Halls.cs` |
 | The lounge | `unreal/Tools/hub/hub.py` is the room in Blender, `looks.py` its materials and lights, `screens.py` the pictures on its screens. Then `hub/import_hub.py` and `make_lounge.py` in the editor. Each says at the top how to run it, and the packed game needs `tools\pack.cmd` |

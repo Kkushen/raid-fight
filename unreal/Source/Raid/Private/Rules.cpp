@@ -104,6 +104,9 @@ namespace
 		rf_guild_news_t GuildNews = nullptr;
 		rf_guild_ending_t GuildEnding = nullptr;
 		rf_guild_end_read_t GuildEndRead = nullptr;
+		rf_guild_manager_t GuildManager = nullptr;
+		rf_guild_manager_talents_t GuildManagerTalents = nullptr;
+		rf_guild_manager_learn_t GuildManagerLearn = nullptr;
 		rf_classes_t ClassList = nullptr;
 		rf_talents_t TalentList = nullptr;
 		rf_practice_t Practice = nullptr;
@@ -146,6 +149,7 @@ namespace
 			Find(GuildGrow, TEXT("rf_guild_grow")); Find(GuildRaidPick, TEXT("rf_guild_raid_pick")); Find(GuildRaidFill, TEXT("rf_guild_raid_fill")); Find(GuildPool, TEXT("rf_guild_pool")); Find(GuildSeek, TEXT("rf_guild_seek"));
 			Find(GuildRival, TEXT("rf_guild_rival")); Find(GuildRivalMembers, TEXT("rf_guild_rival_members")); Find(GuildLadder, TEXT("rf_guild_ladder")); Find(GuildRounds, TEXT("rf_guild_rounds")); Find(GuildNews, TEXT("rf_guild_news"));
 			Find(GuildEnding, TEXT("rf_guild_ending")); Find(GuildEndRead, TEXT("rf_guild_end_read"));
+			Find(GuildManager, TEXT("rf_guild_manager")); Find(GuildManagerTalents, TEXT("rf_guild_manager_talents")); Find(GuildManagerLearn, TEXT("rf_guild_manager_learn"));
 			Find(ClassList, TEXT("rf_classes")); Find(TalentList, TEXT("rf_talents")); Find(Practice, TEXT("rf_practice")); Find(Actions, TEXT("rf_actions"));
 			Find(Perform, TEXT("rf_perform")); Find(Rotate, TEXT("rf_rotate")); Find(Measure, TEXT("rf_measure"));
 		}
@@ -450,6 +454,14 @@ bool FGuild::DrillLeader(const FString& Leader, const FString& Habit) { return D
 bool FGuild::TeachLeader(const FString& Leader, const FString& Talent) { return Done(Library().GuildLeaderTeach(TCHAR_TO_UTF8(*Leader), TCHAR_TO_UTF8(*Talent))); }
 bool FGuild::LeadGroup(const FString& Leader, int32 Group) { return Done(Library().GuildLeaderLead(TCHAR_TO_UTF8(*Leader), Group)); }
 bool FGuild::DismissLeader(const FString& Leader) { return Done(Library().GuildLeaderDismiss(TCHAR_TO_UTF8(*Leader))); }
+RfManager FGuild::Manager()
+{
+	RfManager Is{};
+	if (Open()) Done(Library().GuildManager(&Is));
+	return Is;
+}
+TArray<RfManagerTalent> FGuild::ManagerTalents() { return List<RfManagerTalent>([](RfManagerTalent* Into, int32 Room) { return Library().GuildManagerTalents(Into, Room); }); }
+bool FGuild::LearnAsManager(const FString& Talent) { return Done(Library().GuildManagerLearn(TCHAR_TO_UTF8(*Talent))); }
 TArray<RfGroup> FGuild::Groups() { return List<RfGroup>([](RfGroup* Into, int32 Room) { return Library().GuildGroups(Into, Room); }); }
 bool FGuild::Assign(const FString& Member, int32 Group) { return Done(Library().GuildAssign(TCHAR_TO_UTF8(*Member), Group)); }
 bool FGuild::Fill(int32 Group) { return Done(Library().GuildFill(Group)); }
