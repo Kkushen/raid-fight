@@ -849,6 +849,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Window"), TEXT("Borderless fills the screen too, and lets you change to other programs faster."), &Options.Window, { { TEXT("Fullscreen"), 0 }, { TEXT("Borderless"), 1 }, { TEXT("Window"), 2 } } },
 		{ TEXT("Frame limit"), TEXT("Fewer frames a second, a cooler and quieter computer."), &Options.Frames, { { TEXT("30"), 30 }, { TEXT("60"), 60 }, { TEXT("90"), 90 }, { TEXT("120"), 120 }, { TEXT("None"), 0 } } },
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
+		{ TEXT("Music"), TEXT("Plays from the pull until the fight is over."), &Options.Music, { { TEXT("Off"), 0 }, { TEXT("25%"), 25 }, { TEXT("50%"), 50 }, { TEXT("75%"), 75 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Step by step brings a few new ones with every stage. The basics are only the calls and orders."), &Options.Buttons, { { TEXT("Step by step"), 0 }, { TEXT("The basics"), 1 }, { TEXT("All of them"), 2 } } },
 		{ TEXT("Timing curve"), TEXT("On every timer: how well a call would work at each moment."), &Curves, { { TEXT("On"), 1 }, { TEXT("Off"), 0 } } },
 		{ TEXT("Autopilot"), TEXT("For testing: a script can lead the fight. In the game, hire a co-leader at the war table instead."), &Pilots, { { TEXT("Off"), 0 }, { TEXT("On"), 1 } } },
@@ -886,7 +887,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	{
 		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
 		Say(Row.Name, X + 40, Down + 34, 16, White);
-		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 96)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
+		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 86)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
 		constexpr float Gap = 8, All = 620;
 		const float Each = (All - (Row.Picks.Num() - 1) * Gap) / Row.Picks.Num();
 		float At = X + W - 40 - All;
@@ -908,7 +909,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 			} });
 			At += Each + Gap;
 		}
-		Down += 98;
+		Down += 88;
 	}
 	if (CanArrange())
 	{

@@ -7,7 +7,9 @@
 
 class AFightDirector;
 class AFighter;
+class UAudioComponent;
 class UCameraComponent;
+class UMusic;
 
 /** Looks at the fight from above. Drag with the right button to turn, wheel to zoom, arrow keys to move, Home to go back. */
 UCLASS(Transient)
@@ -52,10 +54,17 @@ class RAID_API ARaidGame : public AMeasuredGame
 public:
 	ARaidGame();
 	virtual void BeginPlay() override;
+	virtual void Tick(float Seconds) override;
 
 protected:
 	virtual FString Doing() const override;
 
 private:
+	/** From the pull until the fight is over, on the clock of the player: it goes on while time is slow or stands still. */
+	void PlayMusic();
+
 	UPROPERTY(Transient) TObjectPtr<AFightDirector> Director;
+	UPROPERTY(Transient) TObjectPtr<UMusic> Track;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Music;
+	float Loud = 0; // how far it has come up, 0 to 1
 };

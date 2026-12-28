@@ -44,6 +44,7 @@ The training yard is the last entry on the war table: one hero against dummies t
 | Abandon, twice | Gives up and goes back to the lounge. After the pull that counts as a wipe |
 | Space | Pause. Orders and calls still work |
 | Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |
+| Settings, Music | How loud the music of a fight is, or off |
 | Settings, Buttons | Step by step (a few new ones with every stage), the basics, or all of them |
 | Settings, Autopilot, then L | For testing: a script gives the orders. In the game that is what a co-leader is for |
 | Settings, Saves | Start a new game, or go on with another one. Each has a file of its own, and only the lounge lets you change |
