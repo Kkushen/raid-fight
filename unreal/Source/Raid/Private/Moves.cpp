@@ -75,6 +75,7 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 		{ C("Shinbi"), { // the wolf
 			{ C("swing"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_Attack"), 0.33f, 0.62f, 0.9f } } },
 			{ C("blood_scent"), {}, C("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A") },
+			{ C("phase"), { { C("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A"), 0.20f, 2.4f, 1 } } },
 			{ C("pounce"), { { C("Shinbi_Wolf/Animations/Temp_Wolf_LeapAttack"), 0.15f, 0.75f } } },
 			{ C("the_pack"), {}, C("Shinbi_Wolf/Animations/Wolf_ScreenSelect_A") } } },
 		{ C("Revenant"), { // a clip begins with the shot, then the arm comes down
@@ -89,6 +90,7 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("shot"), { { C("Primary_Fire_Slow"), 0 } } },
 			{ C("last_shot"), { { C("Q_Ability"), 0.18f } } },
 			{ C("cold_coffin"), { { C("E_Ability"), 0.15f } }, C("E_Targeting_Loop") },
+			{ C("phase"), { { C("R_Ability"), 0.18f, 1.8f, 0.9f } } },
 			{ C("winter_court"), { { C("R_Ability"), 0.18f } }, C("R_Ability_Targeting_Loop") } } },
 		{ C("Khaimera"), {
 			{ C("hack"), { { C("Melee_A_Slow"), 0.36f }, { C("Melee_B_Slow"), 0.36f }, { C("Melee_C_Slow"), 0.34f } } },
@@ -212,6 +214,7 @@ const TArray<FMoveRow>& MovesOf(const FString& Hero)
 			{ C("fall"), { { C("Ultimate_Land"), 0.0f, 0.6f, 0.6f } } } } },
 		{ C("Grux"), {
 			{ C("great_roar"), {}, C("Ultimate_Roar") },
+			{ C("phase"), { { C("Ultimate_Roar"), 0.20f, 2.2f, 1 } } },
 			{ C("four_strikes"), { { C("PrimaryAttack_FourStrikes"), 0.55f, 2.9f, 1.5f } }, C("PrimaryAttack_FourStrikes"), 0, 0.40f },
 			{ C("stampede"), {}, C("Ultimate_Roar") },
 			{ C("aims"), {}, C("Emote_Taunt_FootSlide_T1"), 0.6f, 4.8f },

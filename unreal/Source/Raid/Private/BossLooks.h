@@ -13,6 +13,17 @@ struct FBossSheet
 	FLinearColor Rope = FLinearColor(0, 0, 0, 0); // what they drag people with, if they do
 };
 
+/** What the arena and the boss look like once the fight has turned. It stays like that until he falls. */
+struct FBossTurn
+{
+	FLinearColor Sun;      // colour of the daylight
+	float Day;             // how much of it is left
+	FLinearColor Air;      // of the haze and the light from the sky
+	float Haze;            // so many times as thick
+	const TCHAR* Wears;    // a row of SpellArt.cpp, or nothing
+};
+const FBossTurn* BossTurn(const FString& Kind);
+
 /** The sheet of a boss or a helper by their id in the rules, or null for anybody else. */
 const FBossSheet* BossSheet(const FString& Kind);
 /** All of them by id. */

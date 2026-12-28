@@ -3,7 +3,9 @@
 #include "Backstage.h"
 #include "BossLooks.h"
 #include "Components/DecalComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -94,6 +96,7 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	const FBossSheet* Sheet = BossSheet(BossName);
 	if (Sheet && Sheet->bThrowsRocks) Boulder = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001.Medium_Boulder_001"));
 	Entrance = bWaits ? 0 : 1;
+	NextChange = Fight->State.NextPhase;
 	ZonePaint = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Raid/M_Zone.M_Zone"));
 	if (UBackstage* Behind = UBackstage::Of(this))
 	{
@@ -292,6 +295,7 @@ void AFightDirector::Tick(float Seconds)
 	for (TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters) Pair.Value->Show(Between, Seconds);
 	Watch(Seconds);
 	MarkZones();
+	ShowTurn(Seconds);
 	ShowThreat(Seconds);
 }
 
@@ -350,6 +354,9 @@ void AFightDirector::FindPortal()
 {
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
+		if (UDirectionalLightComponent* Day = It->FindComponentByClass<UDirectionalLightComponent>(); Day && !Sun) { Sun = Day; SunColour = Day->GetLightColor(); SunPower = Day->Intensity; }
+		if (USkyLightComponent* Above = It->FindComponentByClass<USkyLightComponent>(); Above && !Sky) { Sky = Above; SkyColour = Above->GetLightColor(); SkyPower = Above->Intensity; }
+		if (UExponentialHeightFogComponent* Haze = It->FindComponentByClass<UExponentialHeightFogComponent>(); Haze && !Fog) { Fog = Haze; FogColour = Haze->FogInscatteringLuminance; FogGlow = Haze->DirectionalInscatteringLuminance; FogThick = Haze->FogDensity; }
 		if (It->ActorHasTag(TEXT("Portal")))
 		{
 			if (UStaticMeshComponent* Mesh = It->FindComponentByClass<UStaticMeshComponent>()) Portal = Mesh->CreateDynamicMaterialInstance(0);
@@ -358,6 +365,60 @@ void AFightDirector::FindPortal()
 		{
 			if (ULightComponent* Light = It->FindComponentByClass<ULightComponent>()) { PortalLights.Add(Light); PortalPower.Add(Light->Intensity); PortalColour = Light->GetLightColor(); }
 		}
+	}
+}
+
+bool AFightDirector::HasTurned() const { return Fight && Fight->State.Turned != 0; }
+
+void AFightDirector::ShowTurn(float Seconds)
+{
+	const FBossTurn* Turn = BossTurn(BossName_);
+	AFighter* Him = Find(BossId);
+	if (!Turn || !Him) return;
+	const bool bOn = HasTurned() && !Him->IsDown(); // the day comes back when he falls
+	if (bOn && !Halo)
+	{
+		bRoars = true;
+		Quake = 0.7f;
+		Halo = NewObject<UPointLightComponent>(Him);
+		Halo->SetupAttachment(Him->GetRootComponent());
+		Halo->SetRelativeLocation(FVector(0, 0, 130));
+		Halo->SetCastShadows(false);
+		Halo->SetAttenuationRadius(900);
+		Halo->SetLightColor(Turn->Sun);
+		Halo->SetIntensity(0);
+		Halo->RegisterComponent();
+		for (const TPair<int32, TObjectPtr<AFighter>>& Pair : Fighters)
+			if (const RfUnit* U = Fight->Units.FindByPredicate([&](const RfUnit& One) { return One.Id == Pair.Key; }); U && (U->Role == RoleBoss || FRules::Text(U->Kind) == TEXT("krag"))) Pair.Value->Swell(1.12f);
+		if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>(); Fx && Turn->Wears) Fx->Begin(Turn->Wears, Him, 3600);
+	}
+	if (bRoars && !Him->IsCasting()) // what he is casting matters more, so it can wait
+	{
+		bRoars = false;
+		Him->Act(TEXT("phase"));
+		if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
+	}
+	if (!bOn && Halo && Mood >= 1) if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>(); Fx && Turn->Wears) Fx->End(Turn->Wears, Him);
+	const float Was = Mood;
+	Mood = FMath::FInterpConstantTo(Mood, bOn ? 1.f : 0.f, Seconds, 1 / 3.f);
+	if (Mood == Was) return; // a light that does not change costs nothing
+	const float Now = FMath::SmoothStep(0.f, 1.f, Mood);
+	if (Halo) Halo->SetIntensity(Now * 60000);
+	if (Sun)
+	{
+		Sun->SetLightColor(FMath::Lerp(SunColour, Turn->Sun, Now));
+		Sun->SetIntensity(SunPower * FMath::Lerp(1.f, Turn->Day, Now));
+	}
+	if (Sky)
+	{
+		Sky->SetLightColor(FMath::Lerp(SkyColour, FMath::Lerp(FLinearColor::White, Turn->Sun, 0.7f), Now));
+		Sky->SetIntensity(SkyPower * FMath::Lerp(1.f, FMath::Min(1.f, Turn->Day + 0.15f), Now));
+	}
+	if (Fog)
+	{
+		Fog->SetFogInscatteringColor(FMath::Lerp(FogColour, Turn->Air, Now));
+		Fog->SetDirectionalInscatteringColor(FMath::Lerp(FogGlow, Turn->Air * 1.5f, Now));
+		Fog->SetFogDensity(FogThick * FMath::Lerp(1.f, Turn->Haze, Now));
 	}
 }
 
@@ -461,8 +522,12 @@ void AFightDirector::Step(bool bQuiet)
 		const EHappening Kind = static_cast<EHappening>(Event.Kind);
 		if (Kind == EHappening::Phase)
 		{
-			Phase++;
-			if (AFighter* Him = Find(BossId); Him && !bQuiet && Him->Act(TEXT("phase")) && Fx) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
+			if (NextChange != Fight->State.NextPhase) // or it is only something he says
+			{
+				Phase++;
+				NextChange = Fight->State.NextPhase; // the turn itself is up to ShowTurn
+				if (AFighter* Him = Find(BossId); Him && !bQuiet && (!HasTurned() || Halo) && Him->Act(TEXT("phase")) && Fx) Fx->Cast(FName(TEXT("phase:") + BossName_), Him);
+			}
 		}
 		if (Kind == EHappening::Death && Source) Source->Fall();
 		if (Kind == EHappening::Raised && Target) Target->Rise();
@@ -564,7 +629,7 @@ void AFightDirector::Step(bool bQuiet)
 				break;
 			case EHappening::HazardImpact:
 				if (const FName Lands(*(TEXT("land:") + Spell.ToString())); Source && Source->Wears().Moves.Contains(Lands)) { Source->Soar(false); Source->Act(Lands); }
-				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && !(Zone->Soak && Zone->Shape == 3)) // the safe place is not what blows up
+				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && !(Zone->Soak && Zone->Shape == 3) && FRules::Text(Zone->Spell) != TEXT("closing_fire")) // the safe place is not what blows up
 					if (const FName What(*FRules::Text(Zone->Spell)); ArtOf(What) && ArtOf(What)->Ground) Fx->Arrive(What, Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 100), FVector(Zone->X * Metre, Zone->Y * Metre, 0));
 					else Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Zone->Radius / 5, 0.6f, 2.f));
 				break;

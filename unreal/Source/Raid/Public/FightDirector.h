@@ -126,6 +126,8 @@ public:
 	/** The boss that teaches, and how far he has come. */
 	bool IsLesson() const { return bLesson; }
 	int32 Part() const { return Phase; }
+	/** The fight has changed for good, and the music can too. */
+	bool HasTurned() const;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -154,6 +156,8 @@ private:
 	void Crumble();
 	void FindPortal();
 	void ShowThreat(float Seconds);
+	/** The arena takes the colour of the boss. Nobody loses the camera or a command for that. */
+	void ShowTurn(float Seconds);
 	void ShowEntrance(float Seconds);
 	/** With -FightMoves: how abruptly the raiders turn and how often their feet slide. In the log at the end. */
 	void Watch(float Seconds);
@@ -203,6 +207,17 @@ private:
 	TArray<float> PortalPower;
 	FLinearColor PortalColour = FLinearColor::White;
 	float Threat = 0;
+
+	// what the turn of the fight changes, and how it was
+	UPROPERTY(Transient) TObjectPtr<class UDirectionalLightComponent> Sun;
+	UPROPERTY(Transient) TObjectPtr<class USkyLightComponent> Sky;
+	UPROPERTY(Transient) TObjectPtr<class UExponentialHeightFogComponent> Fog;
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> Halo;
+	FLinearColor SunColour, SkyColour, FogColour, FogGlow;
+	float SunPower = 0, SkyPower = 0, FogThick = 0;
+	float Mood = 0;            // 0 as always, 1 turned
+	bool bRoars = false;       // he still has to, but not in the middle of a cast
+	float NextChange = -1;     // the health at which the rules change him next
 	float Entrance = 1, Quake = 0, Roar = 0;   // Entrance: 0 inside the ring, 1 landed
 
 	TArray<FNamed> Named;
