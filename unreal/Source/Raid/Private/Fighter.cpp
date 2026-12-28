@@ -51,8 +51,25 @@ void AFighter::Dress(const FFighterLook& InLook, float Scale)
 	Tall = Look.Mesh ? Look.Mesh->GetBounds().BoxExtent.Z * 2 * Look.Scale * Scale : 180;
 	Thick = Look.Mesh ? FMath::Clamp(Look.Mesh->GetBounds().BoxExtent.Y * 0.6f * Look.Scale * Scale, Tall * 0.08f, Tall * 0.26f) : 20;
 	if (Look.Stuff && Look.Mesh) Haunt();
+	else Cool();
 	NextSwing = FMath::RandHelper(FMath::Max(1, Look.Swings.Num()));
 	if (UFighterAnim* A = Anim()) A->SetGround(Look.Idle, Look.Run, Look.Sides, Look.Spine, FMath::FRandRange(0.0, 3.0));
+}
+
+/** The spirit wolf comes as a lamp, twenty times as bright as white. Like this it is a dark animal with cold light along its back, and has a shape again. */
+void AFighter::Cool()
+{
+	for (int32 i = 0; i < Body->GetNumMaterials(); i++)
+	{
+		UMaterialInterface* Old = Body->GetMaterial(i);
+		if (!Old || Old->GetBaseMaterial()->GetFName() != TEXT("M_Ghost_Wolf_HotEdge")) continue;
+		UMaterialInstanceDynamic* New = Body->CreateDynamicMaterialInstance(i);
+		New->SetVectorParameterValue(TEXT("ColorA"), FLinearColor(0.012f, 0.014f, 0.022f));
+		New->SetVectorParameterValue(TEXT("ColorB"), FLinearColor(0.06f, 0.13f, 0.40f));
+		New->SetVectorParameterValue(TEXT("Flame_Color"), FLinearColor(0.02f, 0.05f, 0.16f));
+		New->SetVectorParameterValue(TEXT("Flame_Color2"), FLinearColor(0.10f, 0.16f, 0.36f));
+		New->SetVectorParameterValue(TEXT("HotEdgeColor"), FLinearColor(0.34f, 0.46f, 0.85f));
+	}
 }
 
 /** Everything they wear turns into Stuff. It keeps the shape of the face and of the hair. */
@@ -61,7 +78,7 @@ void AFighter::Haunt()
 	const TArray<FName> Slots = Body->GetMaterialSlotNames();
 	for (int32 i = 0; i < Body->GetNumMaterials(); i++)
 	{
-		const UMaterialInterface* Old = Body->GetMaterial(i);
+		UMaterialInterface* Old = Body->GetMaterial(i);
 		UMaterialInstanceDynamic* New = UMaterialInstanceDynamic::Create(Look.Stuff, this);
 		New->SetScalarParameterValue(TEXT("Tall"), Tall * 0.36f); // only the feet fade into mist: with all of it, she had no legs
 		if (Old)
