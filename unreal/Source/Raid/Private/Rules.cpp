@@ -49,6 +49,7 @@ namespace
 		rf_guild_members_t GuildMembers = nullptr;
 		rf_guild_chest_t GuildChest = nullptr;
 		rf_guild_worn_t GuildWorn = nullptr;
+		rf_guild_path_t GuildPath = nullptr;
 		rf_guild_gains_t GuildGains = nullptr;
 		rf_guild_give_t GuildGive = nullptr;
 		rf_guild_share_t GuildShare = nullptr;
@@ -132,7 +133,7 @@ namespace
 			Find(People, TEXT("rf_people")); Find(Choice, TEXT("rf_choice")); Find(Choose, TEXT("rf_choose"));
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildPeek, TEXT("rf_guild_peek")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
-			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
+			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildPath, TEXT("rf_guild_path")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
 			Find(GuildShare, TEXT("rf_guild_share")); Find(GuildUndo, TEXT("rf_guild_undo")); Find(GuildSettle, TEXT("rf_guild_settle")); Find(GuildBuyFor, TEXT("rf_guild_buy_for"));
 			Find(GuildTown, TEXT("rf_guild_town")); Find(GuildReport, TEXT("rf_guild_report")); Find(GuildStats, TEXT("rf_guild_stats")); Find(GuildSkills, TEXT("rf_guild_skills")); Find(GuildTalents, TEXT("rf_guild_talents"));
 			Find(GuildLearn, TEXT("rf_guild_learn")); Find(GuildTrain, TEXT("rf_guild_train")); Find(GuildUnlearn, TEXT("rf_guild_unlearn")); Find(GuildDrill, TEXT("rf_guild_drill")); Find(GuildShop, TEXT("rf_guild_shop"));
@@ -343,6 +344,7 @@ namespace
 
 TArray<RfMember> FGuild::Members() { return List<RfMember>([](RfMember* Into, int32 Room) { return Library().GuildMembers(Into, Room); }); }
 TArray<RfItem> FGuild::Chest() { return List<RfItem>([](RfItem* Into, int32 Room) { return Library().GuildChest(Into, Room); }); }
+TArray<RfItem> FGuild::Path(const FString& Member) { return List<RfItem>([&](RfItem* Into, int32 Room) { return Library().GuildPath(TCHAR_TO_UTF8(*Member), Into, Room); }); }
 TArray<RfItem> FGuild::Worn(const FString& Member) { return List<RfItem>([&](RfItem* Into, int32 Room) { return Library().GuildWorn(TCHAR_TO_UTF8(*Member), Into, Room); }); }
 TArray<RfGain> FGuild::Gains(const FString& Item) { return List<RfGain>([&](RfGain* Into, int32 Room) { return Library().GuildGains(TCHAR_TO_UTF8(*Item), Into, Room); }); }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FightKeys.h"
 #include "HandPlayer.h"
 #include "RaidCommander.generated.h"
 
@@ -35,6 +36,7 @@ enum class EButton : int32
 	Covered,                                                   // a window. It only keeps clicks from what lies behind
 	Extra,                                                     // the places of the main bar after the fifth, as long as they are empty
 	LastExtra = Extra + 4,
+	Continue,                                                  // a lesson was read
 	Frame = 100,
 	Special = 200,                                             // one for each raider, as the frames
 };
@@ -44,7 +46,8 @@ struct FLessonCard
 {
 	FName Id;
 	FString Title, Text;
-	EButton Answer = EButton::None;
+	EButton Answer = EButton::None; // Continue where there is nothing to do yet
+	TOptional<EPart> Shows;         // the part of the screen it is about
 };
 
 /** A ring on the ground. */

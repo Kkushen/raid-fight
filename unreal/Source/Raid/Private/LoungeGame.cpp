@@ -432,7 +432,9 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	bOffered = true;
 	if (Opened == EPlace::Opening) // nothing else until it is read
 	{
-		if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Own;
+		if (WasInputKeyJustPressed(EKeys::Escape)) SkipIntro();
+		else if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Right)) TurnIntro(1);
+		else if (WasInputKeyJustPressed(EKeys::Left) || WasInputKeyJustPressed(EKeys::BackSpace)) TurnIntro(-1);
 		return;
 	}
 	if (!Game->Ending.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Ending);

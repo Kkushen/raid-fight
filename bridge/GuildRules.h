@@ -55,6 +55,8 @@ typedef int32_t (*rf_guild_members_t)(RfMember* Into, int32_t Room);
 typedef int32_t (*rf_guild_chest_t)(RfItem* Into, int32_t Room);
 // What a raider wears, by slot. Also for those of the rival guild.
 typedef int32_t (*rf_guild_worn_t)(const char* Member, RfItem* Into, int32_t Room);
+// Weapons this raider could win along the way, from the first boss to the last raid. Only to show how gear gets better: nobody has them.
+typedef int32_t (*rf_guild_path_t)(const char* Member, RfItem* Into, int32_t Room);
 // Everybody in the order of rf_guild_members, for one item from the chest or the shelf.
 typedef int32_t (*rf_guild_gains_t)(const char* Item, RfGain* Into, int32_t Room);
 // Hands an item over, for good. What they wore turns into gold. Answers 1, or 0 if they cannot wear it.

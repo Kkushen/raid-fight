@@ -1476,19 +1476,31 @@ void AFightHud::DrawCard()
 {
 	if (!Leader->Card) return;
 	const FLessonCard& Lesson = *Leader->Card;
-	const bool bPull = Lesson.Answer == EButton::Pull;
+	if (Lesson.Shows) // what it is about stays bright
+	{
+		const FBox2D Part = PlaceOf(*Lesson.Shows);
+		const float L = FMath::Max(4.0, Part.Min.X), T = FMath::Max(4.0, Part.Min.Y), R1 = FMath::Min<float>(Across - 4, Part.Max.X), B = FMath::Min(1076.0, Part.Max.Y);
+		const FLinearColor Dark = Faded(Night, 0.35f);
+		Fill(0, 0, Across, T, Dark); Fill(0, B, Across, 1080 - B, Dark);
+		Fill(0, T, L, B - T, Dark); Fill(R1, T, Across - R1, B - T, Dark);
+		Frame(L, T, R1 - L, B - T, 2, Glint);
+	}
+	const bool bOn = Lesson.Answer == EButton::Continue, bPull = Lesson.Answer == EButton::Pull;
 	const int32 Call = (int32)Lesson.Answer - (int32)EButton::Dodge;
-	const FString Key = KeyFor(Lesson.Answer);
-	const TCHAR* Does = bPull ? TEXT("Pull") : Acts[Call].Name;
-	constexpr float W = 620, H = 124, R = 56;
-	const float X = (Across - W) / 2 + 48, Y = 206, Beat = 0.6f + 0.4f * FMath::Sin(Clock * 7), In = X + R + 30;
+	const FString Key = bOn ? FString(TEXT("Enter")) : KeyFor(Lesson.Answer), Does = bOn ? FString(TEXT("Go on")) : bPull ? FString(TEXT("Pull")) : FString(Acts[Call].Name);
+	constexpr float W = 680, R = 56;
+	const float X = (Across - W) / 2 + 28, Y = 206, Beat = 0.6f + 0.4f * FMath::Sin(Clock * 7), In = X + R + 30, Room = W - R - 60;
+	const TArray<FString> Lines = Broken(Lesson.Text, 15, Room);
+	const float H = 132 + Lines.Num() * 25;
 	Fill(X, Y, W, H, Faded(Night, 0.94f));
 	Frame(X, Y, W, H, 1, Hair);
 	Fill(X, Y, W, 3, Brass);
-	Gem(X, Y + H / 2, R, bPull ? FString(TEXT("role/2")) : FString::Printf(TEXT("call/%d"), Call), Brass);
-	Head(Lesson.Title, In, Y + 28, 28, FLinearColor::White);
-	const float Room = KeyBox(In, Y + H - 52, Key, Faded(Glint, Beat));
-	Head(Does, In + Room + 14, Y + H - 49, 24, Glint);
+	Gem(X, Y + H / 2, R, bOn ? FString(TEXT("key/leader")) : bPull ? FString(TEXT("role/2")) : FString::Printf(TEXT("call/%d"), Call), Brass);
+	Head(Lesson.Title, In, Y + 26, 28, FLinearColor::White);
+	for (int32 i = 0; i < Lines.Num(); i++) Say(Lines[i], In, Y + 62 + i * 25, 15, White, 0, false);
+	const float Foot = Y + H - 48, Long = KeyBox(In, Foot, Key, Faded(Glint, Beat));
+	Head(Does, In + Long + 14, Foot + 3, 24, Glint);
+	Places.Insert({ FBox2D(FVector2D(In - 8, Foot - 8) * Unit, FVector2D(In + Long + 30 + HeadWide(Does, 24), Foot + 34) * Unit), Lesson.Answer }, 0); // or with the mouse
 }
 
 void AFightHud::DrawPull()

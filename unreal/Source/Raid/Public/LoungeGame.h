@@ -180,6 +180,10 @@ public:
 	void Step(int32 By);
 	/** Under which tab the open page lies. */
 	EPlace Tab() const;
+	/** The pages of the intro. After the last one comes the raider of their own. */
+	static int32 IntroPages();
+	void TurnIntro(int32 By);
+	void SkipIntro() { Intro = 0; Opened = EPlace::Own; }
 	/** The end was read. Back into the room. */
 	void CloseEnding();
 	virtual bool Types() const override { return Opened == EPlace::Own; }
@@ -191,6 +195,7 @@ public:
 	float Since = 0;            // seconds the open screen has been there
 	bool bTraining = false;     // the second page of a raider
 	bool bGround = false;       // the war table explains the areas on the ground instead of the boss
+	int32 Intro = 0;            // the page of the intro
 	int32 Page = 1;             // of the roster: the party with this number, or 0 for the raid
 
 private:
@@ -259,8 +264,18 @@ private:
 	void DrawQuests();
 	/** The page where the player makes a raider of their own. In OwnRaider.cpp. */
 	void DrawOwn();
-	/** What a new guild reads first. In OwnRaider.cpp. */
+	/** What a new guild sees first, page by page. In Intro.cpp. */
 	void DrawOpening();
+	void IntroStory(float X, float W);
+	void IntroFive(float X, float W);
+	void IntroTalents(float X, float W);
+	void IntroGear(float X, float W);
+	void IntroWay(float X, float W);
+	/** The five in a row, to choose the one a page is about. */
+	const RfMember* IntroFaces(float X, float W, float Y, float Size);
+	int32 IntroWho = INDEX_NONE; // among Members
+	FString IntroPathOf;        // whose the next ones are
+	TArray<RfItem> IntroPath;
 	/** What the player reads after the last raid boss on heroic, once. In OwnRaider.cpp. */
 	void DrawEnding();
 	/** The sign of that raider. */

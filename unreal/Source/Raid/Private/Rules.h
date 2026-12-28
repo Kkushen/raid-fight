@@ -166,6 +166,8 @@ struct FGuild
 	static TArray<RfMember> Members();
 	static TArray<RfItem> Chest();
 	static TArray<RfItem> Worn(const FString& Member);
+	/** Weapons they could win on the way, the first boss first. */
+	static TArray<RfItem> Path(const FString& Member);
 	/** What an item from the chest would mean for each of Members. */
 	static TArray<RfGain> Gains(const FString& Item);
 	/** For good, unless it is taken back at once. What they wore turns into gold. */
