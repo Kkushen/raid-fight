@@ -6,3 +6,5 @@
 - **Music of the fights** (`unreal/Interface/Music/combat.ogg`): made from ["Battle Dance"](https://opengameart.org/content/battle-dance) by Tsorthan Grove, CC0, with `unreal/Tools/make_music.py`.
 - **Furniture and surfaces of the lounge**: [Poly Haven](https://polyhaven.com), CC0. Not in this repository, `unreal/Tools/get_furniture.py` fetches it.
 - **Figures, animations, effects and the arena's surroundings**: Epic Games' free Paragon content, used under Epic's terms for Unreal projects. Not in this repository.
+- **Unreal Engine**: Raid Fight uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
+- **.NET** (inside `RaidRules.dll`): Copyright (c) .NET Foundation and Contributors, [MIT License](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
