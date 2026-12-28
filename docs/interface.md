@@ -12,7 +12,7 @@ The first part is about screens, the last one about everything else that is seen
 6. Headings are `Head`, everything somebody reads is `Say` or `Tell`. A text has at most three lines, then comes the next page.
 7. One `Press` with `bMain`. Going back is a key in the `Strip`, or a plain `Press`.
 8. Nothing flies in, turns or pulses. A page fades in with `Shown`, and that is all.
-9. Stopping a fight to explain something uses the card of the first fight (`DrawCard`): one line, one key, the fight still visible behind it.
+9. Stopping a fight to explain something uses the card of the first fight (`DrawCard`): a title, at most three lines, one key, the fight still visible behind it.
 10. Take a picture at 2560x1440 and put it beside the roster. If it is clear which one is new, it is not finished.
 
 Every screen and every new part of one follows this page. Look here first, use the helper that is there, and hold the result against a finished screen before it goes in.
