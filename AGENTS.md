@@ -29,7 +29,7 @@ sim/  (C#, all rules)  ->  bridge/  (the same as C functions)  ->  unreal/  (C++
 | `tools/` | Scripts for building, `balance/`, which prints what every class does against dummies, and `playtest/`, which plays fights and guilds by the thousand |
 | `unreal/Source/Raid/` | The game in C++. `Rules.cpp` loads the rules, `LoungeGame.cpp`, `GuildScreens.cpp` and `GuildPage.cpp` are the guild's room, `RaidGame.cpp` starts a fight, `FightDirector.cpp` shows it, `Looks.cpp` and `BossLooks.cpp` say who looks like what, `RaidCommander.cpp` is the player's input, `FightHud.cpp` the fight screen, `FightLog.cpp` which ability did how much and the page after a fight, `PaintedHud.cpp` what every screen is drawn with |
 | `unreal/Source/RaidLoading/` | The loading screen |
-| `unreal/Interface/` | Fonts, pictures of items and spells, `symbols.txt` with the drawn symbols. Plain files, read while the game runs |
+| `unreal/Interface/` | Fonts, pictures of items and spells, music (`Music/combat.ogg` plays during a fight), `symbols.txt` with the drawn symbols. Plain files, read while the game runs |
 | `unreal/Content/Raid/` | Levels and materials. Made by the scripts in `unreal/Tools/`, so change the script and not the file |
 | `unreal/Tools/` | Python scripts that build levels, materials, symbols and pictures. Each says at the top how to run it |
 
