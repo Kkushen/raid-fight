@@ -70,7 +70,7 @@ namespace
 	TMap<FName, TArray<FColor>>& Shots() { static TMap<FName, TArray<FColor>> All; return All; }
 
 	/** A picture once taken is kept on this computer, so nobody has to sit for it again. Count up when the studio or a look changes. */
-	constexpr int32 Studio = 2;
+	constexpr int32 Studio = 3;
 
 	FString FileOf(FName Key) { return FPaths::ProjectSavedDir() / TEXT("Faces") / FString::Printf(TEXT("%ls %d.face"), *Key.ToString().Replace(TEXT("/"), TEXT(" ")), Studio); }
 

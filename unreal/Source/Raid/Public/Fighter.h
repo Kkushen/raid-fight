@@ -150,6 +150,7 @@ public:
 
 private:
 	void Haunt();
+	void Cool();
 	FName Mine(FName Spell) const;
 	bool bBare = false;
 	float Climbed = 10; // seconds since they came out of the ground

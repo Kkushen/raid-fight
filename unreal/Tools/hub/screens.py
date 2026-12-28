@@ -1,5 +1,5 @@
 # Draws what stands on the screens of the hub, in the look of the interface (docs/interface.md):  python screens.py <folder>
-# Needs Pillow. The drawings come from Interface/symbols.txt.
+# Needs Pillow. Everything on them comes from the interface: signs from Interface/symbols.txt, quests and stores from their pictures.
 import os, random, re, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -24,7 +24,33 @@ def symbol(im, name, x, y, size, colour):
         if len(pts) < 3: continue
         one = Image.new('1', mask.size); ImageDraw.Draw(one).polygon(pts, fill=1)
         mask = ImageChops.logical_xor(mask, one)
-    im.paste(Image.new('RGB', (size, size), colour), (int(x), int(y)), mask.convert('L').resize((size, size), Image.LANCZOS))
+    im.paste(Image.new(im.mode, (size, size), colour), (int(x), int(y)), mask.convert('L').resize((size, size), Image.LANCZOS))
+
+def crest(im, name, cx, cy, R, colour):
+    """The sign of a class as the game draws it (APaintedHud::Crest): dark enamel in its colour, a bevelled frame, the sign in pale metal."""
+    of = Image.new('RGB', (1, 1), colour).getpixel((0, 0)); big = 2 * R
+    def mix(part, to=(255, 246, 226)): return tuple(int(a + (b - a) * part) for a, b in zip(of, to))
+    def dark(part): return tuple(int(8 + v * part) for v in of)
+    def diamond(r): return [(R, R - r), (R + r, R), (R, R + r), (R - r, R)]
+    ground, light = Image.new('RGB', (big, big), dark(.14)), Image.new('L', (big, big))
+    ImageDraw.Draw(light).ellipse((R * .45, R * .35, R * 1.55, R * 1.45), fill=255)
+    ground.paste(Image.new('RGB', (big, big), dark(.5)), (0, 0), light.filter(ImageFilter.GaussianBlur(R * .22)))
+    d = ImageDraw.Draw(ground); w = max(4, R // 14)
+    P = diamond(R - w / 2)
+    d.line([P[3], P[0], P[1]], fill=mix(.45, (217, 178, 124)), width=w); d.line([P[1], P[2], P[3]], fill=dark(.45), width=w)
+    size = int(R * 1.02); down = Image.linear_gradient('L').resize((size, size))
+    metal = Image.composite(Image.new('RGB', (size, size), mix(.35, (90, 84, 74))), Image.new('RGB', (size, size), mix(.72)), down)
+    sign = Image.new('L', (size, size)); symbol(sign, name, 0, 0, size, 255)
+    ground.paste((6, 6, 7), (R - size // 2 + 3, R - size // 2 + 4), sign)
+    ground.paste(metal, (R - size // 2, R - size // 2), sign)
+    shape = Image.new('L', (big, big)); ImageDraw.Draw(shape).polygon(diamond(R), fill=255)
+    im.paste(ground, (cx - R, cy - R), shape)
+
+def photo(im, file, x, y, w, h):
+    """A picture of the interface, cut to this shape."""
+    of = Image.open(FACE + file).convert('RGB'); k = max(w / of.width, h / of.height)
+    of = of.resize((round(of.width * k), round(of.height * k)), Image.LANCZOS); a, b = (of.width - w) // 2, (of.height - h) // 2
+    im.paste(of.crop((a, b, a + w, b + h)), (x, y))
 
 def cut(d, x, y, w, h, c, fill=None, line=None, width=2, every=False):
     P = [(x + c, y), (x + w - (c if every else 0), y)] + ([(x + w, y + c)] if every else []) + [(x + w, y + h - c), (x + w - c, y + h), (x + (c if every else 0), y + h)] + ([(x, y + h - c)] if every else []) + [(x, y + c)]
@@ -52,12 +78,10 @@ def quests():
     im, d = ground(1536, 1024); r = random.Random(4)
     symbol(im, 'key/board', 60, 44, 74, BRASS); spaced(d, 156, 46, 'QUESTS', font(58), WHITE, 8)
     d.line((60, 140, 1476, 140), fill=BRASS, width=8)
-    names = [n for n in SYMBOLS if n.startswith('quest/')]
-    for i, n in enumerate((names + ['boss/halvard', 'boss/krag'])[:6]):
+    for i, n in enumerate(('a_song', 'command_wants_results', 'everybody_comes_home', 'clean_boots', 'before_the_bell_rings', 'command_wants_a_report')):
         x, y, on = 60 + i % 3 * 480, 180 + i // 3 * 405, i == 1
         cut(d, x, y, 456, 380, 34, '#3a342a' if on else PLATE, BRASS if on else None, 7)
-        cut(d, x + 128, y + 34, 200, 170, 26, '#17181b', BRONZE, 7)
-        symbol(im, n, x + 156, y + 47, 144, GLINT if on else BRASS)
+        photo(im, f'Quests/{n}.jpg', x + 48, y + 30, 360, 180); d.rectangle((x + 48, y + 30, x + 408, y + 210), outline=BRASS if on else '#4a4b50', width=5)
         lines(d, x + 48, y + 232, 360, 3, r, '#a59a84' if on else '#74736f')
         for k in range(5): d.rectangle((x + 48 + k * 74, y + 326, x + 48 + k * 74 + 64, y + 336), fill=BRASS if k < (i * 2 + 1) % 6 else '#45464a')
     keep(im, 'quests', (1024, 1024))
@@ -70,9 +94,7 @@ def roster():
     for i, (n, c) in enumerate(list(CLASSES.items())[:10]):
         x, y, on = 50 + i // 5 * 730, 132 + i % 5 * 122, i == 2
         cut(d, x, y, 706, 108, 18, '#3a342a' if on else PLATE, BRASS if on else None, 5)
-        q = 38; cx, cy = x + 70, y + 54
-        d.polygon([(cx, cy - q), (cx + q, cy), (cx, cy + q), (cx - q, cy)], fill='#17181b', outline=c)
-        symbol(im, 'class/' + n, cx - 21, cy - 21, 42, c)
+        crest(im, 'class/' + n, x + 70, y + 54, 46, c)
         r = random.Random(i); good = r.randint(9, 18); d.rectangle((x + 136, y + 30, x + 136 + r.randint(130, 230), y + 42), fill=WHITE if on else GREY)
         for k in range(20): d.rectangle((x + 136 + k * 21, y + 64, x + 136 + k * 21 + 16, y + 76), fill=c if k < good else '#3d3e42')
         d.text((x + 620, y + 26), str(r.randint(12, 24)), font=font(46), fill=GLINT if on else GREY)
@@ -84,7 +106,7 @@ def cards():
     for i, (n, c) in enumerate(list(CLASSES.items())[:5]):
         x = i * 320
         cut(d, x + 8, 8, 304, 496, 44, '#1b1c20', BRASS, 5)
-        symbol(im, 'class/' + n, x + 60, 90, 200, c)
+        crest(im, 'class/' + n, x + 160, 190, 128, c)
         d.rectangle((x + 60, 350, x + 260, 362), fill=WHITE)
         for k in range(10): d.rectangle((x + 60 + k * 20, 392, x + 75 + k * 20, 406), fill=c if k < 5 + i else '#3d3e42')
     keep(im, 'cards', (1024, 512))
@@ -92,10 +114,9 @@ def cards():
 def ledger():
     im, d = ground(768, 512)
     symbol(im, 'key/purse', 40, 30, 60, BRASS); spaced(d, 120, 34, 'STORES', font(44), WHITE, 6); d.line((40, 104, 728, 104), fill=BRASS, width=6)
-    for i, n in enumerate(n for n in SYMBOLS if n.startswith('offer/')):
-        if i > 4: break
-        x, y = 40 + i % 3 * 234, 130 + i // 3 * 182
-        cut(d, x, y, 220, 168, 20, PLATE, BRONZE, 4); symbol(im, n, x + 62, y + 20, 96, BRASS); d.rectangle((x + 60, y + 134, x + 160, y + 142), fill=GLINT)
+    for i, n in enumerate(('hearty_stew', 'healing_potions', 'smelling_salts', 'a_round_of_ale')):
+        x, y = 40 + i % 2 * 352, 126 + i // 2 * 188
+        cut(d, x, y, 336, 174, 20, PLATE, BRONZE, 4); photo(im, f'Items/{n}.jpg', x + 16, y + 16, 170, 142); d.rectangle((x + 206, y + 60, x + 310, y + 70), fill=WHITE); d.rectangle((x + 206, y + 96, x + 270, y + 106), fill=GLINT)
     keep(im, 'ledger', (512, 512))
 
 for draw in (quests, roster, cards, ledger): draw()
