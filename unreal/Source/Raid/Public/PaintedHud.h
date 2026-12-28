@@ -145,8 +145,8 @@ protected:
 	void Molten(float X, float Y, float W, float H, const FLinearColor& Colour);
 	/** An item in its mist, without a frame. */
 	void Treasure(const RfItem& Item, float X, float Y, float W, float H, float Size);
-	/** One talent of a tree. */
-	struct FTwig { FString Name, Text; int32 Row = 0; bool bOn = false, bOpen = true; int32 OpensAt = 0; TFunction<void()> Do; };
+	/** One talent of a tree. With more than one of Ranks it shows how many it has, and bPicked is for the one the player is about to take. */
+	struct FTwig { FString Name, Text; int32 Row = 0; bool bOn = false, bOpen = true; int32 OpensAt = 0; TFunction<void()> Do; int32 Rank = 0, Ranks = 1; bool bPicked = false; };
 	/** Talents row by row from the top, with lines from each row to the next. What they say appears left of TipX. */
 	void Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, float H, float TipX);
 	/** A painting such as "Items/brannoch_shield", cut to this shape or to a diamond in it. False if there is none. */

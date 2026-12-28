@@ -419,8 +419,11 @@ void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, fl
 			const float At = Along(Row, i), Top = Y + Row * Tall, Each = FMath::Min(W / Rows[Row].Num(), 170.f), High = 2 * R + Letters + 8;
 			const bool bCan = One.bOpen && One.Do, bOver = Over(At - Each / 2, Top, Each, High);
 			if (bCan) Spot(At - Each / 2, Top, Each, High, One.Do);
-			const float Lit = Shown * (One.bOn || bOver || bWaits ? 1 : One.bOpen && !bTaken ? 0.75f : 0.35f); // what was not chosen steps back
-			Gem(At, Top + R, R, One.Name, One.bOn || (bWaits && bOver) ? Glint : bWaits || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
+			const bool bNew = bCan && !bTaken; // can be taken
+			const float Lit = Shown * (One.bOn || bOver || bNew ? 1 : One.bOpen && !bTaken ? 0.75f : 0.35f); // what was not chosen steps back
+			if (One.bPicked) Slab(At - Each / 2, Top - 7, Each, High + 12, 8, ESlab::Rim, Glint, Shown);
+			Gem(At, Top + R, R, One.Name, One.bOn || (bWaits && bOver) ? Glint : bNew || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
+			for (int32 n = 0; One.Ranks > 1 && n < One.Ranks; n++) Diamond(At + R + 14 + n * 18, Top + R, 6, Faded(n < One.Rank ? Glint : bCan ? Brass : Hair, Lit), n < One.Rank ? 0 : 1.5f);
 			Say(One.Name, At, Top + 2 * R + 2, Fit(One.Name, Letters, Each - 8), Faded(One.bOn ? Glint : White, Lit), 0.5f);
 			if (!One.bOpen && !i) // from which level on
 			{

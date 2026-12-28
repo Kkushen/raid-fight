@@ -106,6 +106,8 @@ public:
 	TArray<int32> LastSupplies() const;
 
 	RfTown Town{};
+	RfManager Manager{};        // the player's own level
+	TArray<RfManagerTalent> ManagerTalents;
 	RfPool Pool{};
 	RfRival Rival{};
 	TArray<RfRung> Ladder;
@@ -191,6 +193,12 @@ public:
 	float Since = 0;            // seconds the open screen has been there
 	bool bTraining = false;     // the second page of a raider
 	bool bGround = false;       // the war table explains the areas on the ground instead of the boss
+	bool bManager = false;      // the guild's second page: the player's own talents
+	FString Picked;             // the one of those that a point would go into. It is for good, so that takes a second step
+	/** Puts the point there. */
+	void Learn();
+	/** Picks the next talent that can be learned, or the one before. */
+	void Pick(int32 By);
 	int32 Page = 1;             // of the roster: the party with this number, or 0 for the raid
 
 private:
@@ -279,6 +287,10 @@ private:
 	/** The hall, the news, and the other guild. In GuildPage.cpp. */
 	void DrawGuild();
 	void DrawHall(float X, float Y, float W);
+	/** The player's own level and talents. In ManagerPage.cpp. */
+	void DrawManager();
+	/** The button that turns the page to those, and back. */
+	void TurnToManager(float X, float Y, float W);
 	/** Two numbers and a bar from the middle for each guild. */
 	void DrawAgainst(const FString& Name, float Ours, float Theirs, float X, float Y, float W, bool bWhole);
 	/** How many bosses each had beaten after every fight. */

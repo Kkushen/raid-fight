@@ -11,6 +11,8 @@ using namespace Lounge;
 void ALoungeGame::Reread()
 {
 	Town = FGuild::Town();
+	Manager = FGuild::Manager();
+	ManagerTalents = FGuild::ManagerTalents();
 	Members = FGuild::Members();
 	Recruits = FGuild::Recruits();
 	Shelf = FGuild::Shelf();

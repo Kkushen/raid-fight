@@ -449,7 +449,13 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		else if (WasInputKeyJustPressed(EKeys::Q) || WasInputKeyJustPressed(EKeys::Left)) Step(-1);
 	}
 	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
-	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else bTraining = !bTraining; }
+	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bManager = !bManager; Picked.Empty(); } else bTraining = !bTraining; }
+	if (Opened == EPlace::Guild && bManager)
+	{
+		if (WasInputKeyJustPressed(EKeys::Down)) Pick(1);
+		if (WasInputKeyJustPressed(EKeys::Up)) Pick(-1);
+		if (WasInputKeyJustPressed(EKeys::Enter)) Learn();
+	}
 	if (Opened == EPlace::Loot)
 	{
 		Game->Loot.Turn((WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0));
@@ -516,6 +522,7 @@ void ALoungeHud::DrawNav()
 		const FString Name = i == (int32)EPlace::Loot && Left ? FString::Printf(TEXT("Loot %d"), Left) : FString(Thing.Name);
 		X = NavTab(X, Player->Types() ? FString() : Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i, bOn] { if (!bOn || Player->Types()) Player->Open((EPlace)i); });
 		if (i == (int32)EPlace::Roster && Game->Members.ContainsByPredicate([](const RfMember& One) { return One.Undecided > 0; })) Diamond(X - 18, 28, 6, Glint); // somebody has points to spend
+		if (i == (int32)EPlace::Guild && Game->Manager.CanSpend) Diamond(X - 18, 28, 6, Glint); // the player has
 	}
 	X += 8;
 	Turns(TEXT("E"), 1);
@@ -1025,6 +1032,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Loot) DrawEmpty(TEXT("key/chest"), TEXT("Empty"));
 	else if (On == EPlace::Quests) DrawQuests();
 	else if (On == EPlace::Merchant) DrawMerchant();
+	else if (On == EPlace::Guild && Player->bManager) DrawManager();
 	else if (On == EPlace::Guild) DrawGuild();
 	else if (On == EPlace::Own) DrawOwn();
 	else if (On == EPlace::Opening) DrawOpening();

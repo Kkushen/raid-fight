@@ -102,6 +102,7 @@ void ALoungeHud::DrawGuild()
 
 	// ---- at home ----
 	Section(FRules::Text(Town.Name), PX, 118, LW);
+	TurnToManager(PX + LW - 236, 108, 236);
 	DrawHall(PX, 172, LW);
 	Section(TEXT("News"), PX, 408, LW);
 	float Y = 462;
