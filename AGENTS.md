@@ -121,7 +121,7 @@ Items are rolled, not written one by one. A boss's `Drops` holds the names: five
 
 `play.cmd /Game/Raid/Arena` followed by any of these. `HandPlayer.h`, `MeasuredGame.h`, `RaidGame.h`, `LookGame.h` and `PracticeGame.h` explain them.
 
-- `-FightBoss=ashka -FightSize=5 -FightSeed=7` starts that fight, `-FightDifficulty=1` on heroic, `-FightAt=20` twenty seconds in, `-FightLead` with a script that gives the orders.
+- `-FightBoss=ashka -FightSize=5 -FightSeed=7` starts that fight, `-FightDifficulty=1` on heroic, `-FightAt=20` twenty seconds in, `-FightTurn=2` two seconds before its second stage, `-FightLead` with a script that gives the orders.
 - `-FightShot=file.png -FightWait=4` takes a picture after four seconds, `-FightFilm=8 -FightEvery=0.2` takes eight.
 - `-FightBench=20` measures frame times for twenty seconds, `-RaidClock` every wait.
 - `-FightTry="3:F1;4:To@960/500;4.1:LeftMouseButton"` presses keys at those seconds.

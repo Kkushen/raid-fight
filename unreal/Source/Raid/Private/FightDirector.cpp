@@ -18,7 +18,11 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "Looks.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -369,6 +373,23 @@ void AFightDirector::FindPortal()
 }
 
 bool AFightDirector::HasTurned() const { return Fight && Fight->State.Turned != 0; }
+
+
+void AFightDirector::BurnAround(float Radius)
+{
+	constexpr int32 Fires = 52;
+	if (Wall.IsEmpty())
+	{
+		UParticleSystem* Burns = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%ls.%ls"), WallOfFire, *FPaths::GetBaseFilename(WallOfFire)), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Burns) return; // the ground burns anyway
+		for (int32 i = 0; i < Fires; i++) Wall.Add(UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), Burns, FVector::ZeroVector, FRotator(0, i * 77, 0), FVector(3.1f + 0.5f * (i % 3)), false));
+	}
+	for (int32 i = 0; i < Wall.Num(); i++) if (Wall[i])
+	{
+		const float Way = i * 2 * PI / Wall.Num();
+		Wall[i]->SetWorldLocation(FVector(FMath::Cos(Way), FMath::Sin(Way), 0) * (Radius + 1.2f) * Metre);
+	}
+}
 
 void AFightDirector::ShowTurn(float Seconds)
 {
@@ -909,6 +930,7 @@ void AFightDirector::MarkZones()
 			Props->Stand(Zone.Id * 64 + 40, HarpoonShape(), FTransform((-Way).Rotation(), Wound + Way * 65 * Long, FVector(Long)), Storm);
 			Props->Chain(Zone.Id * 64, Wound + Way * 122 * Long, Spot, Storm);
 		}
+		if (Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("closing_fire")) BurnAround(Zone.InnerRadius);
 		const bool bShines = FRules::Text(Zone.Spell) == TEXT("sweeping_light");
 		if (bShines)
 			if (const AFighter* Her = Find(BossId)) if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())

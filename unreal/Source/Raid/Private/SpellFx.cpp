@@ -55,7 +55,7 @@ TArray<FSoftObjectPath> USpellFx::Files()
 		for (const TCHAR* What : { Art.Hit, Art.Ground, Art.Self, Art.Flies, Art.Shaft, Art.Stands, Art.Moves, Art.Shape ? Art.Shape->Mesh : nullptr, Art.Around ? Art.Around->Mesh : nullptr }) Add(What);
 		for (const FWorn& Worn : Art.Wears) Add(Worn.What);
 	}
-	for (const TCHAR* What : { Souls, GemShape().Mesh, SkullShape().Mesh, ThicketShape().Mesh, ChainShape().Mesh, HarpoonShape().Mesh, BloomShape().Mesh, TEXT("/Game/Raid/M_Hole"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001") }) Add(What);
+	for (const TCHAR* What : { Souls, WallOfFire, GemShape().Mesh, SkullShape().Mesh, ThicketShape().Mesh, ChainShape().Mesh, HarpoonShape().Mesh, BloomShape().Mesh, TEXT("/Game/Raid/M_Hole"), TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations/LevelStart"), TEXT("/Game/KiteDemo/Environments/Rocks/Medium_Boulder_001/Medium_Boulder_001") }) Add(What);
 	return All;
 }
 

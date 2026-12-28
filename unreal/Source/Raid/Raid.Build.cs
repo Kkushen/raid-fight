@@ -9,7 +9,7 @@ public class Raid : ModuleRules
 		// each file on its own, so what builds before a commit also builds after it
 		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
-		PrivateDependencyModuleNames.AddRange(new[] { "CascadeRuntime", "ChaosCloth", "ClothingSystemRuntimeCommon", "ClothingSystemRuntimeInterface", "ImageCore", "Niagara", "Projects", "RenderCore", "RHI", "RaidLoading", "Slate", "SlateCore", "VorbisAudioDecoder" });
+		PrivateDependencyModuleNames.AddRange(new[] { "AudioExtensions", "CascadeRuntime", "ChaosCloth", "ClothingSystemRuntimeCommon", "ClothingSystemRuntimeInterface", "ImageCore", "Niagara", "Projects", "RenderCore", "RHI", "RaidLoading", "Slate", "SlateCore", "VorbisAudioDecoder" });
 		PrivateIncludePathModuleNames.Add("TargetPlatform"); // only for what the reader of music says about a file
 
 		// The rules of the fight, built from C# by tools/rules.cmd

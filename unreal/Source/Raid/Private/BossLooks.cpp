@@ -40,7 +40,7 @@ const FBossTurn* BossTurn(const FString& Kind)
 {
 	const FLinearColor Thunder(0.42f, 0.56f, 1.0f), Winter(0.62f, 0.82f, 1.0f);
 	static const TMap<FString, FBossTurn> All = { // the exceptions, where the story says that the sky changes. Everybody else has a mechanic for that
-		{ TEXT("edric"),     { Thunder, 0.38f, FLinearColor(0.11f, 0.16f, 0.32f), 2.2f } },                                  // the sky over the lake goes dark
+		{ TEXT("edric"),     { Thunder, 0.50f, FLinearColor(0.11f, 0.16f, 0.32f), 2.2f } },                                  // the sky over the lake goes dark
 		{ TEXT("ysolde"),    { Winter,  0.60f, FLinearColor(0.34f, 0.48f, 0.66f), 3.0f } },                                  // winter comes in
 		{ TEXT("voltharax"), { Thunder, 0.38f, FLinearColor(0.15f, 0.15f, 0.36f), 2.4f, TEXT("turned_storm"), 1.12f } },     // the last one: she glows and grows as well
 	};

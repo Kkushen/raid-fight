@@ -153,6 +153,13 @@ void ARaidGame::BeginPlay()
 	Difficulty = UGameplayStatics::GetIntOption(OptionsString, TEXT("Difficulty"), Difficulty);
 	const bool bGuild = UGameplayStatics::HasOption(OptionsString, TEXT("Guild")) || FParse::Param(Line, TEXT("FightGuild"));
 	if (bGuild && !FParse::Param(Line, TEXT("FightSeed")) && !FCString::Strifind(Line, TEXT("-FightSeed="))) Seed = FMath::RandRange(1, 1000000); // another evening, other loot
+	if (float Before = 0; FParse::Value(Line, TEXT("-FightTurn="), Before)) // the same fight once without pictures, to see when that is
+		if (const TUniquePtr<FRules> Tried = bGuild ? FRules::StartGuild(Boss, Difficulty, Seed, false) : FRules::Start(Boss, Difficulty, Size, Seed, false))
+		{
+			while (!Tried->State.Turned && !Tried->State.Over) { Tried->Step(true); if (Tried->Choice.Options.Num()) Tried->Choose(-1); }
+			At = FMath::Max(0.05f, Tried->State.Time - Before);
+			UE_LOGF(LogRaid, Display, "TURN at %.1f s", Tried->State.Time);
+		}
 	Director = GetWorld()->SpawnActor<AFightDirector>();
 	Director->bLead = IsMeasuring() || FParse::Param(Line, TEXT("FightLead"));
 	if (!Director->Begin(Boss, Size, Seed, At, !IsMeasuring() && At <= 0 && !FParse::Param(Line, TEXT("FightNow")), Difficulty, bGuild)) { UE_LOGF(LogRaid, Error, "No fight."); return; }

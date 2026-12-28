@@ -63,6 +63,7 @@ struct FSpellArt
 };
 
 /** One of the things the tables use, for lights that belong to no spell. */
+inline const TCHAR* const WallOfFire = TEXT("/Game/ParagonIggyScorch/FX/Particles/IggyScorch/Effects/P_IggyScorch_GroundFire"); // it closes in on Torrick's raid
 const FSpellShape& GemShape();
 const FSpellShape& SkullShape();
 const FSpellShape& ThicketShape();
