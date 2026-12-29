@@ -18,6 +18,9 @@ public sealed partial class Guild
 
     [JsonIgnore] public Member? Own => Members.Find(m => m.IsOwn);
 
+    /// <summary>The unchanged founding roster, before anyone has taken part in a fight.</summary>
+    [JsonIgnore] public bool OpeningParty => Rounds.Count == 0 && Kills.Count == 0 && Members.Count == PartySize && Members.All(m => Roster.Starting.Any(r => r.Id == m.Id));
+
     /// <summary>Traits that would do something for this class.</summary>
     public static Trait[] TraitsFor(ClassDef cls) => [.. Trait.All.Where(t => t.Suits(Newborn(cls, "", "", new()).Def))];
 
@@ -56,14 +59,16 @@ public sealed partial class Guild
     /// They join, on the bench if the party is full, and as far as whoever knows least in the guild. False if there is a problem with them.
     /// </summary>
     /// <param name="gifts">All of <see cref="GiftPoints"/>, at most <see cref="MostGifts"/> on one of <see cref="GiftHabits"/>.</param>
-    public bool MakeOwn(string name, string cls, string trait, int outfit, Dictionary<string, int> gifts)
+    public bool MakeOwn(string name, string cls, string trait, int outfit, Dictionary<string, int> gifts, bool beforeRecruits = false)
     {
         ClassDef of = Array.Find(Classes.All, c => c.Id == cls) ?? throw new ArgumentException($"There is no class \"{cls}\".");
         if (!TraitsFor(of).Any(t => t.Id == trait)) throw new ArgumentException($"\"{trait}\" is no trait for a {of.Name}.");
         ArgumentOutOfRangeException.ThrowIfNegative(outfit);
         if (gifts.Any(g => !GiftHabits.Contains(g.Key) || g.Value is < 0 or > MostGifts) || gifts.Values.Sum() != GiftPoints)
             throw new ArgumentException($"There are {GiftPoints} points to spend, and at most {MostGifts} on one habit.");
-        if (OwnProblem(name, cls, outfit) != "") return false;
+        bool replace = beforeRecruits && OpeningParty;
+        string problem = OwnProblem(name, cls, outfit);
+        if (problem != "" && !(replace && problem == "Somebody in the guild looks like that already.")) return false;
 
         Settled();
         Member m = Newborn(of, Tidy(name), trait, new(gifts));
@@ -71,11 +76,39 @@ public sealed partial class Guild
         m.Outfit = outfit;
         m.Xp = Prices.XpAt(Members.Min(LevelOf));
         LearnTheGiven(m);
-        (m.InParty, m.InRaid) = (Party.Count() < PartySize, Raid.Count() < RaidSize);
+        (m.InParty, m.InRaid) = (Party.Count() < PartySize && HasPartySlot(m.Role), Raid.Count() < RaidSize);
         Members.Add(m);
-        Meet(m);
+        if (replace) ReplaceOpeningFive(m);
+        else Meet(m);
         HandOutOutfits(); // a recruit who looks the same changes
         Tell(NewsKind.Good, $"{m.Name} signed up as {of.Name} without telling you. The Machine lists your child as a rounding error. The rest is up to you.");
+        return true;
+    }
+
+    /// <summary>The new guild meets its own raider before the first five recruits are drawn.</summary>
+    private bool ReplaceOpeningFive(Member own)
+    {
+        Member[] old = [.. Members.Where(m => m != own)];
+        if (Rounds.Count != 0 || Kills.Count != 0 || old.Length != PartySize || old.Any(m => !Roster.Starting.Any(r => r.Id == m.Id))) return false;
+
+        Members.RemoveAll(old.Contains);
+        Random rng = Dice();
+        HashSet<string> taken = Known();
+        Role extra = rng.Next(2) == 0 ? Role.Melee : Role.Ranged;
+        foreach (Role role in new[] { Role.Tank, Role.Healer, Role.Melee, Role.Ranged, extra })
+        {
+            ClassDef[] classes = [.. Classes.All.Where(c => c.Role == role)];
+            ClassDef cls = classes[rng.Next(classes.Length)];
+            Member recruit = Hire(Roster.Newcomer(rng, cls, taken));
+            recruit.Xp = own.Xp;
+            recruit.InParty = true;
+            LearnTheGiven(recruit);
+            Members.Add(recruit);
+        }
+
+        foreach (Member member in Members) member.Def = member.Def with { Bonds = [] };
+        RebuildBonds();
+        HandOutTraits();
         return true;
     }
 

@@ -52,7 +52,7 @@ public static unsafe partial class Exports
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_own_make", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildOwnMake(byte* name, byte* cls, byte* trait, int outfit, int* points)
     {
-        try { return Did(Ours.MakeOwn(Read(name), Playable(cls).Id, Read(trait), outfit, Gifts(points))); }
+        try { return Did(Ours.MakeOwn(Read(name), Playable(cls).Id, Read(trait), outfit, Gifts(points), Ours.OpeningParty)); }
         catch (Exception e) { return Fail(e); }
     }
 }

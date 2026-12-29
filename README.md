@@ -1,10 +1,10 @@
-# Raid Fight
+# First Try
 
 You are the raid leader. Five to forty raiders fight a boss on their own judgement, and you select them and give orders while it happens.
 
-Twenty heroes beat every monster in this land, and then they did not come back. There is one ride left, with twenty seats. Your recruits train for it on copies of everything the twenty ever beat, and so does the guild led by the Machine.
+You manage a guild training a team of twenty. The old heroes defeated the bosses, then vanished on their final mission. Your recruits practise against simulations of those fights, where they can fall and try again. The Machine trains the rival guild, Team Fluid. You race through the known bosses and send your best twenty into one live attempt against an unknown boss. That attempt is First Try.
 
-Start it with `play.cmd`. It opens the guild's room seen from above, where L, R, M, J, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival. A new guild first offers to make a raider of your own; the crown on the bench of the roster does the same later.
+Start it with `play.cmd`. A new guild first asks you to create your raider, then draws five recruits for the first party. It opens the guild's room seen from above, where L, R, M, J, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival. The crown on the bench of the roster can create a raider later.
 
 The training yard is the last entry on the war table: one hero against dummies that never hit back, spell by spell or in the normal rotation, a table of what every class does, and every figure with its outfits and animations.
 

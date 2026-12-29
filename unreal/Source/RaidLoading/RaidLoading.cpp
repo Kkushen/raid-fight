@@ -25,7 +25,7 @@ namespace
 	/** Everything the screen needs, made on the game thread before it comes up. */
 	struct FLook
 	{
-		FString Title = TEXT("Raid Fight"), Second;
+		FString Title = TEXT("First Try"), Second;
 		FPainted Wall, Sign, Glow;
 		bool bAtOnce = false;
 		TSharedPtr<const FCompositeFont> Letters;

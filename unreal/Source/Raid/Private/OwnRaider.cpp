@@ -18,18 +18,18 @@ int32 FNewcomer::Left() const
 	return All - Spent;
 }
 
-int32 FNewcomer::Outfit(int32 Which, const TArray<RfMember>& Members) const
+int32 FNewcomer::Outfit(int32 Which, const TArray<RfMember>& Members, bool bFounding) const
 {
 	const FString Of = Id();
 	const int32 Looks = LooksOf(Of);
-	auto Taken = [&](int32 Number) { return Members.ContainsByPredicate([&](const RfMember& One) { return One.Outfit == Number && ClassOf(One) == Of; }); };
+	auto Taken = [&](int32 Number) { return !bFounding && Members.ContainsByPredicate([&](const RfMember& One) { return One.Outfit == Number && ClassOf(One) == Of; }); };
 	if (!Taken(Which)) return Which;
 	for (int32 i = 0; i < Looks; i++) if (!Taken(i)) return INDEX_NONE;
 	while (Taken(Which)) Which += Looks; // CastFor starts over after the last one
 	return Which;
 }
 
-void FNewcomer::Read(const TArray<RfMember>& Members)
+void FNewcomer::Read(const TArray<RfMember>& Members, bool bFounding)
 {
 	if (Classes.IsEmpty())
 	{
@@ -37,21 +37,22 @@ void FNewcomer::Read(const TArray<RfMember>& Members)
 		if (Classes.IsEmpty()) return;
 		Classes.StableSort([](const RfClass& A, const RfClass& B) { return A.Role < B.Role; });
 		Points.Init(0, 5);
-		Become(0, Members);
+		Become(0, Members, bFounding);
 		return;
 	}
 	Habits = FGuild::OwnStats(Id(), Points);
 	Problem = FGuild::OwnProblem(Name, Id(), Look);
+	if (bFounding && Problem == TEXT("Somebody in the guild looks like that already.")) Problem.Empty();
 }
 
-void FNewcomer::Become(int32 Which, const TArray<RfMember>& Members)
+void FNewcomer::Become(int32 Which, const TArray<RfMember>& Members, bool bFounding)
 {
 	Class = Which;
 	Look = 0;
-	for (int32 i = LooksOf(Id()) - 1; i >= 0; i--) if (const int32 Free = Outfit(i, Members); Free != INDEX_NONE) Look = Free;
+	for (int32 i = LooksOf(Id()) - 1; i >= 0; i--) if (const int32 Free = Outfit(i, Members, bFounding); Free != INDEX_NONE) Look = Free;
 	Traits = FGuild::OwnTraits(Id());
 	if (Traits.Num() && !Traits.ContainsByPredicate([this](const RfTalent& One) { return One.Id == Trait; })) Trait = Traits[0].Id;
-	Read(Members);
+	Read(Members, bFounding);
 }
 
 void FNewcomer::Spend(int32 Habit, int32 By)
@@ -103,7 +104,10 @@ void ALoungeHud::DrawOwn()
 	Page();
 	if (!Game->Town.CanMakeOwn) { Player->Opened = EPlace::Roster; return; }
 	FNewcomer& New = Game->Newcomer;
-	New.Read(Game->Members);
+	const TArray<FString> Starting = { TEXT("varedan"), TEXT("mythmaster"), TEXT("wurstbrot"), TEXT("cruella"), TEXT("yolofant") };
+	bool bFounding = Game->Rounds.IsEmpty() && Game->Members.Num() == 5;
+	for (const RfMember& Member : Game->Members) bFounding &= Starting.Contains(FRules::Text(Member.Id));
+	New.Read(Game->Members, bFounding);
 	if (New.Classes.IsEmpty()) return;
 	const FString Class = New.Id();
 	const FLinearColor Of = ClassColour(Class);
@@ -114,12 +118,13 @@ void ALoungeHud::DrawOwn()
 	constexpr int32 Columns = 6;
 	constexpr float Gap = 12, Tall = 98;
 	const float Wide1 = (LW - (Columns - 1) * Gap) / Columns;
+	Tell(TEXT("Your child volunteered for the training group. Lead them through the simulations, then decide when they are ready."), PX + LW / 2, 132, LW - 20, 12, Faded(Grey, Shown), 0.5f);
 	for (int32 i = 0; i < New.Classes.Num(); i++)
 	{
 		const RfClass& One = New.Classes[i];
 		const FString Is = FRules::Text(One.Id), Called = FRules::Text(One.Name);
 		const float X = PX + i % Columns * (Wide1 + Gap), Y = 168 + i / Columns * (Tall + 10);
-		const bool bOn = New.Class == i, bOver = Spot(X, Y, Wide1, Tall, [this, i] { if (Game->Newcomer.Class != i) Game->Newcomer.Become(i, Game->Members); });
+		const bool bOn = New.Class == i, bOver = Spot(X, Y, Wide1, Tall, [this, i, bFounding] { if (Game->Newcomer.Class != i) Game->Newcomer.Become(i, Game->Members, bFounding); });
 		Slab(X, Y, Wide1, Tall, 8, bOn ? ESlab::Chosen : ESlab::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent, Shown);
 		Crest(TEXT("class/") + Is, X + Wide1 / 2, Y + 39, 28, bOn, Shown * (bOn || bOver ? 1 : 0.8f));
 		Say(Called, X + Wide1 / 2, Y + Tall - 27, Fit(Called, 12, Wide1 - 14), Faded(bOn || bOver ? FLinearColor::White : White, Shown), 0.5f);
@@ -133,7 +138,7 @@ void ALoungeHud::DrawOwn()
 	for (int32 i = 0; i < Looks; i++)
 	{
 		const float X = PX + i * (Size + 16), Y = 560;
-		const int32 Number = New.Outfit(i, Game->Members);
+		const int32 Number = New.Outfit(i, Game->Members, bFounding);
 		const bool bGone = Number == INDEX_NONE, bOn = New.Look == Number && !bGone;
 		const bool bOver = !bGone && Spot(X, Y, Size, Size, [this, Number] { Game->Newcomer.Look = Number; });
 		Meet(PictureOf(i), CastFor(Class, New.Classes[New.Class].Role, i));
@@ -219,11 +224,9 @@ void ALoungeHud::DrawOwn()
 		const FNewcomer& Is = Game->Newcomer;
 		if (!bCan || !FGuild::MakeOwn(Is.Name, Is.Id(), FRules::Text(Is.Trait), Is.Look, Is.Points)) return;
 		Game->Changed();
-		// on to whether they come along
-		Player->Page = 1;
+		Player->Intro = 0;
 		Player->bTraining = false;
-		Player->Open(EPlace::Roster);
-		for (int32 i = 0; i < Game->Members.Num(); i++) if (Game->Members[i].Own) Player->Opened = (EPlace)((int32)EPlace::Raider + i);
+		Player->Opened = EPlace::Opening;
 	});
 	Press(In + Aside + 16, Y, Room - Aside - 16, H, Says, bOver && bCan, bCan, true);
 }

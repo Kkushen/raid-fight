@@ -12,6 +12,7 @@
 #include "LoungeGame.generated.h"
 
 class AFighter;
+class APostProcessVolume;
 class UCameraComponent;
 class UPointLightComponent;
 class UPrimitiveComponent;
@@ -45,12 +46,12 @@ struct FNewcomer
 	FString Problem;            // with the name or the look, or empty
 
 	/** Call before anything else here, and after every change. */
-	void Read(const TArray<RfMember>& Members);
+	void Read(const TArray<RfMember>& Members, bool bFounding = false);
 	int32 Left() const;
 	FString Id() const;         // of the class
 	/** The number for one of the looks, or INDEX_NONE if somebody has it and others are free. Once all are worn, each can be worn again. */
-	int32 Outfit(int32 Which, const TArray<RfMember>& Members) const;
-	void Become(int32 Which, const TArray<RfMember>& Members);
+	int32 Outfit(int32 Which, const TArray<RfMember>& Members, bool bFounding = false) const;
+	void Become(int32 Which, const TArray<RfMember>& Members, bool bFounding = false);
 	/** Spends points on a habit, or takes them back. */
 	void Spend(int32 Habit, int32 By);
 };
@@ -167,6 +168,8 @@ private:
 	struct FFlame { TWeakObjectPtr<UPointLightComponent> Lamp; float Power, Offset; };
 	TArray<FFlame> Flames;
 	float Left = 0;             // of a step
+	float FlameLeft = 0;        // flame light only needs a new sample eight times a second
+	TWeakObjectPtr<APostProcessVolume> OutlineVolume;
 	bool bLeaving = false;
 };
 
@@ -182,10 +185,10 @@ public:
 	void Step(int32 By);
 	/** Under which tab the open page lies. */
 	EPlace Tab() const;
-	/** The pages of the intro. After the last one comes the raider of their own. */
+	/** The pages that follow character creation on a new guild. */
 	static int32 IntroPages();
 	void TurnIntro(int32 By);
-	void SkipIntro() { Intro = 0; Opened = EPlace::Own; }
+	void SkipIntro();
 	/** The end was read. Back into the room. */
 	void CloseEnding();
 	virtual bool Types() const override { return Opened == EPlace::Own; }

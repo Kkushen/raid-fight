@@ -10,11 +10,18 @@ using namespace Lounge;
 
 namespace
 {
-	const TCHAR* const IntroNames[] = { TEXT("The last ride"), TEXT("Your five"), TEXT("Talents"), TEXT("Gear"), TEXT("You"), TEXT("The way there") };
+const TCHAR* const IntroNames[] = { TEXT("First Try"), TEXT("Your five"), TEXT("Talents"), TEXT("Gear"), TEXT("You"), TEXT("The way there") };
 	constexpr float IntroFoot = 960;
 }
 
 int32 ALoungePlayer::IntroPages() { return UE_ARRAY_COUNT(IntroNames); }
+
+void ALoungePlayer::SkipIntro()
+{
+	Intro = 0;
+	const ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
+	Opened = Game && Game->Town.CanMakeOwn ? EPlace::Own : EPlace::Roster;
+}
 
 void ALoungePlayer::TurnIntro(int32 By)
 {
@@ -64,10 +71,10 @@ void ALoungeHud::IntroStory(float X, float W)
 	}
 	const TCHAR* const Lines[] =
 	{
-		TEXT("Twenty heroes beat every monster in this land. You were the voice telling them where to stand."),
-		TEXT("Then they went after the thing behind it all. You stayed home because of your knee. They didn't come back."),
-		TEXT("There is one ride left, with twenty seats. Command wants to fill it with your recruits, or with the machine's."),
-		TEXT("Until then they train in here, on copies of everything the twenty ever beat. Out there, you get one try."),
+		TEXT("You manage a guild that trains a team of twenty. The old heroes defeated these bosses, then vanished on their final mission."),
+		TEXT("Your recruits practise against simulations made from the old fights. Here they can fall, learn, and try again."),
+		TEXT("The Machine now trains a rival guild. You race through the known bosses and build the strongest roster you can."),
+		TEXT("The winner sends twenty raiders into a live fight against an unknown boss. That is First Try: one real attempt, with no second chance for the team you send."),
 	};
 	constexpr float Wide1 = 1120;
 	Sheet(X + (W - Wide1) / 2, 330, Wide1, 580);
@@ -100,7 +107,7 @@ const RfMember* ALoungeHud::IntroFaces(float X, float W, float Y, float Size)
 
 void ALoungeHud::IntroFive(float X, float W)
 {
-	Tell(TEXT("They fight on their own judgement, with good habits and bad ones. You lead them, and you never swing a sword yourself."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("They fight on their own judgement, with good habits and bad ones. You lead them, and you never swing a sword yourself. Tanks, melee, and ranged raiders can all interrupt; healers cannot."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 200);
 	if (!Who) return;
 	Say(FRules::Text(Who->Name) + TEXT(", ") + FRules::Text(Who->Temper), X, 474, 15, Faded(Glint, Shown));
@@ -188,10 +195,10 @@ void ALoungeHud::IntroWay(float X, float W)
 	}
 	const TCHAR* const Lines[] =
 	{
-		TEXT("Five raiders are enough for the first bosses. A larger hall has room for more, and for raids of ten and twenty."),
-		TEXT("The machine leads a guild of its own and wants the same seats."),
-		TEXT("The first copy is Brannoch, who broke the valley gate in one night. The fight will stop to show you how to lead."),
-		TEXT("You have five so far. One of them is called Wurstbrot."),
+		TEXT("Your first party has one tank, one healer, and three damage raiders. Your child is on the bench; swap them with someone in the same role."),
+		TEXT("The Machine leads the rival guild, Team Fluid. It learns from its own fights and wants to reach the final attempt before you do."),
+		TEXT("Brannoch is the first simulation. The fight pauses at key moments to show you the calls and orders you can give."),
+		TEXT("Your best twenty will be chosen for the live attempt after the known bosses are cleared."),
 	};
 	float Y = 260;
 	for (const TCHAR* Line : Lines) Y = Tell(Line, X, Y, W * 0.52f, 22, Faded(White, Shown)) + 40;

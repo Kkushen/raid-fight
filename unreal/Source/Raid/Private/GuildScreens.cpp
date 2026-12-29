@@ -65,7 +65,8 @@ FString ALoungeGame::Closed() const
 	if (Bosses()[Boss].Size < 2) return FString();
 	const RfRung* Rung = RungOf(Boss, Difficulty);
 	if (Rung && Rung->Locked) return FRules::Text(Rung->Locked);
-	return (Bosses()[Boss].Size > 5 ? Town.InRaid : Town.InParty) ? FString() : FString(TEXT("Nobody comes along."));
+	const int32 Warning = Bosses()[Boss].Size > 5 ? Town.RaidWarning : Town.Warning;
+	return Warning ? FRules::Text(Warning) : FString();
 }
 
 const RfMember* ALoungeGame::Who(EPlace What) const
@@ -185,7 +186,7 @@ void ALoungeHud::DrawRoster()
 	const int32 Places = bRaid ? Town.RaidSize : Town.PartySize;
 	const RfGroup* Group = Game->Groups.FindByPredicate([Page](const RfGroup& One) { return One.Number == Page; });
 	const int32 Warning = bRaid ? Town.RaidWarning : Group ? Group->Warning : 0;
-	const float Orders = bMany ? Warning ? 94 : 68 : 0; // the row that says where they go
+	const float Orders = bMany ? Warning ? 94 : 68 : !bRaid ? Warning ? 64 : 34 : 0; // the row that says where they go
 	const int32 Own = Town.CanMakeOwn ? 1 : 0; // the player's own raider always has a place
 	const int32 Seats = FMath::Max(Town.MostRaiders - Places, Town.Raiders - In1) + Own;
 	// as large as the whole guild still fits
@@ -235,6 +236,11 @@ void ALoungeHud::DrawRoster()
 				Say(FString::FromInt(Have), PX + 34 + Job * 80, Top + Heading + 12, 15, Faded(Have ? White : Worse, Shown));
 			}
 		if (Warning) Say(FRules::Text(Warning), PX, Top + Heading + 54, 13, Faded(Worse, Shown));
+	}
+	else if (!bRaid)
+	{
+		Say(TEXT("1 tank, 1 healer, 3 damage"), PX, Top + Heading + 8, 14, Faded(Grey, Shown));
+		if (Warning) Say(FRules::Text(Warning), PX + 250, Top + Heading + 8, 13, Faded(Worse, Shown));
 	}
 	Section(bRaid ? TEXT("Not on raids") : bMany ? TEXT("Everybody else") : TEXT("Bench"), PX, LowTop, LW);
 	const FString All = FString::Printf(TEXT("%d / %d"), Town.Raiders, Town.MostRaiders);
@@ -443,7 +449,11 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	const int32 Page = Player->Page;
 	int32 In1 = 0;
 	for (const RfMember& One : Game->Members) In1 += Comes(One);
-	const bool bRaid = !Page, bMany = Town.Groups > 1, bCome = !Comes(Who), bCan = !bCome || In1 < (bRaid ? Town.RaidSize : Town.PartySize), bFire = Town.Raiders > Town.PartySize && !Who.Own;
+	const bool bRaid = !Page, bMany = Town.Groups > 1, bCome = !Comes(Who), bFire = Town.Raiders > Town.PartySize && !Who.Own;
+	int32 SameRole = 0;
+	for (const RfMember& One : Game->Members) SameRole += Comes(One) && (One.Role == Who.Role || (One.Role >= 2 && Who.Role >= 2));
+	const int32 RoleLimit = Who.Role < 2 ? 1 : 3;
+	const bool bCan = !bCome || (In1 < (bRaid ? Town.RaidSize : Town.PartySize) && (bRaid || SameRole < RoleLimit));
 	const float W = bFire ? Room - Aside - 16 : Room;
 	// with no place left, they take that of whoever does the same and is worst off
 	int32 Instead = INDEX_NONE;

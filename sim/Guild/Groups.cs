@@ -38,8 +38,10 @@ public sealed partial class Guild
     public bool Assign(Member m, int number)
     {
         if (number != 0 && !Exists(number)) return false;
+        if (number == 1) return Pick(m, true);
+        if (number == 0) { m.InParty = false; m.Group = 0; return true; }
         if (number != 0 && !GroupOf(number).Contains(m) && GroupOf(number).Count() >= PartySize) return false;
-        (m.InParty, m.Group) = (number == 1, number > 1 ? number : 0);
+        (m.InParty, m.Group) = (false, number);
         return true;
     }
 

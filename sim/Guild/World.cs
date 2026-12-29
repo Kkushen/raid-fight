@@ -120,8 +120,7 @@ public sealed partial class Guild
     /// <summary>One of them is there in every game. Attention, as in <see cref="LeadSkill"/>, is what makes one harder to beat than another.</summary>
     private static readonly (string Name, string Motto, float Attention)[] Contenders =
     [
-        ("Method Acting", "Dying is just part of the role", 0.75f), ("Echo Chamber", "We agree with us", 0.65f), ("Wipe Club", "First rule: do not talk about pull 300", 0.5f),
-        ("Loot Goblins Anonymous", "Need. Always need.", 0.55f), ("Casual Fridays", "Two nights a week, both of them Friday", 0.45f),
+        ("Team Fluid", "We learn from every run.", 0.75f),
     ];
 
     /// <summary>Bosses beaten, all difficulties counted.</summary>
@@ -198,6 +197,8 @@ public sealed partial class Guild
         if (Rival is null) MeetTheRival();
         else
         {
+            Rival.Name = "Team Fluid";
+            Rival.Motto = "We learn from every run.";
             Rival.Applicants.RemoveAll(m => !BringUpToDate(m));
             Rival.Renew();
             Rival.Staff = [.. Rival.Staff.Select(l => l.Temper == "Raid Leader" ? l with { Name = Machine.Name } : l)]; // it was a person once

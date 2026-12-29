@@ -8,6 +8,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Engine/PostProcessVolume.h"
 #include "FightDirector.h"
 #include "Fighter.h"
 #include "Kismet/GameplayStatics.h"
@@ -54,7 +55,6 @@ namespace
 namespace
 {
 	int32 LastBoss = 0, LastDifficulty = 0; // chosen on the war table, for the next evening
-	bool bOffered = false;                  // the opening, once before the first fight of a new guild
 }
 
 const TArray<ALoungeGame::FGoal>& ALoungeGame::Bosses()
@@ -96,6 +96,8 @@ void ALoungeGame::BeginPlay()
 	Super::BeginPlay();
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
+		if (APostProcessVolume* Volume = Cast<APostProcessVolume>(*It))
+			if (Volume->Settings.WeightedBlendables.Array.ContainsByPredicate([](const FWeightedBlendable& One) { return One.Object && One.Object->GetFName() == TEXT("M_Outline"); })) OutlineVolume = Volume;
 		for (FThing& Thing : Things)
 			if (It->ActorHasTag(Thing.Tag))
 				if (UPrimitiveComponent* Part = Cast<UPrimitiveComponent>(It->GetRootComponent()))
@@ -197,10 +199,15 @@ void ALoungeGame::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
 	Prepare();
-	const float Beat = GetWorld()->GetTimeSeconds();
-	for (const FFlame& Flame : Flames)
-		if (UPointLightComponent* Lamp = Flame.Lamp.Get())
-			Lamp->SetIntensity(Flame.Power * (1 + 0.13f * FMath::PerlinNoise1D((Beat + Flame.Offset) * 3.1f) + 0.08f * FMath::PerlinNoise1D((Beat + Flame.Offset) * 9.7f)));
+	FlameLeft += Seconds;
+	if (FlameLeft >= 0.125f)
+	{
+		FlameLeft = FMath::Fmod(FlameLeft, 0.125f);
+		const float Beat = GetWorld()->GetTimeSeconds();
+		for (const FFlame& Flame : Flames)
+			if (UPointLightComponent* Lamp = Flame.Lamp.Get())
+				Lamp->SetIntensity(Flame.Power * (1 + 0.13f * FMath::PerlinNoise1D((Beat + Flame.Offset) * 3.1f) + 0.08f * FMath::PerlinNoise1D((Beat + Flame.Offset) * 9.7f)));
+	}
 
 	for (Left += Seconds; Left >= FRules::StepSeconds; Left -= FRules::StepSeconds)
 		for (int32 i = 0; i < Bodies.Num(); i++) Bodies[i]->Place(Seats[Guests[i].Seat].Spot, Seats[Guests[i].Seat].Looks, false);
@@ -229,6 +236,9 @@ EPlace ALoungeGame::Under(const FVector& From, const FVector& Way) const
 
 void ALoungeGame::Light(EPlace What, bool bOn)
 {
+	if (APostProcessVolume* Volume = OutlineVolume.Get())
+		for (FWeightedBlendable& Blendable : Volume->Settings.WeightedBlendables.Array)
+			if (Blendable.Object && Blendable.Object->GetFName() == TEXT("M_Outline")) Blendable.Weight = bOn ? 1.f : 0.f;
 	auto Mark = [bOn](UPrimitiveComponent* Part) { if (Part) { Part->SetCustomDepthStencilValue(1); Part->SetRenderCustomDepth(bOn); } };
 	if (Things.IsValidIndex((int32)What)) for (const auto& Part : Things[(int32)What].Parts) Mark(Part.Get());
 	for (int32 i = 0; i < Bodies.Num(); i++) if (What == PlaceOf(Guests[i].Id)) Mark(Bodies[i]->Body);
@@ -322,7 +332,6 @@ void ALoungeGame::GoHome(const UObject* From)
 void ALoungeHud::Switched()
 {
 	LastBoss = LastDifficulty = 0;
-	bOffered = false;
 	ALoungeGame::GoHome(this);
 }
 
@@ -407,6 +416,8 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (!Game || !Hud) return;
 	Since += Seconds;
 	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
+	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
+	if (bMustMakeOwn && Opened != EPlace::Own) Opened = EPlace::Own;
 
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;
@@ -418,18 +429,16 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	{
 		Hud->Grab(Mouse);
 		if (Hud->Click(Mouse) || Hud->Covers(Mouse)) {}
-		else if (Hovered != EPlace::Nothing) Open(Hovered);
-		else Opened = EPlace::Nothing;
+		else if (!bMustMakeOwn && Opened != EPlace::Opening && Hovered != EPlace::Nothing) Open(Hovered);
+		else if (!bMustMakeOwn && Opened != EPlace::Opening) Opened = EPlace::Nothing;
 	}
 	if (WasInputKeyJustReleased(EKeys::LeftMouseButton)) Hud->LetGo(Mouse);
-	if (WasInputKeyJustPressed(EKeys::RightMouseButton)) Hud->Quick(Mouse);
+	if (WasInputKeyJustPressed(EKeys::RightMouseButton) && !bMustMakeOwn && Opened != EPlace::Opening) Hud->Quick(Mouse);
 	if (Opened == EPlace::Roster || (int32)Opened >= (int32)EPlace::Raider)
 	{
 		if (WasInputKeyJustPressed(EKeys::Down)) Hud->Turn(1);
 		if (WasInputKeyJustPressed(EKeys::Up)) Hud->Turn(-1);
 	}
-	if (!bOffered && Game->Town.CanMakeOwn && Game->Rounds.IsEmpty() && Opened == EPlace::Nothing) Open(EPlace::Opening);
-	bOffered = true;
 	if (Opened == EPlace::Opening) // nothing else until it is read
 	{
 		if (WasInputKeyJustPressed(EKeys::Escape)) SkipIntro();
@@ -446,11 +455,14 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	if (Types()) Type(Game->Newcomer.Name);
 	else
 	{
-		for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
-		if (WasInputKeyJustPressed(EKeys::E) || WasInputKeyJustPressed(EKeys::Right)) Step(1);
-		else if (WasInputKeyJustPressed(EKeys::Q) || WasInputKeyJustPressed(EKeys::Left)) Step(-1);
+		if (!bMustMakeOwn)
+		{
+			for (int32 i = 0; i < Game->Things.Num(); i++) if (WasInputKeyJustPressed(Game->Things[i].Key)) Open((EPlace)i);
+			if (WasInputKeyJustPressed(EKeys::E) || WasInputKeyJustPressed(EKeys::Right)) Step(1);
+			else if (WasInputKeyJustPressed(EKeys::Q) || WasInputKeyJustPressed(EKeys::Left)) Step(-1);
+		}
 	}
-	if (WasInputKeyJustPressed(EKeys::Escape)) Opened = EPlace::Nothing;
+	if (WasInputKeyJustPressed(EKeys::Escape) && !bMustMakeOwn) Opened = EPlace::Nothing;
 	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bManager = !bManager; Picked.Empty(); } else bTraining = !bTraining; }
 	if (Opened == EPlace::Guild && bManager)
 	{

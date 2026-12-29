@@ -64,13 +64,21 @@ public sealed partial class Guild
 
     // ---- who fights -----------------------------------------------------------------------------------
 
-    /// <summary>Puts somebody into the party of five or on the bench. False if the party is full.</summary>
+    /// <summary>Puts somebody into the party of five or on the bench. Its role must still have a place.</summary>
     public bool Pick(Member m, bool comes)
     {
-        if (comes && !m.InParty && Party.Count() >= PartySize) return false;
+        if (!comes) { m.InParty = false; return true; }
+        if (m.InParty) return true;
+        if (!HasPartySlot(m.Role)) return false;
         m.InParty = comes;
-        if (comes) m.Group = 0;
+        m.Group = 0;
         return true;
+    }
+
+    private bool HasPartySlot(Role role)
+    {
+        int limit = role is Role.Tank or Role.Healer ? 1 : 3;
+        return Party.Count(o => o.Role == role || ((role is Role.Melee or Role.Ranged) && (o.Role is Role.Melee or Role.Ranged))) < limit;
     }
 
     /// <summary>What the player should know before leaving, or empty.</summary>
@@ -79,15 +87,15 @@ public sealed partial class Guild
         get
         {
             Member[] party = [.. Party];
-            return party.Length == 0 ? "Nobody comes along." : party.All(m => m.Role != Role.Tank) ? "Nobody can hold the boss." : party.All(m => m.Role != Role.Healer) ? "Nobody can heal."
-                : party.Length < PartySize ? $"There is room for {PartySize - party.Length} more." : "";
+            int tanks = party.Count(m => m.Role == Role.Tank), healers = party.Count(m => m.Role == Role.Healer), damage = party.Count(m => m.Role is Role.Melee or Role.Ranged);
+            return party.Length == 0 ? "Nobody comes along." : tanks == 0 ? "Nobody can hold the boss." : tanks != 1 ? "Take one tank." : healers == 0 ? "Nobody can heal." : healers != 1 ? "Take one healer." : damage != 3 ? "Take three damage raiders." : party.Length < PartySize ? $"There is room for {PartySize - party.Length} more." : "";
         }
     }
 
     /// <summary>The party or the raid walks in, with everything that was bought for it.</summary>
     public Fight Begin(EncounterDef boss, int seed, bool waits = false)
     {
-        if (Locked(boss) is { Length: > 0 } why) throw new InvalidOperationException(why);
+        if (Locked(boss) is { Length: > 0 } locked) throw new InvalidOperationException(locked);
         Settled();
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
         var fight = new Fight(seed, boss, Lineup(boss).Select(m => m.ForTheFight()).Select(d => d with { Backing = Backing, Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeader?.Leads, Voice = OwnVoice, BossFallsAt = BossesFallAt };
@@ -137,7 +145,7 @@ public sealed partial class Guild
         int fee = FeeOf(applicant);
         if (Gold < fee || Members.Count >= MostRaiders || !Applicants.Remove(applicant)) return false;
         Gold -= fee;
-        (applicant.InParty, applicant.InRaid) = (Party.Count() < PartySize, Raid.Count() < RaidSize);
+        (applicant.InParty, applicant.InRaid) = (Party.Count() < PartySize && HasPartySlot(applicant.Role), Raid.Count() < RaidSize);
         TakeTheCourse(applicant);
         Members.Add(applicant);
         Meet(applicant);
@@ -154,7 +162,7 @@ public sealed partial class Guild
         m.Def = m.Def with { Bonds = [] };
         (m.InParty, m.Group, m.InRaid) = (false, 0, false);
         World.Pool.Add(m);
-        if (Party.Count() < PartySize && (Members.Find(o => !o.InParty && o.Group == 0) ?? Members.Find(o => !o.InParty)) is Member next) Assign(next, 1);
+        if (Party.Count() < PartySize && (Members.Find(o => !o.InParty && o.Group == 0 && HasPartySlot(o.Role)) ?? Members.Find(o => !o.InParty && HasPartySlot(o.Role))) is Member next) Assign(next, 1);
         if (Raid.Count() < RaidSize && Members.Find(o => !o.InRaid) is Member other) other.InRaid = true;
         FillTheBoard();
         return true;
