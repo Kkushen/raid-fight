@@ -16,6 +16,8 @@
 #include "FightDirector.h"
 #include "Fighter.h"
 #include "Looks.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -32,7 +34,7 @@ namespace
 	constexpr int32 Sharp = 1024, Kept = Sharp / 2; // pixels along a side: taken twice as big, which smooths the edges
 
 	/** The colour around a place in the picture, over a square of this many of its pixels. Alpha is how much of that is somebody. */
-	FVector4f Near(const TArray<FColor>& Shot, float X, float Y, float Step)
+	FVector4f Near(const TArray<FColor>& Shot, float X, float Y, float Step, int32 Width = Kept, int32 Height = Kept)
 	{
 		const float Half = FMath::Max(1.f, Step) / 2, Left = X - Half, Right = X + Half, Top = Y - Half, Bottom = Y + Half;
 		FVector4f Sum(0, 0, 0, 0);
@@ -41,7 +43,7 @@ namespace
 			for (int32 PX = FMath::FloorToInt(Left); PX < Right; PX++)
 			{
 				const float Part = (FMath::Min(Right, PX + 1.f) - FMath::Max(Left, (float)PX)) * (FMath::Min(Bottom, PY + 1.f) - FMath::Max(Top, (float)PY));
-				const FColor& Is = Shot[FMath::Clamp(PY, 0, Kept - 1) * Kept + FMath::Clamp(PX, 0, Kept - 1)];
+				const FColor& Is = Shot[FMath::Clamp(PY, 0, Height - 1) * Width + FMath::Clamp(PX, 0, Width - 1)];
 				Sum += FVector4f(Is.R, Is.G, Is.B, Is.A) * Part;
 				All += Part;
 			}
@@ -74,11 +76,51 @@ namespace
 
 	FString FileOf(FName Key) { return FPaths::ProjectSavedDir() / TEXT("Faces") / FString::Printf(TEXT("%ls %d.face"), *Key.ToString().Replace(TEXT("/"), TEXT(" ")), Studio); }
 
+	// Optional local paintings. Match the outfit as well as the hero.
+	struct FStrip { TArray<FColor> Pixels; int32 W = 0, H = 0; };
+	TMap<FName, FStrip>& Strips() { static TMap<FName, FStrip> All; return All; }
+
+	bool ReadStrip(FName Key)
+	{
+		struct FSheet { const TCHAR* File; TArray<FName> Parts; };
+		static const FSheet Sheets[] = {
+			{ TEXT("party.png"), { TEXT("Greystone/Tough"), TEXT("Fey/Plain"), TEXT("Kallari/Rogue"), TEXT("Gideon/Tough"), TEXT("Sparrow/Rogue") } },
+			{ TEXT("hunters.png"), { TEXT("Countess/Plain"), TEXT("Yin/Plain"), TEXT("Khaimera/Plain"), TEXT("Revenant/RavenQuill") } },
+			{ TEXT("guard.png"), { TEXT("IggyScorch/Plain"), TEXT("Terra/GryphonKnight"), TEXT("Serath/Plain"), TEXT("Kwang/Sunrise") } },
+			{ TEXT("wild.png"), { TEXT("Steel/Aegis"), TEXT("Narbash/Plain"), TEXT("Aurora/Plain"), TEXT("Morigesh/Plain") } },
+		};
+		static TSet<FString> Tried;
+		for (const FSheet& Sheet : Sheets)
+		{
+			if (!Sheet.Parts.Contains(Key) || Tried.Contains(Sheet.File)) continue;
+			Tried.Add(Sheet.File);
+			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Portraits") / Sheet.File;
+			FImage Image;
+			if (!FPaths::FileExists(Path) || !FImageUtils::LoadImage(*Path, Image)) return false;
+			const int32 N = Sheet.Parts.Num();
+			if (Image.SizeX < N * 32 || Image.SizeY < 32 || Image.SizeX > 4096 || Image.SizeY > 4096) return false;
+			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+			const FColor* Data = Image.AsBGRA8().GetData();
+			for (int32 i = 0; i < N; i++)
+			{
+				FStrip& Strip = Strips().Add(Sheet.Parts[i]);
+				Strip.W = Image.SizeX / N - 8;
+				Strip.H = Image.SizeY;
+				Strip.Pixels.Reserve(Strip.W * Strip.H);
+				for (int32 Row = 0; Row < Strip.H; Row++)
+					Strip.Pixels.Append(Data + Row * Image.SizeX + i * Image.SizeX / N + 4, Strip.W);
+			}
+			return true;
+		}
+		return false;
+	}
+
 	bool Remember(FName Key)
 	{
 		static TSet<FName> Asked;
 		if (Asked.Contains(Key) || FParse::Param(FCommandLine::Get(), TEXT("NewFaces"))) return false;
 		Asked.Add(Key);
+		if (ReadStrip(Key)) return true;
 		TArray<uint8> Bytes;
 		if (!FFileHelper::LoadFileToArray(Bytes, *FileOf(Key), FILEREAD_Silent) || Bytes.Num() != Kept * Kept * sizeof(FColor)) return false;
 		TArray<FColor>& Shot = Shots().Add(Key);
@@ -128,7 +170,7 @@ void APaintedHud::Meet(int32 Id, FName Part, const FFighterLook* Look, bool bBos
 {
 	if (Part.IsNone() || FaceOf.Contains(Id)) return;
 	const FName Key = bBoss ? FName(*(Part.ToString() + TEXT(" boss"))) : Part;
-	if (Shots().Contains(Key) || Remember(Key)) { FaceOf.Add(Id, Key); return; }
+	if (Strips().Contains(Key) || Shots().Contains(Key) || Remember(Key)) { FaceOf.Add(Id, Key); return; }
 	const float Time = GetWorld()->GetTimeSeconds();
 	if (GFrameCounter < NextFace || Time < 1 || IsFighting(GetWorld())) return;
 	if (FSitter* Sitter = Sitters.Find(Key))
@@ -386,8 +428,33 @@ bool APaintedHud::Develop(FName Key)
 
 // ---- showing them ----
 
+bool APaintedHud::Illustration(int32 Id, float X, float Y, float W, float H, float Strength, bool bDiamond)
+{
+	const FName* Key = FaceOf.Find(Id);
+	const FStrip* Strip = Key ? Strips().Find(*Key) : nullptr;
+	if (!Strip) return false;
+	const FVector2D From = Snap(X, Y), To = Snap(X + W, Y + H);
+	const int32 PW = FMath::Max(1, FMath::RoundToInt(To.X - From.X)), PH = FMath::Max(1, FMath::RoundToInt(To.Y - From.Y));
+	const float Scale = FMath::Min(float(Strip->W) / PW, float(Strip->H) / PH);
+	const float Left = (Strip->W - PW * Scale) / 2;
+	const float Top = FMath::Clamp(Strip->H * 0.39f - PH * Scale / 2, 0.f, FMath::Max(0.f, Strip->H - PH * Scale));
+	const FString Label = FString::Printf(TEXT("strip %s %d %d %d"), *Key->ToString(), PW, PH, bDiamond);
+	Stamp(Painted(Label, PW, PH, [&](float PX, float PY)
+	{
+		if (bDiamond && FMath::Abs(PX / PW - 0.5f) + FMath::Abs(PY / PH - 0.5f) > 0.5f) return FColor::Transparent;
+		const FVector4f C = Near(Strip->Pixels, Left + PX * Scale, Top + PY * Scale, Scale, Strip->W, Strip->H);
+		return FColor(C.X, C.Y, C.Z);
+	}, false, true), From, To - From, FLinearColor(Strength, Strength, Strength));
+	return true;
+}
+
 void APaintedHud::Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit, float Strength)
 {
+	if (Illustration(Id, X - R, Y - R, 2 * R, 2 * R, Strength, true))
+	{
+		Mount(X, Y, R, Line, bLit, Strength);
+		return;
+	}
 	const TArray<FColor>* Shot = ShotOf(Id);
 	Gem(X, Y, R, Shot ? FString() : (Class.Contains(TEXT("/")) ? Class : TEXT("class/") + Class), Line, bLit, Strength);
 	if (!Shot) return;
@@ -410,6 +477,7 @@ void APaintedHud::Face(int32 Id, const FString& Class, float X, float Y, float R
 
 void APaintedHud::Painting(int32 Id, const FString& Class, float X, float Y, float Size, float Strength)
 {
+	if (Illustration(Id, X, Y, Size, Size, Strength)) return;
 	const FVector2D From = Snap(X, Y), To = Snap(X + Size, Y + Size);
 	Fill(X, Y, Size, Size, Faded(Plate, Strength));
 	if (const TArray<FColor>* Shot = ShotOf(Id))

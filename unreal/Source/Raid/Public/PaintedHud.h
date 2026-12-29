@@ -122,6 +122,7 @@ protected:
 	/** A Gem with the face of whoever this is, or the symbol of their class as long as there is no picture. */
 	void Face(int32 Id, const FString& Class, float X, float Y, float R, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** The picture in a square. */
+	bool Illustration(int32 Id, float X, float Y, float W, float H, float Strength, bool bDiamond = false);
 	void Painting(int32 Id, const FString& Class, float X, float Y, float Size, float Strength = 1);
 	/** A box without its lower right corner. */
 	void Card(float X, float Y, float W, float H, float Cut, const FLinearColor& Colour, float Thick = 0);

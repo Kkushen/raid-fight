@@ -68,3 +68,9 @@ The training yard is the last entry on the war table: one hero against dummies t
 [AGENTS.md](AGENTS.md) explains how the project is put together, how to build and test it, and how to add a boss, a class or an item.
 
 The figures are Epic's free Paragon characters, the furniture is from polyhaven.com, fonts and symbols are free ones, see [CREDITS.md](CREDITS.md). Items are modelled and painted by the scripts in `unreal/Tools`.
+
+### Local portrait art
+
+The roster and combat frames use the game's 3D portraits by default. You can install optional painted portraits in `unreal/Interface/Portraits/` before running `tools/update.cmd`. Keep artwork based on the Paragon assets out of the public repository.
+
+Each PNG holds one row of equal-width portraits with eyes about 39% from the top. The `Sheets` table in `Portraits.cpp` lists the outfits in order for `party.png`, `hunters.png`, `guard.png` and `wild.png`. Missing sheets and other outfits use the original portrait system.

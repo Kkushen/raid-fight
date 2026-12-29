@@ -834,8 +834,8 @@ void AFightHud::DrawRaid()
 {
 	// a face for everybody in a small raid, a grid of groups in a big one
 	const int32 Raid = Director->RaidSize(), Tall = FMath::Min(5, Raid);
-	const bool bSmall = Raid > 10;
-	const float R = bSmall ? 0 : Raid > 5 ? 23 : 30, H = bSmall ? 38 : Raid > 5 ? 32 : 38, Step = bSmall ? 46 : Raid > 5 ? 54 : 66, W = bSmall ? 109 : Raid > 5 ? 178 : 250, Now = Rules->State.Time;
+	const bool bSmall = Raid > 10, bParty = Raid <= 5;
+	const float R = bSmall ? 0 : Raid > 5 ? 23 : 30, H = bSmall ? 38 : Raid > 5 ? 32 : 48, Step = bSmall ? 46 : Raid > 5 ? 54 : 66, W = bSmall ? 109 : Raid > 5 ? 178 : 250, Now = Rules->State.Time;
 	const FVector2D By = ShiftOf(EPart::Raid);
 	const float Top = 672 - Tall * Step + By.Y, Side0 = IsTight() ? 30 : 126;
 	const RfUnit& Boss = Rules->Units[Raid];
@@ -846,8 +846,20 @@ void AFightHud::DrawRaid()
 		const float X = Side0 + By.X + R + i / 5 * (W + (bSmall ? 7 : R + 14)), Middle = Top + (i % 5 + 0.5f) * Step, Y = Middle - H / 2, Part = Who.Alive ? FMath::Clamp(Who.Hp / Who.MaxHp, 0.f, 1.f) : 0;
 		const FLinearColor Class = ClassColour(Kind);
 		const bool bChosen = Leader->Selected.Contains(Who.Id), bOver = Leader->Hovered == Who.Id, bAimed = Boss.Casting && Boss.CastTarget == Who.Id;
-		Slant(X, Y, W, H, Faded(Night, 0.86f));
-		Slant(X, Y, W * Part, H, Dulled(Class));
+		if (bParty)
+		{
+			Fill(X - R, Y - 3, W + R, H + 8, Faded(Night, 0.92f));
+			const float Bar = W - R - 20;
+			Fill(X + R + 8, Y + 32, Bar, 12, Faded(Grey, 0.2f));
+			Fill(X + R + 8, Y + 32, Bar * Part, 12, Part < 0.35f ? Danger : Class);
+			if (Who.Alive)
+				Say(FString::Printf(TEXT("%d%%"), FMath::CeilToInt(100 * Part)), X + W - 11, Y + 3, 13, Part < 0.35f ? Worse : White, 1);
+		}
+		else
+		{
+			Slant(X, Y, W, H, Faded(Night, 0.86f));
+			Slant(X, Y, W * Part, H, Dulled(Class));
+		}
 		if (Director->IsFrozen(Who.Id) && Who.Alive) Slant(X, Y, W, H, Faded(AFightDirector::ColourOf(2), 0.45f));
 		if (Who.Alive && Part < 0.35f) Slant(X, Y, W, H, Faded(Danger, 0.28f + 0.2f * FMath::Sin(Clock * 9)));
 		if (Who.Alive && Who.Shield > 0) Fill(X, Y, (W - 12) * FMath::Min(1.f, Who.Shield / Who.MaxHp), 4, Faded(FLinearColor::White, 0.85f));
@@ -859,14 +871,16 @@ void AFightHud::DrawRaid()
 			Frame(From, Y - 3, X + W + 3 - From, H + 6, 3, Faded(Glint, 0.45f + 0.55f * FMath::Abs(FMath::Sin(Clock * 6))));
 		}
 		if (Who.Alive && Who.Stress > 0.05f) Fill(X + W + 4, Y + H * (1 - FMath::Min(1.f, Who.Stress)), 3, H * FMath::Min(1.f, Who.Stress), AFightDirector::ColourOf(5));
-		if (!bSmall) Face(Who.Id, Kind, X, Middle, R, bAimed ? Danger : bOver ? Brass : Class, bChosen, Who.Alive ? 1 : 0.35f);
+		if (bParty && Illustration(Who.Id, X - R + 2, Y - 1, 52, 52, Who.Alive ? 1 : 0.35f))
+			Frame(X - R, Y - 3, 56, 56, 2, bAimed ? Danger : bChosen ? Glint : bOver ? Brass : Class);
+		else if (!bSmall) Face(Who.Id, Kind, X, Middle, R, bAimed ? Danger : bOver ? Brass : Class, bChosen, Who.Alive ? 1 : 0.35f);
 		else Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
 		if (bSmall && (bChosen || bAimed || bOver)) Frame(X - 2, Y - 2, W + 4, H + 4, 2, bAimed ? Danger : bChosen ? Glint : Brass);
 		const TArray<const RfAura*> Sick = Who.Alive ? IllsOf(Who.Id) : TArray<const RfAura*>();
 		const int32 Shows = FMath::Min(Sick.Num(), bSmall ? 2 : 3);
 		const float In = X + (bSmall ? 10 : R + 10);
-		Say(FRules::Text(Who.Name), In, Middle - (bSmall ? 17 : 12), Fit(FRules::Text(Who.Name), bSmall ? 10 : 13, X + W - In - (bSmall ? 18 + Shows * 19 : 62)), Who.Alive ? FLinearColor::White : Grey);
-		const float End = X + W - (bSmall ? 20 : 24), Line = bSmall ? Middle + 9 : Middle; // of the lamps
+		Say(FRules::Text(Who.Name), In, Middle - (bSmall ? 17 : bParty ? 21 : 12), Fit(FRules::Text(Who.Name), bSmall ? 10 : 13, X + W - In - (bSmall ? 18 + Shows * 19 : bParty ? 113 : 62)), Who.Alive ? FLinearColor::White : Grey);
+		const float End = X + W - (bSmall ? 20 : bParty && Who.Alive ? 69 : 24), Line = bSmall ? Middle + 9 : bParty ? Y + 15 : Middle; // of the lamps
 		if (!Who.Alive) Symbol(Rules->State.Raises > 0 ? TEXT("role/1") : TEXT("key/dead"), End, Middle, 20, Rules->State.Raises > 0 ? Better : Grey);
 		else
 		{
@@ -960,6 +974,9 @@ void AFightHud::DrawComing()
 		Here[Free] = Next;
 		TimerOf[Free] = Next->Name;
 	}
+	const FComing* First = nullptr;
+	for (const FComing* Entry : Here)
+		if (Entry && (!First || Entry->At < First->At)) First = Entry;
 	for (int32 i = 0; i < Timers; i++)
 	{
 		if (!Here[i]) continue;
@@ -969,7 +986,9 @@ void AFightHud::DrawComing()
 		const bool bCalled = IsCalled(Next), bWindow = !bCalled && Rules->IsTime(In), bSoon = In < Rules->Late, bCall = bWindow && Rules->CallAt[(int32)Next.Call] <= Now;
 		const float Beat = 0.7f + 0.3f * FMath::Sin(Clock * 8), Middle = Y + H / 2;
 		const FLinearColor School = AFightDirector::ColourOf(Next.School);
-		Slant(X, Y, W, H, Faded(Night, 0.86f));
+		const bool bEarliest = Here[i] == First;
+		Fill(X, Y, W, H, Faded(Night, bEarliest ? 0.96f : 0.82f));
+		if (bEarliest) Fill(X + W - 5, Y, 5, H, bSoon ? Danger : Glint);
 		if (bSoon) Slant(X, Y, W, H, Faded(Danger, 0.35f * Beat));
 		constexpr float Track = W - R - 10;
 		if (FOptions::Get().bCurve) DrawCurve(X + 2, Y, W - 2 - H * 0.32f, H, In, bCalled); // behind the name and the seconds
@@ -980,8 +999,8 @@ void AFightHud::DrawComing()
 		}
 		if (bWindow) Diamond(X, Middle, R, Faded(Glint, Beat), 0, 10);
 		Sign(Next.Name, X, Middle, R, bWindow ? Glint : Bronze, FString::Printf(TEXT("call/%d"), (int32)Next.Call));
-		Say(Next.Name, X + R + 6, Y + 1, Fit(Next.Name, 12, W - R - (bCall || bCalled ? 98 : 66)), FLinearColor::White);
-		Head(In < 10 ? FString::Printf(TEXT("%.1f"), FMath::Max(0.f, In)) : FString::Printf(TEXT("%.0f"), In), X + W - 20, Y + 1, 20, bSoon ? Worse : FLinearColor::White, 1, false);
+		Say(Next.Name, X + R + 6, Y + 1, Fit(Next.Name, bEarliest ? 14 : 12, W - R - (bCall || bCalled ? 98 : 66)), FLinearColor::White);
+		Head(In < 10 ? FString::Printf(TEXT("%.1f"), FMath::Max(0.f, In)) : FString::Printf(TEXT("%.0f"), In), X + W - 20, Y + 1, 20, bSoon ? Worse : bEarliest ? Glint : White, 1, false);
 		if (bCall) KeyBox(X + W - 88, Y + 1, KeyFor(Call), Faded(Glint, Beat), 20);
 		else if (bCalled) Symbol(TEXT("key/packed"), X + W - 74, Y + 11, 18, Better);
 	}

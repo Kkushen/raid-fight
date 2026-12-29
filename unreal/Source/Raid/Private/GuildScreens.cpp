@@ -171,39 +171,46 @@ void ALoungeHud::Stars(int32 Tier, float X, float Y, float R)
 	}
 }
 
-void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, float Size)
+void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, float Size, float Height)
 {
+	const float Tall = Height > 0 ? Height : Size;
 	if (!Who) // a free place
 	{
-		Slab(X, Y, Size, Size, 8, ESlab::Hollow, FLinearColor::Transparent, 0.7f * Shown);
+		Slab(X, Y, Size, Tall, 8, ESlab::Hollow, FLinearColor::Transparent, 0.7f * Shown);
 		return;
 	}
 	const bool bOn = Player->Opened == What || (Player->Opened == EPlace::Roster && (int32)What == (int32)EPlace::Raider + FirstRaider);
-	const bool bOver = Spot(X, Y, Size, Size + 34, [this, What] { if (Player->Opened != What) Player->Open(What); Sacking = 0; });
+	const bool bOver = Spot(X, Y, Size, Tall + 34, [this, What] { if (Player->Opened != What) Player->Open(What); Sacking = 0; });
 	const bool bNew = (int32)What >= (int32)EPlace::Recruit;
 	const FString Name = FRules::Text(Who->Name);
-	Lift(X, Y, Size, Size, TEXT("raider"), bNew ? 100 + (int32)What - (int32)EPlace::Recruit : (int32)What - (int32)EPlace::Raider, [this, Id = Who->Id, Class = ClassOf(*Who)](float MX, float MY) { Slab(MX - 58, MY - 58, 116, 116, 8, ESlab::Hollow, Glint); Painting(Id, Class, MX - 54, MY - 54, 108); });
-	Slab(X, Y, Size, Size, 8, ESlab::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
-	Painting(Who->Id, ClassOf(*Who), X + 5, Y + 5, Size - 10, Shown * (bOn || bOver ? 1 : 0.8f));
-	Fade(X + 5, Y + Size - 71, Size - 10, 66, Faded(Night, 0.95f * Shown));
+	Lift(X, Y, Size, Tall, TEXT("raider"), bNew ? 100 + (int32)What - (int32)EPlace::Recruit : (int32)What - (int32)EPlace::Raider, [this, Id = Who->Id, Class = ClassOf(*Who)](float MX, float MY) { Slab(MX - 58, MY - 58, 116, 116, 8, ESlab::Hollow, Glint); Painting(Id, Class, MX - 54, MY - 54, 108); });
+	Slab(X, Y, Size, Tall, 8, ESlab::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
+	const float Light = Shown * (bOn || bOver ? 1 : 0.9f);
+	if (!Illustration(Who->Id, X + 5, Y + 5, Size - 10, Tall - 10, Light))
+		Painting(Who->Id, ClassOf(*Who), X + 5, Y + 5, Size - 10, Light);
+	Fade(X + 5, Y + Tall - 105, Size - 10, 100, Faded(Night, 0.95f * Shown));
 	const float Small = FMath::Clamp(Size / 178, 0.62f, 1.f); // of a big guild
 	const int32 Letters = Size >= 150 ? 12 : 11;
 	const bool bNarrow = Small < 0.8f; // then the name has a line of its own
-	Crest(TEXT("class/") + ClassOf(*Who), X + 24 * Small, Y + Size - (bNarrow ? 38 : 24 * Small), 18 * Small, false, Shown);
+	Crest(TEXT("class/") + ClassOf(*Who), X + 24 * Small, Y + Tall - (bNarrow ? 38 : 24 * Small), 18 * Small, false, Shown);
 	const float Aside = bNarrow ? 7 : 46 * Small;
-	const int32 Fits = Fit(Name, bNarrow ? 11 : 13, Size - Aside - (bNarrow ? 4 : 6));
-	Say(Name, X + Aside, Y + Size - (bNarrow ? 15 : 24 * Small) - Fits * 0.95f, Fits, Faded(White, Shown));
-	Fill(X, Y + Size + 6, Size * FMath::Clamp(Who->Mood, 0.f, 1.f), 3, Faded(MoodColour(Who->Mood), Shown));
-	Say(FString::Printf(TEXT("%ls %d"), Size < 150 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Size + 14, Letters, Faded(White, Shown), 0, false);
-	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
-	else if (Who->GearTenths) Say(FString::Printf(TEXT("%ls%.1f"), Size >= 128 ? TEXT("Gear ") : TEXT(""), Who->GearTenths / 10.f), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
+	const int32 Fits = Fit(Name, bNarrow ? 11 : Tall > Size ? 16 : 13, Size - Aside - (bNarrow ? 4 : 6));
+	Say(Name, X + Aside, Y + Tall - (bNarrow ? 15 : 24 * Small) - Fits * 0.95f, Fits, Faded(White, Shown));
+	Fill(X, Y + Tall + 6, Size * FMath::Clamp(Who->Mood, 0.f, 1.f), 3, Faded(MoodColour(Who->Mood), Shown));
+	Say(FString::Printf(TEXT("%ls %d"), Size < 150 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Tall + 14, Letters, Faded(White, Shown), 0, false);
+	if (bNew) Coins(Who->Fee, X + Size, Y + Tall + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
+	else if (Who->GearTenths) Say(FString::Printf(TEXT("%ls%.1f"), Size >= 128 ? TEXT("Gear ") : TEXT(""), Who->GearTenths / 10.f), X + Size, Y + Tall + 14, Letters, Faded(Brass, Shown), 1);
 	Stars(Who->Tier, X + 17 * Small, Y + 17 * Small, 9 * Small);
 	if (Over(X, Y, Size * 0.52f, 35 * Small))
 		Tip(TEXT("Star rating"), TEXT("A snapshot of current habits. Rotation and footwork count most. Stars affect hiring fees and how long a recruit waits. They give no extra XP."), X, Y + 40);
 	if (!bNarrow)
 	{
 		const TCHAR* JobName = Who->Role == 0 ? TEXT("Tank") : Who->Role == 1 ? TEXT("Healer") : Who->Role == 2 ? TEXT("Melee") : TEXT("Ranged");
-		Say(JobName, X + Size - 10, Y + Size - 57, 11, Faded(White, Shown), 1);
+		if (Tall > Size)
+		{
+			Say(JobName, X + Aside, Y + Tall - 63, 12, Faded(Glint, Shown));
+		}
+		else Say(JobName, X + Size - 10, Y + Tall - 57, 11, Faded(White, Shown), 1);
 	}
 	if (Who->Own) Crown(X + 19 * Small, Y + 43 * Small, 13 * Small);
 	if (!bNew && TalentsOf(*Who)) Note(X + Size - 17 * Small, Y + 17 * Small, 16 * Small);
@@ -236,8 +243,23 @@ void ALoungeHud::DrawRoster()
 		Rows = FMath::DivideAndRoundUp(Places, Columns) + FMath::DivideAndRoundUp(FMath::Max(1, Seats), Columns) + FMath::DivideAndRoundUp(New, Columns);
 		if (Columns >= 12 || 3 * Heading + Rows * (Size + Under) + (Rows - 3) * 8 + Orders <= End - Top) break;
 	}
+	const bool bLineup = !bRaid && !bMany && Places == 5 && Seats <= 7 && New <= 5 && LW >= 800;
+	if (bLineup)
+	{
+		Columns = 5;
+		Size = FMath::Min(178.f, (LW - 4 * Gap) / 5);
+	}
+	const float Bench = bLineup && Seats > Columns ? (LW + Gap) / Seats - Gap : Size;
 	const float Step = Size + Gap, Down = Size + Under + 8, Spare = FMath::Min(38.f, (End - Top - Orders - 3 * Heading - Rows * Down + 24) / 2);
-	const float LowTop = Top + Heading + Orders + FMath::DivideAndRoundUp(Places, Columns) * Down + Spare, NewTop = LowTop + Heading + FMath::DivideAndRoundUp(FMath::Max(1, Seats), Columns) * Down + Spare;
+	float LowTop = Top + Heading + Orders + FMath::DivideAndRoundUp(Places, Columns) * Down + Spare, NewTop = LowTop + Heading + FMath::DivideAndRoundUp(FMath::Max(1, Seats), Columns) * Down + Spare;
+
+	float PartyHeight = Size;
+	if (bLineup)
+	{
+		NewTop = End - Heading - Size - Under;
+		LowTop = NewTop - Heading - Bench - Under - 28;
+		PartyHeight = LowTop - Top - Orders - Heading - Under - 28;
+	}
 
 	// ---- who fights ----
 	if (!Town.RaidSize) Section(TEXT("Party"), PX, Top, LW);
@@ -298,7 +320,11 @@ void ALoungeHud::DrawRoster()
 	}
 
 	int32 Count[2] = {};
-	auto Seat = [&](bool bIn, int32 At) { return FVector2D(PX + At % Columns * Step, (bIn ? Top + Orders : LowTop) + Heading + At / Columns * Down); };
+	auto Seat = [&](bool bIn, int32 At)
+	{
+		if (bLineup && !bIn) return FVector2D(PX + At * (Bench + Gap), LowTop + Heading);
+		return FVector2D(PX + At % Columns * Step, (bIn ? Top + Orders : LowTop) + Heading + At / Columns * Down);
+	};
 	const TArray<int32> Order = RosterOrder();
 	FirstRaider = Order.IsEmpty() ? INDEX_NONE : Order[0];
 	int32 Training = 0;
@@ -316,29 +342,29 @@ void ALoungeHud::DrawRoster()
 		const RfMember& One = Game->Members[i];
 		const bool bIn = Comes(One);
 		const FVector2D At = Seat(bIn, Count[bIn]++);
-		DrawRaider(&One, (EPlace)((int32)EPlace::Raider + i), At.X, At.Y, Size);
+		DrawRaider(&One, (EPlace)((int32)EPlace::Raider + i), At.X, At.Y, bIn ? Size : Bench, bIn ? PartyHeight : Bench);
 		if (bMany && !bRaid && !bIn && One.Group) // in another party
 		{
 			Fill(At.X + 5, At.Y + 5, Size - 10, Size - 10, Faded(Night, 0.45f * Shown));
 			Head(FString::FromInt(One.Group), At.X + Size / 2, At.Y + Size / 2 - 24, 34, Faded(White, 0.9f * Shown), 0.5f, false);
 		}
-		if (Load.Which < 100 && Game->Members.IsValidIndex(Load.Which) && Comes(Game->Members[Load.Which]) != bIn) Land(At.X, At.Y, Size, Size, TEXT("raider"), [this, i, bIn](int32 Which) { Reseat(Which, bIn, i); });
+		if (Load.Which < 100 && Game->Members.IsValidIndex(Load.Which) && Comes(Game->Members[Load.Which]) != bIn) Land(At.X, At.Y, bIn ? Size : Bench, bIn ? PartyHeight : Bench, TEXT("raider"), [this, i, bIn](int32 Which) { Reseat(Which, bIn, i); });
 	}
 	if (Own)
 	{
 		const FVector2D At = Seat(false, Count[0]++);
-		const bool bOver = Spot(At.X, At.Y, Size, Size + Under, [this] { Player->Open(EPlace::Own); });
-		Slab(At.X, At.Y, Size, Size, 8, ESlab::Hollow, bOver ? Glint : Brass, Shown);
-		Shine(At.X + Size / 2, At.Y + Size * 0.45f, Size * 0.5f, Faded(Brass, (bOver ? 0.35f : 0.2f) * Shown));
-		Symbol(TEXT("key/own"), At.X + Size / 2, At.Y + Size * 0.45f, Size * 0.42f, Faded(bOver ? Glint : Brass, Shown));
-		Say(TEXT("Your own"), At.X + Size / 2, At.Y + Size - 32, Fit(TEXT("Your own"), 13, Size - 12), Faded(bOver ? FLinearColor::White : White, Shown), 0.5f);
+		const bool bOver = Spot(At.X, At.Y, Bench, Bench + Under, [this] { Player->Open(EPlace::Own); });
+		Slab(At.X, At.Y, Bench, Bench, 8, ESlab::Hollow, bOver ? Glint : Brass, Shown);
+		Shine(At.X + Bench / 2, At.Y + Bench * 0.45f, Bench * 0.5f, Faded(Brass, (bOver ? 0.35f : 0.2f) * Shown));
+		Symbol(TEXT("key/own"), At.X + Bench / 2, At.Y + Bench * 0.45f, Bench * 0.42f, Faded(bOver ? Glint : Brass, Shown));
+		Say(TEXT("Your own"), At.X + Bench / 2, At.Y + Bench - 32, Fit(TEXT("Your own"), 13, Bench - 12), Faded(bOver ? FLinearColor::White : White, Shown), 0.5f);
 	}
 	for (int32 Side = 0; Side < 2; Side++)
 		for (const int32 Most = Side ? Places : FMath::Min(Seats, Town.MostRaiders + Own - In1); Count[Side] < Most; Count[Side]++)
 		{
 			const FVector2D At = Seat(Side == 1, Count[Side]);
-			DrawRaider(nullptr, EPlace::Nothing, At.X, At.Y, Size);
-			Land(At.X, At.Y, Size, Size, TEXT("raider"), [this, Side](int32 Which) { Reseat(Which, Side == 1); });
+			DrawRaider(nullptr, EPlace::Nothing, At.X, At.Y, Side ? Size : Bench, Side ? PartyHeight : Bench);
+			Land(At.X, At.Y, Side ? Size : Bench, Side ? PartyHeight : Bench, TEXT("raider"), [this, Side](int32 Which) { Reseat(Which, Side == 1); });
 		}
 
 	// ---- who would like to join, and whom the guild asks for ----
