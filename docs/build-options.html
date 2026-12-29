@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First Try · Training room studies</title>
+<style>
+@font-face{font-family:Jost;src:url(../unreal/Interface/Fonts/Jost-500.ttf)}
+@font-face{font-family:Open;src:url(../unreal/Interface/Fonts/OpenSans-400.ttf)}
+*{box-sizing:border-box}body{margin:0 auto;padding:5vh 4%;max-width:1280px;background:radial-gradient(ellipse at 60% 30%,#27282b,#141517 75%);min-height:100vh;color:#e9e6df;font:16px/1.6 Open}
+header,nav,section,footer,article{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header,footer{justify-content:space-between}header,nav{border-bottom:1px solid #8f7850;padding:14px 0}
+h1,h2,b,button{font-family:Jost;font-weight:400;margin:0}h1{font-size:38px}h2{font-size:28px}small,b{color:#d0ad70;letter-spacing:2px;text-transform:uppercase}
+button,article{background:#27282b;color:inherit;padding:15px 20px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+button{cursor:pointer;border:none;font-size:19px;text-align:left}button:hover,button:focus-visible,button.on{color:#f2ddb0;background:#40372b;box-shadow:inset 0 -3px #d0ad70}
+section{align-items:flex-start;padding:34px 0}aside{flex:1;min-width:250px}main{flex:2;min-width:min(100%,390px);background:#141517;border:1px solid #8f7850;padding:28px}
+article{margin:12px 0}img{width:72px;height:72px;object-fit:contain}span{margin-left:auto;color:#f2ddb0}p,footer{color:#b0aeaa}aside button,main button{width:100%;margin-top:8px}button img{vertical-align:middle;margin-right:18px;width:48px;height:48px}button i{display:block;color:#b0aeaa;font:15px Open;margin:10px 0}
+</style>
+<header><h1>FIRST TRY</h1><small>Training room &nbsp; / &nbsp; Interactive mockup</small></header>
+<nav><button>A &nbsp; Raid ledger</button><button>B &nbsp; Raider sheet</button><button>C &nbsp; Next pull</button></nav>
+<section></section><footer>Sample party · Changes stay in this preview<button id="reset">Reset example</button></footer>
+<script>
+const people=['Edda','Rowan','Brynn','Ilse','Tor'], roles=['Ranger','Dawnguard','Pyromancer','Wildkeeper','Reaver'], haste=[3,0,1,2,0];
+let mode=0,pick=0,owner=-1,build=-1;
+function render(){
+document.querySelectorAll('nav button').forEach((b,i)=>{b.className=i===mode?'on':'';b.onclick=()=>{mode=i;render()}});
+let item='<article><img alt="" src="../unreal/Interface/Items/band_of_the_first_watch.jpg"><div><b>Band of the First Watch</b><br>Ring · Level 1 &nbsp; / &nbsp; +1 main &nbsp; +1 haste</div></article>';
+let list=people.map((p,i)=>'<button class="'+(pick===i?'on':'')+'" onclick="pick='+i+';render()">'+p+'<span>'+(mode===0?(haste[i]+(owner<0||owner===i?1:0))+'/4':roles[i])+'</span><i>'+(mode===0?roles[i]:i===0&&build<0?'Talent ready':'Level 3')+(owner===i?' · Ring equipped':'')+'</i></button>').join('');
+let gear='<h2>'+people[pick]+' &nbsp; / &nbsp; '+roles[pick]+'</h2>'+item+'<article>Haste after award <span>'+(haste[pick]+1)+' / 4</span></article><p>'+(pick===0?'Completes a pair with the bow. Edda runs 20% faster.':'One more point of haste. The movement bonus stays locked.')+'</p><button class="on" onclick="owner=owner<0?pick:-1;render()">'+(owner<0?'Give to '+people[pick]:'Undo award to '+people[owner])+'</button>';
+let talents='<b>Edda &nbsp; / &nbsp; Ranger &nbsp; / &nbsp; Level 2</b><h2>Choose a talent</h2>'+['Good Eyes','Running Shot'].map((t,i)=>'<button class="'+(build===i?'on':'')+'" onclick="build='+i+';render()"><img alt="" src="../unreal/Interface/Spells/'+(i?'aimed_shot':'quick_shot')+'.jpg">'+t+(build===i?' · Equipped':'')+'<i>'+(i?'Cast Aimed Shot while moving.':'Deal 4% more damage.')+'</i></button>').join('');
+document.querySelector('section').innerHTML=mode===2?'<aside><b>Next pull</b><h2>Grenna</h2><p>Two pups join the fight. Every five seconds they survive, Grenna gains 25% damage, up to six times.</p><article>Unspent talent<span>'+(build<0?1:0)+'</span></article><article>Unclaimed ring<span>'+(owner<0?1:0)+'</span></article></aside><main>'+talents+'<hr>'+gear+'</main>':'<aside><b>'+(mode===0?'After award · Haste':'Party · 5 raiders')+'</b>'+list+'</aside><main>'+(mode===1&&pick===0?talents+'<hr>':'')+gear+'</main>';
+}
+document.getElementById('reset').onclick=()=>{owner=build=-1;pick=0;render()};render()
+</script></html>

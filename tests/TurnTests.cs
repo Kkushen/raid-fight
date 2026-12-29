@@ -89,8 +89,10 @@ public class TurnTests(ITestOutputHelper output)
         for (int seed = 0; seed < 20; seed++)
         {
             int runs = 0;
+            var bringToTurn = Pupil.Leads();
             Sim.Run(Pupil.Start("brothers", seed), f =>
             {
+                if (!f.Turned) bringToTurn(f); // Let Krag finish the whole sequence after the turn.
                 if (f.Events.Any(e => e is { Kind: EventKind.CastDone, Text: "stampede" })) runs = 0;
                 runs += f.Events.Count(e => e is { Kind: EventKind.HazardSpawn, Text: "Stampede" });
                 Assert.True(runs <= (f.Turned ? 4 : 3));

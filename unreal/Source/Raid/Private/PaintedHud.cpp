@@ -381,6 +381,32 @@ void APaintedHud::Diamond(float X, float Y, float R, const FLinearColor& Colour,
 	Shape({ FVector2D(X, Y - R), FVector2D(X + R, Y), FVector2D(X, Y + R), FVector2D(X - R, Y) }, Colour, Thick, Glow);
 }
 
+// Opening talents use the painting of the spell they change.
+static const FString& TalentPainting(const FString& Name)
+{
+    static const TMap<FString, FString> Spells = {
+        { TEXT("Banked Flame"), TEXT("fireball") },
+        { TEXT("Blood Price"), TEXT("slice") },
+        { TEXT("Cheap Guard"), TEXT("counter_guard") },
+        { TEXT("Cheap Shot"), TEXT("eviscerate") },
+        { TEXT("Early Spring"), TEXT("regrowth") },
+        { TEXT("Falling Star"), TEXT("dive") },
+        { TEXT("First Aid"), TEXT("quick_mend") },
+        { TEXT("Last Cut"), TEXT("hack") },
+        { TEXT("Last Vigil"), TEXT("bulwark") },
+        { TEXT("Rolling Wave"), TEXT("healing_wave") },
+        { TEXT("Running Shot"), TEXT("aimed_shot") },
+        { TEXT("Second Skin"), TEXT("stone_wall") },
+        { TEXT("Soul Tithe"), TEXT("soul_bolt") },
+        { TEXT("Storm Watch"), TEXT("storm_shield") },
+        { TEXT("Walking Curse"), TEXT("siphon") },
+        { TEXT("Wide Scatter"), TEXT("grenade") },
+        { TEXT("Winter's End"), TEXT("shatter") },
+    };
+    if (const FString* Spell = Spells.Find(Name)) return *Spell;
+    return Name;
+}
+
 void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, float H, float TipX)
 {
 	TArray<TArray<const FTwig*>> Rows;
@@ -434,7 +460,7 @@ void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, fl
 			const bool bNew = bCan && !bTaken; // can be taken
 			const float Lit = Shown * (One.bOn || bOver || bNew ? 1 : One.bOpen ? 0.78f : 0.52f); // what was not chosen steps back
 			if (One.bPicked) Slab(At - Each / 2, Top - 7, Each, High + 12, 8, ESlab::Rim, Glint, Shown);
-			Gem(At, Top + R, R, One.Name, One.bOn || (bWaits && bOver) ? Glint : bNew || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
+			Gem(At, Top + R, R, TalentPainting(One.Name), One.bOn || (bWaits && bOver) ? Glint : bNew || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
 			for (int32 n = 0; One.Ranks > 1 && n < One.Ranks; n++) Diamond(At + R + 14 + n * 18, Top + R, 6, Faded(n < One.Rank ? Glint : bCan ? Brass : Hair, Lit), n < One.Rank ? 0 : 1.5f);
 			Say(One.Name, At, Top + 2 * R + 2, Fit(One.Name, Letters, Each - 8), Faded(One.bOn ? Glint : bOver || bNew ? White : Grey, Shown), 0.5f);
 			if (!One.bOpen && !i) // from which level on
@@ -624,7 +650,7 @@ void APaintedHud::ItemTip(const RfItem& Item, float X, float Y)
 	Tip(FRules::Text(Item.Name), Item.Text ? FRules::Text(Item.Text) : FString(), X, Y);
 	const int32 Main = FMath::Clamp(Item.Main, 0, 3);
 	TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
-		FString::Printf(TEXT("%d%% more damage and healing. Item level grants +%d%% base health.%ls"), Item.Power, Item.Level + 1, Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
+		FString::Printf(TEXT("+%d%% base damage and healing.%ls%ls"), Item.Power, Item.Armour ? *FString::Printf(TEXT(" Armour adds %d%% base health."), Item.Armour) : TEXT(""), Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
 	switch (Item.Amount ? Item.Bonus : 0)
 	{
 		case 1: TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Amount), TEXT("A higher chance that a hit or heal counts double.") }); break;

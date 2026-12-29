@@ -20,6 +20,8 @@ internal static class Dawnguard
         [
             new("dawnguard_oath", "Old Oath", "Takes 4% less damage.",
                 new Gain { Taken = 0.96f }),
+            new("dawnguard_opening", "Last Vigil", "Bulwark lasts 12 seconds instead of 8.",
+                new Tweak("bulwark", s => s with { Aura = s.Aura! with { Duration = 12f } })),
         ],
         [
             new("dawnguard_blade", "Burning Blade", "For packs. Sunstrike jumps to two more enemies within 8 metres for 37.5% each.",

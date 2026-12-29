@@ -20,6 +20,8 @@ internal static class Wildkeeper
         [
             new("wildkeeper_green", "Green Hands", "Heals 4% more.",
                 new Gain { Healing = 1.04f }),
+            new("wildkeeper_opening", "Early Spring", "Regrowth takes 1.2 seconds instead of 2.",
+                new Tweak("regrowth", s => s with { CastTime = 1.2f })),
         ],
         [
             new("wildkeeper_germinate", "Germination", "For sustained tank damage. Rejuvenation can stack twice on one ally.",

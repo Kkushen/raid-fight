@@ -17,12 +17,14 @@ internal static class Tinker
         [
             new("tinker_powder", "Dry Powder", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("tinker_opening", "Wide Scatter", "Grenade can bounce across 12 metres instead of 6 and hit one extra target.",
+                new Tweak("grenade", s => s with { Radius = 12f, Targets = s.Targets + 1 })),
         ],
         [
             new("tinker_strong", "Strong Mix", "Toxic Spit lasts 14 seconds.",
                 new Tweak("toxic_spit", s => s with { Aura = s.Aura! with { Duration = 14f } })),
-            new("tinker_shrapnel", "Shrapnel", "Grenade hits up to four enemies.",
-                new Tweak("grenade", s => s with { Targets = 4 })),
+            new("tinker_shrapnel", "Shrapnel", "Grenade hits two additional enemies.",
+                new Tweak("grenade", s => s with { Targets = s.Targets + 2 })),
         ],
         [
             new("tinker_bang", "Bigger Bang", "Grenade hits for 9.",

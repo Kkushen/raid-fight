@@ -31,9 +31,9 @@ public sealed class Member
     [JsonIgnore] public string Id => Def.Id;
     [JsonIgnore] public string Name => Def.Name;
     [JsonIgnore] public Role Role => Def.Role;
-    /// <summary>Base health from item level and raider level.</summary>
-    [JsonIgnore] public float Vitality => Loot.Vitality(Gear.Sum(i => i.Level + 1), Xp);
-    [JsonIgnore] public float Power => Loot.Power(Gear) + Prices.PowerPerLevel * (Prices.LevelAt(Xp).Level - 1);
+    /// <summary>Base health from armour and experience.</summary>
+    [JsonIgnore] public float Vitality => Loot.Vitality(Gear.Sum(i => i.Armour), Xp);
+    [JsonIgnore] public float Power => Loot.Power(Gear) + Prices.Growth(Xp);
     [JsonIgnore] public Wearer Wears => Classes.Get(Def.Class).Wears;
     [JsonIgnore] public MainStat Main => Wears.Main;
     [JsonIgnore] public Stats Stats => Loot.Bonuses(Gear);

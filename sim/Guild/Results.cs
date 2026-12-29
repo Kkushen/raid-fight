@@ -60,7 +60,9 @@ public sealed partial class Guild
         {
             Kills[key] = Kills.GetValueOrDefault(key) + 1;
             Best.Remove(key);
-            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Classes.Get(r.Def.Class).Wears)], rng, Wanted);
+            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Classes.Get(r.Def.Class).Wears)], rng, i => Wanted(i) || (WorthKeeping(i) && !Unclaimed.Any(u =>
+                u.Slot == i.Slot && u.Main == i.Main && u.Kind == i.Kind && u.Level >= i.Level &&
+                u.Boon == i.Boon && u.Bonus == i.Bonus && u.Amount >= i.Amount && u.Might >= i.Might)));
             Unclaimed.AddRange(drops);
         }
         if (!won && !Kills.ContainsKey(key)) Best[key] = Math.Min(before, left);
@@ -100,6 +102,13 @@ public sealed partial class Guild
     /// <summary>Who would like this, most to gain first. Between equals, whoever has the least so far.</summary>
     public List<Member> Wanting(Item item) => Members.Select(m => (Who: m, Gain: m.Gain(item))).Where(x => x.Gain > 0)
         .OrderByDescending(x => x.Gain).ThenBy(x => x.Who.GearLevel).ThenByDescending(x => x.Who.Kills).Select(x => x.Who).ToList();
+
+    // Let players prepare a different build without teaching automatic handout to swap endlessly.
+    private bool WorthKeeping(Item item) => Wanted(item) || Members.Any(m =>
+        item.Suits(m.Wears) && m.Worn(item.Slot) is Item old && item.Level >= old.Level &&
+        ((item.Boon != Quirk.None && item.Boon != old.Boon && Loot.AddsEffect(m, item)) ||
+         (item.Amount > 0 && (item.Bonus != Bonus.Spirit || Classes.Get(m.Def.Class).Resource == Resource.Mana) &&
+          (item.Bonus != old.Bonus || item.Amount > old.Amount))));
 
     private bool Wanted(Item item) => Members.Any(m => m.Gain(item) > 0);
 

@@ -53,13 +53,14 @@ public static class Prices
     public const int MostLevels = 10, MostDrills = 6;
     public const float DrillGives = 0.05f, DrillsUpTo = 0.95f;
 
-    private static readonly int[] ThreeRowsOpenAt = [2, 4, 6], SixRowsOpenAt = [2, 3, 4, 6, 8, 10];
+    private static readonly int[] ThreeRowsOpenAt = [2, 4, 6], SixRowsOpenAt = [2, 3, 5, 6, 8, 10];
 
     /// <summary>The level from which each row of a talent tree is open.</summary>
     public static int[] RowsOpenAt(int rows) => rows <= 3 ? ThreeRowsOpenAt : SixRowsOpenAt;
 
-    /// <summary>What a level is worth, in points of the main stat: as much as six items of level one.</summary>
-    public const float PowerPerLevel = 0.06f;
+    /// <summary>Experience increases output and health between levels. Only new choices wait for the full bar.</summary>
+    public const float PowerPerLevel = 0.04f;
+    public static float Growth(int xp) => PowerPerLevel * Math.Clamp(xp, 0, XpAt(MostLevels)) / XpNeeded;
 
     /// <summary>From one level to the next. A win at one's own stage is half of it.</summary>
     public const int XpNeeded = 20, XpForWinning = 10, XpForLosing = 3;

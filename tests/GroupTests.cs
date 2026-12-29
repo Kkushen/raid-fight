@@ -44,7 +44,7 @@ public unsafe class GroupTests(ITestOutputHelper output)
         Assert.Equal([1, 2, 2, 2, 2, 3, 3, 3, 3, 3], levels); // half a level each, then a quarter, then nothing
         int xp = m.Xp;
         Assert.Equal(0, Win(g, First).Xp);
-        Assert.Equal((xp, 1.12f), (m.Xp, MathF.Round(m.Power - Loot.Power(m.Gear) + 1f, 3)));
+        Assert.Equal((xp, 1.08f), (m.Xp, MathF.Round(m.Power - Loot.Power(m.Gear) + 1f, 3)));
         Win(g, Encounters.Five[2]);
         Assert.Equal(xp + 5, m.Xp); // one stage below their level
     }

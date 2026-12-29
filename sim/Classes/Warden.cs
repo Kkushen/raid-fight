@@ -20,6 +20,8 @@ internal static class Warden
         [
             new("warden_scars", "Old Scars", "Takes 4% less damage.",
                 new Gain { Taken = 0.96f }),
+            new("warden_opening", "Cheap Guard", "Counter Guard costs 10 rage instead of 20.",
+                new Tweak("counter_guard", s => s with { Cost = 10f })),
         ],
         [
             new("warden_wide", "Wide Carve", "Carve also hits a second enemy for 3.",

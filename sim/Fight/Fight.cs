@@ -205,7 +205,7 @@ public sealed partial class Fight
     {
         if (r.Moving || r.Raising is not null || Time < r.KnockedUntil || IsLockedUp(r)) return;
         bool casts = r.Casting is not null || Time - r.CastEndsAt < 0.6f; // a glance at a friend who was healed at once
-        Face(r, casts && r.CastTarget is { Alive: true } target && target != r ? target.Pos : PickEnemy(r).Pos);
+        Face(r, casts && r.CastTarget is { } target && (target.Alive || r.Casting is not null) && target != r ? target.Pos : PickEnemy(r).Pos);
     }
 
     // ---- small helpers --------------------------------------------------------------------

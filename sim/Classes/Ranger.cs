@@ -19,6 +19,8 @@ internal static class Ranger
         [
             new("ranger_aim", "Good Eyes", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("ranger_opening", "Running Shot", "Cast Aimed Shot while moving.",
+                new Tweak("aimed_shot", s => s with { Mobile = true })),
         ],
         [
             new("ranger_ricochet", "Ricochet", "For packs. Quick Shot bounces to two additional targets within 10 metres for 4 each.",

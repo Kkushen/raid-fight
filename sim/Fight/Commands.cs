@@ -125,7 +125,7 @@ public sealed partial class Fight
             case OrderKind.Burn:
                 r.CarefulUntil = 0f;
                 r.RecklessUntil = Time + Allin.Duration * exact;
-                ApplyAura(r, Allin, r);
+                ApplyAura(r, Allin with { DamageDone = Allin.DamageDone + r.Def.Backing.BurnBonus / 100f }, r);
                 return (true, Moment.Burning);
 
             case OrderKind.PlaySafe:
@@ -136,7 +136,7 @@ public sealed partial class Fight
 
             case OrderKind.HealUp:
                 if (r.Role != Role.Healer) return (false, Moment.Warned);
-                ApplyAura(r, Triaged, r);
+                ApplyAura(r, Triaged with { Duration = Triaged.Duration + r.Def.Backing.HealSeconds }, r);
                 return (true, Moment.Healing);
 
             case OrderKind.Calm:

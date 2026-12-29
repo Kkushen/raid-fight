@@ -30,13 +30,13 @@ public static class Sheet
             : cls.Resource == Resource.None ? "" : $" A spell that does also gives back {Skills.Num(Skills.CritGives(cls))} {cls.Resource.ToString().ToLowerInvariant()}.";
         var lines = new List<StatLine>
         {
-            new(m.Main.ToString().ToLowerInvariant(), m.Main.ToString(), $"+{main}", $"One point gives 1% more damage and healing. {cls.Name}s use only {m.Main}.",
-                $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Health comes from levels, item level and Stamina.", false),
+            new(m.Main.ToString().ToLowerInvariant(), m.Main.ToString(), $"+{main}", $"One point adds 1% base damage and healing. Every 5 XP adds one point and 1% base health up to level 10.",
+                $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Health comes from XP, armour and Stamina.", false),
             new("crit", "Crit", $"{s.Crit}%", $"The chance that a hit or heal counts double.{gives}",
                 s.Crit == 0 ? "Nothing yet. Look for gear with crit." : $"About one in {MathF.Round(100f / s.Crit)} hits counts double.", false),
             new("haste", "Haste", $"{s.Haste}%", $"One point makes attacks, casts and everything over time 1% faster.{(cls.Resource == Resource.Mana ? " Mana runs out sooner. Crit and spirit bring it back." : "")}",
                 s.Haste == 0 ? "Nothing yet. Look for gear with haste." : $"What took 10 seconds takes {S(10f / (1f + s.Haste / 100f))}.", false),
-            new("stamina", "Stamina", $"+{s.Stamina}", "One point is 1.5% more health, on top of raider and item levels.", $"Health is {Skills.Num(health * (m.Vitality + s.MoreHealth))} instead of {Skills.Num(health * m.Vitality)}.", false),
+            new("stamina", "Stamina", $"+{s.Stamina}", "One point is 1.5% more health, on top of XP and armour.", $"Health is {Skills.Num(health * (m.Vitality + s.MoreHealth))} instead of {Skills.Num(health * m.Vitality)}.", false),
         };
         if (cls.Resource == Resource.Mana)
             lines.Add(new("spirit", "Spirit", s.Spirit.ToString(), "One point is one more mana a minute.", $"{Skills.Num((cls.ComesBack + s.ManaPerSecond) * 60f)} mana come back every minute, out of 100.", false));

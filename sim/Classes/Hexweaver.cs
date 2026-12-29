@@ -23,6 +23,8 @@ internal static class Hexweaver
         [
             new("hexweaver_spite", "Old Spite", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("hexweaver_opening", "Walking Curse", "Channel Siphon while moving. Its cooldown falls to 10 seconds.",
+                new Tweak("siphon", s => s with { Mobile = true, Cooldown = 10f })),
         ],
         [
             new("hexweaver_long", "Slow Death", "Rot and Swarm last 20 seconds.",

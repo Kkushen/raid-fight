@@ -41,7 +41,7 @@ public static class Osric
         Hardnesses = [1f, 1.7f, 2.1f],
         Harder = b => b.Change("soul_harvest", "Heroic, Soul Harvest: Pulls two souls at once.", a => a.Its<Soul>(s => s with { Count = 2 })),
         Asks = false,
-        Tuning = TunedForFive(3.41f, 4.94f, 1.77f, 4.24f),
+        Tuning = TunedForFive(2.762f, 4.545f, 1.522f, 3.646f),
         Drops = new(["Shield of the Last Guard", "Bell Clapper", "Lantern Hooks", "Bow of the Long Goodbye", "Staff of the Last Hour"], ["Soulkeeper's Plate", "Coat with Someone in It", "Robes of the Kindly End"],
             ["Pallbearer's Greaves", "Quiet Leathers", "Procession Leggings"], ["Ring of Everyone He Met", "Band of Borrowed Breath"],
             [("Lantern, Still Occupied", Quirk.CheatDeath), ("Receipt for One Soul", Quirk.Vampiric)]),

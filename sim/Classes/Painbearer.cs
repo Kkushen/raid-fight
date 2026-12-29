@@ -21,6 +21,8 @@ internal static class Painbearer
         [
             new("painbearer_back", "Broad Back", "Takes 4% less damage.",
                 new Gain { Taken = 0.96f }),
+            new("painbearer_opening", "Second Skin", "Stone Wall blocks 80% of incoming damage instead of 60%.",
+                new Tweak("stone_wall", s => s with { Aura = s.Aura! with { DamageTaken = 0.2f } })),
         ],
         [
             new("painbearer_three", "Wide Shoulders", "Bond can be on three allies.",

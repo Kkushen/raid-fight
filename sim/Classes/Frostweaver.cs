@@ -20,6 +20,8 @@ internal static class Frostweaver
         [
             new("frostweaver_blood", "Cold Blood", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("frostweaver_opening", "Winter's End", "Shatter hits 40% harder below 30% target health.",
+                new Tweak("shatter", s => s with { Finisher = 1.4f })),
         ],
         [
             new("frostweaver_brisk", "Brisk Cold", "Shatter needs 4 frost and hits for 32.",

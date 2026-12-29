@@ -300,7 +300,7 @@ public sealed partial class Guild
         return SellsFor(item);
     }
 
-    private int SellTheUseless() => Unclaimed.Where(i => !Wanted(i)).ToArray().Sum(Sell);
+    private int SellTheUseless() => Unclaimed.Where(i => !WorthKeeping(i)).ToArray().Sum(Sell);
 
     /// <summary>What is epic has to be won.</summary>
     private static bool ForSale(Item i) => i.Quality < Quality.Epic;

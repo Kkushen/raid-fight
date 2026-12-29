@@ -12,7 +12,7 @@ public class TalentTests
         Assert.All(Classes.All, c =>
         {
             Assert.InRange(c.Kit.Length, 3, 7);
-            Assert.Equal([1, 2, 1, 3, 1, 2], c.Tree.Select(row => row.Length));
+            Assert.Equal([2, 2, 1, 3, 1, 2], c.Tree.Select(row => row.Length));
             Assert.Equal(c.Kit.Length, c.Kit.Select(s => s.Id).Distinct().Count());
         });
         string[] talents = Classes.All.SelectMany(c => c.Tree).SelectMany(r => r).Select(t => t.Id).ToArray();

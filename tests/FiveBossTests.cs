@@ -112,7 +112,7 @@ public class FiveBossTests(ITestOutputHelper output)
                 Assert.StartsWith("Heroic, ", hard.Briefing[^1]);
                 Assert.Equal(boss.Briefing, boss.At(Difficulty.Normal).Briefing);
             }
-        var f = new Fight(1, Osric.Boss.At(Difficulty.Heroic), Party.AnyFive(10, 5, 1));
+        var f = new Fight(1, Osric.Boss.At(Difficulty.Heroic), Party.AnyFive(10, 9, 1));
         var leader = new Leader(1);
         int souls = 0;
         while (!f.Over && f.Time < 60f) { f.Step(); leader.Lead(f); souls = Math.Max(souls, f.Raiders.Count(r => r.Auras.Exists(a => a.Def.Id == "soulless"))); }
@@ -125,7 +125,7 @@ public class FiveBossTests(ITestOutputHelper output)
     public void HarderBossesTakeAFewTries(Difficulty difficulty, float power, int least, int most)
     {
         int[] won = [.. Encounters.Five.Select(b => Enumerable.Range(0, 30).AsParallel().Count(s =>
-            Sim.Run(new Fight(s, b.At(difficulty), Party.AnyFive(10, 5, s).Select(r => r with { Power = power })), new Leader(s).Lead).Won) * 100 / 30)];
+            Sim.Run(new Fight(s, b.At(difficulty), Party.AnyFive(10, 5, s).Select(r => r with { Power = power, Vitality = power })), new Leader(s).Lead).Won) * 100 / 30)];
         output.WriteLine($"{difficulty} at power {power}: {string.Join(' ', won)}");
         Assert.InRange(won.Average(), least, most);
     }

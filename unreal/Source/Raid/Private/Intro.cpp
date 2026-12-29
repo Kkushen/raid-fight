@@ -159,10 +159,10 @@ void ALoungeHud::IntroGear(float X, float W)
 		Say(Stats[i].Name, At + 56, 326, 16, White);
 		Say(Stats[i].Text, At + 56, 358, 13, Grey);
 	}
-	Tell(TEXT("Each point in your class's main stat adds 1% damage and healing. Rings adapt to the wearer. Health comes from item level. A level 1 item adds 2% base health, a level 2 item adds 3%, and so on."), Left, 416, Each, 15, White);
+	Tell(TEXT("Each main point adds 1% base damage and healing. Weapons favour this stat. Rings favour a secondary. Upper and lower armour each add 2% base health per item level."), Left, 416, Each, 15, White);
 	const float Right = Left + Span - Each;
 	Head(TEXT("Two matching pieces"), Right, 148, 32, White);
-	Tell(TEXT("Two items with the same secondary stat unlock the effect in gold. A trait or talent that already gives it cannot double it."), Right, 208, Each, 16, White);
+	Tell(TEXT("Reach 4 points in a secondary stat across at least two items to unlock its effect. Identical effects never stack."), Right, 208, Each, 16, White);
 	const struct { const TCHAR* Icon; const TCHAR* Name; const TCHAR* Text; const TCHAR* Pair; } Rows[] = {
 		{ TEXT("crit"), TEXT("Crit"), TEXT("Chance to hit or heal for double."), TEXT("Any enemy death readies all your spells.") },
 		{ TEXT("haste"), TEXT("Haste"), TEXT("Faster casts, attacks and periodic effects."), TEXT("Run 20% faster.") },
@@ -187,7 +187,7 @@ void ALoungeHud::IntroGear(float X, float W)
 
 void ALoungeHud::IntroManager(float X, float W)
 {
-	Tell(TEXT("Your first point can buy damage, quicker feet, better pay or cheaper recruits. Manager choices are permanent. Picking one side closes the other."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("Your first point can strengthen All In, buy quicker feet, better pay or cheaper recruits. Manager choices are permanent. Picking one side closes the other."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const TCHAR* Names[] = { TEXT("Fights"), TEXT("Gold"), TEXT("Recruiting") };
 	constexpr float Gap = 60;
 	const float Each = (W - 2 * Gap) / 3;

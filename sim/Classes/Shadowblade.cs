@@ -18,6 +18,8 @@ internal static class Shadowblade
         [
             new("shadowblade_keen", "Keen Blades", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("shadowblade_opening", "Cheap Shot", "Eviscerate costs 20 energy instead of 30.",
+                new Tweak("eviscerate", s => s with { Cost = 20f })),
         ],
         [
             new("shadowblade_deep", "Deep Poison", "Poison goes up to 6 stacks.",

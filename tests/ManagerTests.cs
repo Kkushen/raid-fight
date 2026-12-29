@@ -23,6 +23,20 @@ public unsafe class ManagerTests(ITestOutputHelper output)
     private static readonly string[] ForPurse = ["manager_books", "manager_books", "manager_haggling", "manager_lessons", "manager_lessons", "manager_usual"];
     private static readonly string[] ForRoster = ["manager_name", "manager_name", "manager_scouts", "manager_bench", "manager_bench", "manager_course"];
 
+    [Theory, InlineData(OrderKind.Burn, "all_in"), InlineData(OrderKind.HealUp, "heal_up")]
+    public void FightTalentsChangeTheOrderWhenItLands(OrderKind kind, string aura)
+    {
+        var g = With("manager_standards", "manager_standards", "manager_bandages");
+        var f = g.Begin(Brannoch.Boss, 1);
+        Sim.Run(f, until: 6f);
+        f.Issue(new Order(Groups.Everyone, kind));
+        Sim.Run(f, until: 9f);
+        var effects = f.Raiders.SelectMany(r => r.Auras).Where(a => a.Def.Id == aura).ToArray();
+        Assert.NotEmpty(effects);
+        Assert.All(effects, a => Assert.Equal(kind == OrderKind.Burn ? 1.45f : 12f,
+            kind == OrderKind.Burn ? a.Def.DamageDone : a.Def.Duration, 3));
+    }
+
     private static PullReport Win(Guild g, EncounterDef? boss = null)
     {
         boss ??= Brannoch.Boss;
@@ -128,7 +142,7 @@ public unsafe class ManagerTests(ITestOutputHelper output)
             Fight f = With(talents).Begin(Brannoch.Boss, 1);
             while (true) { f.Step(); if (f.Events.Find(e => e.Kind == EventKind.Damage && e.TargetId == "boss") is { Amount: > 0f } hit) return hit.Amount; }
         }
-        Assert.Equal(1.02f, FirstHit(ForFight) / FirstHit([]), 3);
+        Assert.Equal(1f, FirstHit(ForFight) / FirstHit([]), 3);
         Assert.Equal(plain.Raiders[0].MaxHp * 1.02f, backed.Raiders[0].MaxHp, 2);
         Assert.Equal(plain.PriceNow(OrderKind.Burn) * 0.9f, backed.PriceNow(OrderKind.Burn), 4);
         RaiderDef healer = Roster.Starting.First(r => r.Id == "mythmaster");
@@ -140,7 +154,7 @@ public unsafe class ManagerTests(ITestOutputHelper output)
             return f.Get("mythmaster").HealingDone;
         }
         Assert.Equal(1.03f, Heals(new Backing(Healing: 1.03f)) / Heals(Backing.None), 0.015f);
-        Assert.Equal(new Backing(1.02f, 1.03f), With("manager_standards", "manager_standards", "manager_bandages").Backing);
+        Assert.Equal(new Backing(BurnBonus: 20, HealSeconds: 4), With("manager_standards", "manager_standards", "manager_bandages").Backing);
 
         // the boss gives up at 3%, and not before
         int gaveUp = 0;

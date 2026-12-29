@@ -18,6 +18,8 @@ internal static class Pyromancer
         [
             new("pyromancer_heat", "Inner Heat", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("pyromancer_opening", "Banked Flame", "After standing still for 3 seconds, Fireball costs 1 mana instead of 2.",
+                new Tweak("fireball", s => s with { SteadyCost = 1f })),
         ],
         [
             new("pyromancer_fourth", "Fourth Ember", "Pyroblast needs 4 embers and hits for 44.",

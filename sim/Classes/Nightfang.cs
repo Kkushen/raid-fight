@@ -27,6 +27,8 @@ internal static class Nightfang
         [
             new("nightfang_noble", "Noble Blood", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("nightfang_opening", "Blood Price", "Slice returns 20% of its damage as health.",
+                new Tweak("slice", s => s with { Leech = 0.2f })),
         ],
         [
             new("nightfang_quick", "Quick Cuts", "Slice costs 11 energy.",

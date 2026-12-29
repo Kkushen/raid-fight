@@ -73,7 +73,7 @@ public class LootTests(ITestOutputHelper output)
     {
         Wearer[] all = [.. Classes.All.Select(c => c.Wears)];
         Item[] found = [.. Enumerable.Range(0, 300).SelectMany(seed => Loot.Drop(Encounters.Get("halvard"), all, new Random(seed)))];
-        Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(12, i.Might + i.Amount));
+        Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(6, i.Might + i.Amount));
         Assert.All(found.Where(i => i.Bonus == Bonus.Spirit), i => Assert.True(i.Main is MainStat.Any or MainStat.Intellect));
         Assert.All(found.Where(i => i.Bonus == Bonus.Stamina && i.Slot == Slot.Weapon), i => Assert.Equal(WeaponKind.Shield, i.Kind));
         Assert.True(found.Select(i => i.Bonus).Distinct().Count() == 5 && found.Select(i => i.Might).Distinct().Count() >= 4);
@@ -114,6 +114,55 @@ public class LootTests(ITestOutputHelper output)
         Assert.Equal(0f, hp);
         mage.Gear[0] = Ring(2, 9, Bonus.Stamina, 4, "c");
         Assert.Equal(health + 0.06f * mage.Def.MaxHp, mage.ForTheFight().Health, 3);
+    }
+
+    [Fact]
+    public void EarlyPartyDamageGrowsWithoutDoubling()
+    {
+        float previous = 0f, first = 0f;
+        for (int level = 1; level <= 5; level++)
+        {
+            float damage = Enumerable.Range(0, 120).AsParallel().Average(seed =>
+            {
+                var f = Sim.Run(new Fight(seed, Sim.Boss(), Party.AnyFive(level, level - 1, seed)), until: 90);
+                return f.Raiders.Where(r => r.Role is Role.Melee or Role.Ranged).Sum(r => r.DamageDone) / 90;
+            });
+            output.WriteLine($"Level {level}, three damage dealers over 90 seconds, {damage:F2} DPS");
+            if (level == 1) first = damage;
+            else Assert.InRange(damage / previous, 1.03f, 1.16f);
+            previous = damage;
+        }
+        Assert.InRange(previous / first, 1.3f, 1.6f);
+    }
+
+    [Fact]
+    public void ProgressIsContinuousAndStopsAtTheLevelCap()
+    {
+        Member m = Guild.FoundFive("Test", 4).Find("cruella")!;
+        for (int xp = 0; xp <= 80; xp++)
+        {
+            m.Xp = xp;
+            Assert.Equal(1f + xp * 0.002f, m.Power, 4);
+            Assert.Equal(m.Power, m.Vitality, 4);
+        }
+        Assert.Equal(Prices.Growth(Prices.XpAt(10)), Prices.Growth(10000));
+    }
+
+    [Fact]
+    public void EarlyDropsNeedAThirdPieceOrMorePoints()
+    {
+        Assert.Equal([2, 3, 4, 5, 6, 8, 10], Enumerable.Range(1, 7).Select(Loot.PointsOf));
+        Guild g = Guild.FoundFive("Test", 4);
+        Member mage = g.Find("cruella")!;
+        Item ring = Ring(1, 1, Bonus.Haste, 1, "a");
+        mage.Gear.Add(ring);
+        mage.Gear.Add(ring with { Id = "b", Slot = Slot.Upper });
+        Assert.False(Loot.Effects(mage).HasFlag(Quirk.Fleet));
+        Assert.Equal(1.02f, mage.Vitality, 4);
+        Assert.Equal("Haste 3/4", Loot.Trade(mage, ring with { Amount = 2 }));
+        Assert.Equal("+Speed", Loot.Trade(mage, ring with { Amount = 3 }));
+        mage.Gear.RemoveAt(1);
+        Assert.Equal("Need 2nd Haste", Loot.Trade(mage, ring with { Amount = 6 }));
     }
 
     [Fact]

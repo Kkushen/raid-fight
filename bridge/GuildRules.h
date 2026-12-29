@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 // Main: 0 any, 1 strength, 2 agility, 3 intellect. A class uses exactly one of them.
-// Power is how much of its main stat: "+1 Strength". One point is 1% more damage, healing and health. For a raider it is gear and level, 6 for each level. On an item for any class
+// Power is how much of its main stat: "+1 Strength". One point is 1% more base damage and healing. For a raider it includes 1 point per 5 XP, rounded. On an item for any class
 // it counts as the main stat of whoever wears it. Crit and Haste are in percent, one Stamina is 1.5% more health,
 // and one spirit is one more mana a minute.
 // Xp counts from the last level, out of XpNeeded, which is 0 at the highest. Points are free skill points. Undecided is how many things
@@ -30,8 +30,8 @@ typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stam
 // leather for agility, cloth for intellect. Look names the picture: the boss, then what it is, such as "brannoch_shield", "ashka_leather_upper",
 // "osric_ring_2", "brannoch_trinket_1". Without a picture of its own, take the general one for what comes after the boss.
 // Price is what the merchant asks for it on his shelf, and what he pays for it anywhere else.
-// Quality is the colour: 1 green (main stat only), 2 blue (with a bonus), 3 purple (trinket). Text says what a trinket does, or 0.
-typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price, Level; } RfItem;
+// Quality is the colour: 1 green (main stat only), 2 blue (with a bonus), 3 purple (trinket). Armour is percent base health. Text describes trinkets and matching effects.
+typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price, Level, Armour; } RfItem;
 
 // What an item from the chest or the shelf would mean for one raider. CanWear 0 or 1. Gain compares it with what they wear, above 0 is better.
 // Power to Haste are the change of each stat. Damage, Healing and Survival are what that comes to, in percent, such as 8.4: show these. Damage is 0 for healers and

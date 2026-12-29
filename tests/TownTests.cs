@@ -136,7 +136,8 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.Empty(m.Def.Talents); // not yet
         Assert.False(g.Train(m, "fireball"));
         m.Xp = Prices.XpAt(4);
-        Assert.Equal((4, 3, 4), (Guild.LevelOf(m), Guild.PointsOf(m), g.Undecided(m)));
+        Assert.Equal((4, 3, 5), (Guild.LevelOf(m), Guild.PointsOf(m), g.Undecided(m)));
+        g.Learn(m, 0, "pyromancer_heat");
         g.Learn(m, 1, "pyromancer_ignite");
         g.Learn(m, 1, "pyromancer_fourth"); // instead
         g.Learn(m, 3, "pyromancer_steps");  // too early
@@ -146,7 +147,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.False(g.Train(m, "pyroblast")); // no points left
         Assert.Equal(0, g.Undecided(m));
         SpellDef fireball = g.Begin(Brannoch.Boss, 1).Raiders.First(r => r.Id == "cruella").Kit.First(s => s.Id == "fireball");
-        Assert.Equal(14f * 1.15f, fireball.Amount, 3);
+        Assert.Equal(14f * 1.09f, fireball.Amount, 3);
         Guild.Unlearn(m);
         Assert.Equal(3, Guild.PointsOf(m));
 
@@ -457,7 +458,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         Guild back = Guild.Load(g.Save());
         Assert.Equal((Prices.Start, 3, 3, 5), (back.Gold, back.Quests.Count, back.Shelf.Count, back.Applicants.Count));
         Assert.Equal(("Gatewatch Bow", "Shield of the Broken Gate"), (back.Find("yolofant")!.Gear[0].Name, back.Unclaimed[0].Name));
-        Assert.All(back.Members, m => Assert.Equal((3, 2), (Guild.LevelOf(m), m.Def.Talents.Count))); // four wins open two rows, and the first has nothing to choose
+        Assert.All(back.Members, m => Assert.Equal((3, 2), (Guild.LevelOf(m), m.Def.Talents.Count))); // four wins open two rows, and both offer a choice
         Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
     }
 
@@ -569,11 +570,11 @@ public unsafe class TownTests(ITestOutputHelper output)
                 }
                 Assert.Equal((1, 0), (buy(stew), buy(stew)));
                 Assert.Equal((1, 0, -1), (learn(her, ignite), learn(her, hers), learn(her, nonsense)));
-                Assert.Equal(10, talents(her, p, 12));
-                Assert.Equal((1, 1, 1, 0, 4), (p[0].Chosen, p[2].Chosen, p[2].Open, p[3].Open, p[3].OpensAt));
+                Assert.Equal(11, talents(her, p, 12));
+                Assert.Equal((0, 1, 1, 0, 5), (p[0].Chosen, p[3].Chosen, p[3].Open, p[4].Open, p[4].OpensAt));
                 Assert.Equal((1, 0), (train(her, fireball), train(her, nonsense)));
                 Assert.Equal(6, skills(her, k, 12));
-                Assert.Equal((1, "Hits for 16.5. Hurts for 1.18 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
+                Assert.Equal((1, "Hits for 15.6. Hurts for 1.11 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
                 Assert.Equal(1, drill(her, awareness));
                 delegate* unmanaged[Cdecl]<RfLeader*, int, int> leaders = &Exports.GuildLeaders;
                 delegate* unmanaged[Cdecl]<byte*, int> lead = &Exports.GuildLeaderHire;

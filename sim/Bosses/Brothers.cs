@@ -41,7 +41,7 @@ public static class Brothers
         Hardnesses = [1f, 2.1f, 2.7f],
         Harder = b => b.Change("stampede", "Heroic, Stampede: Krag joins at 95% health instead of 75%.", a => a) with { Phases = [b.Phases[0] with { BelowHealth = 0.95f }, .. b.Phases[1..]] },
         Asks = false,
-        Tuning = TunedForFive(4.05f, 4.88f, 1.63f, 5.21f),
+        Tuning = TunedForFive(3.28f, 4.49f, 1.402f, 4.481f),
         Drops = new(["Warchief's Wall", "Older Brother's Fist", "Younger Brother's Knives", "Horn-Tipped Bow", "Staff of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
             ["Hoof-Dented Greaves", "Stampede Leathers", "Leggings for Standing Behind Someone"], ["Ring They Fought Over", "Band of the Other One"],
             [("Tooth, Lent by Dorn", Quirk.KillRush), ("Letter About Brannoch", Quirk.Unshaken)]),

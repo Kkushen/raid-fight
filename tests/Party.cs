@@ -29,7 +29,8 @@ public static class Party
         Item[] worn = Worn(r, gear, rng);
         return r with
         {
-            Morale = 0.6f, Talents = talents, Ranks = ranks, Power = Loot.Power(worn) + Prices.PowerPerLevel * (level - 1), Stats = Loot.Bonuses(worn),
+            Morale = 0.6f, Talents = talents, Ranks = ranks, Power = Loot.Power(worn) + Prices.Growth(Prices.XpAt(level)), Stats = Loot.Bonuses(worn),
+            Vitality = 1f + worn.Sum(i => i.Armour) * 0.01f + Prices.Growth(Prices.XpAt(level)),
         };
     })];
 

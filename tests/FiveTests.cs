@@ -279,7 +279,8 @@ public unsafe class FiveTests(ITestOutputHelper output)
                     Assert.Equal(5, Gains(item, gains, 8));
                     int to = Enumerable.Range(0, 5).MaxBy(i => gains[i].Gain);
                     Assert.Equal((1, chest[0].Power), (gains[to].CanWear, gains[to].Power));
-                    Assert.True(gains[to].Damage + gains[to].Healing > 0 && gains[to].Damage * gains[to].Healing == 0 && gains[to].Survival > 0);
+                    Assert.True(gains[to].Damage + gains[to].Healing > 0 && gains[to].Damage * gains[to].Healing == 0 );
+                    Assert.Equal(chest[0].Armour > 0 || chest[0].Bonus == (int)Bonus.Stamina, gains[to].Survival > 0);
                     Assert.Equal((0, won, 1), (Undo(0), Share(), Undo(0)));
                     Assert.Equal((1, won, 0), (Undo(1), Chest(chest, 16), Undo(1)));
                     fixed (byte* who = C(Say(gains[to].Member)))
@@ -296,7 +297,7 @@ public unsafe class FiveTests(ITestOutputHelper output)
                         var worn = stackalloc RfItem[5];
                         Assert.Equal((won - 1, 1), (Chest(chest, 16), Worn(who, worn, 5)));
                         Members(members, 8);
-                        Assert.Equal((1, 1), (members[to].Power - 6 * (members[to].Level - 1) - worn[0].Power + 1, worn[0].Power > 0 ? 1 : 0)); // the rest comes with levels
+                        Assert.Equal((1, 1), (members[to].Power - (int)MathF.Round(100 * Prices.Growth(Prices.XpAt(members[to].Level) + members[to].Xp)) - worn[0].Power + 1, worn[0].Power > 0 ? 1 : 0)); // the rest comes with levels
                     }
                 }
 

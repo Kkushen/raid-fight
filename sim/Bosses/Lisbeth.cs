@@ -37,7 +37,7 @@ public static class Lisbeth
         Hardnesses = [1f, 2.4f, 3.3f],
         Harder = b => b.Change("sweeping_light", "Heroic, Sweeping Light: The beam turns 20% faster.", a => a.Its<Zone>(z => z with { TurnRate = 0.6f })),
         Asks = false,
-        Tuning = TunedForFive(2.9f, 2.65f, 0.95f, 2.25f),
+        Tuning = TunedForFive(2.494f, 2.491f, 0.855f, 2.025f),
         Drops = new(["Shipwreck Shield", "Anchor Splinter", "Glass Fishing Knives", "Harpoon Bow", "Staff of the Last Boat"], ["Barnacle Plate", "Drowned Sailor's Coat", "Gown of Still Water"],
             ["Diver's Leaden Greaves", "Saltstiff Leathers", "Tideline Leggings"], ["Ring of the Front Row", "Pearl She Cried"],
             [("Note Nobody Heard", Quirk.QuickKick), ("Bottled Encore", Quirk.HealingDefense)]),

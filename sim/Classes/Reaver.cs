@@ -24,6 +24,8 @@ internal static class Reaver
         [
             new("reaver_arms", "Strong Arms", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("reaver_opening", "Last Cut", "Hack hits 25% harder below 30% target health.",
+                new Tweak("hack", s => s with { Finisher = 1.25f })),
         ],
         [
             new("reaver_relentless", "Relentless", "Frenzy lasts 8 seconds without a hit.",

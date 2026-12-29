@@ -38,7 +38,7 @@ public static class Gorrum
         Hardnesses = [1f, 2.9f, 3.9f],
         Harder = b => b.Change("earthshaker", "Heroic, Earthshaker: Comes after 4.6 seconds instead of 6.", a => a with { Spell = a.Spell with { CastTime = 4.6f } }),
         Asks = false,
-        Tuning = TunedForFive(2.41f, 4.04f, 1.15f, 3.57f),
+        Tuning = TunedForFive(2.41f, 3.798f, 1.058f, 3.284f),
         Drops = new(["Slab That Held", "Unfinished Statue's Arm", "Chipped Obsidian", "Quarry Longbow", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
             ["Rubble Greaves", "Sure-Foot Leathers", "Leggings of the Deep Vein"], ["Ring He Could Not Chew", "Band of Fool's Gold"],
             [("Finger Bone, Still Pointing", Quirk.KillRush), ("Gorrum's Second Breakfast", Quirk.HealingDefense)]),

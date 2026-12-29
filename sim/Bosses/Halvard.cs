@@ -12,7 +12,7 @@ using static School;
 public static class Halvard
 {
     /// <summary>Ice around one raider, who can do nothing until the others have broken it.</summary>
-    internal static readonly EnemyDef Coffin = new("coffin", "Cold Coffin", 80f) { Still = true, Reach = 1.6f };
+    internal static readonly EnemyDef Coffin = new("coffin", "Cold Coffin", 62f) { Still = true, Reach = 1.6f };
 
     public static readonly EncounterDef Boss = new("halvard", "Halvard, King Under the Ice", "The frozen lake",
         new("halvard", "Halvard, King Under the Ice", 2625f)
@@ -42,7 +42,7 @@ public static class Halvard
         Hardnesses = [1f, 1.95f, 2.6f],
         Harder = b => b.Change("four_shots", "Heroic, Four Shots: The last two shots deal 140% of their target's full health.", a => a.Its<Shots>(s => s with { Deadly = 2 })),
         Asks = false,
-        Tuning = TunedForFive(3.55f, 2.65f, 1.11f, 2.66f),
+        Tuning = TunedForFive(2.858f, 2.412f, 0.944f, 2.261f),
         Drops = new(["Door of the Frozen Hall", "Crown Splitter", "Icicles That Never Fell", "Bow of the Silent Hunt", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
             ["Glacier Greaves", "Leathers of the Silent Hunt", "Leggings of Black Ice"], ["Ring with Your Name on It", "Signet of the Last Guest"],
             [("The Fifth Bullet", Quirk.KillRush), ("Frozen Heartbeat", Quirk.CheatDeath)]),

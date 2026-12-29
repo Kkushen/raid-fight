@@ -29,7 +29,13 @@ public static class Manager
     }
 
     /// <summary>A stage wants its level, and most of the gear from the one before.</summary>
-    private static bool Ready(Guild g, EncounterDef boss) => g.Lineup(boss).Select(m => m.Power).DefaultIfEmpty(1f).Average() >= 1f + 0.1f * (Loot.LevelOf(boss) - 1) - 0.01f;
+    private static bool Ready(Guild g, EncounterDef boss)
+    {
+        int stage = Loot.LevelOf(boss);
+        float training = Prices.Growth(Prices.XpAt(stage));
+        float gear = stage == 1 ? 0f : 0.02f * Loot.PointsOf(stage - 1);
+        return g.Lineup(boss).Select(m => m.Power).DefaultIfEmpty(1f).Average() >= 1f + training + gear - 0.02f;
+    }
 
     private static bool StillPays(Guild g, EncounterDef boss) => g.Lineup(boss).Any(m => Guild.LevelOf(m) <= Loot.LevelOf(boss) || m.Gear.Count(i => i.Level >= Loot.LevelOf(boss)) < 5);
 

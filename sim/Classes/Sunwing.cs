@@ -17,6 +17,8 @@ internal static class Sunwing
         [
             new("sunwing_grace", "Grace", "Deals 4% more damage.",
                 new Gain { Damage = 1.04f }),
+            new("sunwing_opening", "Falling Star", "Dive deals 35% more damage below 30% target health.",
+                new Tweak("dive", s => s with { Finisher = 1.35f })),
         ],
         [
             new("sunwing_landing", "Blessed Landing", "Dive also heals the five most hurt for 6.",

@@ -3,13 +3,13 @@ using System.Globalization;
 namespace RaidFight.Sim;
 
 /// <summary>
-/// Trained spells. A rank makes a spell 5% stronger. The big ones, and those without any numbers, are ready 5% sooner instead.
+/// Trained spells. A rank makes a spell 3% stronger. The big ones, and those without any numbers, are ready 3% sooner instead.
 /// Also says in words what a spell does for one raider, with their gear and training counted in.
 /// </summary>
 public static class Skills
 {
     public const int MostRanks = 3;
-    private const float PerRank = 0.05f, Big = 30f; // seconds of cooldown from which a spell counts as big
+    private const float PerRank = 0.03f, Big = 30f; // seconds of cooldown from which a spell counts as big
 
     public static readonly IReadOnlyDictionary<string, int> None = new Dictionary<string, int>();
 
