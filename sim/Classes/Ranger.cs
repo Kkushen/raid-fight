@@ -21,9 +21,9 @@ internal static class Ranger
                 new Gain { Damage = 1.04f }),
         ],
         [
-            new("ranger_ricochet", "Ricochet", "Quick Shot bounces to one more enemy for 4.",
-                new Tweak("quick_shot", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 10f, Rest = 4f / 11.5f })),
-            new("ranger_steady", "Steady Hands", "After 3 seconds of standing still, Aimed Shot costs 25 focus.",
+            new("ranger_ricochet", "Ricochet", "For packs. Quick Shot bounces to two additional targets within 10 metres for 4 each.",
+                new Tweak("quick_shot", s => s with { Aim = Aim.Chain, Targets = 3, Radius = 10f, Rest = 4f / 11.5f })),
+            new("ranger_steady", "Steady Hands", "For long openings. After standing still for 3 seconds, Aimed Shot costs 25 focus instead of 35.",
                 new Tweak("aimed_shot", s => s with { SteadyCost = 25f })),
         ],
         [

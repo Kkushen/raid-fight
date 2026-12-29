@@ -45,7 +45,7 @@ public static unsafe partial class Exports
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_own_problem", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildOwnProblem(byte* name, byte* cls, int outfit)
     {
-        try { return Number(Ours.OwnProblem(Read(name), Playable(cls).Id, outfit)); }
+        try { return Number(Ours.OwnProblem(Read(name), Playable(cls).Id, outfit, Ours.OpeningParty)); }
         catch (Exception e) { return Fail(e); }
     }
 

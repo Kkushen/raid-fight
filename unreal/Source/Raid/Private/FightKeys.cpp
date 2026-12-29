@@ -10,7 +10,7 @@ namespace
 	const TCHAR* ScreenPart = TEXT("RaidFight.Layout"); // distances from where things belong, so it gets another name when that changes
 	const struct { const TCHAR* Id; const TCHAR* Name; } Parts[] = {
 		{ TEXT("Boss"), TEXT("Boss") }, { TEXT("Shout"), TEXT("Shouts") }, { TEXT("Pull"), TEXT("Pull") }, { TEXT("Raid"), TEXT("Raid") }, { TEXT("Target"), TEXT("Targets") }, { TEXT("Coming"), TEXT("Coming up") },
-		{ TEXT("Lust"), TEXT("Bloodlust") }, { TEXT("Specials"), TEXT("Cooldowns") }, { TEXT("Meter"), TEXT("Meter") }, { TEXT("Calls"), TEXT("Calls and rage") }, { TEXT("Orders"), TEXT("Orders") }, { TEXT("Mood"), TEXT("Mood") },
+		{ TEXT("Lust"), TEXT("War drums") }, { TEXT("Specials"), TEXT("Cooldowns") }, { TEXT("Meter"), TEXT("Meter") }, { TEXT("Calls"), TEXT("Calls and rage") }, { TEXT("Orders"), TEXT("Orders") }, { TEXT("Mood"), TEXT("Mood") },
 		{ TEXT("Moves"), TEXT("Moves") }, { TEXT("Decision"), TEXT("Decisions") }, { TEXT("News"), TEXT("News") }, { TEXT("Menu"), TEXT("Menu") },
 	};
 	static_assert(UE_ARRAY_COUNT(Parts) == (int32)EPart::Count);
@@ -44,12 +44,12 @@ FFightKeys& FFightKeys::Get()
 	if (The.Binds.Num()) return The;
 	const struct { EButton What; const TCHAR* Id; const TCHAR* Name; FKey Usual; } Known[] = {
 		{ EButton::Dodge, TEXT("Dodge"), TEXT("Dodge"), EKeys::One }, { EButton::Brace, TEXT("Brace"), TEXT("Brace"), EKeys::Two }, { EButton::Kick, TEXT("Kick"), TEXT("Kick"), EKeys::Three },
-		{ EButton::Adds, TEXT("Adds"), TEXT("Adds"), EKeys::Four }, { EButton::Gather, TEXT("Gather"), TEXT("Gather"), EKeys::Five },
-		{ EButton::Interrupt, TEXT("Interrupt"), TEXT("Kick, second key"), EKeys::Q }, { EButton::Defensive, TEXT("Defensive"), TEXT("Defensive"), EKeys::W }, { EButton::Dispel, TEXT("Dispel"), TEXT("Dispel"), EKeys::E }, { EButton::Focus, TEXT("Focus"), TEXT("Focus target"), EKeys::F },
-		{ EButton::Taunt, TEXT("Taunt"), TEXT("Taunt"), EKeys::R }, { EButton::Spread, TEXT("Spread"), TEXT("Spread"), EKeys::A }, { EButton::Stack, TEXT("Stack"), TEXT("Gather at a spot"), EKeys::S },
-		{ EButton::Bloodlust, TEXT("Bloodlust"), TEXT("Bloodlust"), EKeys::Z },
-		{ EButton::AllIn, TEXT("AllIn"), TEXT("All in"), EKeys::Six }, { EButton::Safe, TEXT("Safe"), TEXT("Play safe"), EKeys::Seven }, { EButton::HealUp, TEXT("HealUp"), TEXT("Heal up"), EKeys::Eight },
-		{ EButton::Calm, TEXT("Calm"), TEXT("Rally"), EKeys::Nine }, { EButton::Hype, TEXT("Hype"), TEXT("Hype"), EKeys::Zero },
+		{ EButton::Adds, TEXT("Adds"), TEXT("Adds"), EKeys::Four }, { EButton::Gather, TEXT("Gather"), TEXT("Gather"), EKeys::Q },
+		{ EButton::Interrupt, TEXT("Interrupt"), TEXT("Kick, second key"), FKey() }, { EButton::Defensive, TEXT("Defensive"), TEXT("Defensive"), EKeys::W }, { EButton::Dispel, TEXT("Dispel"), TEXT("Dispel"), EKeys::Six }, { EButton::Focus, TEXT("Focus"), TEXT("Focus target"), EKeys::F },
+		{ EButton::Taunt, TEXT("Taunt"), TEXT("Taunt"), EKeys::R }, { EButton::Spread, TEXT("Spread"), TEXT("Spread"), EKeys::E }, { EButton::Stack, TEXT("Stack"), TEXT("Gather at a spot"), EKeys::S },
+		{ EButton::Bloodlust, TEXT("Bloodlust"), TEXT("War drums"), EKeys::Z },
+		{ EButton::AllIn, TEXT("AllIn"), TEXT("All in"), EKeys::Seven }, { EButton::Safe, TEXT("Safe"), TEXT("Play safe"), EKeys::Eight }, { EButton::HealUp, TEXT("HealUp"), TEXT("Heal up"), EKeys::Five },
+		{ EButton::Calm, TEXT("Calm"), TEXT("Rally"), FKey() }, { EButton::Hype, TEXT("Hype"), TEXT("Hype"), FKey() },
 		{ EButton::Left, TEXT("Left"), TEXT("Go left"), EKeys::X }, { EButton::Right, TEXT("Right"), TEXT("Go right"), EKeys::C }, { EButton::In, TEXT("In"), TEXT("Gather at the boss"), EKeys::V },
 		{ EButton::Out, TEXT("Out"), TEXT("Get out"), EKeys::B }, { EButton::Behind, TEXT("Behind"), TEXT("Behind"), EKeys::D }, { EButton::Turn, TEXT("Turn"), TEXT("Turn boss"), EKeys::T },
 		{ EButton::Drag, TEXT("Drag"), TEXT("Move boss"), EKeys::M }, { EButton::Hold, TEXT("Hold"), TEXT("Hold"), EKeys::G }, { EButton::Home, TEXT("Home"), TEXT("Your spots"), EKeys::H },
@@ -65,7 +65,11 @@ FFightKeys& FFightKeys::Get()
 		if (GConfig->GetString(KeyPart, One.Id, Kept, GGameUserSettingsIni) && FKey(*Kept).IsValid()) Now = FKey(*Kept);
 		The.Binds.Add({ One.What, One.Id, One.Name, One.Usual, Now });
 	}
-	GConfig->GetInt(PlacePart, TEXT("Main"), The.Long, GGameUserSettingsIni);
+	if (!GConfig->GetInt(PlacePart, TEXT("Main"), The.Long, GGameUserSettingsIni))
+	{
+		The.DefaultBar();
+		return The;
+	}
 	The.Long = FMath::Clamp(The.Long, Least, Most);
 	// a list from an older version, or one somebody has touched by hand, may miss one or have it twice
 	TSet<int32> Seen;
@@ -211,14 +215,27 @@ void FFightKeys::SetMain(int32 Count)
 
 void FFightKeys::Reset()
 {
+	for (FBind& Bind : Binds) Bind.Now = Bind.Usual;
+	DefaultBar();
+	Save();
+}
+
+void FFightKeys::DefaultBar()
+{
 	Standing.Reset();
-	Long = Least;
+	Long = Most;
 	for (FBind& Bind : Binds)
 	{
-		Bind.Now = Bind.Usual;
 		if (CanMove(Bind.What)) Standing.Add((int32)Bind.What, (int32)Bind.What);
 	}
-	Save();
+	const EButton Extra[] = { EButton::Gather, EButton::Spread, EButton::Dispel, EButton::AllIn, EButton::Safe };
+	Standing.Add((int32)EButton::HealUp, (int32)EButton::None);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Extra); i++)
+	{
+		Standing.Add((int32)EButton::Extra + i, (int32)Extra[i]);
+		Standing.Add((int32)Extra[i], (int32)EButton::None);
+	}
+	Standing.Add((int32)EButton::Gather, (int32)EButton::HealUp);
 }
 
 void FFightKeys::Save() const

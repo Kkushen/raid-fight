@@ -34,8 +34,8 @@ internal static class Shadowblade
                 new Tweak("shadow_step", s => s with { Aura = new("smoke_trail", "Smoke Trail", Shadow, 3f) { DamageTaken = 0.5f } })),
             new("shadowblade_grim", "Grim Comfort", "Eviscerate heals for half of its damage.",
                 new Tweak("eviscerate", s => s with { Leech = 0.5f })),
-            new("shadowblade_stalker", "Stalker", "Shadow Step is ready every 10 seconds.",
-                new Tweak("shadow_step", s => s with { Cooldown = 10f })),
+            new("shadowblade_stalker", "Stalker", "Shadow Step is ready every 10 seconds and returns 15 energy on landing.",
+                new Tweak("shadow_step", s => s with { Cooldown = 10f, Gives = 15f })),
         ],
         [
             new("shadowblade_cold", "Cold Finish", "Eviscerate hits for 4 more.",

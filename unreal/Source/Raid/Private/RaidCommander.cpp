@@ -116,6 +116,8 @@ bool ARaidCommander::Knows(EButton What) const
 	}
 	if (FOptions::Get().Buttons == 1) return What <= EButton::Ranged;
 	if (FOptions::Get().Buttons != 0) return true;
+	// Keep advanced orders available in the full layout and on custom bindings.
+	if (What == EButton::Calm || What == EButton::Hype) return FFightKeys::Get().Of(What).IsValid();
 	if (What == EButton::Kick && Director->Rules()->CanStop()) return true;
 	if (What >= EButton::Dodge && What <= EButton::Gather) return Stage > 2 || Needed.Contains((int32)What - (int32)EButton::Dodge); // the calls this boss asks for
 	return StageFor(What) <= Stage;
@@ -147,8 +149,10 @@ void ARaidCommander::Teach()
 		if (Rules.Engaged() && Rules.Coming.Num()) // the list is empty before the pull
 			Show(TEXT("coming"), TEXT("What comes next"), TEXT("Every attack of the boss, and the seconds until it comes. A warning helps most while its line is lit. Too early and they forget it, too late and they can't react."), EButton::Continue, EPart::Coming);
 		const RfUnit* Boss = Rules.Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; });
-		if (Boss && Boss->Casting && Boss->CanStop && Rules.State.Time - Boss->CastStart > 0.7f)
-			Show(TEXT("interrupt"), TEXT("He is chanting"), TEXT("If he finishes, it hurts everybody. A blue bar under his name always means that somebody can interrupt it."), EButton::Kick, EPart::Boss);
+		if (Boss && Boss->Casting && Boss->CanStop && Rules.State.Time - Boss->CastStart > 0.15f)
+			Show(TEXT("interrupt"), TEXT("He is chanting"), TEXT("Kick now to stop War Chant. A tank, melee or ranged raider can interrupt a blue cast. Healers cannot. A call before the blue bar only warns them."), EButton::Kick, EPart::Boss);
+		if (Boss && Boss->Casting && FRules::Text(Boss->Casting) == TEXT("great_roar"))
+			Show(TEXT("brace"), TEXT("Great Roar"), TEXT("Everybody will be hit. Brace before the cast finishes to soften the blow."), EButton::Brace, EPart::Boss);
 		if (Rules.Zones.ContainsByPredicate([&](const RfZone& Z) { return !Z.Impacted && Z.ImpactAt - Rules.State.Time > 1.8f && Rules.State.Time - Z.SpawnedAt > 0.4f; }))
 			Show(TEXT("ring"), TEXT("The ring on the ground"), TEXT("This is where the rock lands. It hurts everybody who still stands inside. Your raiders run by themselves, and those who were warned start sooner."), EButton::Continue);
 		float Soonest = 100;
@@ -158,8 +162,7 @@ void ARaidCommander::Teach()
 			if (In > 0) Soonest = FMath::Min(Soonest, In);
 			if (In < Rules.Late || In > Rules.Best || !Rules.Engaged() || bSaid(Next)) continue;
 			if (Next.Call == ECall::Dodge) Show(TEXT("dodge"), TEXT("Boulder Toss"), TEXT("He throws a rock at the spot where one of your raiders stands. It lands 3 seconds later and hurts everybody within 4 metres."), EButton::Dodge, EPart::Coming);
-			if (Next.Call == ECall::Kick) Show(TEXT("kick"), TEXT("Something new: War Chant"), TEXT("A song that hurts the whole raid if he gets to the end of it. Raiders who know that it is coming are ready to interrupt him."), EButton::Kick, EPart::Coming);
-			if (Next.Call == ECall::Brace) Show(TEXT("brace"), TEXT("The last one: Great Roar"), TEXT("Nobody can dodge it and nobody can stop it. It hits the whole raid, but whoever is braced takes much less."), EButton::Brace, EPart::Coming);
+			if (Next.Call == ECall::Brace) Show(TEXT("brace"), TEXT("Great Roar"), TEXT("Nobody can dodge it and nobody can stop it. It hits the whole raid, but whoever is braced takes much less."), EButton::Brace, EPart::Coming);
 		}
 		// in a quiet moment, once they have shouted a little
 		if (Rules.Engaged() && Rules.State.Rage > 0.15f && Rules.Zones.IsEmpty() && Boss && !Boss->Casting && Soonest > 5)
@@ -282,8 +285,8 @@ void ARaidCommander::Buttons(float Seconds)
 		}
 		if (AFightHud* Hud = Screen(); Hud && Hud->bLog)
 		{
-			const FKey Tabs[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
-			for (int32 i = 0; i < 4; i++) if (WasInputKeyJustPressed(Tabs[i])) Hud->TurnLog(i);
+			const FKey Tabs[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+			for (int32 i = 0; i < UE_ARRAY_COUNT(Tabs); i++) if (WasInputKeyJustPressed(Tabs[i])) Hud->TurnLog(i);
 			if (WasInputKeyJustPressed(EKeys::Tab)) Hud->SwapLog();
 			if (WasInputKeyJustPressed(EKeys::Up)) Hud->StepLog(-1);
 			if (WasInputKeyJustPressed(EKeys::Down)) Hud->StepLog(1);

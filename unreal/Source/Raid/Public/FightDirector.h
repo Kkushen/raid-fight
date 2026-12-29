@@ -31,6 +31,7 @@ struct FZoneMark
 	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> Rock; // on its way through the air, or lying there for good
 	UPROPERTY(Transient) TObjectPtr<ADecalActor> Floor;     // everything else, if this is the only safe place
 	int32 Owner = 0;                                        // whose soul it is
+	float UpdatedAt = -1;
 	float Leaves = 0;                                       // seconds it stays in his hand
 	FVector From = FVector::ZeroVector;
 	bool bSeen = false;

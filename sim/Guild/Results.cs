@@ -60,7 +60,7 @@ public sealed partial class Guild
         {
             Kills[key] = Kills.GetValueOrDefault(key) + 1;
             Best.Remove(key);
-            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Classes.Get(r.Def.Class).Wears)], rng, i => Wanting(i).Count > 0);
+            drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Classes.Get(r.Def.Class).Wears)], rng, Wanted);
             Unclaimed.AddRange(drops);
         }
         if (!won && !Kills.ContainsKey(key)) Best[key] = Math.Min(before, left);
@@ -98,7 +98,10 @@ public sealed partial class Guild
     // ---- loot ------------------------------------------------------------------------------------------
 
     /// <summary>Who would like this, most to gain first. Between equals, whoever has the least so far.</summary>
-    public List<Member> Wanting(Item item) => Members.Where(m => m.Gain(item) > 0).OrderByDescending(m => m.Gain(item)).ThenBy(m => m.GearLevel).ThenByDescending(m => m.Kills).ToList();
+    public List<Member> Wanting(Item item) => Members.Select(m => (Who: m, Gain: m.Gain(item))).Where(x => x.Gain > 0)
+        .OrderByDescending(x => x.Gain).ThenBy(x => x.Who.GearLevel).ThenByDescending(x => x.Who.Kills).Select(x => x.Who).ToList();
+
+    private bool Wanted(Item item) => Members.Any(m => m.Gain(item) > 0);
 
     /// <summary>
     /// Hands an item over, for good. Everybody who needed it more notices, and their rivals notice twice.

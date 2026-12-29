@@ -631,7 +631,11 @@ public sealed partial class Fight
         float reach = e.IsBoss ? e.Reach + 0.6f : e.Reach;
         if (Vector2.DistanceSquared(e.Pos, target.Pos) > reach * reach)
         {
-            MoveToward(e, target.Pos, e.Speed * e.SpeedMod, reach - 0.4f);
+            // A heroic boss catches up after losing a full swing to kiting.
+            float pace = e.Speed * e.SpeedMod;
+            if (e.IsBoss && Encounter.Difficulty != Difficulty.Normal && Time > e.NextSwingAt + e.Def.SwingEvery)
+                pace = MathF.Max(pace, 1.5f * RunSpeed);
+            MoveToward(e, target.Pos, pace, reach - 0.4f);
             return;
         }
         Face(e, target.Pos);

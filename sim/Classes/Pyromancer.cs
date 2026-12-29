@@ -30,9 +30,9 @@ internal static class Pyromancer
                 new Tweak("fireball", s => s with { Amount = 15f })),
         ],
         [
-            new("pyromancer_steps", "Hot Steps", "Scorch hits for 8.",
-                new Tweak("scorch", s => s with { Amount = 8f })),
-            new("pyromancer_breath", "Deep Breath", "Draw Breath gives 45 mana.",
+            new("pyromancer_steps", "Hot Steps", "While moving, Scorch hits for 8 and builds an ember.",
+                new Tweak("scorch", s => s with { Amount = 8f, Lights = 1 })),
+            new("pyromancer_breath", "Deep Breath", "For long fights. Draw Breath restores 45 mana instead of 30.",
                 new Tweak("draw_breath", s => s with { Gives = 45f })),
             new("pyromancer_torn", "Torn Space", "Learn Torn Space: steps through a portal out of danger.",
                 new Learn(new("torn_space", "Torn Space", Fire, 0f, 25f) { Aim = Aim.Self, IsHeal = true, Use = Use.Danger, Quick = true, Leap = Leap.Away })),

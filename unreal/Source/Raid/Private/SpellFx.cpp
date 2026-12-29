@@ -114,7 +114,7 @@ void USpellFx::Give(FSpellGlow& Glow)
 	Glow = FSpellGlow();
 }
 
-void USpellFx::Crowd(int32 Raiders) { Quiet = FMath::GetMappedRangeValueClamped(FVector2f(5, 20), FVector2f(0.85f, 0.5f), (float)Raiders); }
+void USpellFx::Crowd(int32 Raiders) { Quiet = FMath::GetMappedRangeValueClamped(FVector2f(5, 20), FVector2f(0.85f, 0.4f), (float)Raiders); }
 
 float USpellFx::Loud(const FSpellArt& Art) const { return Art.bFoe ? 1 : Quiet; }
 
@@ -234,7 +234,7 @@ void USpellFx::Blast(int32 School, const FVector& Where, float Size) { if (Schoo
 void USpellFx::Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet)
 {
 	const FSpellArt* Art = ArtOf(Spell);
-	if (!Art) { Hit(School, Chest, 0.6f); return; }
+	if (!Art) { Hit(School, Chest, Quiet < 0.8f ? 0.38f : 0.6f); return; }
 	const float Size = Loud(*Art);
 	if (!Art->bFoe && Art->HitSize <= 1 && Quiet < 0.8f) // twenty of them hit something all the time, and nobody looks at each of these
 	{

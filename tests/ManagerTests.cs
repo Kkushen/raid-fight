@@ -30,14 +30,51 @@ public unsafe class ManagerTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TheFirstFightPointCanBuyMovementInsteadOfDamage()
+    {
+        Guild g = With("manager_march");
+        Assert.False(g.LearnAsManager("manager_standards"));
+        Assert.Equal(1.05f, g.Backing.Speed);
+        Assert.True(g.LearnAsManager("manager_march"));
+        Assert.Equal(1f, g.Backing.Damage);
+        var race = Guild.Load(g.Save()).Begin(Brannoch.Boss, 7);
+        var control = With().Begin(Brannoch.Boss, 7);
+        foreach (var (fast, slow) in race.Raiders.Zip(control.Raiders))
+            Assert.Equal(slow.Def.Backing.Speed * 1.1f, fast.Def.Backing.Speed, 4);
+    }
+
+    [Fact]
+    public void CapstonesChangeWhatWeBringAndWhoLearns()
+    {
+        Guild rescue = With([.. ForFight[..^1], "manager_rescue"]);
+        rescue.Supplies.Add("salts");
+        Assert.Equal(3, rescue.Begin(Brannoch.Boss, 1).Raises);
+        Assert.True(rescue.RuledOut(ManagerTalents.Find("manager_enough")!));
+        Guild stock = With([.. ForPurse[..^1], "manager_restock"]);
+        stock.Supplies.AddRange(["ale", "stew", "potions"]);
+        stock.Finish(stock.Begin(Brannoch.Boss, 1));
+        Assert.Equal(["stew", "potions"], stock.Supplies);
+        Win(stock);
+        Assert.Empty(stock.Supplies);
+        Guild pack = With([.. ForRoster[..^1], "manager_pack"]);
+        Member bench = pack.Find("cruella")!;
+        pack.Pick(bench, false);
+        Win(pack);
+        Assert.Equal(pack.Find("varedan")!.Xp, bench.Xp);
+        Assert.True(bench.Xp > 0);
+    }
+
+    [Fact]
     public void TheManagerLevelsUpWithTheRaiders()
     {
         Guild g = Guild.FoundFive("Test", 1);
         Assert.Equal((1, 0), (g.ManagerLevel, g.ManagerPoints));
         Assert.False(g.LearnAsManager("manager_books"));
         Assert.Equal(0, Win(g).ManagerLevel);
+        Assert.Equal(0, Win(g).ManagerLevel);
+        Assert.Equal(g.Find("varedan")!.Xp, 2 * g.ManagerXp);
+        Assert.Equal(0, Win(g).ManagerLevel);
         Assert.Equal(2, Win(g).ManagerLevel);
-        Assert.Equal(g.Find("varedan")!.Xp, g.ManagerXp);
         Assert.Contains(g.Log, n => n.Text.Contains("level 2 as a manager"));
         Assert.True(g.LearnAsManager("manager_books"));
         Assert.Equal(0, g.ManagerPoints);
@@ -139,11 +176,16 @@ public unsafe class ManagerTests(ITestOutputHelper output)
 
         g.Gold = 1000;
         g.Supplies.Clear();
-        Assert.Equal((0, 1000), (g.PriceOf(Guild.Offers[1]), g.Gold));
+        Guild grant = With(ForPurse[..^1]);
+        int coins = grant.Gold;
+        Assert.True(grant.LearnAsManager("manager_usual"));
+        Assert.Equal(coins + 250, grant.Gold);
+        Assert.Equal(grant.Gold, Guild.Load(grant.Save()).Gold);
+        int potions = g.PriceOf(Guild.Offers[1]);
         Assert.True(g.Buy("potions"));
-        Assert.Equal((1000, 14), (g.Gold, g.PriceOf(Guild.Offers[0]))); // the second one costs, with ten percent off 15
+        Assert.Equal((1000 - potions, 14), (g.Gold, g.PriceOf(Guild.Offers[0])));
         Assert.True(g.Drill(g.Members[0], "composure"));
-        Assert.Equal(1000 - 24, g.Gold);
+        Assert.Equal(1000 - 24 - potions, g.Gold);
         Item item = g.Shelf[0];
         Assert.Equal((int)MathF.Round(Prices.ForItem(item) * 0.9f), g.PriceOf(item));
         Assert.True(With("manager_books", "manager_books", "manager_market").SellsFor(item) > Prices.ForSelling(item));

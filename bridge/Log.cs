@@ -5,7 +5,7 @@ using RaidFight.Sim;
 namespace RaidFight.Bridge;
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfSum { public int Key, School, Hits, Criticals, Casts; public float Amount, Wasted, Largest; }
+public struct RfSum { public int Key, School, Hits, Criticals, Casts; public float Amount, Wasted, Largest, First, Last; }
 
 // What everybody did, ability by ability, for the meter and for the page after a fight.
 public static unsafe partial class Exports
@@ -23,7 +23,7 @@ public static unsafe partial class Exports
             foreach (LogSum s in Get(fight).Fight.Sums((LogKind)kind, Whom(who), (LogSplit)split, from, to))
             {
                 if (n >= room) break;
-                into[n++] = new RfSum { Key = Number(s.Key), School = (int)s.School, Hits = s.Hits, Criticals = s.Criticals, Casts = s.Casts, Amount = s.Amount, Wasted = s.Wasted, Largest = s.Largest };
+                into[n++] = new RfSum { Key = Number(s.Key), School = (int)s.School, Hits = s.Hits, Criticals = s.Criticals, Casts = s.Casts, Amount = s.Amount, Wasted = s.Wasted, Largest = s.Largest, First = s.First, Last = s.Last };
             }
             return n;
         }

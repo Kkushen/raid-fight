@@ -161,7 +161,6 @@ private:
 	bool bBooked = false;           // the guild fought, and the rest says what it got
 	TArray<RfOther> Others;         // the parties that were somewhere else in the meantime
 	bool bNext = false;             // there is another boss after this one
-	FString Meanwhile;              // what the other guild did
 	RfReport Report{};
 	TArray<RfQuest> Finished;
 	TArray<RfMember> After;         // everybody, afterwards
@@ -183,7 +182,10 @@ private:
 	float LogGrab = -1;             // where the mouse went down on the curve
 	FString LogAsked;               // what the lists below were added up for
 	TArray<RfSum> LogRaid, LogRows;
-	TArray<float> LogFlow;
+	TArray<float> LogFlow, Smoothed;
+	float LogPeak = 1, WorkAt = -1;
+	int32 WorkId = 0, WorkMeter = -1;
+	TArray<RfSum> Work;
 	TArray<int32> LogOrder;         // the raiders as they stand there
 	FBox2D Rolls = FBox2D(ForceInit); // where the wheel turns it, in pixels. Not valid while everything fits
 	static constexpr int32 Timers = 5;

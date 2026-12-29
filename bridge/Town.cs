@@ -210,6 +210,14 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    private static string TalentText(Member m, TalentDef talent)
+    {
+        foreach (Habit habit in talent.Perks.OfType<Habit>())
+            if (habit.Quirk != Quirk.CheatDeath && (Loot.Effects(m) & habit.Quirk) != 0)
+                return talent.Text + " Already active from gear or a trait. Does not stack.";
+        return talent.Text;
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_talents", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildTalents(byte* member, RfPick* into, int room)
     {
@@ -222,7 +230,7 @@ public static unsafe partial class Exports
             {
                 int at = Prices.RowsOpenAt(tree.Length)[row];
                 foreach (TalentDef t in choices)
-                    if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(t.Text), Row = row, Chosen = m.Def.Talents.Contains(t.Id) ? 1 : 0, Open = level >= at ? 1 : 0, OpensAt = at };
+                    if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(TalentText(m, t)), Row = row, Chosen = m.Def.Talents.Contains(t.Id) ? 1 : 0, Open = level >= at ? 1 : 0, OpensAt = at };
                 row++;
             }
             return n;

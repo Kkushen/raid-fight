@@ -37,6 +37,7 @@ private:
 	FVector Lean(const FVector& From, const FVector& Place) const;
 
 	FVector Focus = FVector::ZeroVector, Shift = FVector::ZeroVector;
+	float ZoomTime = 0;
 	float LeanZoom = 1; // stays as it was while the player has moved the view
 	bool bSettled = false;
 };

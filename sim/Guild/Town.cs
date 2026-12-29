@@ -78,7 +78,7 @@ public sealed partial class Guild
     private bool HasPartySlot(Role role)
     {
         int limit = role is Role.Tank or Role.Healer ? 1 : 3;
-        return Party.Count(o => o.Role == role || ((role is Role.Melee or Role.Ranged) && (o.Role is Role.Melee or Role.Ranged))) < limit;
+        return Party.Count() < PartySize && Party.Count(o => o.Role == role || ((role is Role.Melee or Role.Ranged) && (o.Role is Role.Melee or Role.Ranged))) < limit;
     }
 
     /// <summary>What the player should know before leaving, or empty.</summary>
@@ -97,9 +97,13 @@ public sealed partial class Guild
     {
         if (Locked(boss) is { Length: > 0 } locked) throw new InvalidOperationException(locked);
         Settled();
+        // Keep the teaching pull short enough for the three lessons. Replays use full health.
+        if (boss.Id == Brannoch.Boss.Id && boss.Difficulty == Difficulty.Normal && !Kills.ContainsKey(KeyOf(boss)))
+            boss = boss with { Tuning = [.. boss.Tuning.Select(t => t with { Health = t.Health * 0.56f })] };
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
         var fight = new Fight(seed, boss, Lineup(boss).Select(m => m.ForTheFight()).Select(d => d with { Backing = Backing, Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeader?.Leads, Voice = OwnVoice, BossFallsAt = BossesFallAt };
-        if (Supplies.Contains("salts")) fight.BringSalts();
+        if (Supplies.Contains("salts")) fight.BringSalts(); // honour a purchase in a saved guild
+        if (Knows("manager_rescue")) fight.BringSalts();
         return fight;
     }
 
@@ -242,13 +246,12 @@ public sealed partial class Guild
 
     // ---- the merchant ---------------------------------------------------------------------------------
 
-    private const float StewGives = 0.02f;
+    private const float StewGives = 0.01f;
 
     public static readonly Offer[] Offers =
     [
-        new("stew", "Hearty Stew", "Everybody has 2 more of their main stat in the next fight.", Prices.Stew),
+        new("stew", "Hearty Stew", "Everybody gains 1 main stat for the next fight.", Prices.Stew),
         new("potions", "Healing Potions", "One for everybody in the next fight. They drink it below 35% health, and it heals 30% of their health.", Prices.Potions),
-        new("salts", "Smelling Salts", "You can bring back one more fallen raider in the next fight.", Prices.Salts),
         new("ale", "A Round of Ale", "Lifts everybody's mood at once. One round between two fights. Command's books call it liquid morale.", Prices.Ale),
     ];
 
@@ -284,7 +287,7 @@ public sealed partial class Guild
     public int GiveAll()
     {
         int given = 0;
-        for (; Unclaimed.Find(i => Wanting(i).Count > 0) is Item i; given++) Award(i, Wanting(i).OrderByDescending(m => m.InParty || m.InRaid).First());
+        for (; Unclaimed.Find(Wanted) is Item i; given++) Award(i, Wanting(i).OrderByDescending(m => m.InParty || m.InRaid).First());
         return given;
     }
 
@@ -297,7 +300,7 @@ public sealed partial class Guild
         return SellsFor(item);
     }
 
-    private int SellTheUseless() => Unclaimed.Where(i => Wanting(i).Count == 0).ToArray().Sum(Sell);
+    private int SellTheUseless() => Unclaimed.Where(i => !Wanted(i)).ToArray().Sum(Sell);
 
     /// <summary>What is epic has to be won.</summary>
     private static bool ForSale(Item i) => i.Quality < Quality.Epic;
@@ -308,7 +311,7 @@ public sealed partial class Guild
         EncounterDef from = Met().FindLast(e => Kills.ContainsKey(KeyOf(e))) ?? Encounters.Five[0];
         Shelf = [];
         for (int tries = 0; Shelf.Count < OnTheShelf && tries < 20; tries++)
-            foreach (Item i in Loot.Drop(from, [.. Members.Select(m => m.Wears)], Dice(), i => ForSale(i) && Wanting(i).Count > 0))
+            foreach (Item i in Loot.Drop(from, [.. Members.Select(m => m.Wears)], Dice(), i => ForSale(i) && Wanted(i)))
                 if (Shelf.Count < OnTheShelf && Shelf.All(o => o.Name != i.Name)) Shelf.Add(i);
     }
 
@@ -335,7 +338,8 @@ public sealed partial class Guild
     {
         Settled();
         int sold = SellTheUseless();
-        Supplies.Clear();
+        if (!fight.Won && Knows("manager_restock")) Supplies.Remove("ale");
+        else Supplies.Clear();
         List<(int Group, Fight Fight)> elsewhere = ElsewhereToday(fight);
         PullReport ours = Settle(fight, 1);
         PullReport[] others = [.. elsewhere.Select(e => Settle(e.Fight, e.Group))];

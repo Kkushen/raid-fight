@@ -13,7 +13,8 @@ void ALoungeGame::Reread()
 	Town = FGuild::Town();
 	Manager = FGuild::Manager();
 	ManagerTalents = FGuild::ManagerTalents();
-	Members = FGuild::Members();
+	Loot.Read();
+	Members = Loot.Members;
 	Recruits = FGuild::Recruits();
 	Shelf = FGuild::Shelf();
 	Offers = FGuild::Offers();
@@ -28,9 +29,7 @@ void ALoungeGame::Reread()
 	if (Ending.IsEmpty()) Ending = FGuild::Ending();
 	Theirs = FGuild::RivalMembers();
 	Studied = 0;
-	Worn.Reset();
-	for (const RfMember& One : Members) Worn.Add(FGuild::Worn(FRules::Text(One.Id)));
-	Loot.Read();
+	Worn = Loot.Worn;
 	Wanted = FMath::Clamp(Wanted, 0, FMath::Max(0, Shelf.Num() + Offers.Num() - 1));
 	Wanting = Shelf.IsValidIndex(Wanted) ? FGuild::Gains(FRules::Text(Shelf[Wanted].Id)) : TArray<RfGain>();
 }
@@ -97,9 +96,16 @@ void ALoungeHud::Reseat(int32 Which, bool bParty, int32 Instead)
 		const FString Who = FRules::Text(Game->Members[Which].Id), Other = Game->Members.IsValidIndex(Instead) ? FRules::Text(Game->Members[Instead].Id) : FString();
 		// they change places, also with somebody from another party
 		const int32 From = Game->Members[Which].Group, Back = Game->Members.IsValidIndex(Instead) ? Game->Members[Instead].Group : 0;
-		if (!Other.IsEmpty()) Take(Other, false);
-		if (Page) FGuild::Assign(Who, 0);
-		Take(Who, bParty, Back);
+		// A refused swap must leave both line-ups intact.
+		if (!Other.IsEmpty() && (Page == 1 || (Page && (From == 1 || Back == 1))) &&
+			FMath::Min(2, Game->Members[Which].Role) != FMath::Min(2, Game->Members[Instead].Role)) return;
+		if (!Other.IsEmpty() && !Take(Other, false)) return;
+		if (!Take(Who, bParty, Back))
+		{
+			if (!Other.IsEmpty()) Take(Other, bParty, Back);
+			Game->Changed();
+			return;
+		}
 		if (!Other.IsEmpty()) Take(Other, !bParty, From);
 	}
 	Player->Opened = EPlace::Roster; // the numbers may have changed
@@ -115,12 +121,35 @@ void ALoungeHud::Quick(const FVector2D& Pixel)
 	if (On->Kind == TEXT("raider") && Game->Members.IsValidIndex(Which)) Reseat(Which, !Comes(Game->Members[Which])); // recruits cost money, so they are asked for
 }
 
-void ALoungeHud::Turn(int32 By)
+TArray<int32> ALoungeHud::RosterOrder() const
 {
-	const int32 At = Player->Opened == EPlace::Roster ? FirstOf() : (int32)Player->Opened - (int32)EPlace::Raider, All = Game->Members.Num();
-	if (!All || At < 0 || At >= All) return;
-	Player->Opened = (EPlace)((int32)EPlace::Raider + (At + By + All) % All);
+	TArray<int32> Order;
+	for (int32 i = 0; i < Game->Members.Num(); i++) Order.Add(i);
+	auto Rank = [this](const RfMember& One) { return (Comes(One) ? 0 : 100) + (Player->Page ? One.Group * 10 : 0) + One.Role; };
+	Order.StableSort([&](int32 A, int32 B) { return Rank(Game->Members[A]) < Rank(Game->Members[B]); });
+	return Order;
+}
+
+void ALoungeHud::Turn(int32 By, bool bUnspent)
+{
 	Sacking = 0;
+	const int32 Pick = (int32)Player->Opened;
+	if (!bUnspent && Pick >= (int32)EPlace::Recruit && Game->Recruits.Num())
+	{
+		const int32 Base = (int32)EPlace::Recruit, Count = Game->Recruits.Num();
+		Player->Opened = (EPlace)(Base + (Pick - Base + By + Count) % Count);
+		return;
+	}
+	const TArray<int32> Order = RosterOrder();
+	const int32 At = Player->Opened == EPlace::Roster ? 0 : Order.IndexOfByKey(Pick - (int32)EPlace::Raider);
+	for (int32 n = 1; n <= Order.Num(); n++)
+	{
+		const int32 i = Order[(At + By * n + Order.Num()) % Order.Num()];
+		if (bUnspent && !Game->Members[i].Undecided) continue;
+		Player->Opened = (EPlace)((int32)EPlace::Raider + i);
+		if (bUnspent) Player->bTraining = true;
+		break;
+	}
 }
 
 void ALoungeHud::Note(float X, float Y, float R)
@@ -149,7 +178,7 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 		Slab(X, Y, Size, Size, 8, ESlab::Hollow, FLinearColor::Transparent, 0.7f * Shown);
 		return;
 	}
-	const bool bOn = Player->Opened == What || (Player->Opened == EPlace::Roster && (int32)What == (int32)EPlace::Raider + FirstOf());
+	const bool bOn = Player->Opened == What || (Player->Opened == EPlace::Roster && (int32)What == (int32)EPlace::Raider + FirstRaider);
 	const bool bOver = Spot(X, Y, Size, Size + 34, [this, What] { if (Player->Opened != What) Player->Open(What); Sacking = 0; });
 	const bool bNew = (int32)What >= (int32)EPlace::Recruit;
 	const FString Name = FRules::Text(Who->Name);
@@ -158,17 +187,24 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	Painting(Who->Id, ClassOf(*Who), X + 5, Y + 5, Size - 10, Shown * (bOn || bOver ? 1 : 0.8f));
 	Fade(X + 5, Y + Size - 71, Size - 10, 66, Faded(Night, 0.95f * Shown));
 	const float Small = FMath::Clamp(Size / 178, 0.62f, 1.f); // of a big guild
-	const int32 Letters = Small < 0.8f ? 10 : 11;
+	const int32 Letters = Size >= 150 ? 12 : 11;
 	const bool bNarrow = Small < 0.8f; // then the name has a line of its own
 	Crest(TEXT("class/") + ClassOf(*Who), X + 24 * Small, Y + Size - (bNarrow ? 38 : 24 * Small), 18 * Small, false, Shown);
 	const float Aside = bNarrow ? 7 : 46 * Small;
 	const int32 Fits = Fit(Name, bNarrow ? 11 : 13, Size - Aside - (bNarrow ? 4 : 6));
 	Say(Name, X + Aside, Y + Size - (bNarrow ? 15 : 24 * Small) - Fits * 0.95f, Fits, Faded(White, Shown));
 	Fill(X, Y + Size + 6, Size * FMath::Clamp(Who->Mood, 0.f, 1.f), 3, Faded(MoodColour(Who->Mood), Shown));
-	Say(FString::Printf(TEXT("%ls %d"), bNew && Size < 100 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Size + 14, Letters, Faded(White, Shown), 0, false);
+	Say(FString::Printf(TEXT("%ls %d"), Size < 150 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Size + 14, Letters, Faded(White, Shown), 0, false);
 	if (bNew) Coins(Who->Fee, X + Size, Y + Size + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
-	else if (Who->Power) Say(FString::Printf(TEXT("+%d"), Who->Power), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
+	else if (Who->GearTenths) Say(FString::Printf(TEXT("%ls%.1f"), Size >= 128 ? TEXT("Gear ") : TEXT(""), Who->GearTenths / 10.f), X + Size, Y + Size + 14, Letters, Faded(Brass, Shown), 1);
 	Stars(Who->Tier, X + 17 * Small, Y + 17 * Small, 9 * Small);
+	if (Over(X, Y, Size * 0.52f, 35 * Small))
+		Tip(TEXT("Star rating"), TEXT("A snapshot of current habits. Rotation and footwork count most. Stars affect hiring fees and how long a recruit waits. They give no extra XP."), X, Y + 40);
+	if (!bNarrow)
+	{
+		const TCHAR* JobName = Who->Role == 0 ? TEXT("Tank") : Who->Role == 1 ? TEXT("Healer") : Who->Role == 2 ? TEXT("Melee") : TEXT("Ranged");
+		Say(JobName, X + Size - 10, Y + Size - 57, 11, Faded(White, Shown), 1);
+	}
 	if (Who->Own) Crown(X + 19 * Small, Y + 43 * Small, 13 * Small);
 	if (!bNew && TalentsOf(*Who)) Note(X + Size - 17 * Small, Y + 17 * Small, 16 * Small);
 	else if (Who->Undecided && !bNew) { const float In = 16 * Small; Shine(X + Size - In, Y + In, 26 * Small, Faded(Glint, 0.5f * Shown)); Diamond(X + Size - In, Y + In, 12 * Small, Faded(Night, Shown)); Diamond(X + Size - In, Y + In, 9 * Small, Faded(Glint, Shown)); }
@@ -263,13 +299,18 @@ void ALoungeHud::DrawRoster()
 
 	int32 Count[2] = {};
 	auto Seat = [&](bool bIn, int32 At) { return FVector2D(PX + At % Columns * Step, (bIn ? Top + Orders : LowTop) + Heading + At / Columns * Down); };
-	TArray<int32> Order; // whoever is in no party comes first, because those can be taken, then one party after the other. Tanks before healers before the rest
-	for (int32 i = 0; i < Game->Members.Num(); i++) Order.Add(i);
-	Order.StableSort([&](int32 A, int32 B)
+	const TArray<int32> Order = RosterOrder();
+	FirstRaider = Order.IsEmpty() ? INDEX_NONE : Order[0];
+	int32 Training = 0;
+	for (const RfMember& One : Game->Members) Training += One.Undecided > 0;
+	if (Training)
 	{
-		auto Rank = [&](const RfMember& One) { return (bRaid ? 0 : One.Group * 10) + One.Role; };
-		return Rank(Game->Members[A]) < Rank(Game->Members[B]);
-	});
+		const float X = PX + LW - 312, Y = Top - 11;
+		const bool bOver = Spot(X, Y, 204, 38, [this] { Turn(1, true); });
+		Slab(X, Y, 204, 38, 6, ESlab::Button, bOver ? Glint : Brass, Shown);
+		KeyBox(X + 10, Y + 6, TEXT("T"), Faded(White, Shown));
+		Say(FString::Printf(TEXT("Train next  (%d)"), Training), X + 51, Y + 9, 13, Faded(Glint, Shown));
+	}
 	for (const int32 i : Order)
 	{
 		const RfMember& One = Game->Members[i];
@@ -314,7 +355,7 @@ void ALoungeHud::DrawRoster()
 		if (bOver) Tip(Roles[Job], FString::Printf(TEXT("%d without a guild. %ls"), Free[Job], bOn ? TEXT("You ask for them.") : TEXT("Ask for them: three of the next five.")), X - 300, Y - 120);
 	}
 	for (int32 i = 0; i < Game->Recruits.Num(); i++) DrawRaider(&Game->Recruits[i], (EPlace)((int32)EPlace::Recruit + i), PX + i % Columns * Step, NewTop + Heading + i / Columns * Down, Size);
-	const RfMember* Who = Player->Opened == EPlace::Roster ? &Game->Members[FirstOf()] : Game->Who(Player->Opened);
+	const RfMember* Who = Player->Opened == EPlace::Roster && Order.Num() ? &Game->Members[FirstRaider] : Game->Who(Player->Opened);
 	if (Who) DrawSheet(*Who, (int32)Player->Opened >= (int32)EPlace::Recruit);
 }
 
@@ -403,7 +444,8 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 		}
 	}
 	Say(FString::Printf(TEXT("Level %d"), Who.Level), Text, 238, 14, Faded(White, Shown));
-	if (Who.XpNeeded) Say(FString::Printf(TEXT("%d / %d"), Who.Xp, Who.XpNeeded), In + Room, 240, 12, Faded(Grey, Shown), 1, false);
+	const FString Progress = Who.XpNeeded ? FString::Printf(TEXT("%d / %d XP"), Who.Xp, Who.XpNeeded) : FString(TEXT("Max level"));
+	Say(FString::Printf(TEXT("Gear %.1f     %ls"), Who.GearTenths / 10.f, *Progress), In + Room, 240, 12, Faded(Grey, Shown), 1, false);
 	Thin(Text, 268, Room - 176, Who.XpNeeded ? (float)Who.Xp / Who.XpNeeded : 1, Faded(Brass, Shown), 0, 6);
 
 	if (Who.Trait)
@@ -509,6 +551,7 @@ void ALoungeHud::DrawCharacter(const RfMember& Who, bool bRecruit, float In, flo
 	// ---- what they are, and how they play. What it means shows under the mouse ----
 	const float Half = Room / 2 - 20;
 	Section(TEXT("Stats"), In, 548, Half);
+	if (Who.Pairs) Say(FRules::Text(Who.Pairs), In, 908, 12, Faded(Glint, Shown));
 	Section(TEXT("Habits"), In + Room - Half, 548, Half);
 	int32 Rows[2] = {}, Lines = 0;
 	for (const RfStat& Stat : Game->Stats) Lines += Stat.Habit ? 1 : 0;
@@ -545,8 +588,12 @@ void ALoungeHud::DrawStat(const RfStat& Stat, const FString& Drawn, float X, flo
 		Slab(X + W - Buy, Y - 3, Buy, 32, 5, bCan ? ESlab::Button : ESlab::Dull, bBuys && bCan ? Glint : FLinearColor::Transparent, Shown);
 		Coins(Stat.DrillPrice, X + W - Buy / 2, Y + 3, 11, Faded(Glint, Shown * (bCan ? 1 : 0.4f)), 0.5f);
 	}
-	if (bBuys) Tip(Name, FRules::Text(Stat.AfterDrill), X + W - 340, Y + 44);
-	else if (Over(X, Y - 6, W, 50)) Tip(Name, FRules::Text(Stat.Means) + TEXT(" ") + FRules::Text(Stat.Now), X + W / 2 - 170, Y + 44);
+	if (bBuys || Over(X, Y - 6, W, 50))
+	{
+		FString Description = FRules::Text(Stat.Means) + TEXT("\nNow  ") + FRules::Text(Stat.Now);
+		if (bDrill) Description += TEXT("\n") + FRules::Text(Stat.AfterDrill);
+		Tip(Name, Description, X + W - 340, Y + 44);
+	}
 }
 
 void ALoungeHud::DrawTraining(const RfMember& Who, bool bRecruit, float In, float Room)
@@ -604,11 +651,20 @@ void ALoungeHud::DrawTalents(float X, float Y, float W, float H, TFunction<void(
 	TArray<FTwig> Twigs;
 	for (const RfPick& Pick : Game->Talents)
 	{
-		FTwig& One = Twigs.Add_GetRef({ FRules::Text(Pick.Name), FRules::Text(Pick.Text), Pick.Row, Pick.Chosen != 0, Pick.Open != 0, Pick.OpensAt, nullptr });
+		FString Description = FRules::Text(Pick.Text);
+		if (Count[Pick.Row] > 1)
+		{
+			for (const RfPick& Other : Game->Talents)
+			{
+				if (Other.Row != Pick.Row || Other.Id == Pick.Id) continue;
+				Description += TEXT("\n\n") + FRules::Text(Other.Name) + (Other.Chosen ? TEXT(" (equipped)  ") : TEXT("  ")) + FRules::Text(Other.Text);
+			}
+		}
+		FTwig& One = Twigs.Add_GetRef({ FRules::Text(Pick.Name), Description, Pick.Row, Pick.Chosen != 0, Pick.Open != 0, Pick.OpensAt, nullptr });
 		if (Do && Count[Pick.Row] > 1) One.Do = [Do, Key = FRules::Text(Pick.Id)] { Do(Key); }; // one by itself is learned without asking
 	}
 	const bool bWaits = Do && Game->Talents.ContainsByPredicate([&](const RfPick& One) { return One.Open && Count[One.Row] > 1 && !Game->Talents.ContainsByPredicate([&](const RfPick& Other) { return Other.Row == One.Row && Other.Chosen; }); });
-	if (bWaits) Say(TEXT("Choose one"), X + W, Y - 50, 14, Faded(Glint, Shown), 1);
+	if (bWaits) Say(TEXT("Choose one per row"), X + W, Y - 50, 14, Faded(Glint, Shown), 1);
 	Tree(Twigs, X, Y, W, H, TipX ? TipX : X);
 }
 
@@ -639,7 +695,7 @@ void ALoungeHud::DrawMerchant()
 	}
 	if (Shelf.IsEmpty()) Say(TEXT("Sold out"), PX + LW / 2, 320, 16, Faded(Grey, Shown), 0.5f);
 	Section(TEXT("Supplies"), PX, Under, LW);
-	const float Small = (LW - 3 * Gap) / 4;
+	const float Small = (LW - (Offers.Num() - 1) * Gap) / FMath::Max(1, Offers.Num());
 	for (int32 i = 0; i < Offers.Num(); i++)
 	{
 		const RfOffer& Offer = Offers[i];

@@ -32,6 +32,7 @@ public sealed class Member
     [JsonIgnore] public string Name => Def.Name;
     [JsonIgnore] public Role Role => Def.Role;
     /// <summary>From gear and level: 1.05 is 5% more damage, healing and health.</summary>
+    [JsonIgnore] public float Vitality => Loot.Vitality(Gear.Sum(i => i.Level + 1), Xp);
     [JsonIgnore] public float Power => Loot.Power(Gear) + Prices.PowerPerLevel * (Prices.LevelAt(Xp).Level - 1);
     [JsonIgnore] public Wearer Wears => Classes.Get(Def.Class).Wears;
     [JsonIgnore] public MainStat Main => Wears.Main;
@@ -52,8 +53,9 @@ public sealed class Member
     {
         Morale = Math.Clamp(Mood, 0.05f, 1f),
         Power = Power,
+        Vitality = Vitality,
         Stats = AllStats,
-        Boons = Gear.Aggregate(Born?.Boon ?? Quirk.None, (q, i) => q | i.Boon),
+        Boons = Loot.Effects(this),
         Ranks = Ranks,
     };
 }
@@ -94,7 +96,7 @@ public sealed partial class Guild
         g.FillThePool();
         g.OpenTown();
         g.MeetTheRival();
-        g.Tell(NewsKind.Info, "Twenty heroes beat every monster in this land, and then they did not come back. Command has one ride left, with twenty seats. You have five recruits and an empty chest.");
+        g.Tell(NewsKind.Info, "Command sent over a seating plan and the first recording. All twenty seats are blank. The label on the tape reads 'Brannoch'. Underneath, in your handwriting, 'Start here'.");
         return g;
     }
 
@@ -201,9 +203,9 @@ public sealed partial class Guild
 
     public void Learn(Member m, int row, string talent)
     {
-        if (row >= OpenRows(m)) return;
+        if (row < 0 || row >= OpenRows(m)) return;
         TalentDef[] options = Classes.Get(m.Def.Class).Tree[row];
-        if (options.Length == 1) return; // nothing to choose: they know it anyway
+        if (options.Length == 1 || !options.Any(t => t.Id == talent)) return;
         List<string> kept = m.Def.Talents.Where(t => options.All(o => o.Id != t)).ToList();
         if (!m.Def.Talents.Contains(talent)) kept.Add(talent);
         m.Def = m.Def with { Talents = kept };

@@ -34,6 +34,24 @@ public class LogTests
     }
 
     [Fact]
+    public void WasteViewsUseOnlyTheRelevantHits()
+    {
+        Fight f = Played("voltharax", 20, 7);
+        foreach ((LogKind view, LogKind source) in new[] { (LogKind.Avoidable, LogKind.Taken), (LogKind.Overheal, LogKind.Healing) })
+        {
+            LogLine[] raw = [.. f.Log.Where(l => l.Kind == source && l.Wasted > 0)];
+            Assert.NotEmpty(raw);
+            Assert.Equal(raw.Sum(l => l.Wasted), f.Flow(view, null).Sum(), 0.2f);
+            var one = raw[0];
+            var selected = raw.Where(l => l.Who == one.Who && l.What == one.What && l.Time <= one.Time + 12).ToArray();
+            LogSum sum = f.Sums(view, one.Who.Id, LogSplit.Ability, one.Time, one.Time + 12).Single(s => s.Key == one.What);
+            Assert.Equal(selected.Length, sum.Hits);
+            Assert.Equal(selected.Sum(l => l.Wasted), sum.Amount, 0.01f);
+            Assert.Equal((selected[0].Time, selected[^1].Time), (sum.First, sum.Last));
+        }
+    }
+
+    [Fact]
     public void APartOfTheFightCanBeLookedAt()
     {
         Fight f = Played("morvane", 10, 7);

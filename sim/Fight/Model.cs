@@ -38,7 +38,8 @@ public sealed record RaiderDef(string Id, string Name, string Class, Role Role, 
     public float Power { get; init; } = 1f;     // what their gear and level are worth: scales damage, healing and health alike
     public Stats Stats { get; init; }           // bonuses from gear
     /// <summary>What they walk in with. Stamina adds to gear and level instead of multiplying them, so a point of it means less the further a guild comes.</summary>
-    [System.Text.Json.Serialization.JsonIgnore] public float Health => MaxHp * (Power + Stats.MoreHealth) * Backing.Health;
+    [System.Text.Json.Serialization.JsonIgnore] public float Health => MaxHp * ((Vitality ?? Power) + Stats.MoreHealth) * Backing.Health;
+    [System.Text.Json.Serialization.JsonIgnore] public float? Vitality { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public Backing Backing { get => _backing ?? Backing.None; init => _backing = value; } // from the manager's talents
     private readonly Backing? _backing; // whoever comes out of a save has none, whatever stands here as the default
     public Quirk Boons { get; init; }           // reflexes that come from gear instead of talents
@@ -187,6 +188,7 @@ public sealed class Raider : Unit
     public string? FocusId { get; set; }
     public float DamageDone { get; set; }
     public float HealingDone { get; set; }
+    internal float Untreated { get; set; } // avoidable damage still to heal
     public float AvoidableTaken { get; set; }  // the part of DamageTaken that they could have dodged
     public int Kicks { get; internal set; }     // casts they interrupted
     public int Falls { get; internal set; }     // how often they died, also when somebody brought them back

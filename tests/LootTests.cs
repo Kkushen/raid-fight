@@ -103,6 +103,42 @@ public class LootTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void IntellectDoesNotSubstituteForStamina()
+    {
+        Guild g = Guild.FoundFive("Test", 4);
+        Member mage = g.Find("cruella")!;
+        mage.Gear.Add(Ring(2, 1, Bonus.Crit, 3, "a"));
+        float health = mage.ForTheFight().Health;
+        var (output, hp) = Loot.Change(mage, Ring(2, 9, Bonus.Crit, 3, "b"));
+        Assert.True(output > 0);
+        Assert.Equal(0f, hp);
+        mage.Gear[0] = Ring(2, 9, Bonus.Stamina, 4, "c");
+        Assert.Equal(health + 0.06f * mage.Def.MaxHp, mage.ForTheFight().Health, 3);
+    }
+
+    [Fact]
+    public void MatchingSecondariesChangeCombatAndSurviveUndoAndReload()
+    {
+        Guild g = Guild.FoundFive("Test", 4);
+        Member caster = g.Find("cruella")!;
+        Item upper = Ring(2, 3, Bonus.Haste, 3, "a") with { Slot = Slot.Upper };
+        Item lower = upper with { Id = "b", Slot = Slot.Lower };
+        Item ring = Ring(2, 3, Bonus.Crit, 3, "c");
+        Item swap = lower with { Id = "d", Bonus = Bonus.Crit };
+        caster.Gear = [upper, lower, ring];
+        g.Unclaimed.Add(swap);
+        Assert.True(g.Begin(Brannoch.Boss, 3).Get(caster.Id).Has(Quirk.Fleet));
+        Assert.Equal("-Speed  +Kill reset", Loot.Trade(caster, swap));
+        g.Award(swap, caster);
+        Assert.Equal(Quirk.KillRush, Guild.Load(g.Save()).Find(caster.Id)!.ForTheFight().Boons);
+        Assert.True(g.TakeBack());
+        Assert.Equal(Quirk.Fleet, caster.ForTheFight().Boons);
+        caster.Trait = "feet";
+        Assert.Equal("+Kill reset", Loot.Trade(caster, swap));
+        Assert.Equal("Already active", Loot.Trade(caster, new Item("t", "Boots", Slot.Trinket, Quality.Epic, 2, MainStat.Any) { Boon = Quirk.Fleet }));
+    }
+
+    [Fact]
     public void SharingEvenlyGoesByWhoHasLeast()
     {
         Guild g = Guild.FoundFive("Test", 4);

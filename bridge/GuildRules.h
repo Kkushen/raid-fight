@@ -22,7 +22,7 @@ extern "C" {
 // Stays, for recruits: they are gone from the board after so many wins.
 // Own 1: the raider the player made, see "their own raider" below. Nobody can let them go, so do not offer it.
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
-typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own; } RfMember;
+typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own, Pairs, GearTenths; } RfMember;
 
 // Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 stamina, 3 spirit, 4 haste, and Amount how much.
 // The level of an item says how many points it has, and Power and Amount are how they are split.
@@ -31,12 +31,13 @@ typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stam
 // "osric_ring_2", "brannoch_trinket_1". Without a picture of its own, take the general one for what comes after the boss.
 // Price is what the merchant asks for it on his shelf, and what he pays for it anywhere else.
 // Quality is the colour: 1 green (main stat only), 2 blue (with a bonus), 3 purple (trinket). Text says what a trinket does, or 0.
-typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price; } RfItem;
+typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price, Level; } RfItem;
 
 // What an item from the chest or the shelf would mean for one raider. CanWear 0 or 1. Gain compares it with what they wear, above 0 is better.
 // Power to Haste are the change of each stat. Damage, Healing and Survival are what that comes to, in percent, such as 8.4: show these. Damage is 0 for healers and
 // Healing for all others. Gain is one number for sorting. The player sees the numbers, but nobody is marked as the best choice.
-typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste; float Damage, Healing, Survival; } RfGain;
+// Trade names the effects gained and lost. RfMember.Pairs names equipped pairs. GearTenths includes empty slots.
+typedef struct RfGain { int32_t Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste, Trade; float Damage, Healing, Survival; } RfGain;
 
 // Loads the guild from this file (UTF-8 path), or founds one. Answers 1 loaded, 0 new, 2 new because the file was damaged (it is kept as .broken).
 typedef int32_t (*rf_guild_open_t)(const char* Path);

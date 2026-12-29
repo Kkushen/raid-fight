@@ -20,6 +20,26 @@ public class OwnTests
     }
 
     [Fact]
+    public void TheFirstPartyHasFiveJobsAndTheShopFitsThem()
+    {
+        for (int seed = 0; seed < 24; seed++)
+        {
+            Guild g = Guild.FoundFive("Test", seed);
+            Assert.True(g.MakeOwn("Mira", "ranger", "sharp", 1, Gifts(), beforeRecruits: true));
+            Assert.Equal(5, g.Party.Count());
+            Assert.Equal("", g.Warning);
+            Assert.Same(g.Own, g.Members.Last());
+            Assert.False(g.Pick(g.Own!, true));
+            Assert.NotEmpty(g.Shelf);
+            Assert.All(g.Shelf, i => Assert.NotEmpty(g.Wanting(i)));
+            var sub = g.Party.First(m => m.Role == Role.Melee);
+            Assert.True(g.Assign(sub, 0));
+            Assert.True(g.Assign(g.Own!, 1));
+            Assert.Equal("", Guild.Load(g.Save()).Warning);
+        }
+    }
+
+    [Fact]
     public void TheyJoinWeakOnTheBenchAndTakeNobodysPlace()
     {
         Guild g = With(out Member own);

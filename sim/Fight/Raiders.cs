@@ -12,7 +12,9 @@ public sealed partial class Fight
     {
         if (_practice && r.Index > 0) return; // friends only stand there and suffer
         r.Stress = MathF.Max(0f, r.Stress - 0.06f * Dt);
-        r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + r.ComesBack * r.RefuelMod * Dt);
+        // Damage casters conserve a small reserve for their rotation.
+        float reserve = r.Class.Resource == Resource.Mana && r.Def.Role != Role.Healer && r.Fuel < 5f ? 3f : 0f;
+        r.Fuel = MathF.Min(ClassDef.FullFuel, r.Fuel + (r.ComesBack + reserve) * r.RefuelMod * Dt);
         if (r.Class.ChargeEvery > 0f)
         {
             if (r.Charges >= r.MostCharges) r.NextChargeAt = Time + r.Class.ChargeEvery;

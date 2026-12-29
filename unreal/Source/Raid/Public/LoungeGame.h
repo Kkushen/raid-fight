@@ -98,6 +98,7 @@ public:
 
 	/** Of the boss on this place of the war table, or null. */
 	const RfRung* RungOf(int32 Which, int32 In) const;
+	int32 NextUnbeaten() const;
 	/** Why the chosen boss cannot be fought now, or empty. */
 	FString Closed() const;
 	/** Whom you last took to the chosen boss. Empty if they are the ones who come now, or if one of them has left the guild. */
@@ -180,6 +181,9 @@ class RAID_API ALoungePlayer : public AHandPlayer
 
 public:
 	virtual void PlayerTick(float Seconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	FVector2D PreviousPointer = FVector2D::ZeroVector;
+	float IdleTime = 0;
 	void Open(EPlace What);
 	/** To the next tab, or with -1 to the one before. */
 	void Step(int32 By);
@@ -247,7 +251,7 @@ public:
 	/** The usual thing for what the mouse is on, without a detour: a raider changes sides, and a piece goes to whoever gains most. */
 	void Quick(const FVector2D& Pixel);
 	/** The next raider on the roster, or the one before. */
-	void Turn(int32 By);
+	void Turn(int32 By, bool bUnspent = false);
 	/** Whether the mouse is on a screen instead of in the room. */
 	bool Covers(const FVector2D& Pixel) const { return bFull || Pixel.Y < 80 * Unit; }
 
@@ -297,7 +301,8 @@ private:
 	/** To the party the page is about, or to the raid. */
 	bool Comes(const RfMember& Who) const { return Player->Page ? Who.Group == Player->Page : Who.InRaid != 0; }
 	/** Whose sheet is open as long as nobody was clicked: the first one the page is about. */
-	int32 FirstOf() const { return FMath::Max(0, Game->Members.IndexOfByPredicate([this](const RfMember& One) { return Comes(One); })); }
+	TArray<int32> RosterOrder() const;
+	int32 FirstRaider = 0;
 	/** Where a party goes and who leads it: everything there is to choose from in one row. */
 	void DrawOrders(int32 Page, float Y);
 	void DrawWar();

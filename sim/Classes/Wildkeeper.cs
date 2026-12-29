@@ -22,9 +22,9 @@ internal static class Wildkeeper
                 new Gain { Healing = 1.04f }),
         ],
         [
-            new("wildkeeper_germinate", "Germination", "Rejuvenation can be on one person twice.",
+            new("wildkeeper_germinate", "Germination", "For sustained tank damage. Rejuvenation can stack twice on one ally.",
                 new Tweak("rejuvenation", s => s with { Aura = s.Aura! with { MaxStacks = 2 } })),
-            new("wildkeeper_canopy", "Great Canopy", "Wild Growth reaches nine people.",
+            new("wildkeeper_canopy", "Great Canopy", "For raid damage. Wild Growth heals up to 9 instead of 6 for the same 5 mana.",
                 new Tweak("wild_growth", s => s with { Targets = 9 })),
         ],
         [
@@ -36,8 +36,8 @@ internal static class Wildkeeper
                 new Learn(new("swiftmend", "Swiftmend", Nature, 0f, 12f, 30f, 24f) { IsHeal = true, Cost = 2f, Use = Use.Hurt, Below = 0.6f, Eats = "rejuvenation" }, "lifebloom")),
             new("wildkeeper_thorns", "Thornbloom", "Lifebloom also lowers the damage they take by 6%.",
                 new Tweak("lifebloom", s => s with { Aura = s.Aura! with { DamageTaken = 0.94f } })),
-            new("wildkeeper_steps", "Light Steps", "Runs 15% faster.",
-                new Gain { Speed = 1.15f }),
+            new("wildkeeper_steps", "Light Steps", "Runs 15% faster and can cast Regrowth while moving.",
+                new Gain { Speed = 1.15f }, new Tweak("regrowth", s => s with { Mobile = true })),
         ],
         [
             new("wildkeeper_buds", "Fat Buds", "Regrowth heals for 20.",

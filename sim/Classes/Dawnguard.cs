@@ -22,9 +22,9 @@ internal static class Dawnguard
                 new Gain { Taken = 0.96f }),
         ],
         [
-            new("dawnguard_blade", "Burning Blade", "Sunstrike also hits a second enemy for 3.",
-                new Tweak("sunstrike", s => s with { Aim = Aim.Chain, Targets = 2, Radius = 8f, Rest = 0.375f })),
-            new("dawnguard_answer", "Radiant Answer", "Every hit that Shield of Dawn blocks deals 1 damage back.",
+            new("dawnguard_blade", "Burning Blade", "For packs. Sunstrike jumps to two more enemies within 8 metres for 37.5% each.",
+                new Tweak("sunstrike", s => s with { Aim = Aim.Chain, Targets = 3, Radius = 8f, Rest = 0.375f })),
+            new("dawnguard_answer", "Radiant Answer", "For repeated hits. Shield of Dawn returns 1 damage each time it blocks.",
                 new Tweak("shield_of_dawn", s => s with { Aura = s.Aura! with { Thorns = 1f } })),
         ],
         [

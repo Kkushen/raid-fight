@@ -10,8 +10,8 @@ using namespace Paints;
 
 namespace
 {
-	const TCHAR* Kinds[] = { TEXT("Damage"), TEXT("Healing"), TEXT("Taken"), TEXT("Deaths") };
-	const TCHAR* Ends[] = { TEXT("Targets"), TEXT("Healed"), TEXT("From") }; // who was at the other end
+	const TCHAR* Kinds[] = { TEXT("Damage"), TEXT("Healing"), TEXT("Taken"), TEXT("Deaths"), TEXT("Avoidable"), TEXT("Overheal") };
+	const TCHAR* Ends[] = { TEXT("Targets"), TEXT("Healed"), TEXT("From"), TEXT(""), TEXT("From"), TEXT("Healed") }; // who was at the other end
 	constexpr int32 Deaths = 3;
 	FString Minutes(float Seconds) { const int32 S = FMath::Max(0, FMath::FloorToInt(Seconds)); return FString::Printf(TEXT("%d:%02d"), S / 60, S % 60); }
 	FString Number(float Much) { return FString::FormatAsNumber(FMath::RoundToInt(Much)); }
@@ -21,7 +21,15 @@ namespace
 
 void AFightHud::DrawWork(const RfUnit& Who, float X, float Y, float W)
 {
-	const TArray<RfSum> Sums = Rules->Sums((ELog)Meter, ESplit::Ability, FRules::Text(Who.Id));
+	// The combat meter only needs fresh totals four times per second.
+	if (WorkId != Who.Id || WorkMeter != Meter || Rules->State.Time - WorkAt >= 0.25f || (Rules->State.Over && WorkAt != Rules->State.Time))
+	{
+		WorkId = Who.Id;
+		WorkMeter = Meter;
+		WorkAt = Rules->State.Time;
+		Work = Rules->Sums((ELog)Meter, ESplit::Ability, FRules::Text(Who.Id));
+	}
+	const TArray<RfSum>& Sums = Work;
 	if (Sums.IsEmpty()) return;
 	const int32 Rows = FMath::Min(Sums.Num(), 9);
 	const float H = 40 + Rows * 24 + 6, Top = FMath::Max(20.f, FMath::Min(Y, (Rules->State.Over ? 980.f : 860.f) - H)); // above the buttons
@@ -48,7 +56,8 @@ void AFightHud::DrawWork(const RfUnit& Who, float X, float Y, float W)
 
 void AFightHud::TurnLog(int32 Tab)
 {
-	LogTab = FMath::Clamp(Tab, 0, Deaths);
+	LogTab = FMath::Clamp(Tab, 0, (int32)UE_ARRAY_COUNT(Kinds) - 1);
+	LogFirst = 0;
 	LogRow = 0;
 }
 
@@ -72,6 +81,15 @@ void AFightHud::ReadLog()
 	LogRaid = Rules->Sums(Kind, ESplit::Raider, FString(), From, To);
 	LogRows = Rules->Sums(Kind, bLogEnds ? ESplit::Other : ESplit::Ability, Who, From, To);
 	LogFlow = Rules->Flow(Kind, Who);
+	Smoothed.Reset(LogFlow.Num());
+	LogPeak = 1;
+	for (int32 i = 0; i < LogFlow.Num(); i++)
+	{
+		const int32 A = FMath::Max(0, i - 1), B = FMath::Min(LogFlow.Num() - 1, i + 1);
+		float Sum = 0;
+		for (int32 n = A; n <= B; n++) Sum += LogFlow[n];
+		LogPeak = FMath::Max(LogPeak, Smoothed.Add_GetRef(Sum / (B - A + 1)));
+	}
 	LogOrder.Reset();
 	LogOrder.Add(0);
 	for (const RfSum& One : LogRaid) LogOrder.Add(One.Key);
@@ -98,7 +116,7 @@ void AFightHud::DrawLog()
 	Wall();
 	Strip();
 	float Along = 40;
-	for (int32 i = 0; i <= Deaths; i++) Along = NavTab(Along, FString::FromInt(i + 1), Kinds[i], i == LogTab, [this, i] { TurnLog(i); });
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Kinds); i++) Along = NavTab(Along, FString::FromInt(i + 1), Kinds[i], i == LogTab, [this, i] { TurnLog(i); });
 	NavTab(Across - 40, TEXT("Esc"), TEXT("Back"), false, [this] { bLog = false; }, true);
 
 	const float PX = 40, All = Across - 80, Long = FMath::Max(1.f, Rules->Clock());
@@ -110,6 +128,9 @@ void AFightHud::DrawLog()
 	// ---- who, on the left ----
 	const float LW = FMath::Min(600.f, All * 0.36f), Low = 1040;
 	Section(TEXT("Raid"), PX, Top, LW);
+	Say(TEXT("Total"), PX + LW - 144, Top + 4, 12, Grey, 1);
+	Say(TEXT("Per sec"), PX + LW - 76, Top + 4, 12, Grey, 1);
+	Say(TEXT("Share"), PX + LW - 14, Top + 4, 12, Grey, 1);
 	const int32 Many = LogOrder.Num();
 	const float From = Top + 46, Step = FMath::Clamp((Low - From) / Many, 30.f, 46.f), Tall = Step - 4;
 	const int32 Fits = FMath::Max(1, FMath::FloorToInt((Low - From + 4) / Step));
@@ -189,7 +210,15 @@ void AFightHud::DrawLog()
 		const FString Name = FRules::Text(One.Key);
 		const RfUnit* Unit1 = bLogEnds ? Rules->Units.FindByPredicate([&](const RfUnit& U) { return U.Name == One.Key; }) : nullptr;
 		const FLinearColor Colour = Unit1 ? ClassColour(FRules::Text(Unit1->Kind)) : AFightDirector::ColourOf(One.School);
-		if (Over(In, Y, Room, Row1 - 2)) Fill(In - 8, Y, Room + 12, Row1 - 2, Faded(FLinearColor::White, 0.05f));
+		if (Over(In, Y, Room, Row1 - 2))
+		{
+			Fill(In - 8, Y, Room + 12, Row1 - 2, Faded(FLinearColor::White, 0.05f));
+			const float Pull = FMath::Max(0.f, Rules->State.PulledAt);
+			FString Detail = FString::Printf(TEXT("First hit %.1fs     Last hit %.1fs\n%d hits     %d critical     Largest %ls"), One.First - Pull, One.Last - Pull, One.Hits, One.Criticals, *Number(One.Largest));
+			if (One.Casts) Detail += FString::Printf(TEXT("\n%d casts     %.1f per cast"), One.Casts, One.Amount / One.Casts);
+			if (One.Wasted > 0) Detail += FString::Printf(TEXT("\n%ls %ls"), *Number(One.Wasted), LogTab == 1 ? TEXT("overheal") : TEXT("avoidable"));
+			Tip(Name, Detail, In - 378, Y);
+		}
 		if (Unit1 && Unit1->Role < RoleBoss) Face(Unit1->Id, FRules::Text(Unit1->Kind), In + 16, Y + 18, 15, Colour);
 		else if (Unit1) Symbol(TEXT("boss/") + FRules::Text(Unit1->Kind), In + 16, Y + 18, 28, FLinearColor::White, TEXT("key/dead"));
 		else Tile(Name, In + 16, Y + 18, 30, Faded(Colour, 0.7f), 1, FString::Printf(TEXT("school/%d"), One.School));
@@ -222,17 +251,10 @@ void AFightHud::DrawFlow(float X, float Y, float W, float Long)
 	const float Top = Y + 46, H = 160, Foot = Top + H;
 	Fill(X, Top, W, H, Faded(Night, 0.7f));
 	const int32 Many = LogFlow.Num();
-	TArray<float> Soft; // over three seconds, or every blow is a needle
-	float Peak = 1;
-	for (int32 i = 0; i < Many; i++)
-	{
-		const int32 A = FMath::Max(0, i - 1), B = FMath::Min(Many - 1, i + 1);
-		float Sum = 0;
-		for (int32 n = A; n <= B; n++) Sum += LogFlow[n];
-		Peak = FMath::Max(Peak, Soft.Add_GetRef(Sum / (B - A + 1)));
-	}
+	const TArray<float>& Soft = Smoothed;
+	const float Peak = LogPeak;
 	const RfUnit* Who = Rules->Units.FindByPredicate([this](const RfUnit& U) { return LogWho && LogTab != Deaths && U.Id == LogWho; });
-	const FLinearColor Colour = Who ? ClassColour(FRules::Text(Who->Kind)) : LogTab == 1 ? Better : LogTab >= 2 ? Hurt : Brass;
+	const FLinearColor Colour = Who ? ClassColour(FRules::Text(Who->Kind)) : (LogTab == 1 || LogTab == 5) ? Better : LogTab >= 2 ? Hurt : Brass;
 	const float Each = W / Long;
 	for (int32 i = 0; i < Many; i++)
 	{
@@ -276,7 +298,7 @@ void AFightHud::DrawFlow(float X, float Y, float W, float Long)
 	if (bPart) for (const float Side : { LogFrom, FMath::Min(LogTo, Long) }) Fill(X + Side * Each - 1, Top, 2, H, Glint);
 	if (bOver && !bNamed && Soft.Num())
 	{
-		const float Much = Soft[FMath::Clamp(FMath::FloorToInt(Under), 0, Soft.Num() - 1)];
+		const float Much = LogFlow[FMath::Clamp(FMath::FloorToInt(Under), 0, LogFlow.Num() - 1)];
 		const FString Says = FString::Printf(TEXT("%ls   %.0f"), *Minutes(Under), Much);
 		const float Wide1 = Wide(Says, 11) + 16, Left = FMath::Clamp(X + Under * Each + 12, X, X + W - Wide1);
 		Fill(X + Under * Each, Top, 1, H, Faded(FLinearColor::White, 0.5f));

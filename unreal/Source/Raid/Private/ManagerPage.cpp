@@ -91,13 +91,21 @@ void ALoungeHud::DrawManager()
 	}
 
 	// ---- the second step ----
-	if (!Picked) return;
+	if (!Picked)
+	{
+		const TCHAR* Focus[] = { TEXT("Finish early or bring someone back"), TEXT("Free supplies or keep them after a wipe"), TEXT("Level new recruits or train the bench") };
+		for (int32 i = 0; i < 3; i++) Say(Focus[i], In + i * (W + Gap) + W / 2, 882, 14, Faded(Grey, Shown), 0.5f);
+		return;
+	}
 	constexpr float Y = 864, H = 60, Button = 380;
 	Fill(In, Y - 22, Room, 1, Faded(Brass, 0.45f * Shown));
 	const FString Name = FRules::Text(Picked->Name);
 	Gem(In + 56, Y + 62, 52, Name, Glint, true, Shown);
 	Head(Name, In + 132, Y + 14, 26, Faded(FLinearColor::White, Shown));
 	Tell(FRules::Text(Picked->Next ? Picked->Next : Picked->Text), In + 132, Y + 50, Room - Button - 180, 14, Faded(White, Shown));
+	for (const RfManagerTalent& Other : Game->ManagerTalents)
+		if (Other.Branch == Picked->Branch && Other.Row == Picked->Row && Other.Id != Picked->Id)
+			Say(TEXT("Locks out ") + FRules::Text(Other.Name) + TEXT("   /   ") + FRules::Text(Other.Text), In + 132, Y + 92, 12, Faded(Glint, Shown));
 	const float X = In + Room - Button;
 	const bool bOver = Spot(X, Y + 20, Button, H, [this] { Player->Learn(); });
 	Press(X, Y + 20, Button, H, TEXT("Learn"), bOver, true, true);

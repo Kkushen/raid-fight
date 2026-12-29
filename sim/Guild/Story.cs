@@ -26,10 +26,10 @@ public static class Story
     [
         // ---- what the twenty found out ----
         Told("report", "brannoch", Difficulty.Normal,
-            $"Command releases the first page of the twenty's report. {Writer} wrote it, their healer: \"Day 1. Brannoch is down. He kept saying that he only asked to be strong. I wanted to know who he had asked, but it was too late for that.\""),
-        Page("ashka", "Day 9. Grenna never asked anybody for anything. We found the collar of the pup they sold. Our tank has it in his bag, and thinks that nobody saw."),
-        Page("gorrum", "Day 15. The quarrymen had prayed for a deeper vein. The next morning the rock was soft, all the way into Gorrum's bedroom."),
-        Page("nettle", "Day 22. Brannoch asked to be strong. Nettle asked for fields that grow. Both got exactly what they said. Something out here listens, and it doesn't check what you meant."),
+            $"The first page is in {Writer}'s hand. Their healer kept the roll. \"Day 1. Twenty in, twenty out. Brannoch kept saying he only asked to be strong. I had my ear to his chest when he said it the last time.\""),
+        Page("ashka", "Day 9. Our tank picked up the little collar in Grenna's den. Tonight he sat by the fire letting it out a notch at a time. I think he expects the pup to come back."),
+        Page("gorrum", "Day 15. A quarryman showed us where he'd knelt to pray for a deeper vein. I put my thumb into the granite there. It went in as far as the nail."),
+        Page("nettle", "Day 22. Nettle asked for fields that would grow. By supper we had cut the same path through the wheat three times. I've started writing down the exact words people used when they prayed."),
         Page("ordane", "Day 40. I prayed in Aldith's temple, out of habit. Something said yes before I had asked for anything. Wishing is now forbidden. Dinner is very quiet."),
         ByMachine("recordings", "ordane", Difficulty.Normal, "I learned to lead from eleven years of your recordings. You say 'move' 40,112 times. I still don't know why it works better when you do it."),
         Page("lisbeth", "Day 47. Lisbeth asked to be heard, and we heard her for two nights. Our raid leader told us to sing louder. The song does not go into an official report."),

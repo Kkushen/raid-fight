@@ -78,7 +78,7 @@ public sealed partial class Fight
     {
         ClassDef cls = Classes.Get(def.Class);
         (SpellDef[] kit, Quirk quirks) = Talents.Apply(cls, def.Talents);
-        Gain gains = Talents.Gains(cls, def.Talents).With(new Gain { Damage = def.Backing.Damage, Healing = def.Backing.Healing });
+        Gain gains = Talents.Gains(cls, def.Talents).With(new Gain { Damage = def.Backing.Damage, Healing = def.Backing.Healing, Speed = def.Backing.Speed });
         int special = SpecialOf(kit);
         kit = Skills.Trained(kit, def.Ranks);
         var raider = new Raider

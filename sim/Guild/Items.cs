@@ -58,14 +58,89 @@ public static class Loot
 {
     // ---- the numbers to tune --------------------------------------------------------------------------
 
-    private const float PowerPerPoint = 0.01f;    // damage, healing and health
+    private const float PowerPerPoint = 0.01f;    // damage and healing
     private const float BonusChance = 0.8f;       // weapons and armour; rings always have a bonus, trinkets never
     private static readonly float[] MainShares = [0.25f, 0.4f, 0.4f, 0.6f]; // of the points of an item with a bonus
     public static int PointsOf(int level) => 2 * level + 2;
     /// <summary>How many things a boss carries: three for five raiders, five for ten, nine for twenty. This decides how often a stage has to be repeated.</summary>
     public static int DropsFor(int raiders) => Math.Max(2, (int)MathF.Round(1f + raiders * 0.4f));
 
-    private const int WorthOfBoon = 4;            // in percent. Only for judging who gains most
+    // Two matching pieces grant a reflex. Identical reflexes never stack.
+    public static Quirk Pair(Bonus bonus) => bonus switch
+    {
+        Bonus.Crit => Quirk.KillRush,
+        Bonus.Haste => Quirk.Fleet,
+        Bonus.Stamina => Quirk.HealingDefense,
+        Bonus.Spirit => Quirk.Unshaken,
+        _ => Quirk.None,
+    };
+
+    public static string ItemEffect(Item item) => item.Boon != Quirk.None ? Describe(item.Boon)
+        : item.Bonus == Bonus.None ? "" : $"Two {item.Bonus} pieces. {Describe(Pair(item.Bonus))}";
+
+    private static string Short(Quirk boon) => boon switch
+    {
+        Quirk.KillRush => "Kill reset", Quirk.Fleet => "Speed", Quirk.HealingDefense => "Self-heal",
+        Quirk.Unshaken => "Calm", Quirk.QuickDefense => "Defense", Quirk.QuickKick => "Kick",
+        Quirk.CheatDeath => "Death save", Quirk.Vampiric => "Leech", _ => "",
+    };
+
+    private readonly record struct Loadout(int Might, int Health, Stats Stats, Quirk Boons, Quirk Pairs);
+
+    private static Loadout Read(IEnumerable<Item> gear, Item? replacement = null)
+    {
+        int might = 0, health = 0, crit = 0, haste = 0, stamina = 0, spirit = 0;
+        Quirk seen = 0, pairs = 0, boons = 0;
+        void Add(Item i)
+        {
+            might += i.Might;
+            health += i.Level + 1;
+            boons |= i.Boon;
+            if (i.Amount <= 0) return;
+            switch (i.Bonus)
+            {
+                case Bonus.Crit: crit += i.Amount; break;
+                case Bonus.Haste: haste += i.Amount; break;
+                case Bonus.Stamina: stamina += i.Amount; break;
+                case Bonus.Spirit: spirit += i.Amount; break;
+            }
+            Quirk effect = Pair(i.Bonus);
+            pairs |= seen & effect;
+            seen |= effect;
+        }
+        foreach (Item i in gear) if (replacement is null || i.Slot != replacement.Slot) Add(i);
+        if (replacement is not null) Add(replacement);
+        return new(might, health, new(crit, stamina, spirit, haste), boons | pairs, pairs);
+    }
+
+    public static Quirk Effects(Member m) => Read(m.Gear).Boons | (m.Born?.Boon ?? Quirk.None);
+
+    private static Quirk Innate(Member m)
+    {
+        ClassDef cls = Classes.Get(m.Def.Class);
+        Quirk result = cls.Quirks | (m.Born?.Boon ?? Quirk.None);
+        foreach (string id in m.Def.Talents)
+            foreach (Perk perk in cls.Talent(id).Perks) result |= perk.Grants;
+        return result;
+    }
+
+    public static string Pairs(Member m)
+    {
+        Quirk active = Read(m.Gear).Pairs;
+        return string.Join("   /   ", Enum.GetValues<Bonus>().Where(b => (active & Pair(b)) != 0).Select(b => $"{b} x2  {Short(Pair(b))}"));
+    }
+
+    public static string Trade(Member m, Item item)
+    {
+        Quirk innate = Innate(m);
+        Quirk before = Read(m.Gear).Boons | innate, after = Read(m.Gear, item).Boons | innate;
+        var changes = new List<string>();
+        foreach (Quirk q in Enum.GetValues<Quirk>())
+            if (((before ^ after) & q) != 0) changes.Add(((after & q) != 0 ? "+" : "-") + Short(q));
+        if (changes.Count == 0 && (item.Boon & before) != 0) return "Already active";
+        if (changes.Count == 0 && item.Bonus == Bonus.Spirit && Classes.Get(m.Def.Class).Resource != Resource.Mana) return "No mana";
+        return string.Join("  ", changes);
+    }
 
     /// <summary>
     /// What one item from this boss gives: as much as its stage. A raid gives three more for each difficulty. Five raiders come back for heroic
@@ -76,27 +151,39 @@ public static class Loot
         : boss.Difficulty == Difficulty.Normal ? Stages.Of(boss) : 6 + 3 * (int)boss.Difficulty + (Stages.Of(boss) > 3 ? 1 : 0);
 
     /// <summary>How much more damage and healing somebody does with this gear than with none, and how much more it takes to kill them. 1.1 is 10% more.</summary>
-    public static (float Output, float Survival) Strength(Member m, IEnumerable<Item> gear)
+    public static (float Output, float Survival) Strength(Member m, IEnumerable<Item> gear) => Strength(m, Read(gear));
+
+    internal static float Vitality(int health, int xp) => 1f + health * 0.01f + Prices.PowerPerLevel * (Prices.LevelAt(xp).Level - 1);
+
+    private static (float Output, float Survival) Strength(Member m, Loadout gear)
     {
-        Item[] all = [.. gear];
-        Stats s = Bonuses(all) + (m.Born?.Stats ?? default);
-        float power = Power(all) + Prices.PowerPerLevel * (Prices.LevelAt(m.Xp).Level - 1);
-        return (power * Classes.Get(m.Def.Class).Taste.Output(s), power + s.MoreHealth);
+        Stats s = gear.Stats + (m.Born?.Stats ?? default);
+        float power = 1f + PowerPerPoint * gear.Might + Prices.PowerPerLevel * (Prices.LevelAt(m.Xp).Level - 1);
+        return (power * Classes.Get(m.Def.Class).Taste.Output(s), Vitality(gear.Health, m.Xp) + s.MoreHealth);
     }
 
     /// <summary>What it would change for them to wear this instead of what they have in that place, in percent.</summary>
-    public static (float Output, float Survival) Change(Member m, Item item)
+    public static (float Output, float Survival) Change(Member m, Item item) => Change(m, Read(m.Gear), Read(m.Gear, item));
+
+    private static (float Output, float Survival) Change(Member m, Loadout before, Loadout after)
     {
-        (float output, float survival) = Strength(m, m.Gear);
-        (float then, float alive) = Strength(m, m.Gear.Where(i => i.Slot != item.Slot).Append(item));
+        (float output, float survival) = Strength(m, before);
+        (float then, float alive) = Strength(m, after);
         return ((then / output - 1f) * 100f, (alive / survival - 1f) * 100f);
     }
 
     /// <summary>The change as one number, for whoever has to decide without the player. Tanks have to stay alive first, all others do their work first.</summary>
     internal static int Gain(Member m, Item item)
     {
-        (float output, float survival) = Change(m, item);
-        int boon = (item.Boon != Quirk.None ? WorthOfBoon : 0) - (m.Worn(item.Slot) is { Boon: not Quirk.None } ? WorthOfBoon : 0);
+        Loadout before = Read(m.Gear), after = Read(m.Gear, item);
+        (float output, float survival) = Change(m, before, after);
+        int boon = 0;
+        if (before.Boons != after.Boons)
+        {
+            Quirk innate = Innate(m);
+            int Score(Quirk q) => 4 * System.Numerics.BitOperations.PopCount((uint)(q & ~innate));
+            boon = Score(after.Boons) - Score(before.Boons);
+        }
         return (int)MathF.Round((m.Role == Role.Tank ? survival + 0.4f * output : output + 0.25f * survival) + boon);
     }
 
@@ -152,11 +239,7 @@ public static class Loot
     /// <summary>What a full set of this gear is worth.</summary>
     public static float Power(IEnumerable<Item> gear) => 1f + PowerPerPoint * gear.Sum(i => i.Might);
 
-    public static Stats Bonuses(IEnumerable<Item> gear)
-    {
-        int Of(Bonus bonus) => gear.Where(i => i.Bonus == bonus).Sum(i => i.Amount);
-        return new Stats(Of(Bonus.Crit), Of(Bonus.Stamina), Of(Bonus.Spirit), Of(Bonus.Haste));
-    }
+    public static Stats Bonuses(IEnumerable<Item> gear) => Read(gear).Stats;
 
     /// <summary>
     /// As many items as <see cref="DropsFor"/> says, more for harder kills. Never the same item twice from one kill.
@@ -212,11 +295,11 @@ public static class Loot
     public static string Describe(Quirk boon) => boon switch
     {
         Quirk.CheatDeath => $"Once per fight, a killing blow leaves them standing. Such trinkets save {Fight.SavedByTrinkets} raiders per fight.",
-        Quirk.Vampiric => "Part of the damage they deal comes back as health.",
-        Quirk.Unshaken => "Stress never gets the better of them.",
+        Quirk.Vampiric => "Heals for 12% of damage dealt.",
+        Quirk.Unshaken => "Stress stops at 30%.",
         Quirk.QuickKick => "Interrupts twice as often, and from afar.",
         Quirk.KillRush => "An enemy's death readies all their spells.",
-        Quirk.HealingDefense => "Their defensive also heals them.",
+        Quirk.HealingDefense => "Using a defensive restores 35% of maximum health.",
         Quirk.Fleet => "Runs 20% faster.",
         Quirk.QuickDefense => "Their defensive is ready in half the time.",
         _ => "",

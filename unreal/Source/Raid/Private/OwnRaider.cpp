@@ -118,7 +118,7 @@ void ALoungeHud::DrawOwn()
 	constexpr int32 Columns = 6;
 	constexpr float Gap = 12, Tall = 98;
 	const float Wide1 = (LW - (Columns - 1) * Gap) / Columns;
-	Tell(TEXT("Your child volunteered for the training group. Lead them through the simulations, then decide when they are ready."), PX + LW / 2, 132, LW - 20, 12, Faded(Grey, Shown), 0.5f);
+	Tell(TEXT("Your child volunteered. Choose their class and spend eight points. The other five arrive next."), PX + LW / 2, 132, LW - 20, 12, Faded(Grey, Shown), 0.5f);
 	for (int32 i = 0; i < New.Classes.Num(); i++)
 	{
 		const RfClass& One = New.Classes[i];
@@ -215,11 +215,15 @@ void ALoungeHud::DrawOwn()
 	}
 
 	constexpr float Y = 928, H = 76, Aside = 190;
-	const bool bLater = Spot(In, Y + 8, Aside, 60, [this] { Player->Opened = EPlace::Nothing; });
-	Press(In, Y + 8, Aside, 60, TEXT("Later"), bLater);
+	if (!bFounding)
+	{
+		const bool bLater = Spot(In, Y + 8, Aside, 60, [this] { Player->Opened = EPlace::Nothing; });
+		Press(In, Y + 8, Aside, 60, TEXT("Later"), bLater);
+	}
 	const bool bCan = !Left && New.Problem.IsEmpty();
 	const FString Says = !bNamed ? FString(TEXT("Give them a name")) : !New.Problem.IsEmpty() ? FString(TEXT("Join the guild")) : Left ? FString::Printf(TEXT("%d %ls left"), Left, Left == 1 ? TEXT("point") : TEXT("points")) : FString(TEXT("Join the guild"));
-	const bool bOver = Spot(In + Aside + 16, Y, Room - Aside - 16, H, [this, bCan]
+	const float Offset = bFounding ? 0 : Aside + 16;
+	const bool bOver = Spot(In + Offset, Y, Room - Offset, H, [this, bCan]
 	{
 		const FNewcomer& Is = Game->Newcomer;
 		if (!bCan || !FGuild::MakeOwn(Is.Name, Is.Id(), FRules::Text(Is.Trait), Is.Look, Is.Points)) return;
@@ -228,5 +232,5 @@ void ALoungeHud::DrawOwn()
 		Player->bTraining = false;
 		Player->Opened = EPlace::Opening;
 	});
-	Press(In + Aside + 16, Y, Room - Aside - 16, H, Says, bOver && bCan, bCan, true);
+	Press(In + Offset, Y, Room - Offset, H, Says, bOver && bCan, bCan, true);
 }

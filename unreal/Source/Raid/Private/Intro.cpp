@@ -71,10 +71,10 @@ void ALoungeHud::IntroStory(float X, float W)
 	}
 	const TCHAR* const Lines[] =
 	{
-		TEXT("You manage a guild that trains a team of twenty. The old heroes defeated these bosses, then vanished on their final mission."),
-		TEXT("Your recruits practise against simulations made from the old fights. Here they can fall, learn, and try again."),
-		TEXT("The Machine now trains a rival guild. You race through the known bosses and build the strongest roster you can."),
-		TEXT("The winner sends twenty raiders into a live fight against an unknown boss. That is First Try: one real attempt, with no second chance for the team you send."),
+		TEXT("Eleven years ago you sent twenty friends past the coast. Every Sunday, someone still puts fresh batteries in the radio."),
+		TEXT("This morning you heard Marit counting down from three."),
+		TEXT("You have five recruits and a copy of every fight the twenty won. Train them. Hire the rest. The Machine is doing the same for Team Fluid."),
+		TEXT("Start with Brannoch. When the ship sails again, you will have twenty seats and one chance to bring them home."),
 	};
 	constexpr float Wide1 = 1120;
 	Sheet(X + (W - Wide1) / 2, 330, Wide1, 580);
@@ -107,7 +107,7 @@ const RfMember* ALoungeHud::IntroFaces(float X, float W, float Y, float Size)
 
 void ALoungeHud::IntroFive(float X, float W)
 {
-	Tell(TEXT("They fight on their own judgement, with good habits and bad ones. You lead them, and you never swing a sword yourself. Tanks, melee, and ranged raiders can all interrupt; healers cannot."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("Your five fight on their own. Pick a portrait to read their habits. When a cast needs stopping, call on your tank or a damage raider."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 200);
 	if (!Who) return;
 	Say(FRules::Text(Who->Name) + TEXT(", ") + FRules::Text(Who->Temper), X, 474, 15, Faded(Glint, Shown));
@@ -133,7 +133,7 @@ void ALoungeHud::IntroFive(float X, float W)
 
 void ALoungeHud::IntroTalents(float X, float W)
 {
-	Tell(TEXT("Every fight teaches them something, even a lost one. New levels bring points for abilities and a choice of talents."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("Even a wipe earns XP. Spend points on skills and pick one talent per open row. You can switch those picks for free between fights."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 130);
 	if (!Who) return;
 	Section(Pretty(ClassOf(*Who)), X, 410, W);
@@ -142,30 +142,52 @@ void ALoungeHud::IntroTalents(float X, float W)
 
 void ALoungeHud::IntroGear(float X, float W)
 {
-	Tell(TEXT("Every boss carries things, and you decide who gets them. The further a boss is up the road, the better they are."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
-	const RfMember* Who = IntroFaces(X, W, 180, 130);
-	if (!Who) return;
-	const FString Id = FRules::Text(Who->Id);
+	const RfMember* First = Game->Members.FindByPredicate([](const RfMember& M) { return M.InParty; });
+	if (!First) return;
+	const FString Id = FRules::Text(First->Id);
 	if (IntroPathOf != Id) { IntroPathOf = Id; IntroPath = FGuild::Path(Id); }
-	if (IntroPath.IsEmpty()) return;
-	constexpr float Gap = 40;
-	const float Each = FMath::Min(270.f, (W - (IntroPath.Num() - 1) * Gap) / IntroPath.Num()), High = CardHigh(Each), Start = X + (W - IntroPath.Num() * Each - (IntroPath.Num() - 1) * Gap) / 2;
-	for (int32 i = 0; i < IntroPath.Num(); i++)
+	const float Left = X + 92, Span = W - 184, Each = Span * 0.47f;
+	Head(TEXT("What a drop changes"), Left, 148, 32, White);
+	Tell(TEXT("An item binds to one raider. You can undo the last award before leaving loot, or sell an unclaimed drop from the chest."), Left, 208, Each, 16, White);
+	const struct { const TCHAR* Icon; const TCHAR* Name; const TCHAR* Text; } Stats[] = {
+		{ TEXT("main/1"), TEXT("Strength"), TEXT("Plate") }, { TEXT("main/2"), TEXT("Agility"), TEXT("Leather") }, { TEXT("main/3"), TEXT("Intellect"), TEXT("Cloth") }
+	};
+	for (int32 i = 0; i < 3; i++)
 	{
-		const RfItem& Item = IntroPath[i];
-		const float Left = Start + i * (Each + Gap), Y = 440;
-		FString First, Second;
-		Halves(FRules::Text(Item.From), First, Second);
-		ItemCard(Item, Left, Y, Each, High, false);
-		Say(First, Left + Each / 2, Y + High + 14, 14, Faded(Brass, Shown), 0.5f);
-		if (i) Shape({ FVector2D(Left - Gap / 2 - 7, Y + High / 2 - 12), FVector2D(Left - Gap / 2 + 7, Y + High / 2), FVector2D(Left - Gap / 2 - 7, Y + High / 2 + 12) }, Faded(Brass, Shown));
-		if (Over(Left, Y, Each, High)) ItemTip(Item, Left + Each / 2 - 170, Y - 160);
+		const float At = Left + i * Each / 3;
+		Symbol(FString(TEXT("stat/")) + Stats[i].Icon, At + 22, 355, 40, Brass);
+		Say(Stats[i].Name, At + 56, 326, 16, White);
+		Say(Stats[i].Text, At + 56, 358, 13, Grey);
 	}
+	Tell(TEXT("Each point in your class's main stat adds 1% damage and healing. A ring uses your own main stat. Every item adds its level plus one in percent of base health."), Left, 416, Each, 15, White);
+	const float Right = Left + Span - Each;
+	Head(TEXT("Two matching pieces"), Right, 148, 32, White);
+	Tell(TEXT("Two items with the same secondary stat unlock the effect in gold. A trait or talent that already gives it cannot double it."), Right, 208, Each, 16, White);
+	const struct { const TCHAR* Icon; const TCHAR* Name; const TCHAR* Text; const TCHAR* Pair; } Rows[] = {
+		{ TEXT("crit"), TEXT("Crit"), TEXT("Chance to hit or heal for double."), TEXT("Any enemy death readies all your spells.") },
+		{ TEXT("haste"), TEXT("Haste"), TEXT("Faster casts, attacks and periodic effects."), TEXT("Run 20% faster.") },
+		{ TEXT("stamina"), TEXT("Stamina"), TEXT("+1.5% base health per point."), TEXT("Using a defensive restores 35% health.") },
+		{ TEXT("spirit"), TEXT("Spirit"), TEXT("+1 mana per minute per point for casters."), TEXT("Stress cannot rise above 30%.") }
+	};
+	for (int32 i = 0; i < 4; i++)
+	{
+		const float Y = 330 + i * 134;
+		Fill(Right, Y - 14, Each, 1, Hair);
+		Symbol(FString(TEXT("stat/")) + Rows[i].Icon, Right + 30, Y + 40, 50, Brass);
+		Say(Rows[i].Name, Right + 82, Y, 17, White);
+		Say(Rows[i].Text, Right + 82, Y + 35, 14, Grey);
+		Say(Rows[i].Pair, Right + 82, Y + 65, 14, Glint);
+	}
+	const int32 Count = FMath::Min(3, IntroPath.Num());
+	const float Width = (Each - 40) / 3;
+	for (int32 i = 0; i < Count; i++)
+		ItemCard(IntroPath[i], Left + i * (Width + 20), 550, Width, 278, false);
+	Say(TEXT("Hover a weapon to compare its stats."), Left, 850, 14, Grey);
 }
 
 void ALoungeHud::IntroManager(float X, float W)
 {
-	Tell(TEXT("You learn from every fight as well. Each level is a point for a talent of your own, and what you pick stays for good."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("Your first point can buy damage, quicker feet, better pay or cheaper recruits. Manager choices are permanent. Picking one side closes the other."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const TCHAR* Names[] = { TEXT("Fights"), TEXT("Gold"), TEXT("Recruiting") };
 	constexpr float Gap = 60;
 	const float Each = (W - 2 * Gap) / 3;
@@ -198,7 +220,7 @@ void ALoungeHud::IntroWay(float X, float W)
 		TEXT("Your first party has one tank, one healer, and three damage raiders. Your child is on the bench; swap them with someone in the same role."),
 		TEXT("The Machine leads the rival guild, Team Fluid. It learns from its own fights and wants to reach the final attempt before you do."),
 		TEXT("Brannoch is the first simulation. The fight pauses at key moments to show you the calls and orders you can give."),
-		TEXT("Your best twenty will be chosen for the live attempt after the known bosses are cleared."),
+		TEXT("Keep the recruits you trust. When you need ten, then twenty, you will be glad you taught the reserves."),
 	};
 	float Y = 260;
 	for (const TCHAR* Line : Lines) Y = Tell(Line, X, Y, W * 0.52f, 22, Faded(White, Shown)) + 40;

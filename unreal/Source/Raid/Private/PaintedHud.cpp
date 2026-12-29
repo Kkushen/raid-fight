@@ -251,6 +251,18 @@ float APaintedHud::Tell(const FString& Text, float X, float Y, float Room, int32
 TArray<FString> APaintedHud::Broken(const FString& Text, int32 Size, float Room) const
 {
 	TArray<FString> Lines, Words;
+	// Keep separate effects and talent alternatives on separate lines.
+	if (Text.Contains(TEXT("\n")))
+	{
+		TArray<FString> Parts;
+		Text.ParseIntoArrayLines(Parts, false);
+		for (const FString& Part : Parts)
+		{
+			if (Part.IsEmpty()) Lines.Add(FString());
+			else Lines.Append(Broken(Part, Size, Room));
+		}
+		return Lines;
+	}
 	Text.ParseIntoArray(Words, TEXT(" "));
 	for (const FString& Word : Words)
 	{
@@ -420,11 +432,11 @@ void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, fl
 			const bool bCan = One.bOpen && One.Do, bOver = Over(At - Each / 2, Top, Each, High);
 			if (bCan) Spot(At - Each / 2, Top, Each, High, One.Do);
 			const bool bNew = bCan && !bTaken; // can be taken
-			const float Lit = Shown * (One.bOn || bOver || bNew ? 1 : One.bOpen && !bTaken ? 0.75f : 0.35f); // what was not chosen steps back
+			const float Lit = Shown * (One.bOn || bOver || bNew ? 1 : One.bOpen ? 0.78f : 0.52f); // what was not chosen steps back
 			if (One.bPicked) Slab(At - Each / 2, Top - 7, Each, High + 12, 8, ESlab::Rim, Glint, Shown);
 			Gem(At, Top + R, R, One.Name, One.bOn || (bWaits && bOver) ? Glint : bNew || (bOver && bCan) ? Brass : Bronze, One.bOn || (bWaits && bOver), Lit);
 			for (int32 n = 0; One.Ranks > 1 && n < One.Ranks; n++) Diamond(At + R + 14 + n * 18, Top + R, 6, Faded(n < One.Rank ? Glint : bCan ? Brass : Hair, Lit), n < One.Rank ? 0 : 1.5f);
-			Say(One.Name, At, Top + 2 * R + 2, Fit(One.Name, Letters, Each - 8), Faded(One.bOn ? Glint : White, Lit), 0.5f);
+			Say(One.Name, At, Top + 2 * R + 2, Fit(One.Name, Letters, Each - 8), Faded(One.bOn ? Glint : bOver || bNew ? White : Grey, Shown), 0.5f);
 			if (!One.bOpen && !i) // from which level on
 			{
 				Symbol(TEXT("key/lock"), X + 8, Top + R - 8, 18, Faded(Grey, Shown));
@@ -612,7 +624,7 @@ void APaintedHud::ItemTip(const RfItem& Item, float X, float Y)
 	Tip(FRules::Text(Item.Name), Item.Text ? FRules::Text(Item.Text) : FString(), X, Y);
 	const int32 Main = FMath::Clamp(Item.Main, 0, 3);
 	TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
-		FString::Printf(TEXT("%d%% more damage, healing and health.%ls"), Item.Power, Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
+		FString::Printf(TEXT("%d%% more damage and healing. Item level grants +%d%% base health.%ls"), Item.Power, Item.Level + 1, Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
 	switch (Item.Amount ? Item.Bonus : 0)
 	{
 		case 1: TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Amount), TEXT("A higher chance that a hit or heal counts double.") }); break;

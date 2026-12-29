@@ -10,7 +10,7 @@ public enum Branch { Fight, Purse, Roster }
 public sealed record ManagerTalent(string Id, string Name, Branch Branch, int Row, int Ranks, Func<int, string> Text);
 
 /// <summary>What the manager gives everybody who walks into a fight, as factors.</summary>
-public sealed record Backing(float Damage = 1f, float Healing = 1f, float Health = 1f)
+public sealed record Backing(float Damage = 1f, float Healing = 1f, float Health = 1f, float Speed = 1f)
 {
     public static readonly Backing None = new();
 }
@@ -26,28 +26,33 @@ public static class ManagerTalents
     public static int Needs(ManagerTalent t) => RowsOpenAt[t.Row];
 
     // The numbers, here so that the texts and the rules cannot differ. All in percent.
-    internal const int Damage = 1, Healing = 3, Health = 2, Rage = 5, FallsAt = 3, Gold = 5, Haggling = 10, Selling = 50, Lessons = 10, Fees = 5, BenchUsual = 50, Bench = 10;
+    internal const int Damage = 1, March = 5, Healing = 3, Health = 2, Rage = 5, FallsAt = 3, Gold = 5, Haggling = 10, Selling = 50, Lessons = 10, Fees = 5, BenchUsual = 50, Bench = 10;
+    internal const int Grant = 250;
     internal const int Longer = 2, LooksAt = 3; // wins, raiders
 
     public static readonly ManagerTalent[] All =
     [
         new("manager_standards", "High Standards", Branch.Fight, 0, 2, n => $"Everybody deals {n * Damage}% more damage."),
+        new("manager_march", "Marching Beat", Branch.Fight, 0, 2, n => $"Raiders run {n * March}% faster. They spend less time crossing danger and getting back in range."),
         new("manager_bandages", "Clean Bandages", Branch.Fight, 1, 1, _ => $"Everybody heals {Healing}% more."),
         new("manager_breakfast", "A Proper Breakfast", Branch.Fight, 1, 1, _ => $"Everybody has {Health}% more health."),
         new("manager_voice", "Indoor Voice", Branch.Fight, 2, 2, n => $"Your calls and orders cost {n * Rage}% less rage."),
         new("manager_enough", "Good Enough", Branch.Fight, 3, 1, _ => $"A boss gives up at {FallsAt}% health."),
+        new("manager_rescue", "Raise Dead", Branch.Fight, 3, 1, _ => "Bring back one extra fallen raider per fight."),
 
         new("manager_books", "Honest Books", Branch.Purse, 0, 2, n => $"Wins and quests pay {n * Gold}% more gold."),
         new("manager_haggling", "Haggling", Branch.Purse, 1, 1, _ => $"The merchant asks {Haggling}% less for everything."),
         new("manager_market", "Flea Market", Branch.Purse, 1, 1, _ => $"Old gear sells for {Selling}% more."),
         new("manager_lessons", "Group Rate", Branch.Purse, 2, 2, n => $"Drills cost {n * Lessons}% less, for raiders and co-leaders."),
-        new("manager_usual", "The Usual, Please", Branch.Purse, 3, 1, _ => "The first thing you pack for each fight is free: stew, potions, salts or ale."),
+        new("manager_usual", "Harvest", Branch.Purse, 3, 1, _ => $"Receive {Grant} gold immediately. This pays once."),
+        new("manager_restock", "Second Wind", Branch.Purse, 3, 1, _ => "Keep your stew and potions after every wipe."),
 
         new("manager_name", "A Good Name", Branch.Roster, 0, 2, n => $"Recruits ask {n * Fees}% less to join."),
         new("manager_scouts", "Scouts", Branch.Roster, 1, 1, _ => $"One of the new faces on the board is the best of {LooksAt}."),
         new("manager_patience", "Waiting List", Branch.Roster, 1, 1, _ => $"Stars wait for you {Longer} wins longer."),
         new("manager_bench", "Eyes on the Field", Branch.Roster, 2, 2, n => $"The bench learns {BenchUsual + n * Bench}% of what the others learn, instead of {BenchUsual}%."),
         new("manager_course", "Crash Course", Branch.Roster, 3, 1, _ => "Whoever joins is at least as far as your average raider."),
+        new("manager_pack", "The Pack", Branch.Roster, 3, 1, _ => "Benched raiders earn full fight XP. Keep reserves ready for the crossing."),
     ];
 
     public static ManagerTalent? Find(string id) => Array.Find(All, t => t.Id == id);
@@ -55,7 +60,7 @@ public static class ManagerTalents
 
 public sealed partial class Guild
 {
-    /// <summary>The player's own experience as a manager. It counts like that of a raider who is in every fight.</summary>
+    /// <summary>The player's own experience as a manager. Each fight is worth half the base experience of a raider.</summary>
     public int ManagerXp { get; set; }
 
     /// <summary>What they learned, one entry for each point, in the order in which it was spent.</summary>
@@ -80,10 +85,13 @@ public sealed partial class Guild
     public bool CanLearn(ManagerTalent t) => ManagerPoints > 0 && RankOf(t.Id) < t.Ranks && PointsIn(t.Branch) >= ManagerTalents.Needs(t) && !RuledOut(t);
 
     /// <summary>Spends a point, for good.</summary>
-    public bool LearnAsManager(string talent)
+    public bool LearnAsManager(string talent) => LearnAsManager(talent, false);
+
+    private bool LearnAsManager(string talent, bool restoring)
     {
         if (ManagerTalents.Find(talent) is not ManagerTalent t || !CanLearn(t)) return false;
         Learned.Add(t.Id);
+        if (!restoring && t.Id == "manager_usual") Gold += ManagerTalents.Grant;
         return true;
     }
 
@@ -96,14 +104,14 @@ public sealed partial class Guild
         if (isNew) ManagerXp = (int)Members.Select(m => Math.Min(m.Xp, Prices.XpAt(Prices.MostLevels))).OrderDescending().Take(PartySize).DefaultIfEmpty(0).Average();
         List<string> before = Learned;
         Learned = [];
-        foreach (string id in before) LearnAsManager(id);
+        foreach (string id in before) LearnAsManager(id, true);
     }
 
     /// <summary>Experience from the fight of the player's party or raid. Answers the new level, or 0.</summary>
     private int ManagerLearns(EncounterDef boss, bool won, float left)
     {
         int before = ManagerLevel;
-        ManagerXp += (int)MathF.Round(Prices.XpFor(before, Loot.LevelOf(boss), won, left));
+        ManagerXp += (int)MathF.Round(0.5f * Prices.XpFor(before, Loot.LevelOf(boss), won, left));
         if (ManagerLevel == before) return 0;
         Tell(NewsKind.Good, $"You are now level {ManagerLevel} as a manager, and have a talent point to spend.");
         return ManagerLevel;
@@ -116,7 +124,8 @@ public sealed partial class Guild
     private static int Share(int price, int less) => less == 0 ? price : (int)MathF.Round(price * Less(less));
 
     [JsonIgnore] public Backing Backing => new(More(ManagerTalents.Damage * RankOf("manager_standards")),
-        Knows("manager_bandages") ? More(ManagerTalents.Healing) : 1f, Knows("manager_breakfast") ? More(ManagerTalents.Health) : 1f);
+        Knows("manager_bandages") ? More(ManagerTalents.Healing) : 1f, Knows("manager_breakfast") ? More(ManagerTalents.Health) : 1f,
+        More(ManagerTalents.March * RankOf("manager_march")));
 
     private float BossesFallAt => Knows("manager_enough") ? ManagerTalents.FallsAt / 100f : 0f;
     private Voice OwnVoice => new(Cool: Less(ManagerTalents.Rage * RankOf("manager_voice")));
@@ -145,13 +154,13 @@ public sealed partial class Guild
 
     private int Haggled => Knows("manager_haggling") ? ManagerTalents.Haggling : 0;
     public int PriceOf(Item i) => Share(Prices.ForItem(i), Haggled);
-    public int PriceOf(Offer o) => Knows("manager_usual") && Supplies.Count == 0 ? 0 : Share(o.Price, Haggled);
+    public int PriceOf(Offer o) => Share(o.Price, Haggled);
     public int SellsFor(Item i) => Knows("manager_market") ? (int)(Prices.ForSelling(i) * More(ManagerTalents.Selling)) : Prices.ForSelling(i);
     /// <summary>The next drill of somebody who has had so many.</summary>
     public int DrillPrice(int before) => Share(Prices.ForDrill(before), ManagerTalents.Lessons * RankOf("manager_lessons"));
     public int FeeOf(Member recruit) => Share(Prices.ForHiring(recruit), ManagerTalents.Fees * RankOf("manager_name"));
 
-    private float BenchLearns => (ManagerTalents.BenchUsual + ManagerTalents.Bench * RankOf("manager_bench")) / 100f;
+    private float BenchLearns => Knows("manager_pack") ? 1f : (ManagerTalents.BenchUsual + ManagerTalents.Bench * RankOf("manager_bench")) / 100f;
     private int StarsWait => StarsStay + (Knows("manager_patience") ? ManagerTalents.Longer : 0);
 
     /// <summary>A recruit catches up with the others on the first day.</summary>

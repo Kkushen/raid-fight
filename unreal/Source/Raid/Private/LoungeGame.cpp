@@ -5,6 +5,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -199,6 +201,7 @@ void ALoungeGame::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
 	Prepare();
+	if (const UGameViewportClient* View = GetWorld()->GetGameViewport(); View && View->bDisableWorldRendering) return;
 	FlameLeft += Seconds;
 	if (FlameLeft >= 0.125f)
 	{
@@ -408,6 +411,13 @@ void ALoungePlayer::Step(int32 By)
 	if ((EPlace)At != Tab()) Open((EPlace)At);
 }
 
+void ALoungePlayer::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UGameViewportClient* View = GetWorld()->GetGameViewport()) View->bDisableWorldRendering = false;
+	if (GEngine) GEngine->SetMaxFPS(FOptions::Get().Frames);
+	Super::EndPlay(Reason);
+}
+
 void ALoungePlayer::PlayerTick(float Seconds)
 {
 	Super::PlayerTick(Seconds);
@@ -415,13 +425,21 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	ALoungeHud* Hud = Cast<ALoungeHud>(GetHUD());
 	if (!Game || !Hud) return;
 	Since += Seconds;
+	// The page paints an opaque wall. Leave the 3D room out of the frame once the fade has finished.
+	if (UGameViewportClient* View = GetWorld()->GetGameViewport())
+		View->bDisableWorldRendering = (Opened != EPlace::Nothing && Since >= 0.22f) || bOptions;
+	IdleTime = PreviousPointer == Mouse && !IsInputKeyDown(EKeys::AnyKey) ? IdleTime + Seconds : 0;
+	PreviousPointer = Mouse;
+	const int32 Limit = FOptions::Get().Frames;
+	const int32 Wanted = IdleTime > 3 ? (Limit > 0 ? FMath::Min(30, Limit) : 30) : Limit;
+	if (GEngine && GEngine->GetMaxFPS() != Wanted) GEngine->SetMaxFPS(Wanted);
 	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
 	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
 	if (bMustMakeOwn && Opened != EPlace::Own) Opened = EPlace::Own;
 
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;
-	if (!Hud->Covers(Mouse) && DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, From, Way)) Now = Game->Under(From, Way);
+	if (Opened == EPlace::Nothing && !Hud->Covers(Mouse) && DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, From, Way)) Now = Game->Under(From, Way);
 	if (Now != Hovered) { Game->Light(Hovered, false); Game->Light(Now, true); Hovered = Now; }
 	CurrentMouseCursor = Hovered == EPlace::Nothing ? EMouseCursor::Default : EMouseCursor::Hand;
 
@@ -438,6 +456,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	{
 		if (WasInputKeyJustPressed(EKeys::Down)) Hud->Turn(1);
 		if (WasInputKeyJustPressed(EKeys::Up)) Hud->Turn(-1);
+		if (WasInputKeyJustPressed(EKeys::T)) Hud->Turn(1, true);
 	}
 	if (Opened == EPlace::Opening) // nothing else until it is read
 	{
@@ -479,6 +498,11 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	{
 		const int32 Step = (WasInputKeyJustPressed(EKeys::Down) ? 1 : 0) - (WasInputKeyJustPressed(EKeys::Up) ? 1 : 0), All = ALoungeGame::Bosses().Num();
 		if (Step) { Game->Boss = (Game->Boss + Step + All) % All; Game->Leading = 0; bGround = false; }
+		if (WasInputKeyJustPressed(EKeys::N))
+		{
+			const int32 Next = Game->NextUnbeaten();
+			if (Next != INDEX_NONE) { Game->Boss = Next; Game->Leading = 0; bGround = false; }
+		}
 		if (WasInputKeyJustPressed(EKeys::D)) Game->Difficulty = (Game->Difficulty + 1) % 3;
 		const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero };
 		for (int32 i = 0; i < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), ALoungeGame::Bosses().Num()); i++) if (WasInputKeyJustPressed(Numbers[i])) { Game->Boss = i; Game->Leading = 0; bGround = false; }
@@ -540,8 +564,9 @@ void ALoungeHud::DrawNav()
 	}
 	X += 8;
 	Turns(TEXT("E"), 1);
-	X = NavTab(Across - 40, Player->Types() ? TEXT("") : TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
+	X = Across - 40;
 	if (bFull) X = NavTab(X, TEXT("Esc"), TEXT("Close"), false, [this] { Player->Opened = EPlace::Nothing; }, true);
+	X = NavTab(X, Player->Types() ? TEXT("") : TEXT("O"), TEXT("Settings"), false, [this] { Player->ShowOptions(true); }, true);
 	Coins(Game->Town.Gold, X - 16, 24, 18, Glint, 1);
 	Shown = Was;
 }
@@ -550,6 +575,14 @@ void ALoungeHud::DrawChest()
 {
 	Page();
 	DrawHandout(Game->Loot, PX, LW, SX, SW, true);
+}
+
+int32 ALoungeGame::NextUnbeaten() const
+{
+	for (int32 i = 0; i < Bosses().Num(); i++)
+		if (const RfRung* Rung = RungOf(i, Difficulty))
+			if (!Rung->Locked && !Rung->OurWins) return i;
+	return INDEX_NONE;
 }
 
 void ALoungeHud::DrawWar()
@@ -581,6 +614,15 @@ void ALoungeHud::DrawWar()
 	for (int32 i = 0; i < Count; i++) Tops[i] = 166 + i * Tall + Tops[i] * Apart;
 	const bool bHard = Game->Ladder.ContainsByPredicate([](const RfRung& One) { return One.Difficulty > 0 && !One.Locked; }); // until then there is nothing to choose
 	if (!bHard) Game->Difficulty = 0;
+	const int32 Next = Game->NextUnbeaten();
+	if (Next != INDEX_NONE)
+	{
+		const float X = PX + LW - 460;
+		const bool bOver = Spot(X, 108, 208, 36, [this, Next] { Game->Boss = Next; Game->Leading = 0; Player->bGround = false; });
+		Slab(X, 108, 208, 36, 8, ESlab::Button, bOver ? Glint : Brass, Shown);
+		KeyBox(X + 10, 114, TEXT("N"), Faded(White, Shown));
+		Say(TEXT("Next unbeaten"), X + 50, 116, 13, Faded(Glint, Shown));
+	}
 	auto Symbols = [](int32 i) { return FString(TEXT("boss/")) + ALoungeGame::Bosses()[i].Id; };
 	for (int32 i = 0; i < Count; i++)
 	{
@@ -603,6 +645,12 @@ void ALoungeHud::DrawWar()
 		{
 			Say(FString::FromInt(Rung->Stage), PX + LW * 0.5f, Middle - 12, 13, Faded(Brass, Shown), 1);
 			Say(FRules::Text(Rung->Place), PX + LW * 0.5f + 12, Middle - 11, 12, Faded(Grey, Shown), 0, false);
+		}
+		if (i == Next) Say(TEXT("Next"), PX + LW - 244, Middle - 13, 13, Faded(Glint, Shown), 1);
+		else if (const RfRung* Result = Game->RungOf(i, Game->Difficulty))
+		{
+			if (Result->OurWins) Say(FString::Printf(TEXT("%d won"), Result->OurWins), PX + LW - 244, Middle - 13, 12, Faded(White, Shown), 1);
+			else if (Result->OurBest < 1.f && !Result->Locked) Say(FString::Printf(TEXT("%.0f%% left"), 100 * Result->OurBest), PX + LW - 244, Middle - 13, 12, Faded(Grey, Shown), 1);
 		}
 		if (Rung && Rung->Locked) Symbol(TEXT("key/lock"), PX + LW - 102, Middle - 2, 24, Faded(Grey, Shown));
 		else
@@ -1051,8 +1099,30 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Own) DrawOwn();
 	else if (On == EPlace::Opening) DrawOpening();
 	else if (On == EPlace::Ending) DrawEnding();
-	DrawNames();
-	if (On != EPlace::Opening && On != EPlace::Ending) DrawNav();
+	if (On == EPlace::Nothing)
+	{
+		DrawNames();
+		if (Game->Quests.Num())
+		{
+			const float X = Across - 380;
+			const int32 Count = FMath::Min(3, Game->Quests.Num());
+			Slab(X, 110, 340, 80 + Count * 60, 12, ESlab::Dull, Bronze);
+			Head(TEXT("Quests"), X + 20, 132, 22, White);
+			KeyBox(X + 286, 126, TEXT("J"), Glint);
+			Spot(X, 110, 340, 80 + Count * 60, [this] { Player->Open(EPlace::Quests); });
+			for (int32 i = 0; i < Count; i++)
+			{
+				const RfQuest& Q = Game->Quests[i];
+				const float Y = 176 + i * 60;
+				const FString Name = FRules::Text(Q.Name);
+				Say(Cut(Name, 13, 225), X + 20, Y, 13, White);
+				if (Q.Goal > 0) Say(FString::Printf(TEXT("%d/%d"), Q.Done, Q.Goal), X + 320, Y, 12, Glint, 1);
+				Thin(X + 20, Y + 32, 300, Q.Goal ? FMath::Clamp((float)Q.Done / Q.Goal, 0.f, 1.f) : 0.f, Brass, 0, 4);
+				if (Over(X, Y, 340, 56)) Tip(Name, FRules::Text(Q.Text), X - 354, Y);
+			}
+		}
+	}
+	if (On != EPlace::Opening && On != EPlace::Ending && !(On == EPlace::Own && Game->Rounds.IsEmpty())) DrawNav();
 	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);

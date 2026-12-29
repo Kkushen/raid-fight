@@ -37,7 +37,7 @@ void FHandout::Pick(int32 InPicked)
 	Picked = InPicked;
 	const int32 At = Chest.IndexOfByPredicate([this](const RfItem& One) { return One.Id == Picked; });
 	if (At != INDEX_NONE) Page = At / Seen;
-	Read();
+	Gains = At != INDEX_NONE ? FGuild::Gains(FRules::Text(Picked)) : TArray<RfGain>();
 }
 
 void FHandout::Give(int32 To)
@@ -146,7 +146,7 @@ void APaintedHud::DrawInspect()
 void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, float H, TFunction<void(int32)> Do, FName Kind, TFunction<void(int32, int32)> Get)
 {
 	// ---- the item ----
-	constexpr float Large = 120, Head0 = Large + 40;
+	constexpr float Large = 144, Head0 = Large + 32;
 	const FLinearColor Colour = QualityColour(Item.Quality);
 	Slab(X, Y, Large, Large, 9, ESlab::Hollow, Colour, Shown);
 	Treasure(Item, X + 4, Y + 4, Large - 8, Large - 8, Large * 0.84f);
@@ -161,10 +161,24 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 	TArray<int32> Asked;
 	for (int32 i = 0; i < FMath::Min(Of.Members.Num(), Gains.Num()); i++) if (Gains[i].CanWear) Asked.Add(i);
 	if (Asked.IsEmpty()) { Say(TEXT("Nobody can use it"), X + W / 2, Y + Head0 + 60, 16, Faded(Grey, Shown), 0.5f); return; }
-	const float Low = H - Head0;
+	int32 Active = 0;
+	for (int32 i : Asked) Active += Of.Members[i].InParty != 0;
+	Asked.StableSort([&](int32 A, int32 B) { return Of.Members[A].InParty > Of.Members[B].InParty; });
+	const bool bSplit = Active && Active < Asked.Num() && Asked.Num() * 62 <= H - Head0 - 68;
+	const float SectionGap = bSplit ? 34 : 0;
+	const float Low = H - Head0 - 2 * SectionGap;
 	const int32 Across1 = Asked.Num() * 62 > Low ? 2 : 1, Rows = FMath::DivideAndRoundUp(Asked.Num(), Across1);
 	constexpr float Gap = 14;
 	const float Wide1 = (W - (Across1 - 1) * Gap) / Across1, Step = FMath::Min(76.f, Low / Rows), Tall = Step - 6, R = Tall / 2 - 5;
+	if (bSplit)
+	{
+		for (int32 Group = 0; Group < 2; Group++)
+		{
+			const float LineY = Y + Head0 + Group * (SectionGap + Step * Active);
+			Say(Group ? TEXT("Bench") : TEXT("Party"), X, LineY, 13, Faded(Brass, Shown));
+			Fill(X + 74, LineY + 10, W - 74, 1, Faded(Hair, Shown));
+		}
+	}
 	const bool bLow = Tall < 48; // a big guild
 	for (int32 n = 0; n < Asked.Num(); n++)
 	{
@@ -172,13 +186,13 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		const RfMember& Who = Of.Members[i];
 		const RfGain& Gain = Gains[i];
 		const FString Class = FRules::Text(Who.Class), Called = FRules::Text(Who.Name);
-		const float Left = X + n / Rows * (Wide1 + Gap), Top = Y + Head0 + n % Rows * Step, Middle = Top + Tall / 2;
+		const float Left = X + n / Rows * (Wide1 + Gap), Top = Y + Head0 + n % Rows * Step + (n < Active ? 1 : 2) * SectionGap, Middle = Top + Tall / 2;
 		const bool bOver = Spot(Left, Top, Wide1, Tall, [Do, i] { Do(i); }), bOn = i == Chosen;
 		if (Get) Land(Left, Top, Wide1, Tall, Kind, [Get, i](int32 Which) { Get(i, Which); });
 		Slab(Left, Top, Wide1, Tall, 7, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
 		Face(Who.Id, Class, Left + R + 10, Middle, R, ClassColour(Class), false, Shown);
-		const bool bHeals = FMath::Abs(Gain.Healing) > FMath::Abs(Gain.Damage);
-		const struct { float Much; const TCHAR* What; } Lines[] = { { bHeals ? Gain.Healing : Gain.Damage, bHeals ? TEXT("healing") : TEXT("damage") }, { Gain.Survival, TEXT("survival") } };
+		const bool bHeals = Who.Role == 1;
+		const struct { float Much; const TCHAR* What; } Lines[] = { { bHeals ? Gain.Healing : Gain.Damage, bHeals ? TEXT("healing") : TEXT("damage") }, { Gain.Survival, TEXT("max HP") } };
 		const float Far = Left + Wide1 - 14;
 		for (int32 k = 0; k < 2; k++)
 		{
@@ -186,7 +200,7 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 			Say(FHandout::Step(Much, Lines[k].What), Far, Middle + (bLow ? k ? -1 : -18 : k ? 2 : -21), bLow ? 11 : 13, Faded(FMath::Abs(Much) < 0.05f ? Grey : Much > 0 ? Better : Worse, Shown), 1);
 		}
 		// what would go
-		const float Old = FMath::Min(52.f, Tall - 12), OX = Far - 142 - Old;
+		const float Old = FMath::Min(52.f, Tall - 12), OX = Far - (bLow ? 98 : 122) - Old;
 		const RfItem* Has = Of.Worn[i].FindByPredicate([&](const RfItem& One) { return One.Slot == Item.Slot; });
 		Slab(OX, Middle - Old / 2, Old, Old, 5, ESlab::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent, Shown);
 		if (Has) Treasure(*Has, OX + 3, Middle - Old / 2 + 3, Old - 6, Old - 6, Old * 0.8f);
@@ -194,8 +208,17 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		if (Has && Over(OX, Middle - Old / 2, Old, Old)) ItemTip(*Has, OX + Old / 2 - 170, Middle + Old / 2 + 8);
 		else if (Over(Left, Top, OX - Left, Tall) && Load.Kind.IsNone()) Inspect(Who, Of.Worn[i], Item.Slot, X - 80 - InspectW, 1038 - 100 - InspectH); // beside the sheet
 		const float NX = Left + 2 * R + 24;
-		Say(Called, NX, Middle - (bLow ? 11 : 21), Fit(Called, bLow ? 13 : 14, OX - NX - 8), Faded(FLinearColor::White, Shown));
-		if (!bLow) Say(FString::Printf(TEXT("Level %d"), Who.Level), NX, Middle + 3, 11, Faded(Grey, Shown), 0, false);
+		const float Space = OX - NX - 6;
+		const FString Detail = Gain.Trade ? FRules::Text(Gain.Trade) : FString::Printf(TEXT("Lv %d   Gear %.1f"), Who.Level, Who.GearTenths / 10.f);
+		Say(Cut(Called, bLow ? 12 : 14, Space), NX, Middle - (bLow ? 18 : 21), bLow ? 12 : 14, Faded(FLinearColor::White, Shown));
+		Say(Cut(Detail, 11, Space), NX, Middle + (bLow ? -1 : 3), 11, Faded(Gain.Trade ? Glint : Grey, Shown), 0, false);
+		if (Over(OX + Old, Top, Far - OX - Old + 14, Tall))
+		{
+			TArray<FString> Changes;
+			const auto Add = [&Changes](int32 Much, const TCHAR* Stat) { if (Much) Changes.Add(FString::Printf(TEXT("%+d %ls"), Much, Stat)); };
+			Add(Gain.Power, TEXT("main")); Add(Gain.Crit, TEXT("crit")); Add(Gain.Haste, TEXT("haste")); Add(Gain.Stamina, TEXT("stamina")); Add(Gain.Spirit, TEXT("spirit"));
+			Tip(Called, Detail + TEXT("\n") + FString::Join(Changes, TEXT("   ")), Left - 350, Top);
+		}
 	}
 }
 
@@ -230,7 +253,7 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 	TArray<FWay> Ways;
 	if (Back) Ways.Add({ TEXT("Back"), false, MoveTemp(Back) });
 	if (Of.bUndo) Ways.Add({ TEXT("Undo"), false, [&Of] { Of.Undo(); } });
-	if (Of.Chest.Num()) Ways.Add({ TEXT("Share evenly"), true, [&Of] { Of.Share(); } });
+	if (Of.Chest.Num()) Ways.Add({ TEXT("Auto-assign"), false, [&Of] { Of.Share(); } });
 	constexpr float High = 76, Y = 1038 - High;
 	const float Each = (W - 2 * Gap) / 3;
 	float Right = X + W;
@@ -248,5 +271,6 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 	const float In = SheetX + 40, Room = SheetW - 80;
 	Sheet(SheetX, 118, SheetW, 920);
 	DrawGains(*Now, Of, Of.Gains, INDEX_NONE, In, 158, Room, 780, [&Of](int32 To) { Of.Give(To); }, TEXT("loot"), bDrag ? TFunction<void(int32, int32)>([&Of](int32 To, int32 Which) { Of.Pick(Which); Of.Give(To); }) : nullptr);
+	Say(TEXT("Binds on award. Undo reverses your last choice."), In, 972, 12, Faded(Grey, Shown));
 	Priced(In + Room - 190, 956, 190, 54, TEXT("Sell"), Now->Price, Spot(In + Room - 190, 956, 190, 54, [&Of] { Of.Sell(); }));
 }

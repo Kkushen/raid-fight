@@ -64,5 +64,6 @@ private:
 
 	TArray<FBind> Binds;
 	TMap<int32, int32> Standing; // place, and who stands there now, or None
+	void DefaultBar();
 	int32 Long = Least;
 };

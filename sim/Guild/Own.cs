@@ -38,7 +38,7 @@ public sealed partial class Guild
     private static string Tidy(string name) => name.Trim() is { Length: > 0 } s ? char.ToUpperInvariant(s[0]) + s[1..] : "";
 
     /// <summary>Why nobody of this name and look can join, or empty.</summary>
-    public string OwnProblem(string name, string cls, int outfit)
+    public string OwnProblem(string name, string cls, int outfit, bool beforeRecruits = false)
     {
         name = Tidy(name);
         bool Same(string other) => string.Equals(other, name, StringComparison.OrdinalIgnoreCase);
@@ -51,7 +51,7 @@ public sealed partial class Guild
             : name.Length > LongestName ? $"A name has at most {LongestName} letters."
             : !name.All(c => char.IsLetter(c) || c is '-' or '\'') ? "Only letters, please."
             : known.Any(Same) ? $"There is a {name} already."
-            : Members.Any(m => m.Def.Class == cls && m.Outfit == outfit) ? "Somebody in the guild looks like that already."
+            : !(beforeRecruits && OpeningParty) && Members.Any(m => m.Def.Class == cls && m.Outfit == outfit) ? "Somebody in the guild looks like that already."
             : "";
     }
 
@@ -67,8 +67,7 @@ public sealed partial class Guild
         if (gifts.Any(g => !GiftHabits.Contains(g.Key) || g.Value is < 0 or > MostGifts) || gifts.Values.Sum() != GiftPoints)
             throw new ArgumentException($"There are {GiftPoints} points to spend, and at most {MostGifts} on one habit.");
         bool replace = beforeRecruits && OpeningParty;
-        string problem = OwnProblem(name, cls, outfit);
-        if (problem != "" && !(replace && problem == "Somebody in the guild looks like that already.")) return false;
+        if (OwnProblem(name, cls, outfit, replace) != "") return false;
 
         Settled();
         Member m = Newborn(of, Tidy(name), trait, new(gifts));
@@ -81,7 +80,7 @@ public sealed partial class Guild
         if (replace) ReplaceOpeningFive(m);
         else Meet(m);
         HandOutOutfits(); // a recruit who looks the same changes
-        Tell(NewsKind.Good, $"{m.Name} signed up as {of.Name} without telling you. The Machine lists your child as a rounding error. The rest is up to you.");
+        Tell(NewsKind.Good, $"You stop at the last name on the roll. {m.Name}. Your child has already signed the waiver and left you the box marked 'Parent or guardian'.");
         return true;
     }
 
@@ -103,12 +102,13 @@ public sealed partial class Guild
             recruit.Xp = own.Xp;
             recruit.InParty = true;
             LearnTheGiven(recruit);
-            Members.Add(recruit);
+            Members.Insert(Members.Count - 1, recruit); // keep the founding party together before the bench
         }
 
         foreach (Member member in Members) member.Def = member.Def with { Bonds = [] };
         RebuildBonds();
         HandOutTraits();
+        Restock(); // the merchant had packed for the original five
         return true;
     }
 

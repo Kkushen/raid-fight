@@ -55,7 +55,6 @@ public static class Manager
             if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.LeadersForHire.Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
         if (complete && g.Gold >= g.DrillPrice(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
             foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= g.DrillPrice(m.Drills) + KeepsGold && g.Drill(m, "rotation")) break;
-        if (g.PriceOf(Guild.Offers[1]) == 0) g.Buy(Guild.Offers[1].Id);
         Rethink(g, rng);
     }
 

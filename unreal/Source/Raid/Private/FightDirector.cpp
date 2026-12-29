@@ -657,7 +657,12 @@ void AFightDirector::Step(bool bQuiet)
 				if (const FName Lands(*(TEXT("land:") + Spell.ToString())); Source && Source->Wears().Moves.Contains(Lands)) { Source->Soar(false); Source->Act(Lands); }
 				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && !(Zone->Soak && Zone->Shape == 3) && FRules::Text(Zone->Spell) != TEXT("closing_fire")) // the safe place is not what blows up
 					if (const FName What(*FRules::Text(Zone->Spell)); ArtOf(What) && ArtOf(What)->Ground) Fx->Arrive(What, Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 100), FVector(Zone->X * Metre, Zone->Y * Metre, 0));
-					else Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Zone->Radius / 5, 0.6f, 2.f));
+					else
+					{
+						// The length of a line is unrelated to the size of the flash at its origin.
+						const float Size = Zone->Shape == 3 ? Zone->HalfWidth : Zone->Radius / 5;
+						Fx->Blast(Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 5), FMath::Clamp(Size, 0.6f, 1.5f));
+					}
 				break;
 			default: break;
 		}
@@ -947,19 +952,26 @@ void AFightDirector::MarkZones()
 			if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) if (const AFighter* Whose = Find(Mark->Owner)) Fx->Soul(Zone.Id + 1, FVector(Zone.X * Metre, Zone.Y * Metre, 135), Whose, FLinearColor(0.12f, 1, 0.42f));
 		}
 		const bool bLine = Zone.Shape == 3; // it runs from its place on, the paint from the middle to both sides
-		const float Reach = FMath::Max(bLine ? Zone.Radius / 2 : Zone.Radius, 0.5f);
+		// A rotating beam only needs to cover the playable disc. Keep its width in metres.
+		const float Limit = Fight->State.ArenaRadius + FVector2f(Zone.X, Zone.Y).Size() + 0.5f;
+		const float Length = bLine && Zone.Turns != 0 ? FMath::Min(Zone.Radius, Limit) : Zone.Radius;
+		const float Reach = FMath::Max(bLine ? Length / 2 : Length, 0.5f);
 		const float Angle = Zone.Shape == 0 ? 0 : FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)); // circles lie as the world does, so that their patterns fit together
 		// a decal looks down its own X, and its Y and Z lie on the ground
 		Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X + (bLine ? Zone.DirX * Reach : 0), Zone.Y + (bLine ? Zone.DirY * Reach : 0), 0) * Metre, FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
 		Widen(*Mark->Decal, Reach * Metre);
-		Mark->Paint->SetScalarParameterValue(TEXT("Inner"), Zone.InnerRadius / Reach);
-		Mark->Paint->SetScalarParameterValue(TEXT("HalfAngle"), Zone.HalfAngle);
-		Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);
-		Mark->Paint->SetScalarParameterValue(TEXT("Metres"), Reach);
-		Mark->Paint->SetScalarParameterValue(TEXT("Kind"), SignOf(GroundOf(Zone)).Pattern);
-		Mark->Paint->SetScalarParameterValue(TEXT("Turns"), Zone.Turns > 0 ? 1 : Zone.Turns < 0 ? -1 : 0); // arrows inside, the way the beam will go
-		Mark->Paint->SetVectorParameterValue(TEXT("Place"), FLinearColor(Zone.X, Zone.Y, 0));
-		if (Zone.Shape == 0) Join(Zone, *Mark->Paint);
+		if (Mark->UpdatedAt != Fight->State.Time)
+		{
+			Mark->UpdatedAt = Fight->State.Time;
+			Mark->Paint->SetScalarParameterValue(TEXT("Inner"), Zone.InnerRadius / Reach);
+			Mark->Paint->SetScalarParameterValue(TEXT("HalfAngle"), Zone.HalfAngle);
+			Mark->Paint->SetScalarParameterValue(TEXT("HalfWidth"), Zone.HalfWidth / Reach);
+			Mark->Paint->SetScalarParameterValue(TEXT("Metres"), Reach);
+			Mark->Paint->SetScalarParameterValue(TEXT("Kind"), SignOf(GroundOf(Zone)).Pattern);
+			Mark->Paint->SetScalarParameterValue(TEXT("Turns"), Zone.Turns > 0 ? 1 : Zone.Turns < 0 ? -1 : 0); // arrows inside, the way the beam will go
+			Mark->Paint->SetVectorParameterValue(TEXT("Place"), FLinearColor(Zone.X, Zone.Y, 0));
+			if (Zone.Shape == 0) Join(Zone, *Mark->Paint);
+		}
 		Mark->Paint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
 		if (bLine && Zone.Radius <= 0) Mark->Decal->SetActorHiddenInGame(true); // no rock, no safe place
 		if (Mark->Floor) if (UMaterialInstanceDynamic* Red = Cast<UMaterialInstanceDynamic>(Mark->Floor->GetDecal()->GetDecalMaterial()))

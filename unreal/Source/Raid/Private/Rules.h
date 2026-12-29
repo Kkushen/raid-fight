@@ -9,7 +9,7 @@
 enum class EOrder : int32 { Move, Interrupt, Defensive, Focus, Spread, Stack, Burst, Taunt, TurnBoss, DragBoss, Shift, GetIn, GetOut, Behind, Hold, Home, Burn, PlaySafe, HealUp, Calm, Hype, Special, Save, Raise, Dispel };
 constexpr int32 OrderKinds = 25;
 enum class ECall : int32 { Dodge, Brace, Kick, Adds, Gather, Count };
-enum class ELog : int32 { Damage, Healing, Taken, Casts };
+enum class ELog : int32 { Damage, Healing, Taken, Casts, Avoidable, Overheal };
 enum class ESplit : int32 { Raider, Ability, Other };
 enum class EHappening : int32
 {

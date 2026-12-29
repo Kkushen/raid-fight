@@ -26,6 +26,11 @@ AFightCamera::AFightCamera()
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
 	Camera->FieldOfView = 62;
+	// Keep ground markings and silhouettes legible during quick turns.
+	Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
+	Camera->PostProcessSettings.MotionBlurAmount = 0;
+	Camera->PostProcessSettings.bOverride_SceneFringeIntensity = true;
+	Camera->PostProcessSettings.SceneFringeIntensity = 0;
 }
 
 void AFightCamera::Turn(const FVector2D& By)
@@ -66,14 +71,15 @@ void AFightCamera::Tick(float Seconds)
 	if (Eye.Num() == 5) { SetActorLocationAndRotation(FVector(Eye[0], Eye[1], Eye[2]), FRotator(Eye[3], Eye[4], 0)); return; }
 	if (!Director) return;
 	if (ARaidCommander* Leader = Cast<ARaidCommander>(GetController())) Leader->ShowMarks(Seconds);
-	if (APlayerController* Player = Cast<APlayerController>(GetController()))
+	const float Real = FMath::Min(0.06f, (float)FApp::GetDeltaTime());
+	if (APlayerController* Player = Cast<APlayerController>(GetController()); Player && !Director->Rules()->State.Over)
 	{
 		const ARaidCommander* Leader = Cast<ARaidCommander>(Player);
 		const AFightHud* Hud = Cast<AFightHud>(Player->GetHUD());
 		if (!Leader || !Hud || !Hud->Scrolls(Leader->Mouse)) // over a list the wheel is for the list
 		{
-			if (Player->WasInputKeyJustPressed(EKeys::MouseScrollUp)) Zoom *= 0.88f;
-			if (Player->WasInputKeyJustPressed(EKeys::MouseScrollDown)) Zoom *= 1.14f;
+			if (Player->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Zoom /= 1.12f; ZoomTime = 0.35f; }
+			if (Player->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { Zoom *= 1.12f; ZoomTime = 0.35f; }
 		}
 		Zoom = FMath::Clamp(Zoom, 0.25f, 2.5f);
 		const FVector Ahead = FRotator(0, Yaw, 0).Vector(), Right = FRotator(0, Yaw + 90, 0).Vector();
@@ -82,8 +88,8 @@ void AFightCamera::Tick(float Seconds)
 		if (Player->IsInputKeyDown(EKeys::Down)) Go -= Ahead;
 		if (Player->IsInputKeyDown(EKeys::Right)) Go += Right;
 		if (Player->IsInputKeyDown(EKeys::Left)) Go -= Right;
-		Shift += Go.GetSafeNormal() * Seconds * Distance;
-		if (Player->WasInputKeyJustPressed(EKeys::Home)) Shift = FVector::ZeroVector;
+		Shift = (Shift + Go.GetSafeNormal() * Real * Distance).GetClampedToMaxSize2D(3500);
+		if (Player->WasInputKeyJustPressed(EKeys::Home)) { Shift = FVector::ZeroVector; Zoom = 1; ZoomTime = 0.35f; }
 	}
 	float Reach = 0;
 	const FVector Middle = Director->Middle(&Reach);
@@ -107,11 +113,13 @@ void AFightCamera::Tick(float Seconds)
 		}
 	}
 	if (Star) bSettled = false;
-	Focus = bSettled ? FMath::VInterpTo(Focus, Want, Seconds, 2.2f) : Want;
-	Distance = bSettled ? FMath::FInterpTo(Distance, WantDistance, Seconds, 2.5f) : WantDistance;
+	// The camera follows the player's clock, even during a slow-motion decision.
+	Focus = bSettled ? FMath::Lerp(Focus, Want, 1.f - FMath::Exp(-Real * 2.2f)) : Want;
+	Distance = bSettled ? FMath::Lerp(Distance, WantDistance, 1.f - FMath::Exp(-Real * (ZoomTime > 0 ? 13.f : 2.5f))) : WantDistance;
+	ZoomTime = FMath::Max(0.f, ZoomTime - Real);
 	bSettled = true;
 	const FRotator Look(Pitch, Yaw, 0);
-	const float Shake = FMath::Square(Director->Shaking()) * 28, Beat = GetWorld()->GetRealTimeSeconds();
+	const float Shake = FMath::Square(Director->Shaking()) * 16, Beat = GetWorld()->GetRealTimeSeconds();
 	const FVector Jolt(FMath::Sin(Beat * 47) * Shake, FMath::Sin(Beat * 39 + 1) * Shake, FMath::Sin(Beat * 53 + 2) * Shake);
 	SetActorLocationAndRotation(Focus + Shift - Look.Vector() * Distance + Jolt, Look);
 }

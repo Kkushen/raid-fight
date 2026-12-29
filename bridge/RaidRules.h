@@ -54,7 +54,7 @@ typedef struct RfMeter { int32_t Unit, Kicks, Dispels, Falls; float Damage, Heal
 
 // Lines of the log added up. Key is the id of a raider, or the name of an ability or of whoever was at the other end.
 // Wasted: healing that nobody needed, or of damage taken what could have been dodged. Casts only when split by ability.
-typedef struct RfSum { int32_t Key, School, Hits, Criticals, Casts; float Amount, Wasted, Largest; } RfSum;
+typedef struct RfSum { int32_t Key, School, Hits, Criticals, Casts; float Amount, Wasted, Largest, First, Last; } RfSum;
 
 // One hit on a raider, for the death recap. Source and What are names to show.
 typedef struct RfHit { int32_t Source, What, School; float Time, Amount, HpAfter; } RfHit;
@@ -74,7 +74,7 @@ typedef int32_t (*rf_zones_t)(int32_t Fight, RfZone* Into, int32_t Room);
 typedef int32_t (*rf_events_t)(int32_t Fight, RfEvent* Into, int32_t Room);
 typedef int32_t (*rf_auras_t)(int32_t Fight, RfAura* Into, int32_t Room);
 typedef int32_t (*rf_meters_t)(int32_t Fight, RfMeter* Into, int32_t Room);
-// Kind: 0 damage, 1 healing, 2 damage taken, 3 casts. Split: 0 by raider, 1 by ability, 2 by whoever was at the other end.
+// Kind: 0 damage, 1 healing, 2 damage taken, 3 casts, 4 avoidable damage, 5 overheal. First and Last are hit times. Split: 0 by raider, 1 by ability, 2 by whoever was at the other end.
 // Who is a raider's id, or empty for all of them. From and To are times of the fight, as in RfState. The largest comes first.
 typedef int32_t (*rf_sums_t)(int32_t Fight, int32_t Kind, const char* Who, int32_t Split, float From, float To, RfSum* Into, int32_t Room);
 // How much there was in each second since the pull.

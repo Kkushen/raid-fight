@@ -223,13 +223,14 @@ public unsafe class TownTests(ITestOutputHelper output)
         g.Gold = 0;
         Assert.False(g.Buy(item.Id) || g.Buy("stew") || g.Drill(g.Members[0], "composure"));
         g.Gold = 1000;
-        Assert.True(g.Buy(item.Id) && g.Buy("stew") && g.Buy("potions") && g.Buy("salts"));
+        Assert.True(g.Buy(item.Id) && g.Buy("stew") && g.Buy("potions"));
+        Assert.False(g.Buy("salts"));
         Assert.False(g.Buy("stew"));
-        Assert.Equal(1000 - Prices.ForItem(item) - Prices.Stew - Prices.Potions - Prices.Salts, g.Gold);
+        Assert.Equal(1000 - Prices.ForItem(item) - Prices.Stew - Prices.Potions, g.Gold);
         Assert.Contains(item, g.Unclaimed);
         Assert.True(Prices.ForSelling(item) < Prices.ForItem(item));
         Fight f = g.Begin(Brannoch.Boss, 1);
-        Assert.Equal((2, 1.02f, 1), (f.Raises, f.Raiders[0].Def.Power, f.Raiders[0].Potions));
+        Assert.Equal((1, 1.01f, 1), (f.Raises, f.Raiders[0].Def.Power, f.Raiders[0].Potions));
         Assert.Same(f, Sim.Run(f));
         g.Finish(f);
         Assert.Empty(g.Supplies);
@@ -549,7 +550,7 @@ public unsafe class TownTests(ITestOutputHelper output)
                 var q = stackalloc RfQuest[4]; var o = stackalloc RfOffer[8]; var i = stackalloc RfItem[8]; var m = stackalloc RfMember[12]; var s = stackalloc RfStat[16]; var k = stackalloc RfSkill[12]; var p = stackalloc RfPick[12];
                 Assert.Equal((0, 500, 5, 1, 0), (town(&t), t.Gold, t.InParty, t.CanSwap, t.Warning));
                 Assert.Equal(0, report(&r, q, 4));
-                Assert.Equal((3, 4, 3, 5), (quests(q, 4), shop(o, 8), shelf(i, 8), recruits(m, 12)));
+                Assert.Equal((3, 3, 3, 5), (quests(q, 4), shop(o, 8), shelf(i, 8), recruits(m, 12)));
                 fixed (byte* quest = C(Say(q[0].Id))) Assert.Equal((1, 0), (swap(quest), 0));
                 fixed (byte* who = C(Say(m[0].Id)))
                 {

@@ -408,6 +408,7 @@ public sealed partial class Fight
         if (raider is not null && amount > 0f)
         {
             raider.DamageTaken += real;
+            if (_careless == raider) raider.Untreated += real;
             Note(LogKind.Taken, raider, source, what, school, real, _careless == raider ? real : 0f, luck > 1f);
             if (raider.LastHits.Count == Raider.HitsKept) raider.LastHits.RemoveAt(0);
             raider.LastHits.Add(new HitTaken(Time, source?.Id ?? raider.Id, source?.Name ?? raider.Name, what, school, amount, target.Hp));
@@ -535,6 +536,14 @@ public sealed partial class Fight
         amount *= healer.HealingDoneMod * luck;
         float real = MathF.Min(amount, target.MaxHp - target.Hp);
         target.Hp += real;
+        // Only actual recovery costs extra. A self-heal can clear the wound too.
+        if (target.Untreated > 0f)
+        {
+            float urgent = MathF.Min(real, target.Untreated);
+            target.Untreated -= urgent;
+            if (healer.Def.Role == Role.Healer && healer.Class.Resource == Resource.Mana)
+                healer.Fuel = MathF.Max(0, healer.Fuel - 10f * urgent / target.MaxHp);
+        }
         healer.HealingDone += real;
         Note(LogKind.Healing, healer, target, what, school, real, amount - real, luck > 1f);
         Emit(EventKind.Heal, healer.Id, target.Id, what, real, school: school);
