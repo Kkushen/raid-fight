@@ -200,16 +200,14 @@ void ALoungeHud::DrawRaider(const RfMember* Who, EPlace What, float X, float Y, 
 	Say(FString::Printf(TEXT("%ls %d"), Size < 150 ? TEXT("Lv") : TEXT("Level"), Who->Level), X, Y + Tall + 14, Letters, Faded(White, Shown), 0, false);
 	if (bNew) Coins(Who->Fee, X + Size, Y + Tall + 14, Letters, Faded(Who->Fee > Game->Town.Gold ? Worse : Glint, Shown), 1);
 	else if (Who->GearTenths) Say(FString::Printf(TEXT("%ls%.1f"), Size >= 128 ? TEXT("Gear ") : TEXT(""), Who->GearTenths / 10.f), X + Size, Y + Tall + 14, Letters, Faded(Brass, Shown), 1);
-	Stars(Who->Tier, X + 17 * Small, Y + 17 * Small, 9 * Small);
+	Fill(X + 5, Y + 5, (25 + 18 * FMath::Clamp(Who->Tier, 0, 2)) * Small, 24 * Small, Faded(Night, 0.8f * Shown));
+	Stars(Who->Tier, X + 5 + 12 * Small, Y + 5 + 12 * Small, 9 * Small);
 	if (Over(X, Y, Size * 0.52f, 35 * Small))
 		Tip(TEXT("Star rating"), TEXT("A snapshot of current habits. Rotation and footwork count most. Stars affect hiring fees and how long a recruit waits. They give no extra XP."), X, Y + 40);
 	if (!bNarrow)
 	{
 		const TCHAR* JobName = Who->Role == 0 ? TEXT("Tank") : Who->Role == 1 ? TEXT("Healer") : Who->Role == 2 ? TEXT("Melee") : TEXT("Ranged");
-		if (Tall > Size)
-		{
-			Say(JobName, X + Aside, Y + Tall - 63, 12, Faded(Glint, Shown));
-		}
+		if (Tall > Size) Say(JobName, X + Aside, Y + Tall - 63, 12, Faded(Glint, Shown));
 		else Say(JobName, X + Size - 10, Y + Tall - 57, 11, Faded(White, Shown), 1);
 	}
 	if (Who->Own) Crown(X + 19 * Small, Y + 43 * Small, 13 * Small);

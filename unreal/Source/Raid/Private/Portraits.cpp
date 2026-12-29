@@ -444,7 +444,7 @@ bool APaintedHud::Illustration(int32 Id, float X, float Y, float W, float H, flo
 		if (bDiamond && FMath::Abs(PX / PW - 0.5f) + FMath::Abs(PY / PH - 0.5f) > 0.5f) return FColor::Transparent;
 		const FVector4f C = Near(Strip->Pixels, Left + PX * Scale, Top + PY * Scale, Scale, Strip->W, Strip->H);
 		return FColor(C.X, C.Y, C.Z);
-	}, false, true), From, To - From, FLinearColor(Strength, Strength, Strength));
+	}, PW * PH >= 16384, true), From, To - From, FLinearColor(Strength, Strength, Strength));
 	return true;
 }
 
