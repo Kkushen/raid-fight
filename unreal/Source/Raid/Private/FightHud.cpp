@@ -35,7 +35,7 @@ namespace
 	constexpr int32 DispelAct = 26;
 	int32 ActOf(EButton What) { return What == EButton::Dispel ? DispelAct : What >= EButton::Turn ? 12 + ((int32)What - (int32)EButton::Turn) : (int32)What - (int32)EButton::Dodge; }
 	// the squares below the main bar, from left to right
-	const EButton Moods[] = { EButton::AllIn, EButton::Safe, EButton::HealUp, EButton::Calm }, Orders[] = { EButton::Defensive, EButton::Dispel, EButton::Focus, EButton::Taunt, EButton::Spread },
+	const EButton Moods[] = { EButton::Dispel, EButton::AllIn, EButton::Safe }, Orders[] = { EButton::Taunt },
 		Commands[] = { EButton::Left, EButton::Right, EButton::Out, EButton::Behind, EButton::Drag, EButton::Hold, EButton::Home };
 	constexpr float SquareSize = 44, SquareStep = 52, SquareGap = 24, SquareTop = 994;
 	constexpr float BigStep = 78; // of the main bar
@@ -810,7 +810,6 @@ void AFightHud::DrawTargets()
 	const int32 Index = (int32)(Mine - Rules->Units.GetData());
 	const struct { FString Drawn; float At; EButton What; const TCHAR* Name; bool bHas; } Can[] = {
 		{ FRules::Text(Mine->Special), Mine->SpecialAt, (EButton)((int32)EButton::Special + Index), TEXT("Special"), Mine->Special != 0 && Leader->Knows(EButton::AllSpecials) },
-		{ TEXT("order/7"), Mine->DefensiveAt, EButton::Defensive, TEXT("Defensive"), Leader->Knows(EButton::Defensive) },
 		{ TEXT("call/2"), Mine->InterruptAt, EButton::Kick, TEXT("Kick"), Mine->Role != RoleHealer && Leader->Knows(EButton::Kick) },
 		{ TEXT("order/26"), Mine->DispelAt, EButton::Dispel, TEXT("Dispel"), Mine->Role == RoleHealer && Leader->Knows(EButton::Dispel) },
 		{ TEXT("order/9"), Mine->TauntAt, EButton::Taunt, TEXT("Taunt"), Mine->Role == RoleTank && Leader->Knows(EButton::Taunt) } };
@@ -1087,12 +1086,12 @@ void AFightHud::Slot(EButton Place, float X, float Y, float Size, bool bSquare)
 	}
 	else if (What <= EButton::Dispel && !bSilent) // an order, as long as somebody can follow it
 	{
-		bool bAny = What != EButton::Defensive && What != EButton::Taunt && What != EButton::Dispel;
+		bool bAny = What != EButton::Taunt && What != EButton::Dispel;
 		for (const RfUnit& U : Rules->Units)
 		{
 			if (bAny) break;
 			if (U.Role >= RoleBoss || !U.Alive || (What != EButton::Dispel && Leader->Selected.Num() && !Leader->Selected.Contains(U.Id))) continue;
-			bAny = What == EButton::Dispel ? U.Role == RoleHealer && U.DispelAt <= Now : What == EButton::Defensive ? U.DefensiveAt <= Now : U.Role == RoleTank && U.TauntAt <= Now;
+			bAny = What == EButton::Dispel ? U.Role == RoleHealer && U.DispelAt <= Now : U.Role == RoleTank && U.TauntAt <= Now;
 		}
 		Cool = bAny ? 0 : 1;
 		if (What == EButton::Dispel && bAny && Rules->Auras.ContainsByPredicate([](const RfAura& A) { return A.Cleansable != 0; })) Lit = 0.7f + 0.3f * FMath::Sin(Clock * 6);
@@ -1110,10 +1109,12 @@ void AFightHud::DrawButtons()
 	{
 		// the main bar, with an empty place where one was added and nobody stands
 		TArray<EButton> Bar;
-		for (int32 i = 0; i < FFightKeys::Least; i++) if (const EButton Place = (EButton)((int32)EButton::Dodge + i); Shows(Place)) Bar.Add(Place);
+		static constexpr EButton Main[] = { EButton::Dodge, EButton::Brace, EButton::Kick, EButton::Adds, EButton::HealUp, EButton::Spread, EButton::Gather };
+		static_assert(UE_ARRAY_COUNT(Main) == FFightKeys::Least);
+		for (EButton Place : Main) if (Shows(Place)) Bar.Add(Place);
 		for (int32 i = 0; i < FFightKeys::Get().Main() - FFightKeys::Least; i++) if (const EButton Place = (EButton)((int32)EButton::Extra + i); Shows(Place) || FFightKeys::Get().At(Place) == EButton::None) Bar.Add(Place);
 		const bool bLesson = Director->IsLesson();
-		const float Big = bLesson ? 84 : 66, Step = Big + BigStep - 66, Y = 892 - (Big - 66) + Calls.Y;
+		const float Big = bLesson ? 84 : 58, Step = Big + BigStep - 66, Y = 892 - (Big - 66) + Calls.Y;
 		float X = Middle + Calls.X - (Bar.Num() * Step - (Step - Big)) / 2;
 		for (const EButton Place : Bar)
 		{

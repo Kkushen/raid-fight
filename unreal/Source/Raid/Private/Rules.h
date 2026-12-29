@@ -160,6 +160,7 @@ struct FGuild
 	static bool Open();
 	/** Every game there is, the open one first and then the one played last. Reads all of them, so not in every frame. */
 	static TArray<FSave> Saves();
+	static bool Archive(int32 Number, int32 Next);
 	/** Goes on with another game, or begins a new one in a file of its own. The one before stays as it is. Then the level has to be opened again. */
 	static bool Load(int32 Number);
 	static bool Begin();

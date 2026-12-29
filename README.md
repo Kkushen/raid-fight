@@ -27,12 +27,12 @@ The training yard is the last entry on the war table: one hero against dummies t
 | Click, drag a box, F1 to F5, Shift and 1 to 5 for one raider, Ctrl and 1 to 5 for a group | Select a raider, several, or all / tanks / healers / melee / ranged. Hold Shift to add. With nobody selected, orders go to the whole raid |
 | Right-click | Move there, or attack that enemy |
 | Click on an enemy | That is your target, until it falls |
-| W 6 F R E | Defensive, dispel (whoever is under the mouse, or whoever needs it most), focus target, taunt, spread. Taunt only has a button with two tanks or more |
-| Q | Gather. While something is coming that needs it, this warns them. Otherwise, or pressed again, click the spot or the raider where they are to gather, and once more brings them to the boss. Right click or Escape cancels. S and V do the last two at once |
+| R | Taunt. Taunt only has a button with two tanks or more |
+| E | Gather. While something is coming that needs it, this warns them. Otherwise, or pressed again, click the spot or the raider where they are to gather, and once more brings them to the boss. Right click or Escape cancels. S and V do the last two at once |
 | X C B D | Go left, go right, get out, get behind the boss. For whoever is selected |
 | M | Whoever holds the boss drags him to where you click next. Pressed twice, or with T, they turn him away |
 | G, H | Hold your ground whatever happens, back to your spots |
-| 5 7 8 | Heal up, all in, play safe |
+| 6 7 8 | Bottom row — Dispel, All in, Play safe |
 | Roster T | Jump to the next raider with training to spend |
 | War table N | Select the next unlocked, unbeaten boss on this difficulty |
 | In the lounge: Q and E, or left and right | The tab before, the next tab |
@@ -40,6 +40,7 @@ The training yard is the last entry on the war table: one hero against dummies t
 | War table: Last line-up | Brings back whoever you last took to this boss, if others are chosen now |
 | War table: supplies with a price | Buys what you packed for the last fight once more |
 | After a fight: click an item, then a raider, or drag it there | Hands out the loot. Undo takes it back |
+| Lounge → Settings → Saves | Delete, then Confirm. A recovery copy goes to Deleted Saves beside the guild files. Deleting the current game opens the most recent other playable save or starts a new game. |
 | Escape | The settings, or closes what is open |
 | After a win: N | On to the next boss, without going home first |
 | Before the pull: right click, Usual spots | Everybody keeps the place you gave them, and goes there again the next time you meet this boss. Usual spots forgets it |
@@ -49,10 +50,10 @@ The training yard is the last entry on the war table: one hero against dummies t
 | J, K | Everybody uses their special now; everybody saves it for your call, or stops saving |
 | U, or click a fallen raider | Bring them back. Two per fight with 20 raiders, and one returns after 150 seconds |
 | 1 to 4 when the game slows down | Decide whom to bring back when many are down, or who takes the hammer. Once in a fight at most. You have 10 seconds |
-| 1 2 3 4 Q | Dodge, brace, kick, adds, gather. Kick warns them before a cast, and during it sends somebody to interrupt. The hill on each timer shows when a call works best for your raid |
+| 1 2 3 4 5 Q E | Dodge, Brace, Kick, Adds, Heal up, Spread, Gather. Kick warns them before a cast, and during it sends somebody to interrupt. The hill on each timer shows when a call works best for your raid |
 | Z | War drums give 20% haste for everybody, once per fight. Before the pull it is only set, and goes off with the first blow |
 | Escape or O, Move anything | Takes the fight screen apart: drag every part where you want it. Right click puts one back, Reset all of them |
-| Settings, Keys | Give every button another key. Alt and drag swaps two buttons. The main bar can have 5 to 10 places, and an empty one takes any button. Dropped anywhere else, a button goes back to the squares |
+| Settings, Keys | Give every button another key. Alt and drag swaps two buttons. The main bar can have 7 to 10 places, and an empty one takes any button. Dropped anywhere else, a button goes back to the squares |
 | Abandon, twice | Gives up and goes back to the lounge. After the pull that counts as a wipe |
 | Space | Pause. Orders and calls still work |
 | Wheel, right-drag, arrow keys, Home | Zoom, turn the camera, move it, put it back |

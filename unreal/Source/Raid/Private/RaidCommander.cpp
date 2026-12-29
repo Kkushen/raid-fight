@@ -76,9 +76,9 @@ namespace
 	{
 		switch (What)
 		{
-			case EButton::Bloodlust: case EButton::Dispel: case EButton::Spread: case EButton::Stack: case EButton::AllSpecials: case EButton::Save: return 2;
+			case EButton::Bloodlust: case EButton::AllSpecials: case EButton::Save: return 2;
 			case EButton::Taunt: case EButton::Turn: case EButton::Drag: case EButton::Left: case EButton::Right: case EButton::In: case EButton::Out: case EButton::Behind: case EButton::Hold: case EButton::Home: return 3;
-			case EButton::AllIn: case EButton::Safe: case EButton::HealUp: case EButton::Calm: case EButton::Hype: return 4;
+			case EButton::Hype: return 4;
 			default: return 1;
 		}
 	}
@@ -89,13 +89,10 @@ void ARaidCommander::Remember()
 	if (RememberedFor == Director) return;
 	RememberedFor = Director;
 	Reached = Stage = 100; // without a guild there is nothing to grow into
-	Needed.Reset();
 	if (!Director->IsGuild()) return;
 	Reached = FGuild::Beaten();
 	Stage = FMath::Max(1, Reached);
 	for (const RfRung& One : FGuild::Ladder()) if (One.Difficulty == Director->Hardness() && FRules::Text(One.Boss) == Director->Whom()) Stage = FMath::Max(Stage, One.Stage);
-	FBriefing Of;
-	if (FBriefing::Read(Director->Whom(), Of)) for (const RfMove& Move : Of.Moves) if (Move.Call >= 0) Needed.Add(Move.Call);
 	FOptions::Get().Settle(Reached);
 }
 
@@ -103,6 +100,7 @@ bool ARaidCommander::IsNew(EButton What) const { return FOptions::Get().Buttons 
 
 bool ARaidCommander::Knows(EButton What) const
 {
+	if (What == EButton::Defensive || What == EButton::Focus || What == EButton::Calm) return false;
 	if (What == EButton::Interrupt) return false; // the same as Kick, see Press. Only its key is left
 	if (What == EButton::Lead) return FOptions::Get().bPilot;
 	if (!Director || What >= EButton::Frame || What == EButton::None) return true;
@@ -114,12 +112,11 @@ bool ARaidCommander::Knows(EButton What) const
 		case EButton::Brace: return Director->Part() >= 2;
 		default: return What >= EButton::All && What <= EButton::Ranged;
 	}
+	if (What == EButton::HealUp || What == EButton::AllIn || What == EButton::Safe) return true;
 	if (FOptions::Get().Buttons == 1) return What <= EButton::Ranged;
 	if (FOptions::Get().Buttons != 0) return true;
 	// Keep advanced orders available in the full layout and on custom bindings.
-	if (What == EButton::Calm || What == EButton::Hype) return FFightKeys::Get().Of(What).IsValid();
-	if (What == EButton::Kick && Director->Rules()->CanStop()) return true;
-	if (What >= EButton::Dodge && What <= EButton::Gather) return Stage > 2 || Needed.Contains((int32)What - (int32)EButton::Dodge); // the calls this boss asks for
+	if (What == EButton::Hype) return FFightKeys::Get().Of(What).IsValid();
 	return StageFor(What) <= Stage;
 }
 
@@ -374,24 +371,10 @@ void ARaidCommander::Press(EButton What)
 		case EButton::Dodge: case EButton::Brace: case EButton::Adds: case EButton::Gather:
 			MakeCall((ECall)((int32)What - (int32)EButton::Dodge)); break;
 		case EButton::Bloodlust: Director->Order(EOrder::Burst, {}); break; // before the pull that sets it, or takes it back
-		case EButton::Defensive: Director->Order(EOrder::Defensive, Selected); break;
 		case EButton::Taunt: OrderTaunt(); break;
 		case EButton::Dispel: OrderDispel(); break;
 		case EButton::Spread: Director->Order(EOrder::Spread, Selected); break;
 		case EButton::Stack: Placing = EButton::Gather; break; // where they are to gather
-		case EButton::Focus:
-		{
-			// the target, or else the enemy under the mouse, or else the first helper, or else the boss
-			const TArray<RfUnit>& Units = Director->Rules()->Units;
-			const RfUnit* Enemy = Units.FindByPredicate([this](const RfUnit& U) { return Target && U.Id == Target && U.Alive; });
-			if (!Enemy) Enemy = Units.FindByPredicate([this](const RfUnit& U) { return U.Role >= RoleBoss && U.Alive && U.Id == Hovered; });
-			if (!Enemy) Enemy = Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleAdd && U.Alive; });
-			if (!Enemy) Enemy = Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss && U.Alive; });
-			if (!Enemy) break;
-			Director->Order(EOrder::Focus, Selected, FVector::ZeroVector, Enemy->Id);
-			if (const AFighter* Body = Director->Find(Enemy->Id)) Spots.Add({ Body->GetActorLocation(), 0, FLinearColor(1, 0.12f, 0.05f) });
-			break;
-		}
 		case EButton::Turn: Placing = EButton::None; Command(EOrder::TurnBoss); break;
 		case EButton::Drag:
 			if (Director->Rules()->OrderAt[(int32)EOrder::DragBoss] > Director->Rules()->State.Time) Command(EOrder::DragBoss); // says how long it takes
@@ -407,7 +390,6 @@ void ARaidCommander::Press(EButton What)
 		case EButton::AllIn: Command(EOrder::Burn); break;
 		case EButton::Safe: Command(EOrder::PlaySafe); break;
 		case EButton::HealUp: Command(EOrder::HealUp); break;
-		case EButton::Calm: Command(EOrder::Calm); break;
 		case EButton::Hype: Command(EOrder::Hype); break;
 		case EButton::Pull: if (!Director->Rules()->State.Over) Director->Pull(); break;
 		case EButton::AllSpecials: Command(EOrder::Special); break;
@@ -451,13 +433,6 @@ EButton ARaidCommander::Means(EButton What) const
 				if (const float In = Next.At - Rules.State.Time; Next.Call == ECall::Gather && In > 0 && In < 12 && Screen() && !Screen()->IsCalled(Next)) return What; // a warning, as long as there is something to warn of
 			return EButton::Stack;
 		case EButton::Drag: return Placing == What ? EButton::Turn : What;
-		case EButton::Calm:
-		{
-			float Stress = 0;
-			int32 Asked = 0;
-			for (const RfUnit& U : Rules.Units) if (U.Role < RoleBoss && U.Alive && (Selected.IsEmpty() || Selected.Contains(U.Id))) { Stress += U.Stress; Asked++; }
-			return Stress > 0.3f * Asked ? What : EButton::Hype;
-		}
 		default: return What;
 	}
 }

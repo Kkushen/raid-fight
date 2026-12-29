@@ -6,7 +6,7 @@
 namespace
 {
 	const TCHAR* KeyPart = TEXT("RaidFight.Keys");
-	const TCHAR* PlacePart = TEXT("RaidFight.Places");
+	const TCHAR* PlacePart = TEXT("RaidFight.CompactPlaces");
 	const TCHAR* ScreenPart = TEXT("RaidFight.Layout"); // distances from where things belong, so it gets another name when that changes
 	const struct { const TCHAR* Id; const TCHAR* Name; } Parts[] = {
 		{ TEXT("Boss"), TEXT("Boss") }, { TEXT("Shout"), TEXT("Shouts") }, { TEXT("Pull"), TEXT("Pull") }, { TEXT("Raid"), TEXT("Raid") }, { TEXT("Target"), TEXT("Targets") }, { TEXT("Coming"), TEXT("Coming up") },
@@ -44,12 +44,12 @@ FFightKeys& FFightKeys::Get()
 	if (The.Binds.Num()) return The;
 	const struct { EButton What; const TCHAR* Id; const TCHAR* Name; FKey Usual; } Known[] = {
 		{ EButton::Dodge, TEXT("Dodge"), TEXT("Dodge"), EKeys::One }, { EButton::Brace, TEXT("Brace"), TEXT("Brace"), EKeys::Two }, { EButton::Kick, TEXT("Kick"), TEXT("Kick"), EKeys::Three },
-		{ EButton::Adds, TEXT("Adds"), TEXT("Adds"), EKeys::Four }, { EButton::Gather, TEXT("Gather"), TEXT("Gather"), EKeys::Q },
-		{ EButton::Interrupt, TEXT("Interrupt"), TEXT("Kick, second key"), FKey() }, { EButton::Defensive, TEXT("Defensive"), TEXT("Defensive"), EKeys::W }, { EButton::Dispel, TEXT("Dispel"), TEXT("Dispel"), EKeys::Six }, { EButton::Focus, TEXT("Focus"), TEXT("Focus target"), EKeys::F },
-		{ EButton::Taunt, TEXT("Taunt"), TEXT("Taunt"), EKeys::R }, { EButton::Spread, TEXT("Spread"), TEXT("Spread"), EKeys::E }, { EButton::Stack, TEXT("Stack"), TEXT("Gather at a spot"), EKeys::S },
+		{ EButton::Adds, TEXT("Adds"), TEXT("Adds"), EKeys::Four }, { EButton::Gather, TEXT("Gather"), TEXT("Gather"), EKeys::E },
+		{ EButton::Interrupt, TEXT("Interrupt"), TEXT("Kick, second key"), FKey() }, { EButton::Dispel, TEXT("Dispel"), TEXT("Dispel"), EKeys::Six },
+		{ EButton::Taunt, TEXT("Taunt"), TEXT("Taunt"), EKeys::R }, { EButton::Spread, TEXT("Spread"), TEXT("Spread"), EKeys::Q }, { EButton::Stack, TEXT("Stack"), TEXT("Gather at a spot"), EKeys::S },
 		{ EButton::Bloodlust, TEXT("Bloodlust"), TEXT("War drums"), EKeys::Z },
 		{ EButton::AllIn, TEXT("AllIn"), TEXT("All in"), EKeys::Seven }, { EButton::Safe, TEXT("Safe"), TEXT("Play safe"), EKeys::Eight }, { EButton::HealUp, TEXT("HealUp"), TEXT("Heal up"), EKeys::Five },
-		{ EButton::Calm, TEXT("Calm"), TEXT("Rally"), FKey() }, { EButton::Hype, TEXT("Hype"), TEXT("Hype"), FKey() },
+		{ EButton::Hype, TEXT("Hype"), TEXT("Hype"), FKey() },
 		{ EButton::Left, TEXT("Left"), TEXT("Go left"), EKeys::X }, { EButton::Right, TEXT("Right"), TEXT("Go right"), EKeys::C }, { EButton::In, TEXT("In"), TEXT("Gather at the boss"), EKeys::V },
 		{ EButton::Out, TEXT("Out"), TEXT("Get out"), EKeys::B }, { EButton::Behind, TEXT("Behind"), TEXT("Behind"), EKeys::D }, { EButton::Turn, TEXT("Turn"), TEXT("Turn boss"), EKeys::T },
 		{ EButton::Drag, TEXT("Drag"), TEXT("Move boss"), EKeys::M }, { EButton::Hold, TEXT("Hold"), TEXT("Hold"), EKeys::G }, { EButton::Home, TEXT("Home"), TEXT("Your spots"), EKeys::H },
@@ -67,7 +67,14 @@ FFightKeys& FFightKeys::Get()
 	}
 	if (!GConfig->GetInt(PlacePart, TEXT("Main"), The.Long, GGameUserSettingsIni))
 	{
+		// Migrate the original Q/E pair once while retaining other bindings.
+		if (The.Of(EButton::Gather) == EKeys::Q && The.Of(EButton::Spread) == EKeys::E)
+		{
+			The.Find(EButton::Gather)->Now = EKeys::E;
+			The.Find(EButton::Spread)->Now = EKeys::Q;
+		}
 		The.DefaultBar();
+		The.Save();
 		return The;
 	}
 	The.Long = FMath::Clamp(The.Long, Least, Most);
@@ -145,7 +152,11 @@ EButton FFightKeys::ButtonFor(EButton What)
 }
 
 bool FFightKeys::IsExtra(EButton What) { return What >= EButton::Extra && What <= EButton::LastExtra; }
-bool FFightKeys::CanMove(EButton What) { return ((What >= EButton::Dodge && What <= EButton::Gather) || (What >= EButton::Interrupt && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype)) && ButtonFor(What) == What; }
+bool FFightKeys::CanMove(EButton What)
+{
+	if (What == EButton::Defensive || What == EButton::Focus || What == EButton::Calm) return false;
+	return ((What >= EButton::Dodge && What <= EButton::Gather) || (What >= EButton::Interrupt && What <= EButton::Dispel) || (What >= EButton::Turn && What <= EButton::Hype)) && ButtonFor(What) == What;
+}
 
 EButton FFightKeys::PlaceOf(EButton What) const
 {
@@ -192,7 +203,7 @@ void FFightKeys::Drop(EButton What, EButton On)
 
 void FFightKeys::SetMain(int32 Count)
 {
-	static const FKey Numbers[] = { EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero };
+	static const FKey Numbers[] = { EKeys::Six, EKeys::Seven, EKeys::Eight };
 	Count = FMath::Clamp(Count, Least, Most);
 	for (; Long > Count; Long--)
 	{
@@ -206,7 +217,7 @@ void FFightKeys::SetMain(int32 Count)
 		Standing.Add((int32)Next, (int32)EButton::None);
 		const FBind* Fits = Binds.FindByPredicate([&](const FBind& B) { return CanMove(B.What) && B.Now == Numbers[Long - Least]; });
 		const EButton From = Fits ? PlaceOf(Fits->What) : EButton::None;
-		if (From == EButton::None || From <= EButton::Gather || IsExtra(From)) continue; // it stands on the main bar already
+		if (From == EButton::None || From <= EButton::Gather || From == EButton::HealUp || From == EButton::Spread || IsExtra(From)) continue; // it stands on the main bar already
 		Standing.Add((int32)Next, (int32)Fits->What);
 		Standing.Add((int32)From, (int32)EButton::None);
 	}
@@ -223,19 +234,11 @@ void FFightKeys::Reset()
 void FFightKeys::DefaultBar()
 {
 	Standing.Reset();
-	Long = Most;
+	Long = Least;
 	for (FBind& Bind : Binds)
 	{
 		if (CanMove(Bind.What)) Standing.Add((int32)Bind.What, (int32)Bind.What);
 	}
-	const EButton Extra[] = { EButton::Gather, EButton::Spread, EButton::Dispel, EButton::AllIn, EButton::Safe };
-	Standing.Add((int32)EButton::HealUp, (int32)EButton::None);
-	for (int32 i = 0; i < UE_ARRAY_COUNT(Extra); i++)
-	{
-		Standing.Add((int32)EButton::Extra + i, (int32)Extra[i]);
-		Standing.Add((int32)Extra[i], (int32)EButton::None);
-	}
-	Standing.Add((int32)EButton::Gather, (int32)EButton::HealUp);
 }
 
 void FFightKeys::Save() const

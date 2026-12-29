@@ -274,6 +274,8 @@ private:
 	void DrawKeys(float X, float Y, float W, const FVector2D& Mouse);
 	void DrawSaves(float X, float Y, float W, float H, const FVector2D& Mouse);
 	int32 SavesPage = 0;
+	int32 DeleteGame = 0;
+	FString SaveNotice;
 	int32 OptionsTab = 0;
 	int32 Listening = 0;        // the button that gets the next key, see FFightKeys
 	TArray<FSetting> Settings;  // as last drawn, in pixels

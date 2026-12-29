@@ -315,6 +315,23 @@ TArray<FSave> FGuild::Saves()
 	return All;
 }
 
+bool FGuild::Archive(int32 Number, int32 Next)
+{
+	if (Number < 1 || !Playing || Next == Number) return false;
+	const FString Source = FileOf(Number);
+	const FString Folder = FPaths::GetPath(Source) / TEXT("Deleted Saves");
+	const FString Backup = Folder / (FPaths::GetBaseFilename(Source) + TEXT("-") + FGuid::NewGuid().ToString() + TEXT(".json"));
+	IFileManager& Files = IFileManager::Get();
+	if (!Files.FileExists(*Source) || !Files.MakeDirectory(*Folder, true)) return false;
+	if (!Files.Move(*Backup, *Source, false)) return false;
+	if (Number != Playing) return true;
+
+	// Leave the old guild only after its recovery copy is safe.
+	if (Next > 0 ? Load(Next) : Begin()) return true;
+	Files.Move(*Source, *Backup, false);
+	return false;
+}
+
 bool FGuild::Load(int32 Number)
 {
 	if (Number == Playing || !FPaths::FileExists(FileOf(Number)) || !OpenFile(Number)) return false;

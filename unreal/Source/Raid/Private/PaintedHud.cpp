@@ -836,7 +836,12 @@ void APaintedHud::DrawSaves(float X, float Y, float W, float H, const FVector2D&
 	// read when the page opens, and not in every frame
 	static TArray<FSave> All;
 	static uint64 Last = 0;
-	if (GFrameCounter > Last + 1) { All = FGuild::Saves(); SavesPage = 0; }
+	if (!Last || GFrameCounter > Last + 1)
+	{
+		All = FGuild::Saves();
+		SavesPage = DeleteGame = 0;
+		SaveNotice.Reset();
+	}
 	Last = GFrameCounter;
 	constexpr int32 Rows = 6;
 	constexpr float Step = 98, Tall = 86;
@@ -852,12 +857,53 @@ void APaintedHud::DrawSaves(float X, float Y, float W, float H, const FVector2D&
 		Say(One.bDamaged ? FString(TEXT("This file is damaged.")) : FString::Printf(TEXT("%d raiders, best level %d, %d %ls beaten, %ls"), One.Has.Raiders, One.Has.Level, One.Has.Bosses, One.Has.Bosses == 1 ? TEXT("boss") : TEXT("bosses"), *FRules::Text(One.Has.Hall)), X + 24, Top + 47, 12, One.bDamaged ? Worse : Grey, 0, false);
 		const int32 Days = (Now.GetDate() - One.Played.GetDate()).GetDays();
 		const FString Day = Days == 0 ? FString(TEXT("Today")) : Days == 1 ? FString(TEXT("Yesterday")) : One.Played.ToString(TEXT("%d.%m.%Y"));
-		Say(Day + One.Played.ToString(TEXT(", %H:%M")), X + W - 220, Top + 32, 12, Grey, 1, false);
-		if (One.bPlaying) { Say(TEXT("Playing now"), X + W - 105, Top + 31, 13, Glint, 0.5f); continue; }
-		const FBox2D Where(Snap(X + W - 190, Top + 19), Snap(X + W - 20, Top + 67));
-		const bool bLoads = bCan && !One.bDamaged;
-		Press(X + W - 190, Top + 19, 170, 48, TEXT("Load"), Where.IsInside(Mouse), bLoads);
-		if (bLoads) Settings.Add({ Where, [this, Number = One.Number] { if (!FGuild::Load(Number)) return false; Switched(); return true; } });
+		const float Right = X + W - 20;
+		const FBox2D Action(Snap(Right - 264, Top + 19), Snap(Right - 138, Top + 67));
+		const FBox2D Remove(Snap(Right - 126, Top + 19), Snap(Right, Top + 67));
+		if (DeleteGame == One.Number)
+		{
+			Press(Right - 264, Top + 19, 126, 48, TEXT("Confirm"), Action.IsInside(Mouse), bCan);
+			Press(Right - 126, Top + 19, 126, 48, TEXT("Cancel"), Remove.IsInside(Mouse));
+			Settings.Add({ Remove, [this] { DeleteGame = 0; SaveNotice.Reset(); return false; } });
+			if (bCan) Settings.Add({ Action, [this, Number = One.Number, bActive = One.bPlaying]
+			{
+				if (!CanSwitch() || DeleteGame != Number) return false;
+				DeleteGame = 0;
+				const FSave* Other = All.FindByPredicate([](const FSave& S) { return !S.bPlaying && !S.bDamaged; });
+				if (!FGuild::Archive(Number, bActive && Other ? Other->Number : 0))
+				{
+					SaveNotice = TEXT("Could not delete the save. Check file permissions.");
+					return false;
+				}
+				Last = 0;
+				if (bActive) { Switched(); return true; }
+				All = FGuild::Saves();
+				Last = GFrameCounter;
+				SavesPage = FMath::Min(SavesPage, FMath::Max(0, (All.Num() - 1) / Rows));
+				SaveNotice = FString::Printf(TEXT("Game %d moved to Deleted Saves."), Number);
+				return false;
+			} });
+			continue;
+		}
+		Say(Day + One.Played.ToString(TEXT(", %H:%M")), Right - 282, Top + 32, 12, Grey, 1, false);
+		const bool bLoads = bCan && !DeleteGame && !One.bDamaged;
+		if (One.bPlaying) Say(TEXT("Playing now"), Right - 201, Top + 31, 13, Glint, 0.5f);
+		else
+		{
+			Press(Right - 264, Top + 19, 126, 48, TEXT("Load"), Action.IsInside(Mouse), bLoads);
+			if (bLoads) Settings.Add({ Action, [this, Number = One.Number] { if (!FGuild::Load(Number)) return false; Switched(); return true; } });
+		}
+		Press(Right - 126, Top + 19, 126, 48, TEXT("Delete"), Remove.IsInside(Mouse), bCan && !DeleteGame);
+		if (bCan && !DeleteGame) Settings.Add({ Remove, [this, Number = One.Number, bActive = One.bPlaying]
+		{
+			DeleteGame = Number;
+			SaveNotice = FString::Printf(TEXT("Delete Game %d? "), Number);
+			const FSave* Other = All.FindByPredicate([](const FSave& S) { return !S.bPlaying && !S.bDamaged; });
+			if (!bActive) SaveNotice += TEXT("A copy will stay in Deleted Saves.");
+			else if (Other) SaveNotice += FString::Printf(TEXT("Game %d will open."), Other->Number);
+			else SaveNotice += TEXT("A new game will start.");
+			return false;
+		} });
 	}
 	const int32 Pages = FMath::DivideAndRoundUp(All.Num(), Rows);
 	for (int32 i = 0; Pages > 1 && i < Pages; i++)
@@ -865,13 +911,14 @@ void APaintedHud::DrawSaves(float X, float Y, float W, float H, const FVector2D&
 		const float DX = X + W / 2 + (i - (Pages - 1) / 2.f) * 34, DY = Y + Rows * Step + 8;
 		const FBox2D Where(Snap(DX - 16, DY - 16), Snap(DX + 16, DY + 16));
 		Diamond(DX, DY, 7, i == SavesPage || Where.IsInside(Mouse) ? Glint : Bronze);
-		Settings.Add({ Where, [this, i] { SavesPage = i; return false; } });
+		if (!DeleteGame) Settings.Add({ Where, [this, i] { SavesPage = i; return false; } });
 	}
 	const float Low = Y + H - 60;
 	const FBox2D New(Snap(X + W - 300, Low), Snap(X + W, Low + 60));
-	Press(X + W - 300, Low, 300, 60, TEXT("New game"), New.IsInside(Mouse), bCan, true);
-	Say(bCan ? TEXT("A new game starts from nothing. The others stay here.") : TEXT("You can change games in the lounge."), X, Low + 20, 12, bCan ? Grey : Glint, 0, false);
-	if (bCan) Settings.Add({ New, [this] { if (!FGuild::Begin()) return false; Switched(); return true; } });
+	Press(X + W - 300, Low, 300, 60, TEXT("New game"), New.IsInside(Mouse), bCan && !DeleteGame, true);
+	if (!SaveNotice.IsEmpty()) Say(SaveNotice, X, Low + 20, 14, DeleteGame ? Worse : Glint);
+	else Say(bCan ? TEXT("A new game starts from nothing. The others stay here.") : TEXT("You can change games in the lounge."), X, Low + 20, 12, bCan ? Grey : Glint, 0, false);
+	if (bCan && !DeleteGame) Settings.Add({ New, [this] { if (!FGuild::Begin()) return false; Switched(); return true; } });
 }
 
 void APaintedHud::DrawOptions(const FVector2D& Mouse)
@@ -909,7 +956,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		const FBox2D Where(Snap(Along, Y + 26), Snap(Along + Long, Y + 70));
 		Head(Pages[i], Along + 16, Y + 42, 20, i == OptionsTab ? Glint : Where.IsInside(Mouse) ? FLinearColor::White : Grey);
 		if (i == OptionsTab) Fill(Along + 12, Y + 67, Long - 24, 2, Brass);
-		Settings.Add({ Where, [this, i] { OptionsTab = i; return false; } });
+		Settings.Add({ Where, [this, i] { OptionsTab = i; DeleteGame = 0; SaveNotice.Reset(); return false; } });
 		Along += Long;
 	}
 	Say(FString::Printf(TEXT("%.0f fps"), 1000 / FMath::Max(1.f, Smooth)), Along + 20, Y + 38, 12, Grey, 0, false);

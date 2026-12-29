@@ -140,7 +140,6 @@ private:
 	bool bPilot = false;            // the autopilot was switched on by hand
 	const AFightDirector* RememberedFor = nullptr;
 	int32 Reached = 100, Stage = 100; // the highest stage the guild has beaten, and the one the buttons are for
-	TSet<int32> Needed;             // the calls this boss asks for
 	struct FSpot { FVector Where; float Age; FLinearColor Colour; };
 	TArray<FSpot> Spots;            // where people were sent, fading
 
