@@ -93,7 +93,7 @@ void ALoungeHud::DrawManager()
 	// ---- the second step ----
 	if (!Picked)
 	{
-		const TCHAR* Focus[] = { TEXT("Finish early or bring someone back"), TEXT("Free supplies or keep them after a wipe"), TEXT("Level new recruits or train the bench") };
+		const TCHAR* Focus[] = { TEXT("Finish early or bring someone back"), TEXT("Take 250 gold or keep supplies after a wipe"), TEXT("Level new recruits or train the bench") };
 		for (int32 i = 0; i < 3; i++) Say(Focus[i], In + i * (W + Gap) + W / 2, 882, 14, Faded(Grey, Shown), 0.5f);
 		return;
 	}

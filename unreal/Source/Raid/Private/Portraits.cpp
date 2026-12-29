@@ -194,7 +194,7 @@ void APaintedHud::Sit(FName Key, FName Part, const FFighterLook* Look)
 	Who->Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Who->Body->bEnableUpdateRateOptimizations = false;
 	Who->Body->SetForcedLOD(1);
-	Who->Body->PrestreamTextures(10, true);
+	Who->Body->PrestreamTextures(5, true);
 	FSitter& Sitter = Sitters.Add(Key);
 	Sitter.Who = Who;
 	Sitter.Seat = Seat;
@@ -451,7 +451,7 @@ void APaintedHud::Medal(int32 Id, const FString& Boss, float X, float Y, float R
 		if (!Shot) return FColor(FMath::Clamp(FMath::RoundToInt(Colour.X), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Y), 0, 255), FMath::Clamp(FMath::RoundToInt(Colour.Z), 0, 255), FMath::RoundToInt(Alpha * 255));
 		// inside the ring below, and free above it
 		const float U = (DX + Side / 2) / Side, V = (DY + Side * 0.56f) / Side;
-		float Free = DY < -Out * 0.45f ? FMath::Clamp((Out * 0.96f - FMath::Abs(DX)) / 2, 0.f, 1.f) : FMath::Clamp(Out - Band - Far + 0.5f, 0.f, 1.f);
+		float Free = FMath::Clamp(Out - Band - Far + 0.5f, 0.f, 1.f);
 		Free *= FMath::Clamp(FMath::Min3(U, 1 - U, V) / 0.04f, 0.f, 1.f);
 		if (Free > 0 && V < 1)
 		{

@@ -537,12 +537,13 @@ public sealed partial class Fight
         float real = MathF.Min(amount, target.MaxHp - target.Hp);
         target.Hp += real;
         // Only actual recovery costs extra. A self-heal can clear the wound too.
-        if (target.Untreated > 0f)
+        float urgent = MathF.Min(real, target.Untreated);
+        target.Untreated -= urgent;
+        if (healer.Def.Role == Role.Healer && healer.Class.Resource == Resource.Mana && real > 0)
         {
-            float urgent = MathF.Min(real, target.Untreated);
-            target.Untreated -= urgent;
-            if (healer.Def.Role == Role.Healer && healer.Class.Resource == Resource.Mana)
-                healer.Fuel = MathF.Max(0, healer.Fuel - 10f * urgent / target.MaxHp);
+            // In a party one healer has to cover the whole mistake. Larger raids share the strain.
+            float cost = Raiders.Count == Guild.PartySize ? 1.5f * real + 54f * urgent : 10f * urgent;
+            healer.Fuel = MathF.Max(0, healer.Fuel - cost / target.MaxHp);
         }
         healer.HealingDone += real;
         Note(LogKind.Healing, healer, target, what, school, real, amount - real, luck > 1f);

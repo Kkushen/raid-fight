@@ -31,7 +31,7 @@ public sealed class Member
     [JsonIgnore] public string Id => Def.Id;
     [JsonIgnore] public string Name => Def.Name;
     [JsonIgnore] public Role Role => Def.Role;
-    /// <summary>From gear and level: 1.05 is 5% more damage, healing and health.</summary>
+    /// <summary>Base health from item level and raider level.</summary>
     [JsonIgnore] public float Vitality => Loot.Vitality(Gear.Sum(i => i.Level + 1), Xp);
     [JsonIgnore] public float Power => Loot.Power(Gear) + Prices.PowerPerLevel * (Prices.LevelAt(Xp).Level - 1);
     [JsonIgnore] public Wearer Wears => Classes.Get(Def.Class).Wears;

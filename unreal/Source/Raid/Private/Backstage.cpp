@@ -32,7 +32,7 @@ void UBackstage::Fetch(FName What, const TArray<FSoftObjectPath>& Files)
 
 bool UBackstage::Has(FName Part)
 {
-	Fetch(Part, LookFiles(Part));
+	if (!Known.Contains(Part)) Fetch(Part, LookFiles(Part));
 	const TSharedPtr<FStreamableHandle>& Way = Known[Part];
 	if (!Way) return true; // nothing to wait for
 	if (!Way->HasLoadCompleted()) return false;
@@ -52,8 +52,8 @@ void UBackstage::Await(const TArray<FName>& Parts)
 
 void UBackstage::ExpectFight()
 {
-	Fetch(TEXT("spells"), USpellFx::Files());
 	if (bPlace) return;
+	Fetch(TEXT("spells"), USpellFx::Files());
 	bPlace = bPlaceComing = true;
 	LoadPackageAsync(TEXT("/Game/Raid/Arena"), FLoadPackageAsyncDelegate::CreateWeakLambda(this, [this](const FName&, UPackage* Package, EAsyncLoadingResult::Type)
 	{

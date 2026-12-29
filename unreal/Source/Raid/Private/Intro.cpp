@@ -73,8 +73,8 @@ void ALoungeHud::IntroStory(float X, float W)
 	{
 		TEXT("Eleven years ago you sent twenty friends past the coast. Every Sunday, someone still puts fresh batteries in the radio."),
 		TEXT("This morning you heard Marit counting down from three."),
-		TEXT("You have five recruits and a copy of every fight the twenty won. Train them. Hire the rest. The Machine is doing the same for Team Fluid."),
-		TEXT("Start with Brannoch. When the ship sails again, you will have twenty seats and one chance to bring them home."),
+		TEXT("The old fights are simulations. You can lose everyone at the gate and have them back for supper. Start with five. Train twenty."),
+		TEXT("Team Fluid has an AI for a manager. Beat it to the ship. Out past the coast you get one attempt, and anyone you lose stays dead."),
 	};
 	constexpr float Wide1 = 1120;
 	Sheet(X + (W - Wide1) / 2, 330, Wide1, 580);
@@ -159,7 +159,7 @@ void ALoungeHud::IntroGear(float X, float W)
 		Say(Stats[i].Name, At + 56, 326, 16, White);
 		Say(Stats[i].Text, At + 56, 358, 13, Grey);
 	}
-	Tell(TEXT("Each point in your class's main stat adds 1% damage and healing. A ring uses your own main stat. Every item adds its level plus one in percent of base health."), Left, 416, Each, 15, White);
+	Tell(TEXT("Each point in your class's main stat adds 1% damage and healing. Rings adapt to the wearer. Health comes from item level. A level 1 item adds 2% base health, a level 2 item adds 3%, and so on."), Left, 416, Each, 15, White);
 	const float Right = Left + Span - Each;
 	Head(TEXT("Two matching pieces"), Right, 148, 32, White);
 	Tell(TEXT("Two items with the same secondary stat unlock the effect in gold. A trait or talent that already gives it cannot double it."), Right, 208, Each, 16, White);
@@ -217,10 +217,10 @@ void ALoungeHud::IntroWay(float X, float W)
 	}
 	const TCHAR* const Lines[] =
 	{
-		TEXT("Your first party has one tank, one healer, and three damage raiders. Your child is on the bench; swap them with someone in the same role."),
-		TEXT("The Machine leads the rival guild, Team Fluid. It learns from its own fights and wants to reach the final attempt before you do."),
-		TEXT("Brannoch is the first simulation. The fight pauses at key moments to show you the calls and orders you can give."),
-		TEXT("Keep the recruits you trust. When you need ten, then twenty, you will be glad you taught the reserves."),
+		TEXT("Press R for your roster. Drag your child onto a raider of the same role to swap them into the party."),
+		TEXT("Open the chest with L, the quartermaster with M and your quests with J. Recruits gain experience while you fight. Check their level before hiring."),
+		TEXT("Press B for the war table. Pick Brannoch and press Enter. The simulation pauses for your first Dodge, Kick and Brace."),
+		TEXT("Press G to see how Team Fluid is doing. Your manager talents are on the second tab."),
 	};
 	float Y = 260;
 	for (const TCHAR* Line : Lines) Y = Tell(Line, X, Y, W * 0.52f, 22, Faded(White, Shown)) + 40;

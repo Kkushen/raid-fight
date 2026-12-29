@@ -421,8 +421,9 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	Shine(In + 74, 218, 170, Faded(Of, 0.3f * Shown));
 	Face(Who.Id, ClassOf(Who), In + 74, 218, 74, Of, false, Shown);
 	Head(Name, Text, 162, 38, Faded(FLinearColor::White, Shown), 0, false);
-	Say(Class, Text + 1, 200, 14, Faded(Of, Shown), 0, false);
-	Say(FRules::Text(Who.Temper), Text + 16 + Wide(Class, 14), 200, 14, Faded(Grey, Shown), 0, false);
+	const FString Title = Class + (Who.Role == 0 ? TEXT("   Tank") : Who.Role == 1 ? TEXT("   Healer") : Who.Role == 2 ? TEXT("   Melee") : TEXT("   Ranged"));
+	Say(Title, Text + 1, 200, 14, Faded(Of, Shown), 0, false);
+	Say(FRules::Text(Who.Temper), Text + 16 + Wide(Title, 14), 200, 14, Faded(Grey, Shown), 0, false);
 	Stars(Who.Tier, Text + HeadWide(Name, 38, false) + 26, 180, 13);
 	if (Who.Own) Crown(Text + HeadWide(Name, 38, false) + 26 + (FMath::Clamp(Who.Tier, 0, 2) + 1) * 26 + 6, 180, 17);
 	if (bRecruit)

@@ -22,6 +22,7 @@ public:
 	virtual int32 OnGeneratePCMAudio(TArray<uint8>& Out, int32 Samples) override;
 
 private:
+	float Gain = 1.f;
 	TArray<uint8> File; // the reader looks into it for as long as it lives
 	TUniquePtr<FVorbisAudioInfo> Reader;
 };

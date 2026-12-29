@@ -37,5 +37,20 @@ int32 UMusic::OnGeneratePCMAudio(TArray<uint8>& Out, int32 Samples)
 	if (!Reader) return 0;
 	Out.SetNumUninitialized(Samples * sizeof(int16), EAllowShrinking::No);
 	Reader->ReadCompressedData(Out.GetData(), true, Out.Num());
+	// Follow the loudness of the loop slowly. Keep stereo balance and leave silence alone.
+	int16* PCM = reinterpret_cast<int16*>(Out.GetData());
+	double Sum = 0;
+	for (int32 i = 0; i < Samples; i++) Sum += (double)PCM[i] * PCM[i];
+	const float Rms = FMath::Sqrt(Sum / FMath::Max(1, Samples));
+	const float Goal = Rms < 120 ? 1.f : FMath::Clamp(3600.f / Rms, 0.45f, 1.25f);
+	const float BufferSeconds = Samples / (float)(NumChannels * FMath::Max(1, (int32)GetSampleRateForCurrentPlatform()));
+	const float Next = FMath::Lerp(Gain, Goal, 1.f - FMath::Exp(-BufferSeconds * (Goal < Gain ? 6.f : 0.6f)));
+	for (int32 i = 0; i < Samples; i++)
+	{
+		const float V = PCM[i] * FMath::Lerp(Gain, Next, (float)i / Samples);
+		const float Peak = FMath::Max(0.f, FMath::Abs(V) - 26000.f);
+		PCM[i] = (int16)(Peak > 0 ? FMath::Sign(V) * (26000.f + 6700.f * Peak / (6700.f + Peak)) : V);
+	}
+	Gain = Next;
 	return Samples;
 }

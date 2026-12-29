@@ -119,6 +119,7 @@ public static class Loot
     {
         ClassDef cls = Classes.Get(m.Def.Class);
         Quirk result = cls.Quirks | (m.Born?.Boon ?? Quirk.None);
+        if (m.Role == Role.Healer) result |= Quirk.QuickKick; // a healer cannot interrupt
         foreach (string id in m.Def.Talents)
             foreach (Perk perk in cls.Talent(id).Perks) result |= perk.Grants;
         return result;
@@ -127,7 +128,8 @@ public static class Loot
     public static string Pairs(Member m)
     {
         Quirk active = Read(m.Gear).Pairs;
-        return string.Join("   /   ", Enum.GetValues<Bonus>().Where(b => (active & Pair(b)) != 0).Select(b => $"{b} x2  {Short(Pair(b))}"));
+        Quirk already = Innate(m);
+        return string.Join("   /   ", Enum.GetValues<Bonus>().Where(b => (active & Pair(b)) != 0).Select(b => $"{b} x2  {Short(Pair(b))}{((already & Pair(b)) != 0 ? " (duplicate)" : "")}"));
     }
 
     public static string Trade(Member m, Item item)
@@ -137,6 +139,7 @@ public static class Loot
         var changes = new List<string>();
         foreach (Quirk q in Enum.GetValues<Quirk>())
             if (((before ^ after) & q) != 0) changes.Add(((after & q) != 0 ? "+" : "-") + Short(q));
+        if (changes.Count == 0 && m.Role == Role.Healer && item.Boon == Quirk.QuickKick) return "Cannot kick";
         if (changes.Count == 0 && (item.Boon & before) != 0) return "Already active";
         if (changes.Count == 0 && item.Bonus == Bonus.Spirit && Classes.Get(m.Def.Class).Resource != Resource.Mana) return "No mana";
         return string.Join("  ", changes);

@@ -1,6 +1,8 @@
 #include "Options.h"
 
 #include "Engine/Engine.h"
+#include "HAL/IConsoleManager.h"
+#include "RHIGlobals.h"
 #include "GameFramework/GameUserSettings.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -46,6 +48,14 @@ void FOptions::Apply() const
 	Levels.SetTextureQuality(FMath::Max(Quality, 2)); // costs memory, not speed
 	Levels.ResolutionQuality = Picture;
 	Scalability::SetQualityLevels(Levels);
+	// The stock 800 MB pool thrashes when portraits and the room are both resident.
+	const uint64 DedicatedMB = GRHIGlobals.GpuInfo.DedicatedVideoMemory / (1024 * 1024);
+	if (DedicatedMB >= 4096)
+		if (IConsoleVariable* Pool = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Streaming.PoolSize")))
+		{
+			const int32 Budget = FMath::Min(3072, (int32)(DedicatedMB / 4));
+			if (Pool->GetInt() > 0 && Pool->GetInt() < Budget) Pool->Set(Budget, ECVF_SetByScalability);
+		}
 	if (GEngine) GEngine->SetMaxFPS(Frames);
 	Place();
 }

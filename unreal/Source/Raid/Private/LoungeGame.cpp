@@ -156,7 +156,8 @@ void ALoungeGame::Prepare()
 	UBackstage* Behind = UBackstage::Of(this);
 	if (!Behind) return;
 	if (bMissing) Gather();
-	if (bMissing || !Behind->IsIdle()) return; // one after the other, the most urgent first
+	const ALoungePlayer* Player = Cast<ALoungePlayer>(GetWorld()->GetFirstPlayerController());
+	if (!Player || Player->Opened != EPlace::War || bMissing || !Behind->IsIdle()) return;
 	if (Prepared != Boss) { Prepared = Boss; if (Bosses()[Boss].Size > 1) Behind->Expect(Bosses()[Boss].Id); return; }
 	Behind->ExpectFight();
 	if (Bosses()[Boss].Size > 5) for (const RfMember& One : Members) if (One.InRaid && !Behind->Has(PartOf(One))) return;
@@ -1086,7 +1087,7 @@ void ALoungeHud::DrawHUD()
 	bFull = false;
 	Shown = 1;
 	const EPlace On = Player->Opened;
-	for (const RfMember& One : Game->Members) Meet(One.Id, PartOf(One));
+	if (On != EPlace::Own && On != EPlace::Nothing && On != EPlace::Quests) for (const RfMember& One : Game->Members) Meet(One.Id, PartOf(One));
 	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) for (const RfMember& One : Game->Recruits) Meet(One.Id, PartOf(One));
 	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) DrawRoster();
 	else if (On == EPlace::War) DrawWar();
@@ -1126,18 +1127,4 @@ void ALoungeHud::DrawHUD()
 	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);
-	MeetTheRest();
-}
-
-void ALoungeHud::MeetTheRest()
-{
-	const UBackstage* Behind = UBackstage::Of(this);
-	if (Player->Mouse != LastMouse || Player->Opened != EPlace::Nothing) { LastMouse = Player->Mouse; QuietSince = GetWorld()->GetTimeSeconds(); }
-	if (!Behind || !Behind->IsIdle() || GetWorld()->GetTimeSeconds() < QuietSince + 3) return;
-	static const TArray<FName> All = RaiderLooks();
-	static int32 Next = 0; // each once
-	if (!All.IsValidIndex(Next)) return;
-	const int32 Id = -5000 - Next;
-	Meet(Id, All[Next]);
-	if (HasMet(Id)) Next++;
 }

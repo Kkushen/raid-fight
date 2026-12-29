@@ -51,13 +51,14 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 	const int32 PW = FMath::RoundToInt(Size.X), PH = FMath::RoundToInt(Size.Y);
 	if (PW < 2 || PH < 2) return true;
 	const FPainting* Of = nullptr;
+	const bool bItem = File.StartsWith(TEXT("Items/"));
 	float Scale = 1, Left = 0, Top = 0;
 	Stamp(Painted(FString::Printf(TEXT("picture %d %d %d "), PW, PH, bDiamond) + File, PW, PH, [&](float PX, float PY)
 	{
 		if (!Of) // the first pixel
 		{
 			Of = &PaintingOf(File);
-			Scale = FMath::Min((float)Of->W / PW, (float)Of->H / PH);
+			Scale = bItem ? FMath::Max((float)Of->W / PW, (float)Of->H / PH) * 1.04f : FMath::Min((float)Of->W / PW, (float)Of->H / PH);
 			Left = (Of->W - PW * Scale) / 2; // the middle of it, if the place has another shape
 			Top = (Of->H - PH * Scale) / 2;
 		}
