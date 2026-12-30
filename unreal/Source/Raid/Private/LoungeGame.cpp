@@ -110,7 +110,8 @@ void ALoungeGame::BeginPlay()
 		if (UPointLightComponent* Lamp = It->ActorHasTag(TEXT("Fire")) ? It->FindComponentByClass<UPointLightComponent>() : nullptr)
 			Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
-	MountFalcon();
+	MountMetalwork(EPlace::Guild, TEXT("falcon.mesh"), FVector(0, -522, 332), 0);
+	MountMetalwork(EPlace::Loot, TEXT("strongbox.mesh"), FVector(675, -415, 0), 16);
 	Kindle();
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
@@ -1130,7 +1131,14 @@ void ALoungeHud::DrawNames()
 	const RfMember* Who = Game->Who(Player->Hovered);
 	const FThing* Thing = Who ? nullptr : &Game->Things[(int32)Player->Hovered];
 	const FString Name = Who ? FRules::Text(Who->Name) : FString(Thing->Name), Class = Who ? FRules::Text(Who->Class) : FString();
-	const float Room = HeadWide(Name, 22) + 84, Left = FMath::Clamp(On.X / Unit - Room / 2, 8.0, Across - Room - 8.0), Top = FMath::Max(96.0, On.Y / Unit - 50);
+	const float Room = HeadWide(Name, 22) + 84;
+	float Left = FMath::Clamp(On.X / Unit - Room / 2, 8.0, Across - Room - 8.0), Top = FMath::Max(96.0, On.Y / Unit - 50);
+	if (Player->Hovered == EPlace::Loot)
+	{
+		const FVector Centre = Canvas->Project(Thing->Room.GetCenter(), false);
+		Left = Centre.X / Unit - Room - 154;
+		Top = Centre.Y / Unit - 22;
+	}
 	Slant(Left + 26, Top, Room - 26, 44, Faded(Night, 0.9f));
 	Gem(Left + 28, Top + 22, 28, Who ? TEXT("class/") + Class : FString(TEXT("key/")) + FString(Thing->Tag), Who ? ClassColour(Class) : Brass);
 	Head(Name, Left + 66, Top + 14, 22, FLinearColor::White);
@@ -1169,26 +1177,28 @@ void ALoungeHud::DrawHUD()
 		DrawNames();
 		if (Game->Quests.Num())
 		{
-			const float X = Across - 380;
+			constexpr float W = 306, Top = 94, Row = 52;
+			const float X = Across - W - 32;
 			const int32 Count = FMath::Min(3, Game->Quests.Num());
-			Slab(X, 110, 340, 80 + Count * 60, 12, ESlab::Dull, Bronze);
-			Head(TEXT("Quests"), X + 20, 132, 22, White);
-			KeyBox(X + 286, 126, TEXT("J"), Glint);
-			Spot(X, 110, 340, 80 + Count * 60, [this] { Player->Open(EPlace::Quests); });
+			const float H = 64 + Count * Row;
+			Slab(X, Top, W, H, 12, ESlab::Dull, Bronze);
+			Head(TEXT("Quests"), X + 16, Top + 17, 20, White);
+			KeyBox(X + W - 42, Top + 12, TEXT("J"), Glint);
+			Spot(X, Top, W, H, [this] { Player->Open(EPlace::Quests); });
 			for (int32 i = 0; i < Count; i++)
 			{
 				const RfQuest& Q = Game->Quests[i];
-				const float Y = 176 + i * 60;
+				const float Y = Top + 52 + i * Row;
 				const FString Name = FRules::Text(Q.Name);
-				QuestArt(Name, X + 20, Y, 44, 44);
-				Say(Cut(Name, 13, 242), X + 76, Y - 3, 13, White);
-				Coins(Q.Gold, X + 76, Y + 21, 11, Glint);
+				QuestArt(Name, X + 16, Y, 38, 38);
+				Say(Cut(Name, 12, W - 80), X + 64, Y - 3, 12, White);
+				Coins(Q.Gold, X + 64, Y + 18, 11, Glint);
 				if (Q.Counts && Q.Goal > 0)
 				{
-					Thin(X + 148, Y + 29, 110, FMath::Clamp((float)Q.Done / Q.Goal, 0.f, 1.f), Brass, 0, 4);
-					Say(FString::Printf(TEXT("%d/%d"), Q.Done, Q.Goal), X + 320, Y + 20, 11, Glint, 1);
+					Thin(X + 132, Y + 26, 96, FMath::Clamp((float)Q.Done / Q.Goal, 0.f, 1.f), Brass, 0, 4);
+					Say(FString::Printf(TEXT("%d/%d"), Q.Done, Q.Goal), X + W - 16, Y + 18, 11, Glint, 1);
 				}
-				if (Over(X, Y, 340, 56)) Tip(Name, FRules::Text(Q.Text), X - 354, Y);
+				if (Over(X, Y, W, Row)) Tip(Name, FRules::Text(Q.Text), X - 354, Y);
 			}
 		}
 	}

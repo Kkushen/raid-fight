@@ -18,12 +18,12 @@
 using namespace Paints;
 using namespace Lounge;
 
-// The packed room supplies the mounting point, metals and fallback crest.
-void ALoungeGame::MountFalcon()
+// The packed room supplies the mounting point, metals and fallback model.
+void ALoungeGame::MountMetalwork(EPlace Place, const TCHAR* File, FVector Location, float Yaw)
 {
-	FThing& Sign = Things[(int32)EPlace::Guild];
+	FThing& Sign = Things[(int32)Place];
 	TArray<FString> Lines;
-	if (!Sign.Room.IsValid || Sign.Parts.IsEmpty() || !Sign.Parts[0].IsValid() || !FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectDir() / TEXT("Interface/Hall/falcon.mesh")))) return;
+	if (!Sign.Room.IsValid || Sign.Parts.IsEmpty() || !Sign.Parts[0].IsValid() || !FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectDir() / TEXT("Interface/Hall") / File))) return;
 	struct FMetal
 	{
 		TArray<FVector> Points, Normals;
@@ -64,9 +64,9 @@ void ALoungeGame::MountFalcon()
 			}
 		}
 	}
-	UProceduralMeshComponent* Bird = NewObject<UProceduralMeshComponent>(Sign.Parts[0]->GetOwner());
-	Bird->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Bird->SetCastShadow(false);
+	UProceduralMeshComponent* Model = NewObject<UProceduralMeshComponent>(Sign.Parts[0]->GetOwner());
+	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Model->SetCastShadow(Place == EPlace::Loot);
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Names); i++)
 	{
 		FMetal& M = Sections[i];
@@ -74,14 +74,14 @@ void ALoungeGame::MountFalcon()
 		if (!Material || M.Points.IsEmpty()) return;
 		TArray<FColor> Wear;
 		Wear.Init(FColor(16, 200, 0), M.Points.Num());
-		Bird->CreateMeshSection(i, M.Points, M.Indices, M.Normals, M.UV, Wear, {}, false);
-		Bird->SetMaterial(i, Material);
+		Model->CreateMeshSection(i, M.Points, M.Indices, M.Normals, M.UV, Wear, {}, false);
+		Model->SetMaterial(i, Material);
 	}
-	Bird->SetWorldLocation(FVector(0, -522, 332));
-	Bird->RegisterComponent();
+	Model->SetWorldLocationAndRotation(Location, FRotator(0, Yaw, 0));
+	Model->RegisterComponent();
 	for (auto& Part : Sign.Parts) if (Part.IsValid()) Part->SetVisibility(false);
-	Sign.Parts = { Bird };
-	Sign.Room = Bird->Bounds.GetBox();
+	Sign.Parts = { Model };
+	Sign.Room = Model->Bounds.GetBox();
 }
 
 // Paint directly into the glass once per guild change, using the same brushes as the pages.
@@ -89,6 +89,14 @@ void ALoungeHud::HallScreens()
 {
 	if (!Game->bScreensDirty) return;
 	Game->bScreensDirty = false;
+	// Only the light in the latch and lid changes when the chest is emptied.
+	for (auto& Part : Game->Things[(int32)EPlace::Loot].Parts)
+		if (UProceduralMeshComponent* Chest = Cast<UProceduralMeshComponent>(Part.Get()))
+		{
+			constexpr int32 Seam = 4;
+			if (UMaterialInstanceDynamic* Light = Chest->CreateDynamicMaterialInstance(Seam))
+				Light->SetScalarParameterValue(TEXT("Power"), Game->Loot.Chest.IsEmpty() ? .16f : 5.f);
+		}
 	TArray<const RfMember*> Party;
 	for (const RfMember& Who : Game->Members)
 		if (Who.InParty && Party.Num() < 5)

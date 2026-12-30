@@ -2,43 +2,10 @@
 The watch falcon. Export the relief in centimetres, using the hall's existing metals.
 """
 from pathlib import Path
-import bpy
-import bmesh
+import sys
 from math import sin, cos, pi
-
-bpy.ops.wm.read_factory_settings(use_empty=True)
-out = Path(__file__).resolve().parents[2] / "Interface" / "Hall"
-out.mkdir(exist_ok=True)
-metals = dict(black="161b22", graph="424957", gold="d29a48", steel="a7bacc", seam="ffcc65")
-for name, tint in metals.items():
-    mat = bpy.data.materials.new(name)
-    mat.diffuse_color = [int(tint[j:j+2],16)/255 for j in (0,2,4)] + [1]
-    mat.metallic = .78
-
-def plate(name, outline, depth, metal, bevel=1.1, rise=0):
-    mesh = bpy.data.meshes.new(name)
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    mesh.materials.append(bpy.data.materials[metal])
-    bm = bmesh.new()
-    rows = [[bm.verts.new((x, -h, z)) for x,z in outline] for h in (depth-4,depth)]
-    lo, hi = rows
-    bm.faces.new(lo[::-1])
-    if rise:
-        peak = bm.verts.new((rise[0], -depth-rise[2], rise[1]))
-        for i,v in enumerate(hi):
-            bm.faces.new([hi[i-1],v,peak])
-    else:
-        bm.faces.new(hi)
-    for i,v in enumerate(hi):
-        bm.faces.new([lo[i-1],lo[i],v,hi[i-1]])
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    if bevel:
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect='EDGES', clamp_overlap=True)
-    bmesh.ops.triangulate(bm, faces=list(bm.faces))
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.update()
+sys.path.insert(0, str(Path(__file__).parent))
+from metalwork import plate, export
 
 # Broken solar ring behind the crown.
 for s in (-1,1):
@@ -64,14 +31,4 @@ for s in (-1,1):
     pair("Beak",[(0,5),(15,-13),(0,-63)],37,"gold",.6,(4,-13,15))
 plate("North",[(0,81),(11,45),(0,22),(-11,45)],36,"gold",.8,(0,47,7))
 plate("Light",[(0,65),(5,46),(0,33),(-5,46)],43,"seam",.4)
-with (out/"falcon.mesh").open("w",newline="\n") as f:
-    for obj in bpy.context.scene.objects:
-        mesh = obj.data
-        f.write(f"{list(metals).index(mesh.materials[0].name)} {len(mesh.vertices)} {len(mesh.polygons)}\n")
-        for v in mesh.vertices:
-            f.write("%.3f %.3f %.3f\n" % (v.co.x,-v.co.y,v.co.z))
-        for tri in mesh.polygons:
-            f.write("%d %d %d\n" % tuple(tri.vertices))
-work = out.parents[2]/"captures"
-work.mkdir(exist_ok=True)
-bpy.ops.wm.save_as_mainfile(filepath=str(work/"Falcon.blend"))
+export("Falcon")
