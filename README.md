@@ -73,4 +73,4 @@ The figures are Epic's free Paragon characters, the furniture is from polyhaven.
 
 The roster and combat frames use the game's 3D portraits by default. You can install optional painted portraits in `unreal/Interface/Portraits/` before running `tools/update.cmd`. Keep artwork based on the Paragon assets out of the public repository.
 
-Each PNG holds one row of equal-width portraits with eyes about 39% from the top. The `Sheets` table in `Portraits.cpp` lists the outfits in order for `party.png`, `hunters.png`, `guard.png` and `wild.png`. Missing sheets and other outfits use the original portrait system.
+Each PNG holds one row of equal-width portraits with eyes about 39% from the top. The `Sheets` table in `Portraits.cpp` lists the outfits in order for `party.png`, `hunters.png`, `guard.png`, `wild.png` and `variants.png`. Other outfits use their actual 3D portraits with a painted backdrop.

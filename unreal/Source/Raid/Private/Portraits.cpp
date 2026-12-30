@@ -87,6 +87,7 @@ namespace
 			{ TEXT("party.png"), { TEXT("Greystone/Tough"), TEXT("Fey/Plain"), TEXT("Kallari/Rogue"), TEXT("Gideon/Tough"), TEXT("Sparrow/Rogue") } },
 			{ TEXT("hunters.png"), { TEXT("Countess/Plain"), TEXT("Yin/Plain"), TEXT("Khaimera/Plain"), TEXT("Revenant/RavenQuill") } },
 			{ TEXT("guard.png"), { TEXT("IggyScorch/Plain"), TEXT("Terra/GryphonKnight"), TEXT("Serath/Plain"), TEXT("Kwang/Sunrise") } },
+			{ TEXT("variants.png"), { TEXT("Sparrow/Zechin"), TEXT("Steel/Cobalt"), TEXT("Greystone/WhiteTiger"), TEXT("Fey/AutumnKeeper") } },
 			{ TEXT("wild.png"), { TEXT("Steel/Aegis"), TEXT("Narbash/Plain"), TEXT("Aurora/Plain"), TEXT("Morigesh/Plain") } },
 		};
 		static TSet<FString> Tried;
@@ -432,7 +433,30 @@ bool APaintedHud::Illustration(int32 Id, float X, float Y, float W, float H, flo
 {
 	const FName* Key = FaceOf.Find(Id);
 	const FStrip* Strip = Key ? Strips().Find(*Key) : nullptr;
-	if (!Strip) return false;
+	if (!Strip)
+	{
+		// Keep the real skin when there is no commissioned portrait for it.
+		const TArray<FColor>* Shot = ShotOf(Id);
+		if (!Shot || Key->ToString().EndsWith(TEXT(" boss"))) return false;
+		const FVector2D Start = Snap(X, Y), Span = Snap(X + W, Y + H) - Start;
+		const int32 WidePx = FMath::Max(1, FMath::RoundToInt(Span.X)), HighPx = FMath::Max(1, FMath::RoundToInt(Span.Y));
+		const float Step = (bDiamond ? 0.65f : 0.95f) / FMath::Max(WidePx, HighPx);
+		const FString Cache = FString::Printf(TEXT("study %s %d %d %d"), *Key->ToString(), WidePx, HighPx, bDiamond);
+		Stamp(Painted(Cache, WidePx, HighPx, [&](float PX, float PY)
+		{
+			const float U = PX / WidePx, V = PY / HighPx;
+			if (bDiamond && FMath::Abs(U - 0.5f) + FMath::Abs(V - 0.5f) > 0.5f) return FColor::Transparent;
+			const FVector4f C = Near(*Shot, (0.5f + (PX - WidePx * 0.5f) * Step) * Kept, (0.46f + (PY - HighPx * 0.5f) * Step) * Kept, Step * Kept);
+			const float Stroke = Brush(U, V);
+			const float Paper = (1 - C.W / 255) * (0.32f + Stroke);
+			auto Paint = [&](float Channel, float Tint)
+			{
+				return uint8(FMath::Clamp(FMath::RoundToInt(Channel * (1.13f + Stroke * 0.18f) + Paper * Tint), 0, 255));
+			};
+			return FColor(Paint(C.X, 52), Paint(C.Y, 126), Paint(C.Z, 163));
+		}, false, true), Start, Span, FLinearColor(Strength, Strength, Strength));
+		return true;
+	}
 	const FVector2D From = Snap(X, Y), To = Snap(X + W, Y + H);
 	const int32 PW = FMath::Max(1, FMath::RoundToInt(To.X - From.X)), PH = FMath::Max(1, FMath::RoundToInt(To.Y - From.Y));
 	const float Scale = FMath::Min(float(Strip->W) / PW, float(Strip->H) / PH);

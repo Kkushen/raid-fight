@@ -151,7 +151,8 @@ protected:
 	/** Talents row by row from the top, with lines from each row to the next. What they say appears left of TipX. */
 	void Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, float H, float TipX);
 	/** A painting such as "Items/brannoch_shield", cut to this shape or to a diamond in it. False if there is none. */
-	bool Picture(const FString& File, float X, float Y, float W, float H, float Strength = 1, bool bDiamond = false);
+	static float Brush(float U, float V);
+	bool Picture(const FString& File, float X, float Y, float W, float H, float Strength = 1, bool bDiamond = false, int32 Rarity = 0);
 	/** The sign of "class/ranger" or "boss/ashka": enamel in their colour, with back/ranger pressed into it, and what they stand for on top. */
 	void Crest(const FString& Name, float X, float Y, float R, bool bLit = false, float Strength = 1);
 	/** Capitals, for headings, buttons and big numbers. Y is where the letters begin, Size how high a line is in units. */

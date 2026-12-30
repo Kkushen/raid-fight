@@ -875,6 +875,8 @@ void AFightHud::DrawRaid()
 			Frame(X - R, Y - 3, 56, 56, 2, bAimed ? Danger : bChosen ? Glint : bOver ? Brass : Class);
 		else if (!bSmall) Face(Who.Id, Kind, X, Middle, R, bAimed ? Danger : bOver ? Brass : Class, bChosen, Who.Alive ? 1 : 0.35f);
 		else Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
+		if (bParty && (bAimed || bChosen || bOver))
+			Frame(X - R, Y - 3, W + R, 56, bAimed ? 3 : 2, bAimed ? Danger : bChosen ? Glint : Brass);
 		if (bSmall && (bChosen || bAimed || bOver)) Frame(X - 2, Y - 2, W + 4, H + 4, 2, bAimed ? Danger : bChosen ? Glint : Brass);
 		const TArray<const RfAura*> Sick = Who.Alive ? IllsOf(Who.Id) : TArray<const RfAura*>();
 		const int32 Shows = FMath::Min(Sick.Num(), bSmall ? 2 : 3);
@@ -952,8 +954,6 @@ void AFightHud::DrawComing()
 	const float X = FMath::Min(Across / 2 + 416, Across - W - 34) + By.X, Now = Rules->State.Time;
 	const float Y0 = (Director->RaidSize() > 10 ? 206 : 246) + By.Y;
 	if (Rules->Coming.IsEmpty() || Rules->State.Over) return;
-	Slant(X + 2, Y0 - 71, HeadWide(TEXT("Coming up"), 20) + 34, 32, Faded(Night, 0.8f));
-	Head(TEXT("Coming up"), X + 14, Y0 - 62, 20, Brass);
 	// every spell keeps its place, also from one time to the next, so nobody has to look for it again
 	const FComing* Here[Timers] = {};
 	TArray<const FComing*> New;
@@ -977,13 +977,43 @@ void AFightHud::DrawComing()
 	const FComing* First = nullptr;
 	for (const FComing* Entry : Here)
 		if (Entry && (!First || Entry->At < First->At)) First = Entry;
+	if (!First) return;
+	// Keep the timeline stable while the banner follows the next unanswered call.
+	const FComing* Cue = nullptr;
+	for (const FComing* Entry : Here)
+		if (Entry && !IsCalled(*Entry) && Entry->At - Now >= Rules->Late && (!Cue || Entry->At < Cue->At)) Cue = Entry;
+	if (!Cue) Cue = First;
+	const int32 Index = int32(Cue->Call);
+	const EButton Action = EButton(int32(EButton::Dodge) + Index);
+	const float Ahead = Cue->At - Now, Delay = FMath::Max(Ahead - Rules->Early, Rules->CallAt[Index] - Now);
+	const bool bDone = IsCalled(*Cue), bLate = Ahead < Rules->Late;
+	const bool bReady = !bDone && !bLate && Delay <= 0 && !Rules->IsSilent() && Leader->Knows(Action);
+	const FLinearColor Accent = bDone ? Better : bLate ? Worse : bReady ? Glint : Grey;
+	const float Banner = Y0 - 82;
+	Fill(X - R, Banner, W + R, 74, Faded(Night, 0.95f));
+	Fill(X - R, Banner, 4, 74, Accent);
+	const FString Key = KeyFor(Action);
+	const float Label = X - R + 16;
+	Say(Cue->Name, Label, Banner + 5, Fit(Cue->Name, 13, W - 69), White);
+	Say(FString::Printf(TEXT("%.1fs"), FMath::Max(0.f, Ahead)), X + W - 12, Banner + 5, 13, Accent, 1);
+	FString Prompt;
+	if (bDone) Prompt = TEXT("Called");
+	else if (bLate) Prompt = TEXT("Call window closed");
+	else if (!Leader->Knows(Action)) Prompt = TEXT("Incoming");
+	else if (Rules->IsSilent()) Prompt = TEXT("Silenced");
+	else if (Delay > Ahead - Rules->Late) Prompt = TEXT("On cooldown");
+	else if (Delay > 0) Prompt = FString::Printf(TEXT("%s in %.1fs"), Acts[Index].Name, Delay);
+	else Prompt = FString::Printf(TEXT("%s now"), Acts[Index].Name);
+	const float Offset = bReady && !Key.IsEmpty() ? KeyBox(Label, Banner + 36, Key, Glint, 28) + 10 : 0;
+	Say(Prompt, Label + Offset, Banner + 33, Fit(Prompt, 19, W - Offset - 10), Accent);
+	if (bReady) Fill(X - R + 4, Banner + 71, (W + R - 4) * FMath::Clamp((Ahead - Rules->Late) / FMath::Max(0.01f, Rules->Early - Rules->Late), 0.f, 1.f), 3, Glint);
 	for (int32 i = 0; i < Timers; i++)
 	{
 		if (!Here[i]) continue;
 		const FComing& Next = *Here[i];
 		const float In = Next.At - Now, Y = Y0 + i * Step;
 		const EButton Call = (EButton)((int32)EButton::Dodge + (int32)Next.Call);
-		const bool bCalled = IsCalled(Next), bWindow = !bCalled && Rules->IsTime(In), bSoon = In < Rules->Late, bCall = bWindow && Rules->CallAt[(int32)Next.Call] <= Now;
+		const bool bCalled = IsCalled(Next), bWindow = !bCalled && Rules->IsTime(In), bSoon = In < Rules->Late, bCall = bWindow && !Rules->IsSilent() && Leader->Knows(Call) && Rules->CallAt[(int32)Next.Call] <= Now;
 		const float Beat = 0.7f + 0.3f * FMath::Sin(Clock * 8), Middle = Y + H / 2;
 		const FLinearColor School = AFightDirector::ColourOf(Next.School);
 		const bool bEarliest = Here[i] == First;

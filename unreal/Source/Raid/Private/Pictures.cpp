@@ -42,9 +42,25 @@ namespace
 	}
 }
 
+// Sample the paper only when a picture is first painted at its display size.
+float APaintedHud::Brush(float U, float V)
+{
+	static const FImage Paper = []()
+	{
+		FImage Image;
+		const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art/brush.png");
+		if (FImageUtils::LoadImage(*Path, Image)) Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		return Image;
+	}();
+	if (!Paper.SizeX || !Paper.SizeY) return 0.5f;
+	const int32 X = FMath::Clamp(int32(U * Paper.SizeX), 0, Paper.SizeX - 1);
+	const int32 Y = FMath::Clamp(int32(V * Paper.SizeY), 0, Paper.SizeY - 1);
+	return FMath::Clamp((Paper.AsBGRA8()[Y * Paper.SizeX + X].G - 65.f) / 160.f, 0.f, 1.f);
+}
+
 bool APaintedHud::IsPainted(const FString& Name) { return HasPainting(PaintingFor(Name)); }
 
-bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float H, float Strength, bool bDiamond)
+bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float H, float Strength, bool bDiamond, int32 Rarity)
 {
 	if (!HasPainting(File)) return false;
 	const FVector2D From = Snap(X, Y), Size = Snap(X + W, Y + H) - From;
@@ -53,7 +69,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 	const FPainting* Of = nullptr;
 	const bool bItem = File.StartsWith(TEXT("Items/"));
 	float Scale = 1, Left = 0, Top = 0;
-	Stamp(Painted(FString::Printf(TEXT("picture %d %d %d "), PW, PH, bDiamond) + File, PW, PH, [&](float PX, float PY)
+	Stamp(Painted(FString::Printf(TEXT("picture %d %d %d %d "), PW, PH, bDiamond, Rarity) + File, PW, PH, [&](float PX, float PY)
 	{
 		if (!Of) // the first pixel
 		{
@@ -67,14 +83,38 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 		if (Covers <= 0 || !Is.W) return FColor(0, 0, 0, 0);
 		// everything that falls into this pixel, or it would flicker
 		const float Reach = FMath::Max(1.f, Scale) / 2, MX = Left + PX * Scale, MY = Top + PY * Scale;
-		float R = 0, G = 0, B = 0, All = 0;
+		float R = 0, G = 0, B = 0, All = 0, Wall = 0;
 		for (int32 IY = FMath::FloorToInt(MY - Reach); IY < MY + Reach; IY++)
 			for (int32 IX = FMath::FloorToInt(MX - Reach); IX < MX + Reach; IX++)
 			{
 				const float Part = (FMath::Min(MX + Reach, IX + 1.f) - FMath::Max(MX - Reach, (float)IX)) * (FMath::Min(MY + Reach, IY + 1.f) - FMath::Max(MY - Reach, (float)IY));
 				const FColor& At = Is.Colours[FMath::Clamp(IY, 0, Is.H - 1) * Is.W + FMath::Clamp(IX, 0, Is.W - 1)];
+				if (bItem)
+				{
+					// The studio backdrop is a smooth neutral grey vignette. Keep the edges of dark metal.
+					const int32 Spread = FMath::Max3(At.R, At.G, At.B) - FMath::Min3(At.R, At.G, At.B);
+					if (Is.W >= 5 && Is.H >= 5 && Spread <= 10 && At.G >= 18 && At.G <= 72)
+					{
+						const int32 SX = FMath::Clamp(IX, 2, Is.W - 3), SY = FMath::Clamp(IY, 2, Is.H - 3);
+						const FColor* P = &Is.Colours[SY * Is.W + SX];
+						const int32 Edge = FMath::Abs(P[-2].G - P[2].G) + FMath::Abs(P[-2 * Is.W].G - P[2 * Is.W].G);
+						Wall += Part * (1 - FMath::SmoothStep(4.f, 14.f, float(Edge)));
+					}
+				}
 				R += At.R * Part; G += At.G * Part; B += At.B * Part; All += Part;
 			}
+		if (bItem)
+		{
+			const float U = PX / PW, V = PY / PH;
+			const float Tone = (0.32f + 0.86f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f)));
+			const FColor Colours[] = { FColor(148, 139, 126), FColor(46, 154, 134), FColor(65, 130, 192), FColor(145, 98, 182), FColor(211, 135, 47) };
+			const FColor Tint = Colours[FMath::Clamp(Rarity, 0, 4)];
+			auto Channel = [&](float Sum, float Ink)
+			{
+				return uint8(FMath::Clamp(FMath::RoundToInt(FMath::Lerp(Sum / All * 1.24f, Ink * Tone, Wall / All)), 0, 255));
+			};
+			return FColor(Channel(R, Tint.R), Channel(G, Tint.G), Channel(B, Tint.B), FMath::RoundToInt(255 * Covers));
+		}
 		return FColor(FMath::RoundToInt(R / All), FMath::RoundToInt(G / All), FMath::RoundToInt(B / All), FMath::RoundToInt(255 * Covers));
 	}, false, true), From, FVector2D(PW, PH), FLinearColor(1, 1, 1, Strength));
 	return true;
