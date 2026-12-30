@@ -22,6 +22,42 @@ namespace
 		return Known.Add(File, FPaths::FileExists(PathOf(File)));
 	}
 
+	// The original JPEGs have a grey studio wall. Keep only broad, smooth patches
+	// of it, including the opening through a ring. Small patches belong to the gear.
+	void MarkWall(FPainting& Art)
+	{
+		const int32 W = Art.W, H = Art.H;
+		if (W < 5 || H < 5) return;
+		FColor* Pixels = Art.Colours.GetData();
+		for (int32 Y = 0; Y < H; Y++)
+			for (int32 X = 0; X < W; X++)
+			{
+				FColor& C = Pixels[Y * W + X];
+				C.A = 0;
+				if (C.G < 18 || C.G > 72 || FMath::Max3(C.R, C.G, C.B) - FMath::Min3(C.R, C.G, C.B) > 10) continue;
+				const FColor* P = Pixels + FMath::Clamp(Y, 2, H - 3) * W + FMath::Clamp(X, 2, W - 3);
+				if (FMath::Abs(P[-2].G - P[2].G) + FMath::Abs(P[-2 * W].G - P[2 * W].G) < 10) C.A = 1;
+			}
+		TArray<int32> Region;
+		Region.Reserve(W * H);
+		auto Visit = [&](int32 N) { if (Pixels[N].A == 1) { Pixels[N].A = 0; Region.Add(N); } };
+		for (int32 i = 0; i < W * H; i++)
+		{
+			if (Pixels[i].A != 1) continue;
+			Region.Reset();
+			Visit(i);
+			for (int32 j = 0; j < Region.Num(); j++)
+			{
+				const int32 N = Region[j];
+				if (N % W) Visit(N - 1);
+				if (N % W < W - 1) Visit(N + 1);
+				if (N >= W) Visit(N - W);
+				if (N < W * (H - 1)) Visit(N + W);
+			}
+			if (Region.Num() > W * H / 100) for (int32 N : Region) Pixels[N].A = 255;
+		}
+	}
+
 	/** Only the last one is kept: what is on the screen has been painted at its size already. */
 	const FPainting& PaintingOf(const FString& File)
 	{
@@ -37,6 +73,7 @@ namespace
 			Last.W = Image.SizeX;
 			Last.H = Image.SizeY;
 			Last.Colours.Append(Image.AsBGRA8().GetData(), Last.W * Last.H);
+			if (File.StartsWith(TEXT("Items/"))) MarkWall(Last);
 		}
 		return Last;
 	}
@@ -89,24 +126,13 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			{
 				const float Part = (FMath::Min(MX + Reach, IX + 1.f) - FMath::Max(MX - Reach, (float)IX)) * (FMath::Min(MY + Reach, IY + 1.f) - FMath::Max(MY - Reach, (float)IY));
 				const FColor& At = Is.Colours[FMath::Clamp(IY, 0, Is.H - 1) * Is.W + FMath::Clamp(IX, 0, Is.W - 1)];
-				if (bItem)
-				{
-					// The studio backdrop is a smooth neutral grey vignette. Keep the edges of dark metal.
-					const int32 Spread = FMath::Max3(At.R, At.G, At.B) - FMath::Min3(At.R, At.G, At.B);
-					if (Is.W >= 5 && Is.H >= 5 && Spread <= 10 && At.G >= 18 && At.G <= 72)
-					{
-						const int32 SX = FMath::Clamp(IX, 2, Is.W - 3), SY = FMath::Clamp(IY, 2, Is.H - 3);
-						const FColor* P = &Is.Colours[SY * Is.W + SX];
-						const int32 Edge = FMath::Abs(P[-2].G - P[2].G) + FMath::Abs(P[-2 * Is.W].G - P[2 * Is.W].G);
-						Wall += Part * (1 - FMath::SmoothStep(4.f, 14.f, float(Edge)));
-					}
-				}
+				if (bItem) Wall += Part * (At.A / 255.f);
 				R += At.R * Part; G += At.G * Part; B += At.B * Part; All += Part;
 			}
 		if (bItem)
 		{
 			const float U = PX / PW, V = PY / PH;
-			const float Tone = (0.32f + 0.86f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f)));
+			const float Tone = (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f)));
 			const FColor Colours[] = { FColor(148, 139, 126), FColor(46, 154, 134), FColor(65, 130, 192), FColor(145, 98, 182), FColor(211, 135, 47) };
 			const FColor Tint = Colours[FMath::Clamp(Rarity, 0, 4)];
 			auto Channel = [&](float Sum, float Ink)

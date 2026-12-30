@@ -993,8 +993,9 @@ void AFightHud::DrawComing()
 	Fill(X - R, Banner, W + R, 74, Faded(Night, 0.95f));
 	Fill(X - R, Banner, 4, 74, Accent);
 	const FString Key = KeyFor(Action);
-	const float Label = X - R + 16;
-	Say(Cue->Name, Label, Banner + 5, Fit(Cue->Name, 13, W - 69), White);
+	const float Label = X + 42;
+	Sign(Cue->Name, X + 10, Banner + 36, 24, Accent, FString::Printf(TEXT("call/%d"), Index));
+	Say(Cue->Name, Label, Banner + 5, Fit(Cue->Name, 13, W - 126), White);
 	Say(FString::Printf(TEXT("%.1fs"), FMath::Max(0.f, Ahead)), X + W - 12, Banner + 5, 13, Accent, 1);
 	FString Prompt;
 	if (bDone) Prompt = TEXT("Called");
@@ -1005,13 +1006,22 @@ void AFightHud::DrawComing()
 	else if (Delay > 0) Prompt = FString::Printf(TEXT("%s in %.1fs"), Acts[Index].Name, Delay);
 	else Prompt = FString::Printf(TEXT("%s now"), Acts[Index].Name);
 	const float Offset = bReady && !Key.IsEmpty() ? KeyBox(Label, Banner + 36, Key, Glint, 28) + 10 : 0;
-	Say(Prompt, Label + Offset, Banner + 33, Fit(Prompt, 19, W - Offset - 10), Accent);
+	Say(Prompt, Label + Offset, Banner + 33, Fit(Prompt, 19, W - Offset - 54), Accent);
 	if (bReady) Fill(X - R + 4, Banner + 71, (W + R - 4) * FMath::Clamp((Ahead - Rules->Late) / FMath::Max(0.01f, Rules->Early - Rules->Late), 0.f, 1.f), 3, Glint);
 	for (int32 i = 0; i < Timers; i++)
 	{
 		if (!Here[i]) continue;
 		const FComing& Next = *Here[i];
 		const float In = Next.At - Now, Y = Y0 + i * Step;
+		if (Here[i] == Cue && Listed == 1)
+		{
+			if (FOptions::Get().bCurve)
+			{
+				Fill(X - R, Y0 - 8, W + R, 29, Faded(Night, 0.92f));
+				DrawCurve(X - R + 6, Y0 - 7, W + R - 12, 26, In, bDone);
+			}
+			break;
+		}
 		const EButton Call = (EButton)((int32)EButton::Dodge + (int32)Next.Call);
 		const bool bCalled = IsCalled(Next), bWindow = !bCalled && Rules->IsTime(In), bSoon = In < Rules->Late, bCall = bWindow && !Rules->IsSilent() && Leader->Knows(Call) && Rules->CallAt[(int32)Next.Call] <= Now;
 		const float Beat = 0.7f + 0.3f * FMath::Sin(Clock * 8), Middle = Y + H / 2;
