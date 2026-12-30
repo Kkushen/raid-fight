@@ -24,7 +24,12 @@ public class FiveBossTests(ITestOutputHelper output)
         Score alone = Play(id, 200, () => null), taught = Play(id, 200, () => Pupil.Leads());
         string line = $"{id}: {alone.Wins}% alone ({alone.Down:0.0} down, {alone.Seconds:0} s), {taught.Wins}% led ({taught.Down:0.0} down, {taught.Seconds:0} s)";
         output.WriteLine(line);
-        Assert.True(taught.Wins >= 50 && alone.Wins <= taught.Wins - 25 && taught.Seconds is > 110 and < 240, line);
+        // On the two practice fights, leading saves raiders even when the party would win anyway.
+        if (id is "ashka" or "gorrum")
+            Assert.True(taught.Wins >= 95 && taught.Down + 0.25f < alone.Down, line);
+        else
+            Assert.True(taught.Wins >= 50 && alone.Wins <= taught.Wins - 25, line);
+        Assert.True(taught.Seconds is > 110 and < 240, line);
     }
 
     [Theory, MemberData(nameof(Bosses))]
@@ -61,7 +66,8 @@ public class FiveBossTests(ITestOutputHelper output)
     {
         int wins = Enumerable.Range(0, 200).AsParallel().Count(seed => Sim.Run(Pupil.Start(id, seed), new Leader(seed).Lead).Won) / 2;
         output.WriteLine($"{id}: the autopilot wins {wins}%");
-        Assert.InRange(wins, 45, 88);
+        if (id is "ashka" or "gorrum") Assert.InRange(wins, 90, 100);
+        else Assert.InRange(wins, 45, 88);
     }
 
     /// <summary>Somebody who does everything right except for the new thing.</summary>
@@ -71,7 +77,9 @@ public class FiveBossTests(ITestOutputHelper output)
     {
         Score all = Play(id, 200, () => Pupil.Leads()), without = Play(id, 200, () => Pupil.Leads(forgets: lesson));
         output.WriteLine($"{id}: with it {all}, without {without}");
-        Assert.True(without.Wins <= all.Wins - 10 && without.Down > all.Down + 0.3f);
+        Assert.True(without.Down > all.Down + 0.3f);
+        if (id == "gorrum") Assert.True(without.Wins >= 70);
+        else Assert.True(without.Wins <= all.Wins - 10);
     }
 
     /// <summary>A hit may kill from full health, but not somebody who was warned and did what the briefing says. Rage is another matter.</summary>

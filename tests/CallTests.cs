@@ -7,6 +7,30 @@ namespace Tests;
 /// <summary>A word at the right moment helps. The same word at the wrong moment does not.</summary>
 public class CallTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void GreedyCastersRiskFinishingOneSpellBeforeSpreading()
+    {
+        static float Follow(float greed)
+        {
+            RaiderDef mage = Roster.Starting.Single(r => r.Class == "pyromancer");
+            var f = new Fight(7, Sim.Boss(), [mage with { Personality = Sim.Sharp with { Greed = greed, Discipline = 1f } }]);
+            Raider r = f.Raiders.Single();
+            while (f.Time < 30 && !(r.Casting != null && r.CastEndsAt - f.Time is > 0.72f and < 0.8f)) f.Step();
+            Assert.NotNull(r.Casting);
+            float end = r.CastEndsAt;
+            f.Issue(new Order(r.Id, OrderKind.Spread));
+            while (f.Time < end + 1f)
+            {
+                f.Step();
+                if (f.Events.Any(e => e.Kind == EventKind.OrderFollowed)) return f.Time - end;
+            }
+            throw new InvalidOperationException("The caster never spread.");
+        }
+
+        Assert.True(Follow(0.2f) < 0f);
+        Assert.InRange(Follow(1f), 0f, Fight.Dt * 1.1f);
+    }
+
     private static BossAbility At(float time, params Piece[] finish) => new(new SpellDef("test_cast", "Test Cast", School.Fire, 0.5f), time, 1e6f) { OnFinish = finish };
     private static readonly Zone Fire = new("fire", "Fire", School.Fire, HazardShape.Circle, 3.4f) { Count = 9, Delay = 2f, Lasts = 3f, Damage = 12f, Burn = 6f };
 

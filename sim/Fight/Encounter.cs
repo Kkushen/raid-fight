@@ -90,10 +90,11 @@ public sealed record EncounterDef(string Id, string Name, string Title, EnemyDef
     {
         float hard = Hardnesses[(int)difficulty], mistakes = 1f + 0.04f * (int)difficulty;
         EncounterDef boss = difficulty > Difficulty.Normal && Difficulty == Difficulty.Normal && Harder is not null ? Harder(this) : this;
+        SizeTuning[] tuning = difficulty > Difficulty.Normal && VeteranTuning is { } veteran ? veteran : Tuning;
         return boss with
         {
             Difficulty = difficulty, Hardness = hard,
-            Tuning = Tuning.Select(t => new SizeTuning(t.Health * hard, t.Mechanics * hard * mistakes, t.Attrition * hard, t.Tank * hard)).ToArray(),
+            Tuning = tuning.Select(t => new SizeTuning(t.Health * hard, t.Mechanics * hard * mistakes, t.Attrition * hard, t.Tank * hard)).ToArray(),
         };
     }
 
@@ -109,6 +110,8 @@ public sealed record EncounterDef(string Id, string Name, string Title, EnemyDef
 
     /// <summary>How much harder normal, heroic and mythic are.</summary>
     public float[] Hardnesses { get; init; } = [1f, 1.4f, 1.9f];
+    // Opening dungeons teach the new guild. Heroic and mythic still use the veteran party's numbers.
+    internal SizeTuning[]? VeteranTuning { get; init; }
     /// <summary>For 5, 10, 20 and 40 raiders.</summary>
     public SizeTuning[] Tuning { get; init; } = [new(1f, 1f, 1f, 1f), new(1.9f, 1f, 1.2f, 1.2f), new(4.2f, 1f, 1.3f, 1.4f), new(8.5f, 1f, 1.4f, 1.5f)];
 }

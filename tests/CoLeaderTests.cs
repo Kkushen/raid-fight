@@ -22,7 +22,7 @@ public class CoLeaderTests(ITestOutputHelper output)
     public void AGoodOneWinsForYouAndACheapOneHardlyHelps()
     {
         int none = 0, cheap = 0, good = 0, all = 0;
-        foreach (string boss in new[] { "gorrum", "nettle", "brothers", "halvard" })
+        foreach (string boss in new[] { "nettle", "lisbeth", "brothers", "halvard" })
         {
             int Wins(LeadSkill? who) => Enumerable.Range(0, 60).AsParallel().Count(seed => Sim.Run(With(boss, seed, who)).Won);
             (none, cheap, good, all) = (none + Wins(null), cheap + Wins(Cousin), good + Wins(Trained), all + 60);

@@ -15,6 +15,9 @@ public static class Habits
     /// <summary>From an order until they follow it, before stress and rage.</summary>
     public static float FollowsAfter(Personality p) => 0.55f + (1f - p.Discipline) * 1.3f;
 
+    /// <summary>How many more seconds of a cast they risk after hearing a formation order.</summary>
+    public static float CastGamble(Personality p) => MathF.Max(0f, p.Greed - 0.5f) * 1.6f * (1f - 0.5f * p.Discipline);
+
     /// <summary>How far below the usual raider they are, 0 for the usual one and everybody better.</summary>
     private static float Lacks(float habit) => MathF.Max(0f, Personality.Usual - habit);
 

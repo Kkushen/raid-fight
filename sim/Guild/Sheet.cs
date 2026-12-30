@@ -55,7 +55,7 @@ public static class Sheet
         lines.Add(Habit(m, guild, "composure", "Composure", p => p.Composure, "How calm pain leaves them. Stress slows them down and makes them run the wrong way.",
             p => $"Losing half their health adds {MathF.Round(50f * (1.2f - p.Composure))}% stress. Likes about {Skills.Num(Habits.KeepsAway(p))} m between themselves and the next raider."));
         lines.Add(Habit(m, guild, "greed", "Greed", p => p.Greed, "How much they risk to finish a cast. It cannot be drilled out of anybody.",
-            p => 0.7f - p.Greed is float spare and > 0.05f ? $"Leaves danger with about {S(spare)} to spare." : "Finishes the cast, even if that hurts."));
+            p => Habits.CastGamble(p) > 0f ? $"May delay moving up to {S(Habits.CastGamble(p))} to finish casting. A Dodge warning helps." : $"Leaves danger with about {S(0.7f - p.Greed)} to spare."));
         lines.Add(new("mood", "Mood", $"{MathF.Round(m.Mood * 100f)}", "Wins, loot and ale lift it. Losing and seeing others get the loot lower it.",
             m.Mood < 0.5f ? $"Too low: reacts {S((0.5f - m.Mood) * 0.6f)} later and takes longer between casts." : "Good enough. Only below 50 does it slow them down.", true));
         return lines;

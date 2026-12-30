@@ -99,7 +99,7 @@ public sealed partial class Guild
         Settled();
         // Keep the teaching pull short enough for the three lessons. Replays use full health.
         if (boss.Id == Brannoch.Boss.Id && boss.Difficulty == Difficulty.Normal && !Kills.ContainsKey(KeyOf(boss)))
-            boss = boss with { Tuning = [.. boss.Tuning.Select(t => t with { Health = t.Health * 0.56f })] };
+            boss = boss with { Tuning = [.. boss.Tuning.Select(t => t with { Health = t.Health * 0.56f, Mechanics = t.Mechanics * 0.78f, Tank = t.Tank * 0.8f })] };
         bool stew = Supplies.Contains("stew"), potions = Supplies.Contains("potions");
         var fight = new Fight(seed, boss, Lineup(boss).Select(m => m.ForTheFight()).Select(d => d with { Backing = Backing, Power = d.Power + (stew ? StewGives : 0f), Potions = potions ? 1 : 0 }), waits) { Teaches = !Kills.ContainsKey(KeyOf(boss)), CoLeader = CoLeader?.Leads, Voice = OwnVoice, BossFallsAt = BossesFallAt };
         if (Supplies.Contains("salts")) fight.BringSalts(); // honour a purchase in a saved guild

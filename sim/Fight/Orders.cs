@@ -191,6 +191,11 @@ public sealed partial class Fight
         {
             Pending p = _pending[i];
             if (p.At > Time) continue;
+            // A greedy caster may squeeze in the end of this spell before moving. Never wait for a second cast.
+            if (p.Raider is { Alive: true, Casting: not null } caster &&
+                p.Order.Kind is OrderKind.Spread or OrderKind.Stack or OrderKind.Shift or OrderKind.GetIn or OrderKind.GetOut &&
+                caster.CastEndsAt >= Time && caster.CastEndsAt - p.At <= Habits.CastGamble(caster.Def.Personality) * (1f - Prepared(caster, CallKind.Dodge)))
+                continue;
             _pending.RemoveAt(i--);
             if (!p.Raider.Alive) continue;
             float exact = Exactness(p.Raider);

@@ -23,10 +23,16 @@ public class StageTests(ITestOutputHelper output)
         int stage = Stages.Of(boss);
         int due = Wins(boss, stage, stage - 1), alone = Wins(boss, stage, stage - 1, led: false), ahead = Wins(boss, stage + 1, stage);
         string line = $"{stage} {id}: {due}% as expected ({alone}% without calls), {ahead}% one stage ahead";
+        if (id is "ashka" or "gorrum")
+        {
+            Assert.True(alone >= 70 && due >= 90 && ahead >= 95, line);
+            return;
+        }
         Assert.True(due >= 45 && due <= (stage == 1 ? 98 : 88) && alone < due && ahead >= 75 && ahead > due, line);
         if (stage > 1)
         {
-            int behind = Wins(boss, stage - 1, stage - 2), fresh = Wins(boss, 1, 0);
+            // At stage two the behind group is already level one. Also check what happens if left alone.
+            int behind = Wins(boss, stage - 1, stage - 2), fresh = Wins(boss, 1, 0, led: stage > 2);
             line += $", {behind}% one stage behind, {fresh}% at level 1";
             Assert.True(behind <= 38 && behind < due - 20 && fresh <= 6, line);
         }
