@@ -552,8 +552,8 @@ void ALoungeHud::DrawNav()
 		{
 			const bool bOver = Spot(X, 0, 48, 78, [this, By] { Player->Step(By); });
 			KeyBox(X + 12, 27, Key, bOver ? Glint : White);
-			const float TipX = By < 0 ? X + 6 : X + 42;
-			const FVector2D Arrow[] = { { TipX - By * 5, 33 }, { TipX, 39 }, { TipX - By * 5, 45 } };
+			const float TipX = By < 0 ? X + 4 : X + 44;
+			const FVector2D Arrow[] = { { TipX - By * 5, 39.f - By * 6 }, { TipX, 39 }, { TipX - By * 5, 39.f + By * 6 } };
 			Shape(Arrow, bOver ? Glint : Bronze);
 		}
 		X += 48;
@@ -590,9 +590,13 @@ void ALoungeHud::DrawNav()
 			Detail = FString::Printf(TEXT("%d active"), Game->Quests.Num());
 			break;
 		case EPlace::War:
+		{
 			W = 220;
-			Detail = Cut(ALoungeGame::Called(Game->Boss), 12, W - 60);
+			FString Name, Title;
+			Halves(ALoungeGame::Called(Game->Boss), Name, Title);
+			Detail = Cut(Name, 12, W - 60);
 			break;
+		}
 		case EPlace::Guild:
 			bReady = Game->Manager.CanSpend != 0;
 			Detail = bReady ? FString(TEXT("Spend points")) : FString::Printf(TEXT("Manager Lv %d"), Game->Manager.Level);
