@@ -4,6 +4,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Misc/CommandLine.h"
 
 namespace
 {
@@ -116,6 +117,7 @@ namespace
 
 void ALoungeGame::ProjectArena()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("HallOldMap"))) return;
 	FThing& Table = Things[(int32)EPlace::War];
 	for (auto& Part : Table.Parts)
 	{
