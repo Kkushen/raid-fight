@@ -221,6 +221,9 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 				if (File == TEXT("Spells/call_4")) Hue = FVector3f(0, 0.8f, 1);
 				if (File == TEXT("Spells/call_1") || File == TEXT("Spells/order_22")) Hue = FVector3f(0, 0.44f, 1);
 				if (File == TEXT("Spells/order_21")) Hue = FVector3f(1, 0, 0);
+				if (File == TEXT("Spells/trait_discipline") || File == TEXT("Spells/stat_stamina")) Hue = FVector3f(0, 0.47f, 0.85f);
+				if (File == TEXT("Spells/stat_crit") || File == TEXT("Spells/great_roar")) Hue = FVector3f(0.94f, 0.06f, 0.18f);
+				if (File == TEXT("Spells/war_chant")) Hue = FVector3f(0.73f, 0.25f, 0.92f);
 				if (const FPainting* Art = IconArt(File))
 				{
 					Of = Art;
@@ -236,7 +239,12 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			}
 			const FIntRect& Box = Of->Subject;
 			Scale = bItem ? FMath::Max(float(Box.Width()) / PW, float(Box.Height()) / PH) : FMath::Min(float(Of->W) / PW, float(Of->H) / PH);
-			if (bCutout) Scale = float(Of->W) / (Side * 1.08f);
+			if (bCutout)
+			{
+				// Diagonal arrows need all four tips inside the diamond.
+				const bool bArrows = bDiamond && (File == TEXT("Spells/order_10") || File == TEXT("Spells/call_4"));
+				Scale = float(Of->W) / (Side * (bArrows ? 0.81f : 1.08f));
+			}
 			Left = (Box.Min.X + Box.Max.X - PW * Scale) / 2;
 			Top = (Box.Min.Y + Box.Max.Y - PH * Scale) / 2;
 		}
@@ -244,7 +252,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 		const float Covers = bDiamond ? FMath::Clamp(0.5f + (PW / 2.f - FMath::Abs(PX - PW / 2.f) - FMath::Abs(PY - PH / 2.f)) * UE_INV_SQRT_2, 0.f, 1.f) : 1;
 		if (Covers <= 0 || !Is.W) return FColor(0, 0, 0, 0);
 		const float U = PX / PW, V = PY / PH;
-		const float Tone = (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f)));
+		const float Tone = bItem || bSpell ? (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f))) : 0.f;
 		auto Emblem = [&](float A, float R, float G, float B)
 		{
 			auto Channel = [&](float Colour, float Ground)
