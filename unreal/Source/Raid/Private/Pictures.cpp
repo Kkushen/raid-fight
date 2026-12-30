@@ -71,7 +71,7 @@ namespace
 			for (int32 i = 0; i < Counts.Num(); i++)
 			{
 				Sum += Counts[bReverse ? Counts.Num() - 1 - i : i];
-				if (Sum > Area / 40) return i;
+				if (Sum > Area / 100) return i;
 			}
 			return 0;
 		};
@@ -169,9 +169,9 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			};
 			const float High = FMath::Max(FMath::Max(LightAt(-Radius, 0), LightAt(Radius, 0)), FMath::Max(LightAt(0, -Radius), LightAt(0, Radius)));
 			const float Light = (R + G * 2 + B) / (4 * All);
-			const float Edge = 1 - 0.63f * FMath::SmoothStep(30.f, 95.f, High - Light);
+			const float Edge = 1 - 0.56f * FMath::SmoothStep(30.f, 95.f, High - Light);
 			const float Grain = Brush(V, 1 - U) - 0.55f;
-			const float Value = Light * 1.32f + Grain * 28;
+			const float Value = Light * 1.24f + Grain * 27;
 			const float Mark = FMath::Lerp(Value, FMath::RoundToFloat(Value / 26) * 26, 0.62f);
 			auto Channel = [&](float Sum, float Ink, float Shadow)
 			{
