@@ -157,6 +157,18 @@ float AFighter::Turned(float Want, float Quick, float Fastest, float Seconds)
 
 void AFighter::Show(float Between, float Seconds)
 {
+	// Finish the death animation, then retire summoned enemies between waves.
+	if (bHelper && bDown)
+	{
+		if (FallenFor >= 6) return;
+		FallenFor += Seconds;
+		if (FallenFor >= 6)
+		{
+			SetActorHiddenInGame(true);
+			Body->SetComponentTickEnabled(false);
+			return;
+		}
+	}
 	const FVector2D Exact = FMath::Lerp(Before, Now, (double)Between);
 	// The rules start and stop people from one step to the next. Drawn a little behind, they get going and slow down.
 	constexpr double Furthest = 45;
@@ -385,6 +397,12 @@ void AFighter::Fall()
 void AFighter::Rise()
 {
 	if (!bDown) return;
+	if (FallenFor >= 6)
+	{
+		Body->SetComponentTickEnabled(true);
+		SetActorHiddenInGame(false);
+	}
+	FallenFor = 0;
 	bDown = bCasting = false;
 	if (UFighterAnim* A = Anim()) { A->StopAction(); A->Fade(1, 1, 1); }
 }

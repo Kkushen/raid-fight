@@ -16,6 +16,8 @@ public:
 
 private:
 	struct FPlace { FVector Hilt, Tip; float Age, Light; };
+	TArray<FVector> Corners;
+	TArray<FLinearColor> Colours;
 	TArray<FPlace> Places; // the oldest first
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Body;
 	FName Hilt, Tip;

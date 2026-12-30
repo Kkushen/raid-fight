@@ -75,7 +75,7 @@ void USpellFx::OnWorldBeginPlay(UWorld& World)
 	Tube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	Cone = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
 	for (const FSoftObjectPath& One : Files()) // now, not in the middle of a fight
-		if (UObject* Found = One.TryLoad()) Held.Add(Found);
+		if (UObject* Found = One.TryLoad()) Held.Add(One.GetLongPackageFName(), Found);
 		else UE_LOG(LogTemp, Warning, TEXT("LogRaid no effect %s"), *One.ToString());
 	Stage = World.SpawnActor<AActor>();
 	USceneComponent* Root = NewObject<USceneComponent>(Stage);
@@ -206,16 +206,14 @@ void USpellFx::Burst(UFXSystemAsset* What, const FVector& Where, float Size, con
 
 FSpellGlow USpellFx::Body(const FSpellShape& Shape, const FLinearColor& Colour)
 {
-	FSpellGlow Made = Take(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%ls.%ls"), Shape.Mesh, *FPaths::GetBaseFilename(Shape.Mesh))), BodyPaint, Colour);
+	FSpellGlow Made = Take(::Cast<UStaticMesh>(Held.FindRef(Shape.Mesh).Get()), BodyPaint, Colour);
 	if (Made.Paint) { Made.Paint->SetScalarParameterValue(TEXT("Wave"), Shape.Wave); Made.Paint->SetScalarParameterValue(TEXT("Solid"), Shape.bSolid ? 1 : 0); Made.Paint->SetScalarParameterValue(TEXT("Power"), 1); }
 	return Made;
 }
 
 UFXSystemAsset* USpellFx::Find(const TCHAR* What)
 {
-	if (!What) return nullptr;
-	if (const TObjectPtr<UFXSystemAsset>* Found = Known.Find(What)) return *Found; // also if it is missing: looking for it on the disk again would only cost time
-	return Known.Add(What, Load<UFXSystemAsset>(What));
+	return What ? ::Cast<UFXSystemAsset>(Held.FindRef(What).Get()) : nullptr;
 }
 
 void USpellFx::Burst(const TCHAR* What, const FVector& Where, float Size, const FLinearColor& Colour) { Burst(Find(What), Where, Size, Colour); }
@@ -357,13 +355,18 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 		if (UFXSystemAsset* Goes = Find(Art->Flies)) Flight.Missile = Spawn(Goes, FTransform(Way, From, FVector(Art->FliesSize * Loud(*Art))), Art->Colour, true);
 	if (Art->Shaft)
 	{
-		Flight.Shaft = NewObject<UStaticMeshComponent>(Stage);
-		Flight.Shaft->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Art->Shaft));
-		Flight.Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Flight.Shaft->SetCastShadow(false);
+		const bool bNew = SpareShafts.IsEmpty();
+		Flight.Shaft = bNew ? NewObject<UStaticMeshComponent>(Stage) : SpareShafts.Pop(EAllowShrinking::No).Get();
+		Flight.Shaft->SetStaticMesh(::Cast<UStaticMesh>(Held.FindRef(Art->Shaft).Get()));
+		if (bNew)
+		{
+			Flight.Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Flight.Shaft->SetCastShadow(false);
+		}
 		Flight.Shaft->SetWorldScale3D(FVector(Art->ShaftSize));
 		Flight.Shaft->SetWorldLocationAndRotation(From, FRotationMatrix::MakeFromZ(Way.Vector()).ToQuat());
-		Flight.Shaft->RegisterComponent();
+		if (bNew) Flight.Shaft->RegisterComponent();
+		else Flight.Shaft->SetVisibility(true);
 	}
 	if (Art->Missile == EMissile::None) return &Flight;
 	Flight.Body = Art->Shape ? Body(*Art->Shape, Art->Colour) : Take(Ball, OrbPaint, Art->Colour);
@@ -386,17 +389,19 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 	Stay.Spell = Spell; Stay.On = On; Stay.Ends = Seconds; Stay.bStays = Art->bStays;
 	Stay.Where = On->GetActorLocation() * FVector(1, 1, 0);
 	PutOn(*Art, On, Stay.Worn);
-	if (USkeletalMesh* Shape = Load<USkeletalMesh>(Art->Stands))
+	if (USkeletalMesh* Shape = Art->Stands ? ::Cast<USkeletalMesh>(Held.FindRef(Art->Stands).Get()) : nullptr)
 	{
 		Stay.Heading = On->Heading();
 		Stay.Where += FRotator(0, Stay.Heading + 90, 0).Vector() * 130; // beside them, not inside
 		Stay.Stands = NewObject<USkeletalMeshComponent>(Stage);
+		Stay.Stands->bDisableClothSimulation = true;
 		Stay.Stands->SetSkeletalMesh(Shape);
+		if (bLightFx) Stay.Stands->SetCastShadow(false);
 		Stay.Stands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Stay.Stands->SetBoundsScale(2); // or its shadow stays behind when it goes
 		Stay.Stands->SetReceivesDecals(false);
 		Stay.Stands->RegisterComponent();
-		if (UAnimSequenceBase* Clip = Load<UAnimSequenceBase>(Art->Moves)) 
+		if (UAnimSequenceBase* Clip = Art->Moves ? ::Cast<UAnimSequenceBase>(Held.FindRef(Art->Moves).Get()) : nullptr)
 		{
 			Stay.Stands->PlayAnimation(Clip, Art->Moment < 0);
 			if (Art->Moment >= 0) { Stay.Stands->SetPosition(Art->Moment); Stay.Stands->SetPlayRate(0); }
@@ -425,7 +430,7 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 		Stay.Rune->RegisterComponent();
 		Stay.Rune->SetWorldLocationAndRotation(Stay.Where, FRotator(-90, 0, 0));
 	}
-	if (UStaticMesh* Flower = Art->bHeals ? Load<UStaticMesh>(BloomShape().Mesh) : nullptr) // all of them in one go, so a whole meadow costs as much as one flower
+	if (UStaticMesh* Flower = Art->bHeals ? ::Cast<UStaticMesh>(Held.FindRef(BloomShape().Mesh).Get()) : nullptr) // all of them in one go, so a whole meadow costs as much as one flower
 	{
 		Stay.Flowers = NewObject<UInstancedStaticMeshComponent>(Stage);
 		Stay.Flowers->SetStaticMesh(Flower);
@@ -628,7 +633,7 @@ void USpellFx::Tick(float Seconds)
 		}
 		if (Part < 1) continue;
 		if (Flight.Missile) { Flight.Missile->SetHiddenInGame(false); Flight.Missile->Deactivate(); Flight.Missile->ReleaseToPool(); }
-		if (Flight.Shaft) Flight.Shaft->DestroyComponent();
+		if (Flight.Shaft) { Flight.Shaft->SetVisibility(false); SpareShafts.Add(Flight.Shaft); }
 		Give(Flight.Body); Give(Flight.Tail);
 		Arrive(Flight.Spell, Flight.School, Flight.To, Feet);
 		Flights.RemoveAtSwap(i);

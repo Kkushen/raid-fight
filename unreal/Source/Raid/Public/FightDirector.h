@@ -31,7 +31,8 @@ struct FZoneMark
 	UPROPERTY(Transient) TObjectPtr<AStaticMeshActor> Rock; // on its way through the air, or lying there for good
 	UPROPERTY(Transient) TObjectPtr<ADecalActor> Floor;     // everything else, if this is the only safe place
 	int32 Owner = 0;                                        // whose soul it is
-	float UpdatedAt = -1;
+	FString Spell;
+	float UpdatedAt = -1, LastFill = -1;
 	float Leaves = 0;                                       // seconds it stays in his hand
 	FVector From = FVector::ZeroVector;
 	bool bSeen = false;
@@ -207,7 +208,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<ULightComponent>> PortalLights;
 	TArray<float> PortalPower;
 	FLinearColor PortalColour = FLinearColor::White;
-	float Threat = 0;
+	float Threat = 0, PortalShown = -1;
 
 	// what the turn of the fight changes, and how it was
 	UPROPERTY(Transient) TObjectPtr<class UDirectionalLightComponent> Sun;

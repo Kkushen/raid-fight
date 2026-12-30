@@ -82,7 +82,7 @@ public:
 	float LetsGoIn() const;
 	double LetsGo = 0;
 	/** A raider casts one spell after the other and at the speed of a person. What a boss does lasts as long as the cast, because it warns people. */
-	bool bRaider = false;
+	bool bRaider = false, bHelper = false;
 
 	/** Where the rules put them, once per step. */
 	/** Sits down on something this high, in cm, and puts the weapons away. */
@@ -186,5 +186,6 @@ private:
 	FVector2D Before = FVector2D::ZeroVector, Now = FVector2D::ZeroVector, Facing = FVector2D(1, 0);
 	float Pace = 0, Tall = 180, Thick = 20; // from the middle of the chest to the front
 	int32 NextSwing = 0;
+	float FallenFor = 0;
 	bool bMoving = false, bDown = false, bCasting = false;
 };

@@ -253,6 +253,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 	Fighter->Body->SetBoundsScale(1.8f); // a swung weapon reaches far out of them, and out there old shadows are never wiped away
 	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 10; // it leaves out poses, and a blow is over in a few of them
 	Fighter->bRaider = Unit.Role < RoleBoss;
+	Fighter->bHelper = Unit.Role > RoleBoss;
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);
 	Fighter->Snap();
 	Fighters.Add(Unit.Id, Fighter);
@@ -436,6 +437,9 @@ void AFightDirector::ShowThreat(float Seconds)
 	if (const RfUnit* Him = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; }); Him && Him->Alive && Him->Casting) Want = 1;
 	if (Entrance < 1) Want = 1; // somebody is coming
 	Threat = FMath::FInterpTo(Threat, FMath::Clamp(Want, 0.f, 1.f), Seconds, Want > Threat ? 5 : 1.6f);
+	if (FMath::Abs(Threat - PortalShown) < 1.f / 255 && Threat != 0 && Threat != 1) return;
+	if (PortalShown == Threat) return;
+	PortalShown = Threat;
 	Portal->SetScalarParameterValue(TEXT("Charge"), Threat);
 	for (int32 i = 0; i < PortalLights.Num(); i++)
 	{
@@ -718,6 +722,7 @@ void AFightDirector::HoldBlade(float Now)
 		USkeletalMeshComponent* Body = Blade->GetSkeletalMeshComponent();
 		Body->SetMobility(EComponentMobility::Movable);
 		Body->bDisableMorphTarget = true;
+		Body->bDisableClothSimulation = true;
 		Body->SetSkeletalMesh(Shape);
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->SetReceivesDecals(false);
@@ -870,13 +875,14 @@ void AFightDirector::MarkZones()
 		if (!Mark)
 		{
 			Mark = &Zones.Add(Zone.Id);
+			Mark->Spell = FRules::Text(Zone.Spell);
 			Mark->Decal = GetWorld()->SpawnActor<ADecalActor>();
 			Mark->Paint = UMaterialInstanceDynamic::Create(ZonePaint, this);
 			Mark->Decal->GetDecal()->SetDecalMaterial(Mark->Paint);
 			Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Soak ? Safe : Danger(Zone.School));
 			Mark->Paint->SetScalarParameterValue(TEXT("Shape"), Zone.Shape);
 			const AFighter* Him = Find(BossId);
-			if (Boulder && Him && FRules::Text(Zone.Spell) == TEXT("rock_throw"))
+			if (Boulder && Him && Mark->Spell == TEXT("rock_throw"))
 			{
 				Mark->Leaves = 0.12f;
 				Mark->From = Him->Body->GetSocketLocation(TEXT("RockAttachPoint"));
@@ -894,7 +900,7 @@ void AFightDirector::MarkZones()
 				Mark->Floor->GetDecal()->DecalSize = FVector(120, All * Metre, All * Metre);
 				Mark->Floor->GetDecal()->SetSortOrder(-1);
 			}
-			if (Boulder && Him && FRules::Text(Zone.Spell) == TEXT("boulder"))
+			if (Boulder && Him && Mark->Spell == TEXT("boulder"))
 			{
 				Mark->From = Him->Chest() + FVector(0, 0, 160);
 				Mark->Rock = GetWorld()->SpawnActor<AStaticMeshActor>(Mark->From, FRotator::ZeroRotator);
@@ -904,14 +910,14 @@ void AFightDirector::MarkZones()
 			}
 		}
 		Mark->bSeen = true;
-		if (FRules::Text(Zone.Spell) == TEXT("stampede")) Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Radius < Fight->State.ArenaRadius * 1.9f ? Safe : Danger(Zone.School)); // green: he will run into Dorn
+		if (Mark->Spell == TEXT("stampede")) Mark->Paint->SetVectorParameterValue(TEXT("Colour"), Zone.Radius < Fight->State.ArenaRadius * 1.9f ? Safe : Danger(Zone.School)); // green: he will run into Dorn
 		USpellFx* Props = GetWorld()->GetSubsystem<USpellFx>();
-		if (Props && Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("thorns")) // they shoot up, and wither at the end
+		if (Props && Zone.Impacted && Mark->Spell == TEXT("thorns")) // they shoot up, and wither at the end
 		{
 			const float Up = FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp((Now - Zone.ImpactAt) / 0.4f, 0.f, 1.f), 3.f) * FMath::Clamp((Zone.ExpiresAt - Now) / 0.6f, 0.f, 1.f);
 			Props->Stand(Zone.Id * 64, ThicketShape(), FTransform(FRotator(0, Zone.Id * 77, 0), FVector(Zone.X, Zone.Y, 0) * Metre, FVector(Zone.Radius, Zone.Radius, Zone.Radius * 0.8f * FMath::Max(0.01f, Up))), FLinearColor(0.34f, 0.62f, 0.10f));
 		}
-		if (const AFighter* Her = Props && !Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("harpoon") ? Find(BossId) : nullptr) // from her chest to where they have to pull
+		if (const AFighter* Her = Props && !Zone.Impacted && Mark->Spell == TEXT("harpoon") ? Find(BossId) : nullptr) // from her chest to where they have to pull
 		{
 			constexpr float Long = 2.4f;
 			const FLinearColor Storm(0.28f, 0.60f, 1);
@@ -919,25 +925,25 @@ void AFightDirector::MarkZones()
 			Props->Stand(Zone.Id * 64 + 40, HarpoonShape(), FTransform((-Way).Rotation(), Wound + Way * 65 * Long, FVector(Long)), Storm);
 			Props->Chain(Zone.Id * 64, Wound + Way * 122 * Long, Spot, Storm);
 		}
-		const bool bShines = FRules::Text(Zone.Spell) == TEXT("sweeping_light");
+		const bool bShines = Mark->Spell == TEXT("sweeping_light");
 		if (bShines)
 			if (const AFighter* Her = Find(BossId)) if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())
 			{
 				const FVector Way(Zone.DirX, Zone.DirY, 0), From = Her->Chest() + Way * 40;
 				Fx->Ray(Zone.Id + 1, From, FVector(Zone.X * Metre, Zone.Y * Metre, 70) + Way * FMath::Min(Zone.Radius, Fight->State.ArenaRadius * 1.6f) * Metre, FLinearColor(0.45f, 1, 0.85f), Zone.Impacted ? 0.75f : 0.08f);
 			}
-		if (FRules::Text(Zone.Spell) == TEXT("soul_harvest") && !Zone.Impacted)
+		if (Mark->Spell == TEXT("soul_harvest") && !Zone.Impacted)
 		{
 			if (!Mark->Owner) Mark->Owner = SoulOf.FindRef(Zone.Id);
 			if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>()) if (const AFighter* Whose = Find(Mark->Owner)) Fx->Soul(Zone.Id + 1, FVector(Zone.X * Metre, Zone.Y * Metre, 135), Whose, FLinearColor(0.12f, 1, 0.42f));
 		}
-		const bool bLine = Zone.Shape == 3; // it runs from its place on, the paint from the middle to both sides
-		// A rotating beam only needs to cover the playable disc. Keep its width in metres.
-		const float Limit = Fight->State.ArenaRadius + FVector2f(Zone.X, Zone.Y).Size() + 0.5f;
-		const float Length = bLine && Zone.Turns != 0 ? FMath::Min(Zone.Radius, Limit) : Zone.Radius;
-		const float Reach = FMath::Max(bLine ? Length / 2 : Length, 0.5f);
 		if (Mark->UpdatedAt != Fight->State.Time)
 		{
+			const bool bLine = Zone.Shape == 3; // it runs from its place on, the paint from the middle to both sides
+			// A rotating beam only needs to cover the playable disc. Keep its width in metres.
+			const float Limit = Fight->State.ArenaRadius + FVector2f(Zone.X, Zone.Y).Size() + 0.5f;
+			const float Length = bLine && Zone.Turns != 0 ? FMath::Min(Zone.Radius, Limit) : Zone.Radius;
+			const float Reach = FMath::Max(bLine ? Length / 2 : Length, 0.5f);
 			const float Angle = Zone.Shape == 0 ? 0 : FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)); // circles lie as the world does, so that their patterns fit together
 			// a decal looks down its own X, and its Y and Z lie on the ground
 			Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X + (bLine ? Zone.DirX * Reach : 0), Zone.Y + (bLine ? Zone.DirY * Reach : 0), 0) * Metre, FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
@@ -952,12 +958,17 @@ void AFightDirector::MarkZones()
 			Mark->Paint->SetScalarParameterValue(TEXT("Turns"), Zone.Turns > 0 ? 1 : Zone.Turns < 0 ? -1 : 0); // arrows inside, the way the beam will go
 			Mark->Paint->SetVectorParameterValue(TEXT("Place"), FLinearColor(Zone.X, Zone.Y, 0));
 			if (Zone.Shape == 0) Join(Zone, *Mark->Paint);
+			if (bLine && Zone.Radius <= 0) Mark->Decal->SetActorHiddenInGame(true);
 		}
-		Mark->Paint->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
-		if (bLine && Zone.Radius <= 0) Mark->Decal->SetActorHiddenInGame(true); // no rock, no safe place
-		if (Mark->Floor) if (UMaterialInstanceDynamic* Red = Cast<UMaterialInstanceDynamic>(Mark->Floor->GetDecal()->GetDecalMaterial()))
-			Red->SetScalarParameterValue(TEXT("Fill"), FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f));
-		if (Mark->Rock && FRules::Text(Zone.Spell) == TEXT("rock_throw"))
+		const float Fill = FMath::Clamp((Now - Zone.SpawnedAt) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt), 0.f, 1.f);
+		if (Fill != Mark->LastFill)
+		{
+			Mark->LastFill = Fill;
+			Mark->Paint->SetScalarParameterValue(TEXT("Fill"), Fill);
+			if (Mark->Floor) if (UMaterialInstanceDynamic* Red = Cast<UMaterialInstanceDynamic>(Mark->Floor->GetDecal()->GetDecalMaterial()))
+				Red->SetScalarParameterValue(TEXT("Fill"), Fill);
+		}
+		if (Mark->Rock && Mark->Spell == TEXT("rock_throw"))
 		{
 			const AFighter* Him = Find(BossId);
 			const float Since = Now - Zone.SpawnedAt, Part = FMath::Clamp((Since - Mark->Leaves) / FMath::Max(0.05f, Zone.ImpactAt - Zone.SpawnedAt - Mark->Leaves), 0.f, 1.f);

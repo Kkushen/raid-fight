@@ -25,8 +25,8 @@ void UBladeTrail::Follow(USkeletalMeshComponent* InBody, FName InHilt, FName InT
 	SetupAttachment(InBody);
 	RegisterComponent();
 	SetWorldTransform(FTransform::Identity);
-	TArray<FVector> Corners; Corners.SetNumZeroed((Steps + 1) * 2);
-	TArray<FLinearColor> Colours; Colours.SetNumZeroed(Corners.Num());
+	Corners.SetNumZeroed((Steps + 1) * 2);
+	Colours.SetNumZeroed(Corners.Num());
 	TArray<int32> Sides;
 	for (int32 i = 0; i < Steps; i++) Sides.Append({ i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2 });
 	CreateMeshSection_LinearColor(0, Corners, Sides, {}, {}, Colours, {}, false);
@@ -47,10 +47,11 @@ void UBladeTrail::Move(float Seconds, bool bDraws)
 		if (Places.IsEmpty() || Far > 1) Places.Add({ FMath::Lerp(From, To, 0.4), To, 0, (float)(FMath::SmoothStep(350.0, 1400.0, Far / Seconds) * (1 - FMath::SmoothStep(4000.0, 9000.0, Far / Seconds))) });
 	}
 	const int32 Last = Places.Num() - 1;
-	SetVisibility(Last >= 2);
-	if (Last < 2) return;
-	TArray<FVector> Corners; Corners.Reserve((Steps + 1) * 2);
-	TArray<FLinearColor> Colours; Colours.Reserve((Steps + 1) * 2);
+	const bool bLit = Last >= 2 && Places.ContainsByPredicate([](const FPlace& P) { return P.Light > 0; });
+	SetVisibility(bLit);
+	if (!bLit) return;
+	Corners.Reset();
+	Colours.Reset();
 	for (int32 i = 0; i <= Steps; i++)
 	{
 		const double At = (double)i / Steps * Last;
