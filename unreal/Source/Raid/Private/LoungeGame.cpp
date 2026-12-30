@@ -483,7 +483,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		}
 	}
 	if (WasInputKeyJustPressed(EKeys::Escape) && !bMustMakeOwn) Opened = EPlace::Nothing;
-	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bManager = !bManager; Picked.Empty(); } else bTraining = !bTraining; }
+	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bManager = !bManager; Picked.Empty(); } else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
 	if (Opened == EPlace::Guild && bManager)
 	{
 		if (WasInputKeyJustPressed(EKeys::Down)) Pick(1);
@@ -544,26 +544,75 @@ void ALoungeHud::DrawNav()
 	const float Was = Shown;
 	Shown = 1;
 	Strip();
-	float X = 40;
-	auto Turns = [&](const TCHAR* Key, int32 By) // to the tab on this side
+	// Keep every destination in place as loot is awarded and training is spent.
+	float X = 32;
+	auto Turns = [&](const TCHAR* Key, int32 By)
 	{
-		if (Player->Types()) return;
-		KeyBox(X, 27, Key, Spot(X - 8, 0, 40, 78, [this, By] { Player->Step(By); }) ? Glint : White);
-		X += 36;
+		if (!Player->Types())
+		{
+			const bool bOver = Spot(X, 0, 48, 78, [this, By] { Player->Step(By); });
+			KeyBox(X + 12, 27, Key, bOver ? Glint : White);
+			const float TipX = By < 0 ? X + 6 : X + 42;
+			const FVector2D Arrow[] = { { TipX - By * 5, 33 }, { TipX, 39 }, { TipX - By * 5, 45 } };
+			Shape(Arrow, bOver ? Glint : Bronze);
+		}
+		X += 48;
 	};
 	Turns(TEXT("Q"), -1);
 	for (int32 i = 0; i < Game->Things.Num(); i++)
 	{
 		const FThing& Thing = Game->Things[i];
-		const bool bOn = Player->Tab() == (EPlace)i;
-		const int32 Left = Game->Loot.Chest.Num();
-		if (i == (int32)EPlace::Loot && !Left && !bOn) continue; // nothing to hand out
-		const FString Name = i == (int32)EPlace::Loot && Left ? FString::Printf(TEXT("Loot %d"), Left) : FString(Thing.Name);
-		X = NavTab(X, Player->Types() ? FString() : Thing.Key.GetDisplayName().ToString(), Name, bOn, [this, i, bOn] { if (!bOn || Player->Types()) Player->Open((EPlace)i); });
-		if (i == (int32)EPlace::Roster && Game->Members.ContainsByPredicate([](const RfMember& One) { return One.Undecided > 0; })) Diamond(X - 18, 28, 6, Glint); // somebody has points to spend
-		if (i == (int32)EPlace::Guild && Game->Manager.CanSpend) Diamond(X - 18, 28, 6, Glint); // the player has
+		const EPlace Place = (EPlace)i;
+		const bool bOn = Player->Tab() == Place;
+		FString Detail;
+		bool bReady = false;
+		float W = 194;
+		switch (Place)
+		{
+		case EPlace::Loot:
+			W = 160;
+			bReady = !Game->Loot.Chest.IsEmpty();
+			Detail = bReady ? FString::Printf(TEXT("%d to award"), Game->Loot.Chest.Num()) : Game->Loot.bUndo ? TEXT("Undo available") : TEXT("Empty");
+			break;
+		case EPlace::Roster:
+		{
+			int32 Ready = 0;
+			for (const RfMember& One : Game->Members) if (One.Undecided > 0) Ready++;
+			bReady = Ready > 0;
+			Detail = bReady ? FString::Printf(TEXT("%d to train"), Ready) : FString::Printf(TEXT("%d raiders"), Game->Town.Raiders);
+			break;
+		}
+		case EPlace::Merchant:
+			W = 260;
+			Detail = FString::Printf(TEXT("%d in stock"), Game->Shelf.Num() + Game->Offers.Num());
+			break;
+		case EPlace::Quests:
+			Detail = FString::Printf(TEXT("%d active"), Game->Quests.Num());
+			break;
+		case EPlace::War:
+			W = 220;
+			Detail = Cut(ALoungeGame::Called(Game->Boss), 12, W - 60);
+			break;
+		case EPlace::Guild:
+			bReady = Game->Manager.CanSpend != 0;
+			Detail = bReady ? FString(TEXT("Spend points")) : FString::Printf(TEXT("Manager Lv %d"), Game->Manager.Level);
+			break;
+		default: break;
+		}
+		const bool bOver = Spot(X, 0, W, 78, [this, Place, bOn] { if (!bOn || Player->Types()) Player->Open(Place); });
+		if (bOn)
+		{
+			Swash(X, 4, W, 70, Hex(TEXT("b83f25")));
+			Fill(X + 10, 76, W - 20, 2, Glint);
+			Diamond(X + W / 2, 77, 6, Glint);
+		}
+		else if (bOver) Swash(X, 6, W, 66, Faded(Brass, 0.35f));
+		if (!Player->Types()) KeyBox(X + 14, 27, Thing.Key.GetDisplayName().ToString(), bOn || bOver ? Glint : Grey);
+		Head(Thing.Name, X + 50, 20, 19, bOn || bOver ? FLinearColor::White : White);
+		Say(Detail, X + 50, 42, 12, bReady ? Glint : bOn ? White : Grey);
+		if (bReady) Diamond(X + W - 16, 51, 5, Glint);
+		X += W;
 	}
-	X += 8;
 	Turns(TEXT("E"), 1);
 	X = Across - 40;
 	if (bFull) X = NavTab(X, TEXT("Esc"), TEXT("Close"), false, [this] { Player->Opened = EPlace::Nothing; }, true);
