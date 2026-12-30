@@ -14,7 +14,6 @@
 class AFighter;
 class APostProcessVolume;
 class UCameraComponent;
-class UPointLightComponent;
 class UPrimitiveComponent;
 
 /** What the player looks at in the lounge. Everything before Raider is a thing in the room with a key of its own. Own is the page where the player makes a raider, Opening tells a new guild what this is all about, and Ending how it ends. Raider counts through Members, Recruit through Recruits. */
@@ -148,8 +147,6 @@ public:
 	static int32 PlaceOnTable(const FString& Id);
 	/** What can be chosen on the war table: every boss of the rules in the order they are met, and the training yard at the end. */
 	static const TArray<FGoal>& Bosses();
-	/** What only the code asks for, so that it gets packed. */
-	static TArray<FSoftObjectPath> Files();
 
 protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }
@@ -157,8 +154,6 @@ protected:
 private:
 	/** Somebody of the guild on a sofa, and what they wear. */
 	struct FGuest { int32 Id, Seat; FName Part; };
-	/** Puts the real fire where the level says. */
-	void Kindle();
 	/** Two of the guild sit down, and whoever left it or changed clothes gets up. */
 	void Gather();
 	/** Has the next fight loaded while the player looks around. */
@@ -169,10 +164,7 @@ private:
 
 	TArray<FGuest> Guests;
 	UPROPERTY(Transient) TArray<TObjectPtr<AFighter>> Bodies; // as Guests
-	struct FFlame { TWeakObjectPtr<UPointLightComponent> Lamp; float Power, Offset; };
-	TArray<FFlame> Flames;
 	float Left = 0;             // of a step
-	float FlameLeft = 0;        // flame light only needs a new sample eight times a second
 	TWeakObjectPtr<APostProcessVolume> OutlineVolume;
 	bool bLeaving = false;
 };
@@ -187,7 +179,6 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	FVector2D PreviousPointer = FVector2D::ZeroVector;
 	float IdleTime = 0;
-	bool bResting = false;
 	void Open(EPlace What);
 	/** To the next tab, or with -1 to the one before. */
 	void Step(int32 By);
@@ -250,7 +241,6 @@ public:
 
 	/** The usual thing for what the mouse is on, without a detour: a raider changes sides, and a piece goes to whoever gains most. */
 	void Quick(const FVector2D& Pixel);
-	bool HasRoomFrame(const FIntPoint& Size) const;
 	/** The next raider on the roster, or the one before. */
 	void Turn(int32 By, bool bUnspent = false);
 	/** Whether the mouse is on a screen instead of in the room. */
@@ -261,8 +251,6 @@ private:
 	void Page();
 	void DrawNav();
 	void HallScreens();
-	void HoldRoom();
-	TSharedPtr<struct FHallFrame, ESPMode::ThreadSafe> Still;
 	void QuestArt(const FString& Name, float X, float Y, float W, float H);
 	void DrawRoster();
 	/** How many talents somebody has to choose. Undecided counts the points as well. */

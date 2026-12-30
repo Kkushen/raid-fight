@@ -5,11 +5,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
 #include "Engine/Canvas.h"
-#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
-#include "Misc/CommandLine.h"
-#include "RHICommandList.h"
-#include "UnrealClient.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "Looks.h"
@@ -71,7 +67,7 @@ static void Mount(FThing& Station, const TCHAR* File, const TArray<FName>& Repla
 	}
 	UProceduralMeshComponent* Model = NewObject<UProceduralMeshComponent>(Station.Parts[0]->GetOwner());
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Model->SetCastShadow(!Replace.Contains(TEXT("SM_Hub_Banner")));
+	Model->SetCastShadow(false);
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Names); i++)
 	{
 		FMetal& M = Sections[i];
@@ -230,65 +226,5 @@ void ALoungeHud::HallScreens()
 			Thin(346, Y + 13, 253, Who.Mood, Tint, 0, 13);
 			Say(FString::Printf(TEXT("Lv %d"), Who.Level), 695, Y, 22, Glint, 1);
 		}
-	});
-}
-
-
-// Keep only the room on the GPU. The HUD, tooltips and input stay live.
-struct FHallFrame
-{
-	FTextureRHIRef Image;
-	FIntPoint Size;
-	TAtomic<bool> Ready{false};
-};
-
-bool ALoungeHud::HasRoomFrame(const FIntPoint& Size) const
-{
-	return Still && Still->Ready.Load() && Still->Size == Size;
-}
-
-void ALoungeHud::HoldRoom()
-{
-	UGameViewportClient* View = GetWorld()->GetGameViewport();
-	if (Player->Opened != EPlace::Nothing || Player->bOptions || Player->IdleTime < 3 || Game->bScreensDirty ||
-		!View || !View->Viewport || FParse::Param(FCommandLine::Get(), TEXT("HallLive")))
-	{
-		Still.Reset();
-		return;
-	}
-	FViewport* Port = View->Viewport;
-	const FIntPoint Size = Port->GetSizeXY();
-	const bool bShow = Player->bResting;
-	if (!bShow)
-	{
-		if (View->bDisableWorldRendering || (Still && Still->Size == Size)) return;
-		Still = MakeShared<FHallFrame, ESPMode::ThreadSafe>();
-		Still->Size = Size;
-	}
-	if (!Still) return;
-	ENQUEUE_RENDER_COMMAND(KeepHall)([Frame = Still, Port, bShow](FRHICommandListImmediate& Cmd)
-	{
-		FRHITexture* Screen = Port->GetRenderTargetTexture();
-		if (!Screen || Screen->GetSizeXY() != Frame->Size || Screen->GetNumSamples() != 1)
-		{
-			Frame->Ready.Store(false);
-			return;
-		}
-		if (!bShow)
-		{
-			Frame->Image = Cmd.CreateTexture(FRHITextureCreateDesc::Create2D(TEXT("HallStill"), Frame->Size, Screen->GetFormat())
-				.SetFlags(ETextureCreateFlags::ShaderResource).SetInitialState(ERHIAccess::CopyDest));
-		}
-		if (!Frame->Image || Frame->Image->GetFormat() != Screen->GetFormat()) { Frame->Ready.Store(false); return; }
-		const ERHIAccess Access = bShow ? ERHIAccess::CopyDest : ERHIAccess::CopySrc;
-		Cmd.Transition(FRHITransitionInfo(Screen, ERHIAccess::Unknown, Access));
-		if (bShow) Cmd.CopyTexture(Frame->Image, Screen, {});
-		else
-		{
-			Cmd.CopyTexture(Screen, Frame->Image, {});
-			Cmd.Transition(FRHITransitionInfo(Frame->Image, ERHIAccess::CopyDest, ERHIAccess::CopySrc));
-		}
-		Cmd.Transition(FRHITransitionInfo(Screen, Access, ERHIAccess::RTV));
-		Frame->Ready.Store(true);
 	});
 }

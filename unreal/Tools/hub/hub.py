@@ -305,7 +305,6 @@ for f in bm.faces: f.smooth = True
 add_flat(bm, 'far', M.Identity(4))
 
 # ---------------------------------------------------------------- light
-lamp('Fire', 0, F - .35, 1.25, 'ff9a50', 36, 11, .35, True)
 lamp('TableLight', TX, TY, 1.6, '7cc8ff', 5, 4, .5)
 for s in (-1, 1):
     for y in (4.05, 1.05, -1.95, -4.95): lamp('WallLight', s * (W - .45), y, 3.9, 'ffc48a', 9, 6.5, .4)
@@ -334,8 +333,6 @@ def look(path, samples, close=None):
     if close:
         P = [o.matrix_world @ V(c) for o in PARTS[close] for c in o.bound_box]; lo = V([min(p[i] for p in P) for i in range(3)]); hi = V([max(p[i] for p in P) for i in range(3)]); aim = (lo + hi) / 2; d = (hi - lo).length * 1.25; eye = aim + V((-.25, -1, .62)).normalized() * d; fov = 40
     c = bpy.data.cameras.new('c'); o = bpy.data.objects.new('c', c); s.collection.objects.link(o); s.camera = o; c.angle = math.radians(fov); c.clip_end = 2000; o.location = eye; o.rotation_euler = (V(aim) - V(eye)).to_track_quat('-Z', 'Y').to_euler()
-    for x, z, w_, h in ((-.3, 1.05, .5, .6), (0, 1.0, .6, .8), (.35, 1.1, .5, .55)):   # flames for the preview
-        bm = bmesh.new(); P = [(-w_ / 2, 0), (w_ / 2, 0), (w_ * .3, h * .45), (0, h), (-w_ * .3, h * .4)]; bm.faces.new([bm.verts.new((x + a, F + .42, H0 + .1 + b)) for a, b in P]); to('Preview'); add_flat(bm, 'fire', M.Identity(4))
     s.render.filepath = path; bpy.ops.render.render(write_still=True)
 
 def out(folder):
@@ -346,7 +343,7 @@ def out(folder):
         bpy.context.view_layer.objects.active = L_[0]; bpy.ops.object.convert(target='MESH'); bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = 'SM_Hub_' + name
         o.data.calc_loop_triangles(); tris += len(o.data.loop_triangles); print('PART', name, len(o.data.loop_triangles), [m.name for m in o.data.materials])
         bpy.ops.export_scene.fbx(filepath=f'{folder}/SM_Hub_{name}.fbx', use_selection=True, object_types={'MESH'}, mesh_smooth_type='OFF', use_tspace=False, colors_type='LINEAR', bake_anim=False, axis_forward='-Z', axis_up='Y', apply_unit_scale=True, apply_scale_options='FBX_SCALE_NONE')
-    json.dump(dict(places=PLACES, lamps=LAMPS, eye=EYE, aim=AIM, fov=FOV, fire=(0, -(F + .42), H0 + .1)), open(folder + '/places.json', 'w'), indent=1); print('ALL', tris)
+    json.dump(dict(places=PLACES, lamps=LAMPS, eye=EYE, aim=AIM, fov=FOV), open(folder + '/places.json', 'w'), indent=1); print('ALL', tris)
 
 def mirror(path):
     """The room as it looks around itself, with a roof the player never sees. Steel and gold mirror it in the game, and it is the light between the lamps."""
