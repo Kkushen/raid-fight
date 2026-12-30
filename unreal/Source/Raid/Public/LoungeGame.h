@@ -89,7 +89,7 @@ public:
 	/** Reads the guild again. Call after every change. */
 	void Reread();
 	bool bScreensDirty = true;
-	void MountMetalwork(EPlace Place, const TCHAR* File, FVector Location, float Yaw);
+	void Furnish();
 	/** The same after somebody came or went. */
 	void Changed() { Reread(); Gather(); }
 	/** Who this is about to read: stats, spells and talents. */

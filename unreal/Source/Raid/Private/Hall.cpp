@@ -1,5 +1,9 @@
 #include "LoungeGame.h"
 
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
@@ -19,18 +23,17 @@ using namespace Paints;
 using namespace Lounge;
 
 // The packed room supplies the mounting point, metals and fallback model.
-void ALoungeGame::MountMetalwork(EPlace Place, const TCHAR* File, FVector Location, float Yaw)
+static void Mount(FThing& Station, const TCHAR* File, const TArray<FName>& Replace, FVector Location = FVector::ZeroVector, float Yaw = 0)
 {
-	FThing& Sign = Things[(int32)Place];
 	TArray<FString> Lines;
-	if (!Sign.Room.IsValid || Sign.Parts.IsEmpty() || !Sign.Parts[0].IsValid() || !FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectDir() / TEXT("Interface/Hall") / File))) return;
+	if (Station.Parts.IsEmpty() || !Station.Parts[0].IsValid() || !FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectDir() / TEXT("Interface/Hall") / File))) return;
 	struct FMetal
 	{
 		TArray<FVector> Points, Normals;
 		TArray<FVector2D> UV;
 		TArray<int32> Indices;
 	};
-	const TCHAR* Names[] = { TEXT("black"), TEXT("graph"), TEXT("gold"), TEXT("steel"), TEXT("seam") };
+	const TCHAR* Names[] = { TEXT("black"), TEXT("graph"), TEXT("gold"), TEXT("steel"), TEXT("seam"), TEXT("walnut"), TEXT("warm") };
 	FMetal Sections[UE_ARRAY_COUNT(Names)];
 	auto Triple = [](const FString& Line, auto& A, auto& B, auto& C)
 	{
@@ -44,6 +47,7 @@ void ALoungeGame::MountMetalwork(EPlace Place, const TCHAR* File, FVector Locati
 			Index < 0 || Index >= UE_ARRAY_COUNT(Names) || N <= 0 || Faces <= 0 || int64(N) + Faces > Lines.Num() - Row) return;
 		FMetal& Section = Sections[Index];
 		TArray<FVector> Points;
+		Points.Reserve(N);
 		for (int32 j = 0; j < N; j++)
 		{
 			float X, Y, Z;
@@ -60,18 +64,20 @@ void ALoungeGame::MountMetalwork(EPlace Place, const TCHAR* File, FVector Locati
 			{
 				Section.Indices.Add(Section.Points.Add(Points[V]));
 				Section.Normals.Add(Normal);
-				Section.UV.Emplace(Points[V].X * .01, Points[V].Z * .01);
+				const FVector& P = Points[V];
+				Section.UV.Emplace((FMath::Abs(Normal.X) > .7 ? P.Y : P.X) * .01, (FMath::Abs(Normal.Z) > .7 ? P.Y : P.Z) * .01);
 			}
 		}
 	}
-	UProceduralMeshComponent* Model = NewObject<UProceduralMeshComponent>(Sign.Parts[0]->GetOwner());
+	UProceduralMeshComponent* Model = NewObject<UProceduralMeshComponent>(Station.Parts[0]->GetOwner());
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Model->SetCastShadow(Place == EPlace::Loot);
+	Model->SetCastShadow(!Replace.Contains(TEXT("SM_Hub_Banner")));
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Names); i++)
 	{
 		FMetal& M = Sections[i];
+		if (M.Points.IsEmpty()) continue;
 		UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Raid/Hub/MI_Hub_%ls.MI_Hub_%ls"), Names[i], Names[i]));
-		if (!Material || M.Points.IsEmpty()) return;
+		if (!Material) return;
 		TArray<FColor> Wear;
 		Wear.Init(FColor(16, 200, 0), M.Points.Num());
 		Model->CreateMeshSection(i, M.Points, M.Indices, M.Normals, M.UV, Wear, {}, false);
@@ -79,9 +85,37 @@ void ALoungeGame::MountMetalwork(EPlace Place, const TCHAR* File, FVector Locati
 	}
 	Model->SetWorldLocationAndRotation(Location, FRotator(0, Yaw, 0));
 	Model->RegisterComponent();
-	for (auto& Part : Sign.Parts) if (Part.IsValid()) Part->SetVisibility(false);
-	Sign.Parts = { Model };
-	Sign.Room = Model->Bounds.GetBox();
+	// Leave the map and live glass in place, including their hover outlines.
+	Station.Parts.RemoveAll([&Replace](const auto& Part)
+	{
+		UStaticMeshComponent* Old = Cast<UStaticMeshComponent>(Part.Get());
+		if (!Old || !Old->GetStaticMesh() || !Replace.Contains(Old->GetStaticMesh()->GetFName())) return false;
+		Old->SetVisibility(false);
+		return true;
+	});
+	Station.Parts.Add(Model);
+	Station.Room = Model->Bounds.GetBox();
+	for (const auto& Part : Station.Parts) if (Part.IsValid()) Station.Room += Part->Bounds.GetBox();
+}
+
+void ALoungeGame::Furnish()
+{
+	Mount(Things[(int32)EPlace::Guild], TEXT("falcon.mesh"), { TEXT("SM_Hub_Banner") }, FVector(0, -522, 332));
+	Mount(Things[(int32)EPlace::Loot], TEXT("strongbox.mesh"), { TEXT("SM_Hub_Chest") }, FVector(675, -415, 0), 16);
+	Mount(Things[(int32)EPlace::War], TEXT("compass.mesh"), { TEXT("SM_Hub_Table") });
+	Mount(Things[(int32)EPlace::Merchant], TEXT("counter.mesh"), { TEXT("SM_vintage_wooden_drawer_01") });
+	Mount(Things[(int32)EPlace::Roster], TEXT("lectern.mesh"), {});
+
+	FThing Hearth{};
+	const TArray<FName> Replaced = { TEXT("SM_Hub_Lamps"), TEXT("SM_Hub_Lounge") };
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		UStaticMeshComponent* Part = It->GetStaticMeshComponent();
+		if (!Part || !Part->GetStaticMesh()) continue;
+		const FName Name = Part->GetStaticMesh()->GetFName();
+		if (Replaced.Contains(Name)) Hearth.Parts.Add(Part);
+	}
+	Mount(Hearth, TEXT("fireside.mesh"), Replaced);
 }
 
 // Paint directly into the glass once per guild change, using the same brushes as the pages.

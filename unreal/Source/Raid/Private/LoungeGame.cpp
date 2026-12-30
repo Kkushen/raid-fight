@@ -110,8 +110,7 @@ void ALoungeGame::BeginPlay()
 		if (UPointLightComponent* Lamp = It->ActorHasTag(TEXT("Fire")) ? It->FindComponentByClass<UPointLightComponent>() : nullptr)
 			Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
-	MountMetalwork(EPlace::Guild, TEXT("falcon.mesh"), FVector(0, -522, 332), 0);
-	MountMetalwork(EPlace::Loot, TEXT("strongbox.mesh"), FVector(675, -415, 0), 16);
+	Furnish();
 	Kindle();
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);

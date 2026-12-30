@@ -5,7 +5,7 @@ import bmesh
 bpy.ops.wm.read_factory_settings(use_empty=True)
 out = Path(__file__).resolve().parents[2] / "Interface" / "Hall"
 out.mkdir(exist_ok=True)
-metals = dict(black="161b22", graph="424957", gold="d29a48", steel="a7bacc", seam="ffcc65")
+metals = dict(black="161b22", graph="424957", gold="d29a48", steel="a7bacc", seam="ffcc65", walnut="76442e", warm="ffdf99")
 for name, tint in metals.items():
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = [int(tint[j:j+2],16)/255 for j in (0,2,4)] + [1]
@@ -38,15 +38,19 @@ def plate(name, outline, depth, metal, bevel=1.1, rise=0, thickness=4, transform
     bm.free()
     mesh.update()
 
-def export(name):
+def export(name, objects=None):
     with (out/(name.lower()+".mesh")).open("w",newline="\n") as f:
-        for obj in bpy.context.scene.objects:
+        for obj in objects if objects is not None else bpy.context.scene.objects:
             mesh = obj.data
             f.write(f"{list(metals).index(mesh.materials[0].name)} {len(mesh.vertices)} {len(mesh.polygons)}\n")
             for v in mesh.vertices:
                 f.write("%.3f %.3f %.3f\n" % (v.co.x,-v.co.y,v.co.z))
             for tri in mesh.polygons:
                 f.write("%d %d %d\n" % tuple(tri.vertices))
+    if objects is None:
+        save_scene(name)
+
+def save_scene(name):
     work = out.parents[2]/"captures"
     work.mkdir(exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(work/(name+".blend")))
