@@ -89,6 +89,14 @@ namespace
 			{ TEXT("guard.png"), { TEXT("IggyScorch/Plain"), TEXT("Terra/GryphonKnight"), TEXT("Serath/Plain"), TEXT("Kwang/Sunrise") } },
 			{ TEXT("variants.png"), { TEXT("Sparrow/Zechin"), TEXT("Steel/Cobalt"), TEXT("Greystone/WhiteTiger"), TEXT("Fey/AutumnKeeper") } },
 			{ TEXT("wild.png"), { TEXT("Steel/Aegis"), TEXT("Narbash/Plain"), TEXT("Aurora/Plain"), TEXT("Morigesh/Plain") } },
+			{ TEXT("duelists.png"), { TEXT("Countess/RedRevo"), TEXT("Countess/Shogun"), TEXT("Countess/Gilded"), TEXT("Yin/WindGauntlet"), TEXT("Yin/CryptGoddess") } },
+			{ TEXT("vanguard.png"), { TEXT("Greystone/Plain"), TEXT("Fey/Opaline"), TEXT("Kallari/Tough"), TEXT("Kallari/Plain"), TEXT("Gideon/Mephisto") } },
+			{ TEXT("watch.png"), { TEXT("Gideon/Inquisitor"), TEXT("Sparrow/AutumnFire"), TEXT("Sparrow/Raven"), TEXT("Khaimera/GruxPelt"), TEXT("Revenant/Plain") } },
+			{ TEXT("makers.png"), { TEXT("Revenant/Chrono"), TEXT("IggyScorch/MechaTerror"), TEXT("IggyScorch/CharDemon"), TEXT("IggyScorch/Phoenix"), TEXT("Terra/MountainForge") } },
+			{ TEXT("wings.png"), { TEXT("Terra/Plain"), TEXT("Serath/Gold"), TEXT("Serath/Frost"), TEXT("Serath/Future"), TEXT("Serath/Valentine") } },
+			{ TEXT("sentinels.png"), { TEXT("Kwang/Manbun"), TEXT("Kwang/Rosewood"), TEXT("Kwang/Plain"), TEXT("Steel/BlackCarbon"), TEXT("Steel/Diesel") } },
+			{ TEXT("winter.png"), { TEXT("Narbash/TribalVibe"), TEXT("Aurora/GlacialEmpress"), TEXT("Aurora/MoonCrystal"), TEXT("Aurora/FrozenHearth"), TEXT("Morigesh/DarkHeart") } },
+			{ TEXT("mystics.png"), { TEXT("Morigesh/NorthernMystic"), TEXT("Morigesh/Antlers") } },
 		};
 		static TSet<FString> Tried;
 		for (const FSheet& Sheet : Sheets)

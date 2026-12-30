@@ -10,15 +10,16 @@ using namespace Paints;
 
 namespace
 {
-	struct FPainting { bool bPaintedGear = false; FString File; TArray<FColor> Colours; int32 W = 0, H = 0; FIntRect Subject = FIntRect(0, 0, 0, 0); };
+	struct FPainting { bool bIllustration = false; FString File; TArray<FColor> Colours; int32 W = 0, H = 0; FIntRect Subject = FIntRect(0, 0, 0, 0); };
 
 	FString PathOf(const FString& File)
 	{
 		const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Interface"));
-		if (File.StartsWith(TEXT("Items/")))
+		if (File.StartsWith(TEXT("Items/")) || File.StartsWith(TEXT("Quests/")))
 		{
-			const FString Gear = Root / TEXT("Gear") / (File.Mid(6) + TEXT(".png"));
-			if (FPaths::FileExists(Gear)) return Gear;
+			const FString Panel = File.StartsWith(TEXT("Items/")) ? FString(TEXT("Gear/")) + File.Mid(6) : File;
+			const FString Path = Root / (Panel + TEXT(".png"));
+			if (FPaths::FileExists(Path)) return Path;
 		}
 		return Root / (File + TEXT(".jpg"));
 	}
@@ -146,7 +147,7 @@ namespace
 		static FPainting Last;
 		if (Last.File == File) return Last;
 		Last.File = File;
-		Last.bPaintedGear = false;
+		Last.bIllustration = false;
 		Last.Colours.Reset();
 		Last.W = Last.H = 0;
 		FImage Image;
@@ -158,14 +159,11 @@ namespace
 			Last.H = Image.SizeY;
 			Last.Subject = FIntRect(0, 0, Last.W, Last.H);
 			Last.Colours.Append(Image.AsBGRA8().GetData(), Last.W * Last.H);
-			if (File.StartsWith(TEXT("Items/")))
+			Last.bIllustration = Path.EndsWith(TEXT(".png"));
+			if (!Last.bIllustration && File.StartsWith(TEXT("Items/")))
 			{
-				Last.bPaintedGear = Path.EndsWith(TEXT(".png"));
-				if (!Last.bPaintedGear)
-				{
-					MarkWall(Last);
-					FrameGear(Last);
-				}
+				MarkWall(Last);
+				FrameGear(Last);
 			}
 		}
 		return Last;
@@ -241,8 +239,8 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 				}
 			}
 			const FIntRect& Box = Of->Subject;
-			Scale = bItem ? FMath::Max(float(Box.Width()) / PW, float(Box.Height()) / PH) : FMath::Min(float(Of->W) / PW, float(Of->H) / PH);
-			if (Of->bPaintedGear) Scale *= 1.06f;
+			Scale = (bItem || Of->bIllustration) ? FMath::Max(float(Box.Width()) / PW, float(Box.Height()) / PH) : FMath::Min(float(Of->W) / PW, float(Of->H) / PH);
+			if (Of->bIllustration) Scale *= 1.06f;
 			if (bCutout)
 			{
 				// Diagonal arrows need all four tips inside the diamond.
@@ -256,7 +254,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 		const float Covers = bDiamond ? FMath::Clamp(0.5f + (PW / 2.f - FMath::Abs(PX - PW / 2.f) - FMath::Abs(PY - PH / 2.f)) * UE_INV_SQRT_2, 0.f, 1.f) : 1;
 		if (Covers <= 0 || !Is.W) return FColor(0, 0, 0, 0);
 		const float U = PX / PW, V = PY / PH;
-		const float Tone = (bItem && !Is.bPaintedGear) || bSpell ? (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f))) : 0.f;
+		const float Tone = (bItem && !Is.bIllustration) || bSpell ? (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f))) : 0.f;
 		auto Emblem = [&](float A, float R, float G, float B)
 		{
 			auto Channel = [&](float Colour, float Ground)
@@ -284,9 +282,9 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			for (int32 IX = FMath::FloorToInt(MX - Reach); IX < MX + Reach; IX++)
 			{
 				const float Part = (FMath::Min(MX + Reach, IX + 1.f) - FMath::Max(MX - Reach, (float)IX)) * (FMath::Min(MY + Reach, IY + 1.f) - FMath::Max(MY - Reach, (float)IY));
-				if ((bItem || bCutout) && (IX < 0 || IX >= Is.W || IY < 0 || IY >= Is.H)) { Wall += Part; All += Part; continue; }
+				if ((bItem || bCutout || Is.bIllustration) && (IX < 0 || IX >= Is.W || IY < 0 || IY >= Is.H)) { Wall += Part; All += Part; continue; }
 				const FColor& At = Is.Colours[FMath::Clamp(IY, 0, Is.H - 1) * Is.W + FMath::Clamp(IX, 0, Is.W - 1)];
-				if (bCutout || Is.bPaintedGear)
+				if (bCutout || Is.bIllustration)
 				{
 					const float Weight = Part * At.A / 255.f;
 					R += At.R * Weight; G += At.G * Weight; B += At.B * Weight;
@@ -301,11 +299,11 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			const float Mass = FMath::Max(All - Wall, 0.001f);
 			return Emblem(1 - Wall / All, 1.18f * R / Mass, 1.18f * G / Mass, 1.18f * B / Mass);
 		}
-		if (bItem)
+		if (bItem || Is.bIllustration)
 		{
 			const FColor Colours[] = { FColor(148, 139, 126), FColor(46, 154, 134), FColor(65, 130, 192), FColor(145, 98, 182), FColor(211, 135, 47) };
 			const FColor Tint = Colours[FMath::Clamp(Rarity, 0, 4)];
-			if (Is.bPaintedGear)
+			if (Is.bIllustration)
 			{
 				// Average along the bristles so small cards keep strokes instead of speckles.
 				const float Stroke = (Brush(U, V) + Brush(U + 0.008f, V - 0.006f) + Brush(U - 0.008f, V + 0.006f)) / 3;

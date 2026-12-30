@@ -789,7 +789,14 @@ void ALoungeHud::DrawQuests()
 		const FString Drawn = Name.StartsWith(TEXT("A song")) ? FString(TEXT("quest/a_song")) : TEXT("quest/") + Filed(Name);
 		Slab(X, Y, W, H, 20, ESlab::Dull, FLinearColor::Transparent, Shown);
 		Slab(X + 26, Y + 26, W - 52, 306, 10, ESlab::Hollow, FLinearColor::Transparent, Shown);
-		if (!Picture(Drawn.Replace(TEXT("quest/"), TEXT("Quests/")), X + 30, Y + 30, W - 60, 298, Shown))
+		// Keep each objective recognisable when the boss or reward changes.
+		static const TMap<FString, int32> Papers = {
+			{TEXT("quest/clean_boots"), 1}, {TEXT("quest/before_the_bell_rings"), 3},
+			{TEXT("quest/everybody_comes_home"), 2}, {TEXT("quest/a_song"), 3},
+			{TEXT("quest/command_wants_a_report"), 2}, {TEXT("quest/command_wants_results"), 1},
+			{TEXT("quest/silence,_please"), 4}
+		};
+		if (!Picture(Drawn.Replace(TEXT("quest/"), TEXT("Quests/")), X + 30, Y + 30, W - 60, 298, Shown, false, Papers.FindRef(Drawn)))
 		{
 			Mist(X + 30, Y + 30, W - 60, 298, Hex(TEXT("a5763a")), Shown);
 			Relic(Drawn, Middle, Y + 168, 230, Shown, TEXT("quest/bring_back_news"));

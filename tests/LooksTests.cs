@@ -60,21 +60,25 @@ public class LooksTests
     [Fact]
     public void EveryClassHasFiguresAColourAndASymbol()
     {
+        string portraits = Code("Portraits.cpp");
         Assert.All(Classes.All, c =>
         {
             string looks = Regex.Match(Heroes, $@"\{{ TEXT\(""{c.Id}""\), \{{(.*?)\}} \}}").Groups[1].Value;
             string[] figures = [.. Regex.Matches(looks, @"TEXT\(""([\w/]+)""\)").Select(m => m.Groups[1].Value)];
             Assert.NotEmpty(figures);
+            Assert.All(figures, f => Assert.Contains($"TEXT(\"{f}\")", portraits));
             Assert.All(figures, f => Assert.True(IsFigure(f), $"{c.Id} should look like {f}, which is not in Looks.cpp"));
             Assert.Matches($@"TEXT\(""{c.Id}""\), TEXT\(""[0-9a-f]{{6}}""\)", Colours);
             Assert.Contains($"class/{c.Id}", Symbols);
         });
     }
 
-    private static void PaintedItem(string name)
+    private static void PaintedItem(string name) => PaintedImage("Gear", name);
+
+    private static void PaintedImage(string folder, string name)
     {
         string key = name.ToLowerInvariant().Replace(' ', '_');
-        string path = BridgeTests.Find("unreal", "Interface", "Gear", key + ".png");
+        string path = BridgeTests.Find("unreal", "Interface", folder, key + ".png");
         using var image = File.OpenRead(path);
         Span<byte> header = stackalloc byte[26];
         image.ReadExactly(header);
@@ -99,11 +103,10 @@ public class LooksTests
     [Fact]
     public void EveryQuestHasAPicture()
     {
-        string quests = Path.GetDirectoryName(BridgeTests.Find("unreal", "Interface", "Quests", "a_song.jpg"))!;
         Assert.All(Enum.GetValues<QuestKind>(), kind =>
         {
             string name = kind == QuestKind.Star ? "a song" : new Quest("quest", kind, 1, 1).Name.ToLowerInvariant(); // whoever it is about
-            Assert.True(File.Exists(Path.Combine(quests, name.Replace(' ', '_') + ".jpg")), $"no picture of {name}");
+            PaintedImage("Quests", name);
         });
     }
 
