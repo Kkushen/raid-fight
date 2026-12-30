@@ -12,7 +12,16 @@ namespace
 {
 	struct FPainting { FString File; TArray<FColor> Colours; int32 W = 0, H = 0; FIntRect Subject = FIntRect(0, 0, 0, 0); };
 
-	FString PathOf(const FString& File) { return FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Interface") / *(File + TEXT(".jpg"))); }
+	FString PathOf(const FString& File)
+	{
+		const FString Root = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("Interface"));
+		if (File.StartsWith(TEXT("Items/")))
+		{
+			const FString Gear = Root / TEXT("Gear") / (File.Mid(6) + TEXT(".png"));
+			if (FPaths::FileExists(Gear)) return Gear;
+		}
+		return Root / (File + TEXT(".jpg"));
+	}
 
 	/** Whether there is such a file. Looked up once. */
 	bool HasPainting(const FString& File)
@@ -57,6 +66,12 @@ namespace
 			if (Region.Num() > W * H / 100) for (int32 N : Region) Pixels[N].A = 255;
 		}
 
+	}
+
+	void FrameGear(FPainting& Art)
+	{
+		const int32 W = Art.W, H = Art.H;
+		const FColor* Pixels = Art.Colours.GetData();
 		// Frame the body of the object. A stray glint should not move the camera.
 		TArray<int32> Columns, Rows;
 		Columns.SetNumZeroed(W);
@@ -64,7 +79,7 @@ namespace
 		int32 Area = 0;
 		for (int32 Y = 0; Y < H; Y++)
 			for (int32 X = 0; X < W; X++)
-				if (!Pixels[Y * W + X].A) { Columns[X]++; Rows[Y]++; Area++; }
+				if (Pixels[Y * W + X].A < 128) { Columns[X]++; Rows[Y]++; Area++; }
 		auto Margin = [Area](const TArray<int32>& Counts, bool bReverse)
 		{
 			int32 Sum = 0;
@@ -89,17 +104,26 @@ namespace
 			{TEXT("boulder_toss"), 16}, {TEXT("war_chant"), 17}, {TEXT("great_roar"), 18}, {TEXT("pounce"), 19},
 			{TEXT("the_pack"), 20}, {TEXT("blood_scent"), 21}, {TEXT("deep_cuts"), 22}, {TEXT("fist_blow"), 23},
 			{TEXT("sharp_eyes"), 24}, {TEXT("thick_skin"), 25}, {TEXT("quick_feet"), 26}, {TEXT("nerves_of_rope"), 27},
-			{TEXT("fast_kick"), 28}, {TEXT("second_wind"), 29}, {TEXT("always_ready"), 30}, {TEXT("fast_learner"), 31}
+			{TEXT("fast_kick"), 28}, {TEXT("second_wind"), 29}, {TEXT("always_ready"), 30}, {TEXT("fast_learner"), 31},
+			{TEXT("call_0"), 32}, {TEXT("call_1"), 33}, {TEXT("call_2"), 34}, {TEXT("call_3"), 35},
+			{TEXT("order_23"), 36}, {TEXT("order_10"), 37}, {TEXT("call_4"), 38}, {TEXT("order_26"), 39},
+			{TEXT("order_21"), 40}, {TEXT("order_22"), 41}, {TEXT("order_14"), 42}, {TEXT("order_15"), 43},
+			{TEXT("order_19"), 44}, {TEXT("order_20"), 45}, {TEXT("order_5"), 46}, {TEXT("order_12"), 47},
+			{TEXT("high_tide"), 48}, {TEXT("tide_ward"), 49}, {TEXT("riptide"), 50}, {TEXT("healing_wave"), 51},
+			{TEXT("chain_heal"), 52}, {TEXT("splash"), 53}, {TEXT("old_songs"), 54}, {TEXT("quick_drums"), 55},
+			{TEXT("spring_tide"), 56}, {TEXT("coral_shell"), 57}, {TEXT("strong_current"), 58}, {TEXT("deep_water"), 59},
+			{TEXT("undertow"), 60}, {TEXT("first_light"), 61}, {TEXT("longer_ward"), 62}, {TEXT("last_toll"), 63}
 		};
 		const int32* Cell = Cells.Find(File.Mid(7));
 		if (!Cell) return nullptr;
-		static TArray<FPainting> Sheets[2];
+		static const TCHAR* Paths[] = { TEXT("stats.png"), TEXT("traits.png"), TEXT("commands.png"), TEXT("tides.png") };
+		static TArray<FPainting> Sheets[UE_ARRAY_COUNT(Paths)];
 		auto& Tiles = Sheets[*Cell / 16];
 		if (Tiles.IsEmpty())
 		{
 			Tiles.SetNum(16);
 			FImage Image;
-			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art") / (*Cell < 16 ? TEXT("stats.png") : TEXT("traits.png"));
+			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art") / Paths[*Cell / 16];
 			if (!FImageUtils::LoadImage(*Path, Image) || Image.SizeX < 96 || Image.SizeY < 96) return nullptr;
 			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
 			for (int32 i = 0; i < 16; i++)
@@ -125,14 +149,21 @@ namespace
 		Last.Colours.Reset();
 		Last.W = Last.H = 0;
 		FImage Image;
-		if (FImageUtils::LoadImage(*PathOf(File), Image))
+		const FString Path = PathOf(File);
+		if (FImageUtils::LoadImage(*Path, Image))
 		{
 			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
 			Last.W = Image.SizeX;
 			Last.H = Image.SizeY;
 			Last.Subject = FIntRect(0, 0, Last.W, Last.H);
 			Last.Colours.Append(Image.AsBGRA8().GetData(), Last.W * Last.H);
-			if (File.StartsWith(TEXT("Items/"))) MarkWall(Last);
+			if (File.StartsWith(TEXT("Items/")))
+			{
+				if (Path.EndsWith(TEXT(".png")))
+					for (FColor& Pixel : Last.Colours) Pixel.A = 255 - Pixel.A;
+				else MarkWall(Last);
+				FrameGear(Last);
+			}
 		}
 		return Last;
 	}
@@ -185,6 +216,11 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 				}
 				const float Peak = Hue.GetMax();
 				Hue = Peak > 0 ? Hue * (1.f / Peak) : FVector3f(1, 0.65f, 0.32f);
+				// Keep the commands legible by colour as well as silhouette.
+				if (File == TEXT("Spells/order_10")) Hue = FVector3f(1, 0.39f, 0.03f);
+				if (File == TEXT("Spells/call_4")) Hue = FVector3f(0, 0.8f, 1);
+				if (File == TEXT("Spells/call_1") || File == TEXT("Spells/order_22")) Hue = FVector3f(0, 0.44f, 1);
+				if (File == TEXT("Spells/order_21")) Hue = FVector3f(1, 0, 0);
 				if (const FPainting* Art = IconArt(File))
 				{
 					Of = Art;
@@ -200,7 +236,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			}
 			const FIntRect& Box = Of->Subject;
 			Scale = bItem ? FMath::Max(float(Box.Width()) / PW, float(Box.Height()) / PH) : FMath::Min(float(Of->W) / PW, float(Of->H) / PH);
-			if (bCutout) Scale = float(Of->W) / Side;
+			if (bCutout) Scale = float(Of->W) / (Side * 1.08f);
 			Left = (Box.Min.X + Box.Max.X - PW * Scale) / 2;
 			Top = (Box.Min.Y + Box.Max.Y - PH * Scale) / 2;
 		}
@@ -251,7 +287,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 		if (bCutout)
 		{
 			const float Mass = FMath::Max(All - Wall, 0.001f);
-			return Emblem(1 - Wall / All, R / Mass, G / Mass, B / Mass);
+			return Emblem(1 - Wall / All, 1.18f * R / Mass, 1.18f * G / Mass, 1.18f * B / Mass);
 		}
 		if (bItem)
 		{
