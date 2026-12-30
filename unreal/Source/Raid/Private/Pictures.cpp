@@ -307,11 +307,21 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			const FColor Tint = Colours[FMath::Clamp(Rarity, 0, 4)];
 			if (Is.bPaintedGear)
 			{
-				// Paint through the transparent areas with the portrait paper.
-				const float Paper = Wall * (0.32f + Brush(U, V));
+				// Average along the bristles so small cards keep strokes instead of speckles.
+				const float Stroke = (Brush(U, V) + Brush(U + 0.008f, V - 0.006f) + Brush(U - 0.008f, V + 0.006f)) / 3;
+				const float Paper = Wall * (0.28f + Stroke * 0.92f);
+				const float Mass = FMath::Max(0.f, All - Wall);
+				const float Light = (R + 2 * G + B) / (4 * FMath::Max(0.001f, Mass));
+				// Vary the paint across midtones. Keep the brightest edges and deepest cuts.
+				const float Pigment = Brush(0.08f + V * 0.81f, 0.14f + U * 0.81f);
+				const float Grain = (Pigment - 0.52f) * 46 + (Stroke - 0.52f) * 16;
+				const float Body = FMath::SmoothStep(4.f, 52.f, Light) * (1 - FMath::SmoothStep(195.f, 254.f, Light));
+				const float Plane = FMath::RoundToFloat((Light + Grain) / 28) * 28;
+				const float Mark = Body * (0.76f * (Plane - Light) + 0.24f * Grain + 5);
 				auto Mix = [&](float Sum, float Ground)
 				{
-					return uint8(FMath::Clamp(FMath::RoundToInt((Sum + Paper * Ground) / All), 0, 255));
+					const float Paint = Sum + Mass * Mark + (Sum - Mass * Light) * 0.1f;
+					return uint8(FMath::Clamp(FMath::RoundToInt((Paint + Paper * Ground) / All), 0, 255));
 				};
 				return FColor(Mix(R, Tint.R), Mix(G, Tint.G), Mix(B, Tint.B), FMath::RoundToInt(255 * Covers));
 			}
