@@ -37,8 +37,8 @@ def finish(name):
 
 # A brass azimuth dial surrounding the existing projection.
 m=at(0,-75)
-for r,z,t,metal in [(117,9,9,'black'),(113,12,3,'gold'),(106,18,6,'graph'),(108,19,1,'seam'),
-                    (81,59,41,'black'),(84,26,3,'gold'),(83,48,2,'seam'),
+for r,z,t,metal in [(117,9,9,'black'),(113,12,3,'gold'),(106,18,6,'graph'),(108,19,1,'seam'),(109,21,2,'black'),
+                    (81,59,41,'black'),(84,26,3,'gold'),(83,48,1,'gold'),
                     (108,63,9,'graph'),(135,73,11,'black'),(151,79,6,'gold'),
                     (153,89,10,'black'),(148,92,3,'graph')]:
     top("Chart table",octagon(r),z,t,metal,m,1)
@@ -104,7 +104,7 @@ for s in (-1,1):
     for i in range(3):
         front("Flute",[(s*8,23+7*i),(s*56,32+7*i),(s*56,33.5+7*i),(s*8,24.5+7*i)],31,3,'seam' if i==0 else 'black',m)
 front("Keel",[(0,12),(14,37),(0,59),(-14,37)],36,8,'gold',m,.5,(0,36,4))
-front("Seal",[(0,47),(6,37),(0,23),(-6,37)],41,2,'seam',m,.4)
+front("Seal",[(0,47),(4,37),(0,27),(-4,37)],41,2,'seam',m,.4)
 finish("Lectern")
 
 # Keep the set and cups at their original playing height.
