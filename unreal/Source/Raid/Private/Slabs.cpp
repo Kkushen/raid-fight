@@ -135,8 +135,10 @@ void APaintedHud::Wall(bool bLoot)
 	static const FImage Pass = []()
 	{
 		FImage Image;
-		const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art/pass.png");
-		if (FImageUtils::LoadImage(*Path, Image)) Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		const FString Art = FPaths::ProjectDir() / TEXT("Interface/Art");
+		const FString Island = Art / TEXT("island.png");
+		if ((FPaths::FileExists(Island) && FImageUtils::LoadImage(*Island, Image)) || FImageUtils::LoadImage(*(Art / TEXT("pass.png")), Image))
+			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
 		return Image;
 	}();
 	const FColor* Sky = Pass.SizeX && Pass.SizeY ? Pass.AsBGRA8().GetData() : nullptr;

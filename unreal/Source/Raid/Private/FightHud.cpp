@@ -1159,8 +1159,7 @@ void AFightHud::DrawLust()
 	Fill(X, Y, W - H * 0.32f, 2, bGone ? Faded(Grey, 0.5f) : bSet || bRuns ? Glint : Red);
 	if (bSet || bRuns) Diamond(X + 8, Middle, 28, Faded(Glint, 0.6f + 0.4f * FMath::Sin(Clock * 5)), 0, 12);
 	Diamond(X + 8, Middle, 28, Night);
-	Diamond(X + 8, Middle, 28, bGone ? Faded(Grey, 0.6f) : bSet || bRuns ? Glint : Red, 2);
-	Symbol(TEXT("order/5"), X + 8, Middle, 29, Faded(FLinearColor::White, bGone ? 0.3f : 1));
+	Gem(X + 8, Middle, 28, TEXT("order/5"), bGone ? Grey : bSet || bRuns ? Glint : Red, false, bGone ? 0.3f : 1);
 	Head(TEXT("War drums"), X + 48, Y + 15, 21, bGone ? Grey : FLinearColor::White);
 	if (bRuns) Head(FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Lasts)), X + W - 24, Y + 13, 25, FLinearColor::White, 1, false);
 	else if (!bGone)

@@ -477,7 +477,7 @@ void APaintedHud::Gem(float X, float Y, float R, const FString& Name, const FLin
 {
 	if (Name.StartsWith(TEXT("class/")) || Name.StartsWith(TEXT("boss/"))) { Crest(Name, X, Y, R, bLit, Strength); return; }
 	const FVector2D At = Snap(X, Y) / Unit;
-	if (R >= 20 && Picture(PaintingFor(Name), At.X - R, At.Y - R, 2 * R, 2 * R, Strength, true)) { Mount(X, Y, R, Line, bLit, Strength); return; } // smaller ones are clearer as a drawing
+	if (R >= 14 && Picture(PaintingFor(Name), At.X - R, At.Y - R, 2 * R, 2 * R, Strength, true)) { Mount(X, Y, R, Line, bLit, Strength); return; } // smaller ones are clearer as a drawing
 	Diamond(X, Y, R, Faded(Plate, 0.95f * Strength));
 	Mount(X, Y, R, Line, bLit, Strength);
 	Symbol(Name, X, Y, R * 0.98f, Faded(White, Strength), TEXT("key/talent"));
@@ -521,7 +521,13 @@ void APaintedHud::Symbol(const FString& Name, float X, float Y, float Size, cons
 	const FString Known = FString::Printf(TEXT("%ls %d"), *Is, Pixels);
 	TArray<float> Part;
 	if (!Pictures.Contains(Known)) Part = Covered(*Rounds, Pixels);
-	UTexture2D* Drawn = Made(Known, Pixels, Pixels, [&](float PX, float PY) { return Part[(int32)PY * Pixels + (int32)PX]; });
+	UTexture2D* Drawn = Painted(Known, Pixels, Pixels, [&](float PX, float PY)
+	{
+		const float Alpha = Part[int32(PY) * Pixels + int32(PX)];
+		const float Stroke = Brush(PX / Pixels, PY / Pixels);
+		const uint8 Light = FMath::Clamp(FMath::RoundToInt(246 - 35 * PY / Pixels + Stroke * 35), 0, 255);
+		return FColor(Light, Light, Light, FMath::RoundToInt(255 * FMath::Clamp(Alpha, 0.f, 1.f)));
+	}, false);
 	const FVector2D At(FMath::RoundToDouble(X * Unit - Pixels / 2.f), FMath::RoundToDouble(Y * Unit - Pixels / 2.f));
 	Stamp(Drawn, At, FVector2D(Pixels), Colour);
 }

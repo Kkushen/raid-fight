@@ -177,7 +177,12 @@ void APaintedHud::Relic(const FString& Name, float X, float Y, float Size, float
 		const float Glow = FMath::Square(FMath::Max(0.f, Clouds(SX * 0.11f + 3, SY * 0.11f + 8) - 0.38f) * 3.2f);
 		const FVector3f Colour = Lit(Is, Up, Shine, FMath::Min(1.f, Glow));
 		const float A = Has + (1 - Has) * Around, Part = Has / FMath::Max(0.001f, A);
-		auto Byte = [Part](float Value) { return (uint8)FMath::Clamp(FMath::RoundToInt(Value * Part), 0, 255); };
+		const float Stroke = Brush(FX / Pixels, FY / Pixels) - 0.5f;
+		auto Byte = [Part, Stroke](float Value)
+		{
+			const float Tone = FMath::RoundToFloat((Value + Stroke * 38) / 28) * 28;
+			return uint8(FMath::Clamp(FMath::RoundToInt(FMath::Lerp(Value, Tone, 0.65f) * Part), 0, 255));
+		};
 		return FColor(Byte(Colour.X), Byte(Colour.Y), Byte(Colour.Z), (uint8)FMath::Clamp(FMath::RoundToInt(A * 255), 0, 255));
 	});
 	Stamp(Picture, At, FVector2D(Pixels), Shade);
@@ -262,6 +267,7 @@ void APaintedHud::Crest(const FString& Name, float X, float Y, float R, bool bLi
 			float Light = (0.17f + 0.42f * FMath::Square(FMath::Max(0.f, 1 - Far)) + 0.10f * Up) * (0.65f + 0.7f * Fog) * FMath::Clamp((Deep - Line) / (Line * 2) + 0.3f, 0.f, 1.f);
 			const int32 AX = (int32)PX - Aside, AY = (int32)PY - Aside;
 			if (Pressed.Num() && AX >= 0 && AY >= 0 && AX < Wide1 && AY < Wide1) Light += Pressed[AY * Wide1 + AX] * 0.13f * FMath::Clamp((Deep - Line * 2) / (Out * 0.15f), 0.f, 1.f);
+			Light += Brush(PX / Size, PY / Size) * 0.32f;
 			Red = 8 + Is.R * Light; Green = 9 + Is.G * Light; Blue = 12 + Is.B * Light;
 		}
 		return FColor(FMath::Clamp(FMath::RoundToInt(Red), 0, 255), FMath::Clamp(FMath::RoundToInt(Green), 0, 255), FMath::Clamp(FMath::RoundToInt(Blue), 0, 255), FMath::RoundToInt(In * 255));

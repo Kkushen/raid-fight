@@ -78,6 +78,39 @@ namespace
 		Art.Subject = FIntRect(Margin(Columns, false), Margin(Rows, false), W - Margin(Columns, true), H - Margin(Rows, true));
 	}
 
+	// The command paintings share one sheet. Leave a few pixels between crops.
+	const FPainting* CommandArt(const FString& File)
+	{
+		static const TMap<FString, int32> Cells = {
+			{TEXT("Spells/call_0"), 0}, {TEXT("Spells/call_1"), 1}, {TEXT("Spells/call_2"), 2},
+			{TEXT("Spells/call_3"), 3}, {TEXT("Spells/order_23"), 4}, {TEXT("Spells/order_10"), 5},
+			{TEXT("Spells/call_4"), 6}, {TEXT("Spells/order_26"), 7}, {TEXT("Spells/order_5"), 8}
+		};
+		const int32* Cell = Cells.Find(File);
+		if (!Cell) return nullptr;
+		static const TArray<FPainting> Tiles = []()
+		{
+			TArray<FPainting> Result;
+			FImage Image;
+			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art/commands.png");
+			if (!FPaths::FileExists(Path) || !FImageUtils::LoadImage(*Path, Image) || Image.SizeX < 96 || Image.SizeY < 96) return Result;
+			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+			const int32 Rows[] = {0, Image.SizeY / 3, Image.SizeY * 811 / 1254, Image.SizeY};
+			for (int32 i = 0; i < 9; i++)
+			{
+				FPainting& Tile = Result.AddDefaulted_GetRef();
+				Tile.W = Image.SizeX / 3 - 8;
+				Tile.H = Rows[i / 3 + 1] - Rows[i / 3] - 8;
+				Tile.Subject = FIntRect(0, 0, Tile.W, Tile.H);
+				const FColor* Start = Image.AsBGRA8().GetData() + (Rows[i / 3] + 4) * Image.SizeX + i % 3 * Image.SizeX / 3 + 4;
+				Tile.Colours.Reserve(Tile.W * Tile.H);
+				for (int32 y = 0; y < Tile.H; y++) Tile.Colours.Append(Start + y * Image.SizeX, Tile.W);
+			}
+			return Result;
+		}();
+		return Tiles.IsValidIndex(*Cell) ? &Tiles[*Cell] : nullptr;
+	}
+
 	/** Only the last one is kept: what is on the screen has been painted at its size already. */
 	const FPainting& PaintingOf(const FString& File)
 	{
@@ -125,15 +158,33 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 	const int32 PW = FMath::RoundToInt(Size.X), PH = FMath::RoundToInt(Size.Y);
 	if (PW < 2 || PH < 2) return true;
 	const FPainting* Of = nullptr;
-	const bool bItem = File.StartsWith(TEXT("Items/"));
+	const bool bItem = File.StartsWith(TEXT("Items/")), bSpell = File.StartsWith(TEXT("Spells/"));
+	bool bCommand = false;
+	FVector3f Hue(0, 0, 0);
 	float Scale = 1, Left = 0, Top = 0;
 	Stamp(Painted(FString::Printf(TEXT("picture %d %d %d %d "), PW, PH, bDiamond, Rarity) + File, PW, PH, [&](float PX, float PY)
 	{
 		if (!Of) // the first pixel
 		{
-			Of = &PaintingOf(File);
+			Of = bSpell ? CommandArt(File) : nullptr;
+			bCommand = Of != nullptr;
+			if (!Of) Of = &PaintingOf(File);
+			if (bSpell && !bCommand)
+			{
+				// Borrow the school's strongest pigment, even on a mostly silver emblem.
+				for (int32 n = 0; n < Of->Colours.Num(); n += 17)
+				{
+					const FColor& C = Of->Colours[n];
+					const float Floor = FMath::Min3(C.R, C.G, C.B);
+					Hue += FVector3f(C.R - Floor, C.G - Floor, C.B - Floor);
+				}
+				const float Peak = Hue.GetMax();
+				Hue = Peak > 0 ? Hue * (1.f / Peak) : FVector3f(1, 0.65f, 0.32f);
+			}
 			const FIntRect& Box = Of->Subject;
 			Scale = bItem ? FMath::Max(float(Box.Width()) / PW, float(Box.Height()) / PH) : FMath::Min(float(Of->W) / PW, float(Of->H) / PH);
+			if (bCommand && bDiamond) Scale *= 1.28f;
+			else if (bSpell && !bCommand) Scale *= bDiamond ? 0.93f : 0.85f;
 			Left = (Box.Min.X + Box.Max.X - PW * Scale) / 2;
 			Top = (Box.Min.Y + Box.Max.Y - PH * Scale) / 2;
 		}
@@ -152,6 +203,20 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 				if (bItem) Wall += Part * (At.A / 255.f);
 				R += At.R * Part; G += At.G * Part; B += At.B * Part; All += Part;
 			}
+		if (bSpell && !bCommand)
+		{
+			const float U = PX / PW, V = PY / PH, Stroke = Brush(U, V);
+			const float Peak = FMath::Max3(R, G, B) / All;
+			const float Paper = (0.25f + Stroke * 0.75f) * (1 - FMath::SmoothStep(24.f, 124.f, Peak));
+			const float Lum = (R + 2 * G + B) / (4 * All);
+			const float Shade = FMath::RoundToFloat((Lum + 20 * (Stroke - 0.5f)) / 26) * 26;
+			auto Ink = [&](float Sum, float Pigment)
+			{
+				const float Paint = 1.14f * Sum / All + (Shade - Lum) * 0.72f;
+				return uint8(FMath::Clamp(FMath::RoundToInt(Paint + Paper * (12 + 87 * Pigment)), 0, 255));
+			};
+			return FColor(Ink(R, Hue.X), Ink(G, Hue.Y), Ink(B, Hue.Z), FMath::RoundToInt(255 * Covers));
+		}
 		if (bItem)
 		{
 			const float U = PX / PW, V = PY / PH;
