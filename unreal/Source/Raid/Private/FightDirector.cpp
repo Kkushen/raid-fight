@@ -21,8 +21,6 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Looks.h"
-#include "Particles/ParticleSystem.h"
-#include "Particles/ParticleSystemComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
@@ -375,25 +373,6 @@ void AFightDirector::FindPortal()
 bool AFightDirector::HasTurned() const { return Fight && Fight->State.Turned != 0; }
 
 
-void AFightDirector::BurnAround(float Radius)
-{
-	constexpr int32 Fires = 60;
-	if (Wall.IsEmpty())
-	{
-		UParticleSystem* Burns = LoadObject<UParticleSystem>(nullptr, *FString::Printf(TEXT("%ls.%ls"), WallOfFire, *FPaths::GetBaseFilename(WallOfFire)), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!Burns) return; // the ground burns anyway
-		for (int32 i = 0; i < Fires; i++) Wall.Add(UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), Burns, FVector::ZeroVector, FRotator(0, i * 77, 0), FVector(3.1f + 0.5f * (i % 3)), false));
-	}
-	const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(this, 0);
-	const FVector2D Near = Eye ? FVector2D(Eye->GetCameraLocation()).GetSafeNormal() : FVector2D(0, 1);
-	for (int32 i = 0; i < Wall.Num(); i++) if (Wall[i])
-	{
-		const float Way = i * 2 * PI / Wall.Num(), Front = (1 + float(Near.X * FMath::Cos(Way) + Near.Y * FMath::Sin(Way))) / 2;
-		Wall[i]->SetWorldScale3D(FVector(FMath::Lerp(4.5f, 0.3f, Front) * (0.85f + 0.15f * (i % 3)))); // small before the camera: there they would hide the fight and cost 6 ms
-		Wall[i]->SetWorldLocation(FVector(FMath::Cos(Way), FMath::Sin(Way), 0) * (Radius + 1.2f) * Metre);
-	}
-}
-
 void AFightDirector::ShowTurn(float Seconds)
 {
 	AFighter* Him = Find(BossId);
@@ -655,7 +634,8 @@ void AFightDirector::Step(bool bQuiet)
 				break;
 			case EHappening::HazardImpact:
 				if (const FName Lands(*(TEXT("land:") + Spell.ToString())); Source && Source->Wears().Moves.Contains(Lands)) { Source->Soar(false); Source->Act(Lands); }
-				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && !(Zone->Soak && Zone->Shape == 3) && FRules::Text(Zone->Spell) != TEXT("closing_fire")) // the safe place is not what blows up
+				// The floor already marks moving rings and ember volleys. Avoid stacking explosions on them.
+				if (const RfZone* Zone = Fight->Zones.FindByPredicate([&](const RfZone& Z) { return Z.Id == Event.Zone; }); Zone && Fx && Zone->Shape != 2 && !(Zone->Soak && Zone->Shape == 3) && FRules::Text(Zone->Spell) != TEXT("embers"))
 					if (const FName What(*FRules::Text(Zone->Spell)); ArtOf(What) && ArtOf(What)->Ground) Fx->Arrive(What, Zone->School, FVector(Zone->X * Metre, Zone->Y * Metre, 100), FVector(Zone->X * Metre, Zone->Y * Metre, 0));
 					else
 					{
@@ -885,6 +865,7 @@ void AFightDirector::MarkZones()
 	Crumble();
 	for (const RfZone& Zone : Fight->Zones)
 	{
+		if (Fight->State.Over) break; // retire the decals before showing loot
 		FZoneMark* Mark = Zones.Find(Zone.Id);
 		if (!Mark)
 		{
@@ -938,7 +919,6 @@ void AFightDirector::MarkZones()
 			Props->Stand(Zone.Id * 64 + 40, HarpoonShape(), FTransform((-Way).Rotation(), Wound + Way * 65 * Long, FVector(Long)), Storm);
 			Props->Chain(Zone.Id * 64, Wound + Way * 122 * Long, Spot, Storm);
 		}
-		if (Zone.Impacted && FRules::Text(Zone.Spell) == TEXT("closing_fire")) BurnAround(Zone.InnerRadius);
 		const bool bShines = FRules::Text(Zone.Spell) == TEXT("sweeping_light");
 		if (bShines)
 			if (const AFighter* Her = Find(BossId)) if (USpellFx* Fx = GetWorld()->GetSubsystem<USpellFx>())

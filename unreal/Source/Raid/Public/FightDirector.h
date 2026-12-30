@@ -159,8 +159,6 @@ private:
 	void ShowThreat(float Seconds);
 	/** He roars, and with a few bosses the light changes. Nobody loses the camera or a command for that. */
 	void ShowTurn(float Seconds);
-	void BurnAround(float Radius); // a wall of flames that walks in
-	UPROPERTY() TArray<TObjectPtr<class UParticleSystemComponent>> Wall;
 	void ShowEntrance(float Seconds);
 	/** With -FightMoves: how abruptly the raiders turn and how often their feet slide. In the log at the end. */
 	void Watch(float Seconds);
