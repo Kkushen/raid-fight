@@ -573,7 +573,12 @@ float APaintedHud::KeyBox(float X, float Y, const FString& Key, const FLinearCol
 
 void APaintedHud::Section(const FString& Text, float X, float Y, float W)
 {
-	Head(Text, X, Y, 26, Faded(White, Shown));
+	if (!Text.IsEmpty())
+	{
+		Diamond(X + 8, Y + 10, 8, Faded(Brass, Shown), 1.5f);
+		Diamond(X + 8, Y + 10, 3, Faded(Glint, Shown));
+		Head(Text, X + 28, Y, 26, Faded(Glint, Shown));
+	}
 	Fill(X, Y + 33, W, 1, Faded(Brass, 0.45f * Shown));
 }
 
@@ -634,6 +639,8 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 	Slab(X, Y, W, H, 16, bLit ? ESlab::Chosen : ESlab::Dull, FLinearColor::Transparent, Shown);
 	Treasure(Item, X + 3, Y + 3, W - 6, High - 3, FMath::Min(W, High) * 0.84f);
 	if (bLit) Slab(X, Y, W, H, 16, ESlab::Rim, FLinearColor::Transparent, Shown); // the picture lies over its corner
+	Fill(X + 15, Y + H - 49, W - 30, 1, Faded(QualityColour(Item.Quality), 0.32f * Shown));
+	Diamond(Middle, Y + H - 49, 3, Faded(QualityColour(Item.Quality), Shown));
 	if (Fit(Name, 12, W - 18) > 10) Say(Name, Middle, Y + H - 78, Fit(Name, 12, W - 18), Faded(White, Shown), 0.5f);
 	else // two lines sooner than tiny letters
 	{
@@ -674,11 +681,12 @@ float APaintedHud::NavTab(float X, const FString& Key, const FString& Text, bool
 	const bool bOver = Spot(X, 0, W, 78, MoveTemp(Do));
 	if (bOn)
 	{
-		Fade(X, 8, W, 69, Faded(Brass, 0.26f * Shown));
-		Fade(X - 4, 60, W + 8, 17, Faded(Brass, 0.30f * Shown));
-		Fill(X, 76, W, 3, Faded(Hex(TEXT("fff0cc")), Shown));
+		Swash(X - 8, 8, W + 16, 63, Faded(Hex(TEXT("b83f25")), Shown));
+		Fill(X + 10, 76, W - 20, 2, Faded(Glint, Shown));
+		Diamond(X + W / 2, 77, 6, Faded(Glint, Shown));
 	}
-	if (Room > 0) KeyBox(X + 20, 27, Key, Faded(White, Shown));
+	else if (bOver) Swash(X - 4, 10, W + 8, 58, Faded(Brass, 0.35f * Shown));
+	if (Room > 0) KeyBox(X + 20, 27, Key, Faded(bOn ? Glint : White, Shown));
 	Head(Text, X + 20 + Room, 31, 24, Faded(bOn || bOver ? FLinearColor::White : Grey, Shown));
 	return bRight ? X - 8 : X + W + 8;
 }

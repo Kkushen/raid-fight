@@ -111,7 +111,8 @@ protected:
 	/** The same one large, without a frame and fading out below and on the left. */
 	void Figure(int32 Id, const FString& Boss, float X, float Y, float Size);
 	/** The ground behind a page, all over the screen. */
-	void Wall();
+	void Wall(bool bLoot = false);
+	void Swash(float X, float Y, float W, float H, const FLinearColor& Colour);
 	/** Black, with a gold or coloured edge and something white inside. Classes and bosses get their Crest. */
 	void Gem(float X, float Y, float R, const FString& Name, const FLinearColor& Line, bool bLit = false, float Strength = 1);
 	/** Gets the picture of whoever wears this, once for every look and for as long as the game runs. Call it in every frame until everybody has one.

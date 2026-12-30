@@ -152,10 +152,15 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 	Treasure(Item, X + 4, Y + 4, Large - 8, Large - 8, Large * 0.84f);
 	const FString Name = FRules::Text(Item.Name);
 	const float Beside = X + Large + 24, Room = W - Large - 24, Long = HeadWide(Name, 28);
-	Head(Name, Beside, Y + 10, Long > Room ? 28 * Room / Long : 28, Faded(FLinearColor::White, Shown));
-	Say(FGuild::Says(Item), Beside, Y + 48, 14, Faded(White, Shown), 0, false);
+	const TCHAR* Qualities[] = { TEXT("Common"), TEXT("Uncommon"), TEXT("Rare"), TEXT("Epic"), TEXT("Legendary") };
+	const TCHAR* Slots[] = { TEXT("Weapon"), TEXT("Upper"), TEXT("Lower"), TEXT("Ring"), TEXT("Trinket") };
+	const FString Type = FString::Printf(TEXT("%s   /   %s"), Qualities[FMath::Clamp(Item.Quality, 0, 4)], Slots[FMath::Clamp(Item.Slot, 0, 4)]);
+	Swash(Beside - 10, Y - 3, Wide(Type, 12) + 35, 29, Faded(Colour, 0.4f * Shown));
+	Say(Type, Beside + 6, Y + 1, 12, Faded(White, Shown));
+	Head(Name, Beside, Y + 38, Long > Room ? 28 * Room / Long : 28, Faded(FLinearColor::White, Shown));
+	Say(FGuild::Says(Item), Beside, Y + 68, 14, Faded(White, Shown), 0, false);
 	if (Over(X, Y, W, Large)) ItemTip(Item, Beside, Y + Large + 8);
-	if (Item.Text) Tell(FRules::Text(Item.Text), Beside, Y + 74, Room, 12, Faded(Glint, Shown));
+	if (Item.Text) Tell(FRules::Text(Item.Text), Beside, Y + 94, Room, 12, Faded(Glint, Shown));
 
 	// ---- everybody who can use it, in the order of the roster. Nobody is marked as the best choice ----
 	TArray<int32> Asked;
@@ -175,8 +180,13 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		for (int32 Group = 0; Group < 2; Group++)
 		{
 			const float LineY = Y + Head0 + Group * (SectionGap + Step * Active);
-			Say(Group ? TEXT("Bench") : TEXT("Party"), X, LineY, 13, Faded(Brass, Shown));
-			Fill(X + 74, LineY + 10, W - 74, 1, Faded(Hair, Shown));
+			Head(Group ? TEXT("Bench") : TEXT("Party"), X, LineY + 4, 18, Faded(Glint, Shown));
+			Fill(X + 84, LineY + 10, W - 298, 1, Faded(Brass, 0.5f * Shown));
+			if (!Group)
+			{
+				Say(TEXT("Worn"), X + W - 162, LineY, 11, Faded(Brass, Shown), 0.5f);
+				Say(TEXT("Change"), X + W - 14, LineY, 11, Faded(Brass, Shown), 1);
+			}
 		}
 	}
 	const bool bLow = Tall < 48; // a big guild
@@ -190,7 +200,21 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		const bool bOver = Spot(Left, Top, Wide1, Tall, [Do, i] { Do(i); }), bOn = i == Chosen;
 		if (Get) Land(Left, Top, Wide1, Tall, Kind, [Get, i](int32 Which) { Get(i, Which); });
 		Slab(Left, Top, Wide1, Tall, 7, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
-		Face(Who.Id, Class, Left + R + 10, Middle, R, ClassColour(Class), false, Shown);
+		const bool bWide = Wide1 >= 540 && !bLow;
+		if (bWide)
+		{
+			Swash(Left + 44, Top, Wide1 * 0.53f, Tall, Faded(ClassColour(Class), (bOver ? 0.38f : 0.19f) * Shown));
+			Fill(Left + 3, Top + 2, 3, Tall - 4, Faded(ClassColour(Class), Shown));
+		}
+		if (!bWide || !Illustration(Who.Id, Left + 7, Top + 2, 84, Tall - 4, Shown))
+			Face(Who.Id, Class, Left + R + 10, Middle, R, ClassColour(Class), false, Shown);
+		if (bWide)
+		{
+			const TCHAR* Roles[] = { TEXT("Tank"), TEXT("Healer"), TEXT("Melee"), TEXT("Ranged") };
+			const float Job = Left + Wide1 - 340;
+			Symbol(FString::Printf(TEXT("role/%d"), Who.Role), Job, Middle, 23, Faded(ClassColour(Class), Shown));
+			Say(Roles[FMath::Clamp(Who.Role, 0, 3)], Job + 20, Middle - 11, 12, Faded(White, Shown));
+		}
 		const bool bHeals = Who.Role == 1;
 		const struct { float Much; const TCHAR* What; } Lines[] = { { bHeals ? Gain.Healing : Gain.Damage, bHeals ? TEXT("healing") : TEXT("damage") }, { Gain.Survival, TEXT("max HP") } };
 		const float Far = Left + Wide1 - 14;
@@ -207,8 +231,8 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		else Symbol(FString::Printf(TEXT("slot/%d"), Item.Slot), OX + Old / 2, Middle, Old * 0.55f, Faded(White, 0.15f * Shown));
 		if (Has && Over(OX, Middle - Old / 2, Old, Old)) ItemTip(*Has, OX + Old / 2 - 170, Middle + Old / 2 + 8);
 		else if (Over(Left, Top, OX - Left, Tall) && Load.Kind.IsNone()) Inspect(Who, Of.Worn[i], Item.Slot, X - 80 - InspectW, 1038 - 100 - InspectH); // beside the sheet
-		const float NX = Left + 2 * R + 24;
-		const float Space = OX - NX - 6;
+		const float NX = Left + (bWide ? 106 : 2 * R + 24);
+		const float Space = (bWide ? Left + Wide1 - 360 : OX) - NX - 6;
 		const FString Detail = Gain.Trade ? FRules::Text(Gain.Trade) : FString::Printf(TEXT("Lv %d   Gear %.1f"), Who.Level, Who.GearTenths / 10.f);
 		Say(Cut(Called, bLow ? 12 : 14, Space), NX, Middle - (bLow ? 18 : 21), bLow ? 12 : 14, Faded(FLinearColor::White, Shown));
 		Say(Cut(Detail, 11, Space), NX, Middle + (bLow ? -1 : 3), 11, Faded(Gain.Trade ? Glint : Grey, Shown), 0, false);
@@ -226,7 +250,9 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 {
 	const bool bBack = (bool)Back;
 	// ---- what there is ----
-	Section(TEXT("Loot"), X, 118, W);
+	Section(TEXT("Raid spoils"), X, 118, W);
+	if (Of.LastPage() == 0 && Of.Chest.Num())
+		Say(FString::Printf(TEXT("%d to assign"), Of.Chest.Num()), X + W, 113, 14, Faded(Glint, Shown), 1);
 	const int32 Pages = Of.LastPage() + 1;
 	for (int32 i = 0; Pages > 1 && i < Pages; i++)
 	{
@@ -271,6 +297,9 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 	const float In = SheetX + 40, Room = SheetW - 80;
 	Sheet(SheetX, 118, SheetW, 920);
 	DrawGains(*Now, Of, Of.Gains, INDEX_NONE, In, 158, Room, 780, [&Of](int32 To) { Of.Give(To); }, TEXT("loot"), bDrag ? TFunction<void(int32, int32)>([&Of](int32 To, int32 Which) { Of.Pick(Which); Of.Give(To); }) : nullptr);
-	Say(TEXT("Binds on award. Undo reverses your last choice."), In, 972, 12, Faded(Grey, Shown));
+	Fill(In, 940, Room, 1, Faded(Brass, 0.5f * Shown));
+	const FString Hint = bDrag ? TEXT("Choose a raider or drag the item to them.") : TEXT("Choose a raider to receive this item.");
+	Say(Hint, In, 957, Fit(Hint, 13, Room - 206), Faded(White, Shown));
+	Say(TEXT("Binds on award. You can undo the last award."), In, 985, 11, Faded(Grey, Shown));
 	Priced(In + Room - 190, 956, 190, 54, TEXT("Sell"), Now->Price, Spot(In + Room - 190, 956, 190, 54, [&Of] { Of.Sell(); }));
 }

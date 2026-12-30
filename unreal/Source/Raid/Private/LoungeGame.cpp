@@ -536,7 +536,7 @@ void ALoungeHud::Page()
 	LW = All * 0.52f;
 	SX = PX + LW + 40;
 	SW = All - LW - 40;
-	Wall();
+	Wall(Player->Tab() == EPlace::Loot);
 }
 
 void ALoungeHud::DrawNav()

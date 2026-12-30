@@ -2,18 +2,21 @@
 
 #include "Async/ParallelFor.h"
 #include "Engine/Canvas.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
 
 using namespace Paints;
 
-// The plates and edges of every screen: dark, smooth metal with a thin line of gold. Each piece is worked out once for its size, from how deep a pixel lies in it.
+// The plates and edges of every screen: painted metal with a thin line of gold. Each piece is worked out once for its size, from how deep a pixel lies in it.
 // What they are for and when to use which is in docs/interface.md.
 
 namespace
 {
 	struct FSlab { const TCHAR *Top, *Low, *Line, *Hook; float Thick, Hooks, Drop; bool bShines; }; // from the top to the bottom, the line around it, the heavier one at two corners, how thick they are, and its shadow
 	const FSlab Slabs[] = { // as ESlab
-		{ TEXT("313236"), TEXT("26272a"), nullptr, nullptr, 0, 0, 0, false }, { TEXT("453e30"), TEXT("302c25"), TEXT("d9b570"), TEXT("fff0cc"), 1.5f, 3, 0, true }, { TEXT("424348"), TEXT("2b2c30"), nullptr, TEXT("a98b60"), 0, 2, 0, false },
-		{ TEXT("ecd6a4"), TEXT("b9985f"), nullptr, nullptr, 0, 0, 0, false }, { TEXT("323337"), TEXT("1d1e20"), nullptr, nullptr, 3.4f, 0, 14, false }, { TEXT("121315"), TEXT("1b1c1f"), nullptr, nullptr, 0, 0, 0, false },
+		{ TEXT("263638"), TEXT("132024"), nullptr, nullptr, 0, 0, 0, false }, { TEXT("57422b"), TEXT("342719"), TEXT("d9b570"), TEXT("fff0cc"), 1.5f, 3, 0, true }, { TEXT("375254"), TEXT("1a3033"), nullptr, TEXT("a98b60"), 0, 2, 0, false },
+		{ TEXT("ecd6a4"), TEXT("b9985f"), nullptr, nullptr, 0, 0, 0, false }, { TEXT("233436"), TEXT("101d21"), nullptr, nullptr, 1.6f, 0, 14, false }, { TEXT("091315"), TEXT("112125"), nullptr, nullptr, 0, 0, 0, false },
 		{ TEXT("1f2023"), TEXT("18191b"), TEXT("a98b60"), nullptr, 1.5f, 0, 8, false }, { TEXT("161719"), TEXT("1a1b1d"), TEXT("3d3e43"), nullptr, 1, 0, 0, false }, { nullptr, nullptr, TEXT("d9b570"), TEXT("fff0cc"), 1.5f, 3, 0, true } };
 
 	FVector3f Read(const TCHAR* Hex1) { const FColor Is = FColor::FromHex(Hex1); return FVector3f(Is.R, Is.G, Is.B); }
@@ -67,6 +70,8 @@ void APaintedHud::Slab(float X, float Y, float W, float H, float Cut, ESlab Kind
 	const FString Name = FString::Printf(TEXT("slab %d %d %d %.1f %d %d %d %d"), (int32)Kind, PW, PH, Off, bRim, Tint.R, Tint.G, Tint.B);
 	const float Thick = FMath::Max(bRim ? 1.5f : 0.f, Is.Thick) * Unit, Hooks = Is.Hooks * Unit, Arm = FMath::Min(Off + 22 * Unit, 0.45f * FMath::Min(Wide1, Tall));
 	const FVector3f Of(Tint.R, Tint.G, Tint.B), Top = Is.Top ? Read(Is.Top) : FVector3f(0, 0, 0), Low = Is.Low ? Read(Is.Low) : FVector3f(0, 0, 0), Line = bRim ? Of : Is.Line ? Read(Is.Line) : FVector3f(0, 0, 0), Hook = bRim && Kind != ESlab::Chosen ? Of : Is.Hook ? Read(Is.Hook) : Line;
+	const bool bPaint = Is.Top && (bPage || Kind == ESlab::Button || Kind == ESlab::Main || Kind == ESlab::Dull || Kind == ESlab::Chosen || Kind == ESlab::Beam);
+	if (bPaint) Brush(0, 0); // load the paper on the game thread
 	Stamp(Painted(Name, PW, PH, [&](float FX, float FY)
 	{
 		const float PX = FX - Aside, PY = FY - Aside, Left = PX, Right = Wide1 - PX, Above = PY, Below = Tall - PY;
@@ -102,7 +107,8 @@ void APaintedHud::Slab(float X, float Y, float W, float H, float Cut, ESlab Kind
 		}
 		else if (Thick > 0) All.Add(Line, Covers * FMath::Clamp(FMath::Max(1.f, Thick) - Deep + 0.5f, 0.f, 1.f) * (Kind == ESlab::Hollow ? 0.7f : 1));
 		if (Hooks > 0 && (Left + Above < Arm || Right + Below < Arm)) All.Add(Hook, Covers * FMath::Clamp(Hooks - Deep + 0.5f, 0.f, 1.f));
-		return All.Done(Grain(FX, FY));
+		const float Stroke = bPaint ? Brush(PX / Wide1, PY / FMath::Max(Tall, Wide1 * 0.53f)) - 0.5f : 0;
+		return All.Done(Grain(FX, FY) * 4 + Stroke * (bPage ? 14 : 23));
 	}, true), From - FVector2D(Aside), FVector2D(PW, PH), FLinearColor(1, 1, 1, Strength));
 }
 
@@ -123,16 +129,45 @@ void APaintedHud::Mount(float X, float Y, float R, const FLinearColor& Line, boo
 	}), FVector2D(FMath::RoundToDouble(X * Unit) - Half, FMath::RoundToDouble(Y * Unit) - Half), FVector2D(Size), FLinearColor(1, 1, 1, Strength));
 }
 
-void APaintedHud::Wall()
+void APaintedHud::Wall(bool bLoot)
 {
 	const int32 W = Canvas->SizeX, H = Canvas->SizeY;
-	Stamp(Painted(FString::Printf(TEXT("wall %d %d"), W, H), W, H, [&](float X, float Y)
+	static const FImage Pass = []()
 	{
-		const float Far = FMath::Sqrt(FMath::Square(X / W - 0.5f) + FMath::Square((Y / H - 0.4f) * 0.8f));
-		FLayers All;
-		All.Add(FMath::Lerp(FVector3f(45, 45, 48), FVector3f(23, 24, 26), FMath::SmoothStep(0.f, 0.62f, Far)), 1);
-		return All.Done(Grain(X, Y) * 1.6f);
+		FImage Image;
+		const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art/pass.png");
+		if (FImageUtils::LoadImage(*Path, Image)) Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		return Image;
+	}();
+	const FColor* Sky = Pass.SizeX && Pass.SizeY ? Pass.AsBGRA8().GetData() : nullptr;
+	Stamp(Painted(FString::Printf(TEXT("wall %d %d %d"), W, H, bLoot), W, H, [&](float X, float Y)
+	{
+		if (!Sky) return FColor(14, 25, 28);
+		const float Scale = H * 0.88f / Pass.SizeY;
+		const float U = (X - W * 0.5f) / (Pass.SizeX * Scale) + 0.45f;
+		const float V = 1 - (H - Y) / (Pass.SizeY * Scale);
+		const int32 SX = FMath::Clamp(int32(FMath::Abs(U) * Pass.SizeX), 0, Pass.SizeX - 1);
+		const int32 SY = FMath::Clamp(int32(FMath::Abs(V) * Pass.SizeY), 0, Pass.SizeY - 1);
+		const FColor& C = Sky[SY * Pass.SizeX + SX];
+		const float Light = (bLoot ? 1.f : 0.38f) * FMath::SmoothStep(-0.02f, 0.08f, U) * FMath::SmoothStep(0.f, 0.15f, V);
+		auto Tone = [Light](float Base, float Value) { return uint8(FMath::Lerp(Base, Value, Light)); };
+		return FColor(Tone(10, C.R), Tone(23, C.G), Tone(26, C.B));
 	}, true), FVector2D::ZeroVector, FVector2D(W, H), FLinearColor(1, 1, 1, Shown));
+}
+
+void APaintedHud::Swash(float X, float Y, float W, float H, const FLinearColor& Colour)
+{
+	const FVector2D Start = Snap(X, Y), Span = Snap(X + W, Y + H) - Start;
+	const int32 PW = FMath::RoundToInt(Span.X), PH = FMath::RoundToInt(Span.Y);
+	if (PW < 2 || PH < 2) return;
+	Stamp(Painted(FString::Printf(TEXT("stroke %d %d"), PW, PH), PW, PH, [&](float PX, float PY)
+	{
+		const float U = PX / PW, V = PY / PH, Ink = Brush(U, V * 0.5f);
+		const float Edge = FMath::Min(U + V * 0.06f, 1 - U + (1 - V) * 0.06f);
+		const float Cover = FMath::SmoothStep(0.035f, 0.11f, Edge + Ink * 0.055f) * FMath::SmoothStep(0.f, 0.08f, FMath::Min(V, 1 - V) + Ink * 0.09f - 0.045f);
+		const uint8 Light = 126 + 129 * Ink;
+		return FColor(Light, Light, Light, uint8(255 * Cover));
+	}, false), Start, Span, Colour);
 }
 
 void APaintedHud::Quality(float X, float Y, float W, float H, const FLinearColor& Colour, float Strength)
