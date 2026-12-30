@@ -477,7 +477,7 @@ void APaintedHud::Gem(float X, float Y, float R, const FString& Name, const FLin
 {
 	if (Name.StartsWith(TEXT("class/")) || Name.StartsWith(TEXT("boss/"))) { Crest(Name, X, Y, R, bLit, Strength); return; }
 	const FVector2D At = Snap(X, Y) / Unit;
-	if (R >= 14 && Picture(PaintingFor(Name), At.X - R, At.Y - R, 2 * R, 2 * R, Strength, true)) { Mount(X, Y, R, Line, bLit, Strength); return; } // smaller ones are clearer as a drawing
+	if (R >= 14 && Picture(PaintingFor(Name), At.X - R, At.Y - R, 2 * R, 2 * R, Strength, true, 0, Name)) { Mount(X, Y, R, Line, bLit, Strength); return; } // smaller ones are clearer as a drawing
 	Diamond(X, Y, R, Faded(Plate, 0.95f * Strength));
 	Mount(X, Y, R, Line, bLit, Strength);
 	Symbol(Name, X, Y, R * 0.98f, Faded(White, Strength), TEXT("key/talent"));
@@ -535,7 +535,7 @@ void APaintedHud::Symbol(const FString& Name, float X, float Y, float Size, cons
 void APaintedHud::Tile(const FString& Name, float X, float Y, float Size, const FLinearColor& Line, float Strength, const FString& Else)
 {
 	const float Left = X - Size / 2, Top = Y - Size / 2;
-	if (!Picture(PaintingFor(Name), Left, Top, Size, Size, Strength))
+	if (!Picture(PaintingFor(Name), Left, Top, Size, Size, Strength, false, 0, Name))
 	{
 		Fill(Left, Top, Size, Size, Faded(Night, Strength));
 		Symbol(Name, X, Y, Size * 0.72f, Faded(White, Strength), Else);

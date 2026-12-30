@@ -650,12 +650,12 @@ void AFightHud::DrawEnd()
 	}
 	if (Age > 0.8f && Across > 1500)
 	{
-		// how it went: who did how much on the left, who fell to what on the right
+		// Keep the victory meter on the same side as during combat.
 		const float W = FMath::Min(400.f, (Across - 860) / 2 - 60);
 		const int32 Rows = FMath::Clamp(Director->RaidSize(), 3, 10);
-		DrawMeter(40, FMath::Max(Lists, 935.f - Rows * 23), W, Rows);
+		DrawMeter(bWon ? Across - W - 40 : 40, FMath::Max(Lists, 935.f - Rows * 23), W, Rows);
 		float Down = Lists;
-		for (int32 i = 0; i < Falls.Num() && Down < (bLow ? 930 : 780); i++) Down = DrawFall(Falls[i], Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
+		for (int32 i = 0; i < Falls.Num() && Down < (bLow ? 930 : 780); i++) Down = DrawFall(Falls[i], bWon ? 40 : Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
 	}
 	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Next, TEXT("N"), TEXT("Next boss") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
 	{

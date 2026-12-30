@@ -78,44 +78,42 @@ namespace
 		Art.Subject = FIntRect(Margin(Columns, false), Margin(Rows, false), W - Margin(Columns, true), H - Margin(Rows, true));
 	}
 
-	// The command paintings share one sheet. Leave a few pixels between crops.
-	const FPainting* CommandArt(const FString& File)
+	// Transparent subjects share the paper and lighting of the equipment cards.
+	const FPainting* IconArt(const FString& File)
 	{
 		static const TMap<FString, int32> Cells = {
-			{TEXT("Spells/call_0"), 0}, {TEXT("Spells/call_1"), 1}, {TEXT("Spells/call_2"), 2},
-			{TEXT("Spells/call_3"), 3}, {TEXT("Spells/order_23"), 4}, {TEXT("Spells/order_10"), 5},
-			{TEXT("Spells/call_4"), 6}, {TEXT("Spells/order_26"), 7}, {TEXT("Spells/order_5"), 8},
-			{TEXT("Spells/order_21"), 9}, {TEXT("Spells/order_22"), 10}, {TEXT("Spells/order_19"), 11},
-			{TEXT("Spells/order_14"), 12}, {TEXT("Spells/order_15"), 13}, {TEXT("Spells/order_17"), 14},
-			{TEXT("Spells/order_18"), 15}, {TEXT("Spells/order_13"), 16}, {TEXT("Spells/order_20"), 17}
+			{TEXT("stat_main_1"), 0}, {TEXT("stat_main_2"), 1}, {TEXT("stat_main_3"), 2}, {TEXT("stat_power"), 3},
+			{TEXT("stat_crit"), 4}, {TEXT("stat_haste"), 5}, {TEXT("stat_stamina"), 6}, {TEXT("stat_spirit"), 7},
+			{TEXT("trait_rotation"), 8}, {TEXT("trait_footwork"), 9}, {TEXT("trait_awareness"), 10}, {TEXT("trait_discipline"), 11},
+			{TEXT("trait_composure"), 12}, {TEXT("trait_greed"), 13}, {TEXT("habit_mood"), 14}, {TEXT("lead_late"), 15},
+			{TEXT("boulder_toss"), 16}, {TEXT("war_chant"), 17}, {TEXT("great_roar"), 18}, {TEXT("pounce"), 19},
+			{TEXT("the_pack"), 20}, {TEXT("blood_scent"), 21}, {TEXT("deep_cuts"), 22}, {TEXT("fist_blow"), 23},
+			{TEXT("sharp_eyes"), 24}, {TEXT("thick_skin"), 25}, {TEXT("quick_feet"), 26}, {TEXT("nerves_of_rope"), 27},
+			{TEXT("fast_kick"), 28}, {TEXT("second_wind"), 29}, {TEXT("always_ready"), 30}, {TEXT("fast_learner"), 31}
 		};
-		const int32* Cell = Cells.Find(File);
+		const int32* Cell = Cells.Find(File.Mid(7));
 		if (!Cell) return nullptr;
-		auto ReadSheet = [](const TCHAR* Sheet, bool bOrders)
+		static TArray<FPainting> Sheets[2];
+		auto& Tiles = Sheets[*Cell / 16];
+		if (Tiles.IsEmpty())
 		{
-			TArray<FPainting> Result;
+			Tiles.SetNum(16);
 			FImage Image;
-			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art") / Sheet;
-			if (!FPaths::FileExists(Path) || !FImageUtils::LoadImage(*Path, Image) || Image.SizeX < 96 || Image.SizeY < 96) return Result;
+			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art") / (*Cell < 16 ? TEXT("stats.png") : TEXT("traits.png"));
+			if (!FImageUtils::LoadImage(*Path, Image) || Image.SizeX < 96 || Image.SizeY < 96) return nullptr;
 			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
-			const int32 Rows[] = {0, Image.SizeY / 3, bOrders ? Image.SizeY * 2 / 3 : Image.SizeY * 811 / 1254, Image.SizeY};
-			for (int32 i = 0; i < 9; i++)
+			for (int32 i = 0; i < 16; i++)
 			{
-				FPainting& Tile = Result.AddDefaulted_GetRef();
-				Tile.W = Image.SizeX / 3 - 8;
-				Tile.H = Rows[i / 3 + 1] - Rows[i / 3] - 8;
+				FPainting& Tile = Tiles[i];
+				Tile.W = Image.SizeX / 4 - 4;
+				Tile.H = Image.SizeY / 4 - 4;
 				Tile.Subject = FIntRect(0, 0, Tile.W, Tile.H);
-				const FColor* Start = Image.AsBGRA8().GetData() + (Rows[i / 3] + 4) * Image.SizeX + i % 3 * Image.SizeX / 3 + 4;
+				const FColor* Start = Image.AsBGRA8().GetData() + ((i / 4) * Image.SizeY / 4 + 2) * Image.SizeX + i % 4 * Image.SizeX / 4 + 2;
 				Tile.Colours.Reserve(Tile.W * Tile.H);
 				for (int32 y = 0; y < Tile.H; y++) Tile.Colours.Append(Start + y * Image.SizeX, Tile.W);
 			}
-			return Result;
-		};
-		static const TArray<FPainting> Calls = ReadSheet(TEXT("commands.png"), false);
-		static const TArray<FPainting> Orders = ReadSheet(TEXT("orders.png"), true);
-		const TArray<FPainting>& Tiles = *Cell < 9 ? Calls : Orders;
-		const int32 Index = *Cell % 9;
-		return Tiles.IsValidIndex(Index) ? &Tiles[Index] : nullptr;
+		}
+		return Tiles[*Cell % 16].W ? &Tiles[*Cell % 16] : nullptr;
 	}
 
 	/** Only the last one is kept: what is on the screen has been painted at its size already. */
@@ -158,7 +156,7 @@ float APaintedHud::Brush(float U, float V)
 
 bool APaintedHud::IsPainted(const FString& Name) { return HasPainting(PaintingFor(Name)); }
 
-bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float H, float Strength, bool bDiamond, int32 Rarity)
+bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float H, float Strength, bool bDiamond, int32 Rarity, const FString& SymbolName)
 {
 	if (!HasPainting(File)) return false;
 	const FVector2D From = Snap(X, Y), Size = Snap(X + W, Y + H) - From;
@@ -166,17 +164,17 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 	if (PW < 2 || PH < 2) return true;
 	const FPainting* Of = nullptr;
 	const bool bItem = File.StartsWith(TEXT("Items/")), bSpell = File.StartsWith(TEXT("Spells/"));
-	bool bCommand = false;
+	TArray<float> Mask;
+	const int32 Side = FMath::Max(2, FMath::RoundToInt(FMath::Min(PW, PH) * (bDiamond ? 0.63f : 0.84f)));
+	bool bCutout = false;
 	FVector3f Hue(0, 0, 0);
 	float Scale = 1, Left = 0, Top = 0;
 	Stamp(Painted(FString::Printf(TEXT("picture %d %d %d %d "), PW, PH, bDiamond, Rarity) + File, PW, PH, [&](float PX, float PY)
 	{
 		if (!Of) // the first pixel
 		{
-			Of = bSpell ? CommandArt(File) : nullptr;
-			bCommand = Of != nullptr;
-			if (!Of) Of = &PaintingOf(File);
-			if (bSpell && !bCommand)
+			Of = &PaintingOf(File);
+			if (bSpell)
 			{
 				// Borrow the school's strongest pigment, even on a mostly silver emblem.
 				for (int32 n = 0; n < Of->Colours.Num(); n += 17)
@@ -187,47 +185,76 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 				}
 				const float Peak = Hue.GetMax();
 				Hue = Peak > 0 ? Hue * (1.f / Peak) : FVector3f(1, 0.65f, 0.32f);
+				if (const FPainting* Art = IconArt(File))
+				{
+					Of = Art;
+					bCutout = true;
+				}
+				else
+				{
+					const FString Id = Filed(SymbolName);
+					const auto* Shape = Drawing(TEXT("spell/") + Id);
+					if (!Shape) Shape = Drawing(Id);
+					if (Shape) Mask = Covered(*Shape, Side);
+				}
 			}
 			const FIntRect& Box = Of->Subject;
 			Scale = bItem ? FMath::Max(float(Box.Width()) / PW, float(Box.Height()) / PH) : FMath::Min(float(Of->W) / PW, float(Of->H) / PH);
-			if (bCommand && bDiamond) Scale *= 1.28f;
-			else if (bSpell && !bCommand) Scale *= bDiamond ? 0.93f : 0.85f;
+			if (bCutout) Scale = float(Of->W) / Side;
 			Left = (Box.Min.X + Box.Max.X - PW * Scale) / 2;
 			Top = (Box.Min.Y + Box.Max.Y - PH * Scale) / 2;
 		}
 		const FPainting& Is = *Of;
 		const float Covers = bDiamond ? FMath::Clamp(0.5f + (PW / 2.f - FMath::Abs(PX - PW / 2.f) - FMath::Abs(PY - PH / 2.f)) * UE_INV_SQRT_2, 0.f, 1.f) : 1;
 		if (Covers <= 0 || !Is.W) return FColor(0, 0, 0, 0);
-		// everything that falls into this pixel, or it would flicker
+		const float U = PX / PW, V = PY / PH;
+		const float Tone = (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f)));
+		auto Emblem = [&](float A, float R, float G, float B)
+		{
+			auto Channel = [&](float Colour, float Ground)
+			{
+				return uint8(FMath::Clamp(FMath::RoundToInt(FMath::Lerp(Ground * Tone, Colour, A)), 0, 255));
+			};
+			return FColor(Channel(R, 42 + Hue.X * 125), Channel(G, 57 + Hue.Y * 105), Channel(B, 78 + Hue.Z * 122), FMath::RoundToInt(255 * Covers));
+		};
+		if (Mask.Num())
+		{
+			const int32 Col = int32(PX) - (PW - Side) / 2, Row = int32(PY) - (PH - Side) / 2;
+			auto Coverage = [&](int32 I, int32 J)
+			{
+				return I >= 0 && J >= 0 && I < Side && J < Side ? FMath::Clamp(Mask[J * Side + I], 0.f, 1.f) : 0.f;
+			};
+			const float A = Coverage(Col, Row);
+			const float Edge = Coverage(Col + 1, Row + 1) - Coverage(Col - 1, Row - 1);
+			const float Metal = (V < 0.56f - U * 0.22f ? 228.f : 166.f + V * 54) + Edge * 42 + Brush(V, U) * 22;
+			return Emblem(A, Metal + 9, Metal, Metal - 14);
+		}
+		// Average all the source pixels inside this pixel.
 		const float Reach = FMath::Max(1.f, Scale) / 2, MX = Left + PX * Scale, MY = Top + PY * Scale;
 		float R = 0, G = 0, B = 0, All = 0, Wall = 0;
 		for (int32 IY = FMath::FloorToInt(MY - Reach); IY < MY + Reach; IY++)
 			for (int32 IX = FMath::FloorToInt(MX - Reach); IX < MX + Reach; IX++)
 			{
 				const float Part = (FMath::Min(MX + Reach, IX + 1.f) - FMath::Max(MX - Reach, (float)IX)) * (FMath::Min(MY + Reach, IY + 1.f) - FMath::Max(MY - Reach, (float)IY));
-				if (bItem && (IX < 0 || IX >= Is.W || IY < 0 || IY >= Is.H)) { Wall += Part; All += Part; continue; }
+				if ((bItem || bCutout) && (IX < 0 || IX >= Is.W || IY < 0 || IY >= Is.H)) { Wall += Part; All += Part; continue; }
 				const FColor& At = Is.Colours[FMath::Clamp(IY, 0, Is.H - 1) * Is.W + FMath::Clamp(IX, 0, Is.W - 1)];
+				if (bCutout)
+				{
+					const float Weight = Part * At.A / 255.f;
+					R += At.R * Weight; G += At.G * Weight; B += At.B * Weight;
+					Wall += Part - Weight; All += Part;
+					continue;
+				}
 				if (bItem) Wall += Part * (At.A / 255.f);
 				R += At.R * Part; G += At.G * Part; B += At.B * Part; All += Part;
 			}
-		if (bSpell && !bCommand)
+		if (bCutout)
 		{
-			const float U = PX / PW, V = PY / PH, Stroke = Brush(U, V);
-			const float Peak = FMath::Max3(R, G, B) / All;
-			const float Paper = (0.25f + Stroke * 0.75f) * (1 - FMath::SmoothStep(24.f, 124.f, Peak));
-			const float Lum = (R + 2 * G + B) / (4 * All);
-			const float Shade = FMath::RoundToFloat((Lum + 20 * (Stroke - 0.5f)) / 26) * 26;
-			auto Ink = [&](float Sum, float Pigment)
-			{
-				const float Paint = 1.14f * Sum / All + (Shade - Lum) * 0.72f;
-				return uint8(FMath::Clamp(FMath::RoundToInt(Paint + Paper * (12 + 87 * Pigment)), 0, 255));
-			};
-			return FColor(Ink(R, Hue.X), Ink(G, Hue.Y), Ink(B, Hue.Z), FMath::RoundToInt(255 * Covers));
+			const float Mass = FMath::Max(All - Wall, 0.001f);
+			return Emblem(1 - Wall / All, R / Mass, G / Mass, B / Mass);
 		}
 		if (bItem)
 		{
-			const float U = PX / PW, V = PY / PH;
-			const float Tone = (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f)));
 			const FColor Colours[] = { FColor(148, 139, 126), FColor(46, 154, 134), FColor(65, 130, 192), FColor(145, 98, 182), FColor(211, 135, 47) };
 			const FColor Tint = Colours[FMath::Clamp(Rarity, 0, 4)];
 			// Ink the dark side of a contour and break up the light into strokes.

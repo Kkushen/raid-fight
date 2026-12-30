@@ -62,8 +62,34 @@ FFightKeys& FFightKeys::Get()
 	{
 		FString Kept;
 		FKey Now = One.Usual;
-		if (GConfig->GetString(KeyPart, One.Id, Kept, GGameUserSettingsIni) && FKey(*Kept).IsValid()) Now = FKey(*Kept);
+		if (GConfig->GetString(KeyPart, One.Id, Kept, GGameUserSettingsIni) && (Kept == TEXT("None") || FKey(*Kept).IsValid())) Now = FKey(*Kept);
 		The.Binds.Add({ One.What, One.Id, One.Name, One.Usual, Now });
+	}
+	// Older profiles kept the original shortcuts even after moving to the compact bar.
+	const bool bOldKeys = The.Of(EButton::Gather) == EKeys::Five && The.Of(EButton::Spread) == EKeys::A && The.Of(EButton::HealUp) == EKeys::Eight;
+	if (bOldKeys)
+	{
+		for (FBind& Bind : The.Binds)
+		{
+			if (Bind.What == EButton::Gather || Bind.What == EButton::Spread || Bind.What == EButton::HealUp
+				|| (Bind.What == EButton::AllIn && Bind.Now == EKeys::Six)
+				|| (Bind.What == EButton::Safe && Bind.Now == EKeys::Seven))
+				Bind.Now = Bind.Usual;
+		}
+	}
+	// Prefer a command on its own key when a newly added shortcut collides.
+	TSet<FKey> Used;
+	for (const FBind& Bind : The.Binds) if (Bind.Now == Bind.Usual && Bind.Now.IsValid()) Used.Add(Bind.Now);
+	bool bChanged = bOldKeys;
+	for (FBind& Bind : The.Binds)
+	{
+		if (!Bind.Now.IsValid() || Bind.Now == Bind.Usual) continue;
+		if (Used.Contains(Bind.Now))
+		{
+			Bind.Now = Used.Contains(Bind.Usual) ? FKey() : Bind.Usual;
+			bChanged = true;
+		}
+		if (Bind.Now.IsValid()) Used.Add(Bind.Now);
 	}
 	if (!GConfig->GetInt(PlacePart, TEXT("Main"), The.Long, GGameUserSettingsIni))
 	{
@@ -96,6 +122,7 @@ FFightKeys& FFightKeys::Get()
 	for (int32 i = 0; i < The.Long - Least; i++) Fill((EButton)((int32)EButton::Extra + i), *ExtraId(i), EButton::None);
 	for (const FBind& Place : The.Binds) if (CanMove(Place.What)) Fill(Place.What, Place.Id, Place.What);
 	for (const FBind& One : The.Binds) if (CanMove(One.What) && !Seen.Contains((int32)One.What)) The.SendHome(One.What);
+	if (bChanged) The.Save();
 	return The;
 }
 
