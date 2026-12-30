@@ -49,6 +49,7 @@ public:
 	bool bHanding = false;
 	/** After the fight: the page that says who did what with which ability, and when. */
 	bool bLog = false;
+	bool bRecap = false;
 	void TurnLog(int32 Tab);
 	void StepLog(int32 By);
 	/** Abilities, or whom they went to. */
@@ -169,7 +170,7 @@ private:
 	/** Nobody has this item yet. */
 	bool Waits(int32 Item) const;
 	/** Whoever was in the fight, to give something to. Answers where they end. Risen: who has a new level. */
-	float DrawTakers(float Y, float Room, const TArray<FString>& Risen);
+	void DrawTakers(float W, const TArray<FString>& Risen);
 	TArray<FFall> Falls;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	TArray<int32> SecondCalls;

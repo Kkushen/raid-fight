@@ -352,7 +352,7 @@ void AFightHud::DrawHUD()
 	Super::DrawHUD();
 	Rules = Director ? Director->Rules() : nullptr;
 	if (!Rules || !Canvas || !Leader) return;
-	Measure();
+	Measure(Rules->State.Over ? 1920.f : 0.f);
 	SecondTip.Reset();
 	Places.Reset();
 	Rolls = FBox2D(ForceInit);
@@ -423,18 +423,19 @@ void AFightHud::DrawDrop(int32 Which, float X, float Y, float W, float H)
 
 bool AFightHud::Waits(int32 Item) const { return Loot.Chest.ContainsByPredicate([Item](const RfItem& One) { return One.Id == Item; }); }
 
-float AFightHud::DrawTakers(float Y, float Room, const TArray<FString>& Risen)
+void AFightHud::DrawTakers(float W, const TArray<FString>& Risen)
 {
 	// everybody who was there, and what the picked item would mean for them. It can be dropped on them, or a click gives it
 	TArray<int32> Party; // their places in Loot.Members
 	for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++)
 		if (const int32 At = Loot.Members.IndexOfByPredicate([&](const RfMember& One) { return FRules::Text(One.Id) == FRules::Text(Rules->Units[i].Id); }); At != INDEX_NONE) Party.Add(At);
-	if (Party.IsEmpty()) return Y;
-	constexpr float Gap = 12;
-	const bool bSide = Party.Num() <= 5 && Across > 1500 && Director->Drops().Num() <= 3;
-	const int32 Columns = bSide ? 1 : FMath::Min(Party.Num(), 10), Lines = FMath::DivideAndRoundUp(Party.Num(), Columns);
-	const float W = bSide ? FMath::Min(400.f, (Across - 860) / 2 - 60) : FMath::Min(236.f, (Room - (Columns - 1) * Gap) / Columns), H = bSide ? 74 : Lines > 1 ? 74 : 82, R = Lines > 1 ? 22 : 27;
-	if (bSide) Head(TEXT("Party"), 40, 310, 22, Brass);
+	if (Party.IsEmpty()) return;
+	const bool bRaid = Party.Num() > 5;
+	const float Start = Party.Num() > 10 ? 132.f : bRaid ? 192.f : 310.f;
+	const float Gap = Party.Num() > 10 ? 3.f : bRaid ? 6.f : 12.f;
+	const float H = FMath::Min(74.f, (966 - Start + Gap) / Party.Num() - Gap);
+	const float R = FMath::Min(26.f, H / 2 - 3);
+	Section(bRaid ? TEXT("Raid") : TEXT("Party"), 40, Start - 48, W);
 	const RfItem* Now = Loot.Item();
 	if (Now && !Director->Drops().ContainsByPredicate([&](const RfItem& One) { return One.Id == Now->Id; })) Now = nullptr;
 	for (int32 n = 0; n < Party.Num(); n++)
@@ -442,33 +443,32 @@ float AFightHud::DrawTakers(float Y, float Room, const TArray<FString>& Risen)
 		const int32 To = Party[n];
 		const RfMember& Who = Loot.Members[To];
 		const bool bCan = Now && Loot.Gains.IsValidIndex(To) && Loot.Gains[To].CanWear;
-		const float X = bSide ? 40 : Across / 2 - (Columns * (W + Gap) - Gap) / 2 + n % Columns * (W + Gap), Top = (bSide ? 350 : Y) + n / Columns * (H + Gap), Lit = Shown * (Now && !bCan ? 0.4f : 1), In = X + 2 * R + 20, Left = X + W - 8 - In;
+		const float X = 40, Top = Start + n * (H + Gap), Lit = Shown * (Now && !bCan ? 0.55f : 1);
+		const float In = X + 2 * R + 20, Right = X + W - 12, Left = Right - In;
 		const FString Class = FRules::Text(Who.Class), Name = FRules::Text(Who.Name);
 		const bool bOver = bCan && Spot(X, Top, W, H, [this, To] { Loot.Give(To); });
 		Slab(X, Top, W, H, 7, bOver ? ESlab::Chosen : ESlab::Dull, bOver ? Glint : FLinearColor::Transparent, Lit);
-		if (Over(X, Top, W, H) && Load.Kind.IsNone()) Inspect(Who, Loot.Worn[To], Now ? Now->Slot : INDEX_NONE, (Across - InspectW) / 2, bSide ? 580.f : Y + Lines * (H + Gap));
+		if (Over(X, Top, W, H) && Load.Kind.IsNone()) Inspect(Who, Loot.Worn[To], Now ? Now->Slot : INDEX_NONE, (Across - InspectW) / 2, 580.f);
 		if (bCan) Land(X, Top, W, H, TEXT("loot"), [this, To](int32 Which) { Loot.Pick(Which); Loot.Give(To); });
 		Face(Who.Id, Class, X + R + 10, Top + H / 2, R, ClassColour(Class), false, Lit);
 		const bool bRose = Risen.Contains(FRules::Text(Who.Id));
-		if (!bCan)
-		{
-			Say(Name, In, Top + H / 2 - 20, Fit(Name, 13, Left), Faded(FLinearColor::White, Lit));
-			Say(FString::Printf(TEXT("Level %d"), Who.Level), In, Top + H / 2 + 2, 11, bRose ? Faded(Glint, Shown) : Faded(Grey, Lit));
-			continue;
-		}
-		if (bRose) Say(FString::Printf(TEXT("Level %d"), Who.Level), X + R + 10, Top + H - 18, 9, Faded(Glint, Shown), 0.5f);
+		const float Mid = Top + H / 2;
+		const bool bTrade = H >= 64 && bCan && Loot.Gains[To].Trade;
+		const float NameRoom = Left - (bCan ? 126 : 0);
+		Say(Cut(Name, 13, NameRoom), In, Mid - (bTrade ? 31 : 21), 13, Faded(FLinearColor::White, Lit));
+		const FString Level = FString::Printf(TEXT("Level %d"), Who.Level);
+		Say(Level, In, Mid - (bTrade ? 9 : 0), 11, bRose ? Faded(Glint, Shown) : Faded(Grey, Lit));
+		if (!bCan) continue;
 		const RfGain& Gain = Loot.Gains[To];
+		if (bTrade) Say(Cut(FRules::Text(Gain.Trade), 11, NameRoom), In, Mid + 10, 11, Glint);
 		const bool bHeals = Who.Role == RoleHealer;
-		if (bSide && Gain.Trade) Say(Cut(FRules::Text(Gain.Trade), 11, Left - 115), X + W - 12, Top + 32, 11, Glint, 1);
-		const float First = Top + H / 2 - 31;
-		Say(Name, In, First, Fit(Name, 13, Left), Faded(FLinearColor::White, Lit));
 		const struct { float Much; const TCHAR* What; } Rows[] = { { bHeals ? Gain.Healing : Gain.Damage, bHeals ? TEXT("healing") : TEXT("damage") }, { Gain.Survival, TEXT("max HP") } };
 		for (int32 k = 0; k < 2; k++)
 		{
-			Say(FHandout::Step(Rows[k].Much, Rows[k].What), In, First + 22 + k * 18, 11, Faded(FMath::Abs(Rows[k].Much) < 0.05f ? Grey : Rows[k].Much > 0 ? Better : Worse, Lit));
+			const float Much = Rows[k].Much;
+			Say(FHandout::Step(Much, Rows[k].What), Right, Mid - 19 + k * 18, 11, Faded(FMath::Abs(Much) < 0.05f ? Grey : Much > 0 ? Better : Worse, Lit), 1);
 		}
 	}
-	return bSide ? Y : Y + Lines * (H + Gap) - Gap;
 }
 
 void AFightHud::DrawEnd()
@@ -479,6 +479,7 @@ void AFightHud::DrawEnd()
 	if (EndedAt < 0) // the director has booked it by now
 	{
 		EndedAt = Clock;
+		bRecap = !Rules->State.Won;
 		bBooked = Director->IsGuild() && FGuild::Report(Report, Finished);
 		if (bBooked) After = FGuild::Members();
 		if (bBooked) Others = FGuild::Others();
@@ -500,11 +501,12 @@ void AFightHud::DrawEnd()
 	auto In = [Age](float From) { return FMath::Clamp((Age - From) * 4, 0.f, 1.f); }; // one row after the other
 	const TArray<RfItem>& Drops = Director->Drops();
 	const bool bWon = Rules->State.Won != 0;
-	Fill(0, 0, Across, 1080, Faded(Night, 0.8f * In(0)));
-	Shine(Middle, 170, 520, Faded(bWon ? Brass : Danger, 0.28f));
-	Head(bWon ? TEXT("Victory") : TEXT("The raid has fallen"), Middle, 96, 84, bWon ? Glint : Danger, 0.5f);
-	Fill(Middle - 260, 192, 520, 2, Faded(bWon ? Brass : Hurt, 0.8f));
-	Diamond(Middle, 193, 8, bWon ? Brass : Hurt);
+	const float Offset = Drops.Num() <= 6 ? 38.f : 0.f;
+	Fill(0, 0, Across, Lowest, Faded(Night, 0.86f * In(0)));
+	Shine(Middle, Offset + 115, 460, Faded(bWon ? Brass : Danger, 0.28f));
+	Head(bWon ? TEXT("Victory") : TEXT("The raid has fallen"), Middle, Offset + 60, 68, bWon ? Glint : Danger, 0.5f);
+	Fill(Middle - 230, Offset + 138, 460, 2, Faded(bWon ? Brass : Hurt, 0.8f));
+	Diamond(Middle, Offset + 139, 8, bWon ? Brass : Hurt);
 	const int32 Took = Rules->Clock();
 	FString Line = FString::Printf(TEXT("%d:%02d"), Took / 60, Took % 60);
 	if (Rules->Units.IsValidIndex(Director->RaidSize()))
@@ -515,9 +517,9 @@ void AFightHud::DrawEnd()
 		Line = First + (bWon ? FString() : FString::Printf(TEXT(" %.0f%%"), FMath::CeilToFloat(100 * Boss.Hp / Boss.MaxHp))) + TEXT("   ") + Line;
 	}
 	if (bBooked && Report.First) Line = TEXT("First kill   ") + Line;
-	Say(Line, Middle, 212, 15, White, 0.5f);
+	Say(Line, Middle, Offset + 154, 15, White, 0.5f);
 	FString Below;
-	if (bBooked && Report.First && Drops.Num()) Below = TEXT("Drag a drop to a raider. Gear binds on award. Undo can reverse the last award before you leave.");
+	if (bBooked && Report.First && Drops.Num()) Below = TEXT("Drag loot to a raider to bind it. You can undo the last award.");
 	if (bBooked && !bWon && Loot.Chest.Num()) Below = TEXT("No drops this pull. Earlier items are still in the guild chest.");
 	if (!bWon && Falls.Num()) // what most of them died of, so that the next try can go differently
 	{
@@ -527,12 +529,11 @@ void AFightHud::DrawEnd()
 		if (const auto Worst = Causes.CreateConstIterator(); Worst && Worst->Value >= 3 && Worst->Value * 3 >= Falls.Num())
 			Below = FString::Printf(TEXT("%ls killed %d of %d."), *Worst->Key, Worst->Value, Director->RaidSize());
 	}
-	if (!Below.IsEmpty()) Say(Below, Middle, 238, 12, Faded(bWon ? Glint : White, In(0.8f)), 0.5f, false);
+	if (!Below.IsEmpty()) Say(Below, Middle, Offset + 183, 12, Faded(bWon ? Glint : White, In(0.8f)), 0.5f, false);
 
-	float Y = 270;
-	const bool bLow = Drops.Num() > 3 || (bBooked && Drops.Num() && Director->RaidSize() > 5); // much loot takes the whole width, so who did what goes below it, on both sides of the rest
-	const float Room = bLow ? Across - 960 : Across - 80;
-	float Lists = bLow ? 690 : 276; // where those begin
+	constexpr float Side = 376;
+	const float RightX = Across - Side - 40, Room = Across - 2 * (Side + 68);
+	float Y = Offset + 217;
 	TArray<FString> Risen;
 	if (bBooked && Report.LevelUps) FRules::Text(Report.LevelUps).ParseIntoArray(Risen, TEXT(","));
 	if (bBooked)
@@ -567,15 +568,20 @@ void AFightHud::DrawEnd()
 	}
 	if (Drops.Num() && Age > 0.4f)
 	{
-		constexpr float H = 262, Gap = 24;
-		const float W = FMath::Min(236.f, (Across - 80 - (Drops.Num() - 1) * Gap) / Drops.Num());
+		constexpr float Gap = 14;
+		const int32 Columns = Drops.Num() <= 6 ? Drops.Num() : FMath::DivideAndRoundUp(Drops.Num(), 2);
+		const int32 Rows = FMath::DivideAndRoundUp(Drops.Num(), Columns);
+		const float W = FMath::Min(236.f, (Room - (Columns - 1) * Gap) / Columns);
+		const float H = FMath::Min(Rows > 1 ? 206.f : 262.f, CardHigh(W));
+		if (Rows == 1) Y += 62;
 		Shown = In(0.4f);
 		if (bBooked && (!Loot.Item() || !Drops.ContainsByPredicate([this](const RfItem& One) { return One.Id == Loot.Item()->Id; })))
 			if (const RfItem* First = Drops.FindByPredicate([this](const RfItem& One) { return Waits(One.Id); })) Loot.Pick(First->Id); // what fell here comes first
 		const int32 Picked = bBooked && Loot.Item() ? Loot.Item()->Id : 0;
 		for (int32 i = 0; i < Drops.Num(); i++)
 		{
-			const float X = Middle - (Drops.Num() * (W + Gap) - Gap) / 2 + i * (W + Gap), Top = Y + 20 * (1 - Shown);
+			const int32 Row = i / Columns, InRow = FMath::Min(Columns, Drops.Num() - Row * Columns);
+			const float X = Middle - (InRow * (W + Gap) - Gap) / 2 + i % Columns * (W + Gap), Top = Y + Row * (H + 36);
 			const bool bWaits = bBooked && Waits(Drops[i].Id), bOver = bWaits && Spot(X, Top, W, H, [this, Id = Drops[i].Id] { Loot.Pick(Id); });
 			ItemCard(Drops[i], X, Top, W, H, bWaits && Drops[i].Id == Picked);
 			if (Over(X, Top, W, H)) TipAbove(Top - 8); // below it stand those it is for
@@ -583,11 +589,10 @@ void AFightHud::DrawEnd()
 			if (bWaits) Lift(X, Top, W, H, TEXT("loot"), Drops[i].Id, [this, One = Drops[i]](float MX, float MY) { DrawPiece(One, MX, MY); });
 			if (bBooked) DrawDrop(i, X, Top + H + 4, W, 28);
 		}
-		Y += H + 36;
+		Y += Rows * (H + 36) + (Rows == 1 ? 22 : 0);
 		if (bBooked)
 		{
-			Y = DrawTakers(Y, bLow ? Across - 80 : Across - 960, Risen) + 22;
-			if (bLow) Lists = FMath::Max(Lists, Y);
+			DrawTakers(Side, Risen);
 			Risen.Reset(); // it stands with their names
 		}
 		Shown = 1;
@@ -609,21 +614,23 @@ void AFightHud::DrawEnd()
 		}
 		Y += H + 24;
 	}
+	float SideY = 144;
 	if (Finished.Num())
 	{
-		const float Lit = In(0.8f), W = FMath::Min(470.f, (Room - 40) / Finished.Num() - 20);
-		for (int32 i = 0; i < Finished.Num(); i++)
+		const float Lit = In(0.8f);
+		Section(TEXT("Quests complete"), RightX, SideY, Side);
+		SideY += 46;
+		for (const RfQuest& Quest : Finished)
 		{
-			const FString Name = FRules::Text(Finished[i].Name);
-			const float X = Middle - (Finished.Num() * (W + 20) - 20) / 2 + i * (W + 20);
-			Slab(X, Y, W, 56, 8, ESlab::Dull, Brass, Lit);
-			Head(TEXT("?"), X + 28, Y + 18, 24, Faded(Glint, Lit), 0.5f);
-			if (Over(X, Y, W, 56)) Tip(Name, FRules::Text(Finished[i].Text), X, Y - 130);
-			const float Costs = 30 + Wide(FString::FromInt(Finished[i].Gold), 14) + 26;
-			Say(Name, X + 56, Y + 15, Fit(Name, 14, W - 70 - Costs), Faded(FLinearColor::White, Lit));
-			Coins(Finished[i].Gold, X + W - 20, Y + 15, 14, Faded(Glint, Lit), 1);
+			const FString Name = FRules::Text(Quest.Name);
+			Slab(RightX, SideY, Side, 38, 6, ESlab::Dull, FLinearColor::Transparent, Lit);
+			Symbol(TEXT("key/packed"), RightX + 18, SideY + 19, 17, Faded(Better, Lit));
+			const float CoinW = Coins(Quest.Gold, RightX + Side - 12, SideY + 8, 12, Faded(Glint, Lit), 1);
+			Say(Cut(Name, 12, Side - CoinW - 58), RightX + 34, SideY + 8, 12, Faded(White, Lit));
+			if (Over(RightX, SideY, Side, 38)) Tip(Name, FRules::Text(Quest.Text), RightX, SideY + 42);
+			SideY += 42;
 		}
-		Y += 56 + 34;
+		SideY += 20;
 	}
 	if (Others.Num()) // what the other groups did
 	{
@@ -663,21 +670,34 @@ void AFightHud::DrawEnd()
 				Say(FString::Printf(TEXT("Level %d"), Who->Level), X, Y + 2 * R + 25, 13, Faded(Glint, Lit), 0.5f);
 			}
 	}
-	if (Age > 0.8f && Across > 1500)
+	if (Age > 0.8f)
 	{
-		// Keep the victory meter on the same side as during combat.
-		const float W = FMath::Min(400.f, (Across - 860) / 2 - 60);
-		const int32 Reserve = bWon && !Falls.IsEmpty() ? 72 : 0;
-		const int32 Rows = FMath::Min(FMath::Clamp(Director->RaidSize(), 3, 10), FMath::Max(1, FMath::FloorToInt((935.f - Lists - Reserve) / 23)));
-		const float MeterTop = FMath::Max(Lists, 935.f - Rows * 23);
-		DrawMeter(bWon ? Across - W - 40 : 40, MeterTop, W, Rows);
-		float Down = Lists;
-		const float End = bWon ? MeterTop : 968.f;
-		for (const FFall& Fall : Falls)
+		const int32 Rows = FMath::Clamp(Director->RaidSize(), 3, 10);
+		const float MeterTop = 935.f - Rows * 23;
+		DrawMeter(bWon ? RightX : 40, MeterTop, Side, Rows);
+		if (!Falls.IsEmpty())
 		{
-			const int32 Hits = FMath::Min(Falls.Num() > 5 ? 1 : 3, FMath::FloorToInt((End - Down - 48) / 24));
-			if (Hits < 1) break;
-			Down = DrawFall(Fall, Across - W - 40, Down, W, Hits);
+			const bool bOver = Spot(RightX, SideY, Side, 42, [this] { bRecap = !bRecap; });
+			Press(RightX, SideY, Side, 42, FString(), bOver);
+			KeyBox(RightX + 12, SideY + 9, TEXT("D"), White);
+			Head(FString::Printf(TEXT("Death recap (%d)"), Falls.Num()), RightX + 52, SideY + 14, 19, White);
+			Say(bRecap ? TEXT("Hide") : TEXT("Show"), RightX + Side - 14, SideY + 10, 12, Glint, 1);
+			SideY += 50;
+			if (bRecap)
+			{
+				const float End = bWon ? MeterTop - 14 : 970.f;
+				for (int32 i = 0; i < Falls.Num(); i++)
+				{
+					const float Height = 48 + FMath::Min(3, Falls[i].Hits.Num()) * 24;
+					if (SideY + Height + (i + 1 < Falls.Num() ? 38 : 0) > End)
+					{
+						const bool bMore = Spot(RightX, SideY, Side, 38, [this] { bLog = true; TurnLog(3); });
+						Press(RightX, SideY, Side, 38, TEXT("All deaths in fight log"), bMore);
+						break;
+					}
+					SideY = DrawFall(Falls[i], RightX, SideY, Side, 3);
+				}
+			}
 		}
 	}
 	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Next, TEXT("N"), TEXT("Next boss") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };

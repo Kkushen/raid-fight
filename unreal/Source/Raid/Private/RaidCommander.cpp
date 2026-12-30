@@ -290,6 +290,7 @@ void ARaidCommander::Buttons(float Seconds)
 			if (WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::BackSpace) || WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::L)) Hud->bLog = false;
 			return;
 		}
+		if (WasInputKeyJustPressed(EKeys::D)) { if (AFightHud* Hud = Screen()) Hud->bRecap = !Hud->bRecap; return; }
 		if (WasInputKeyJustPressed(EKeys::L)) { if (AFightHud* Hud = Screen()) Hud->bLog = true; return; }
 		if (WasInputKeyJustPressed(EKeys::Enter)) Press(EButton::Again);
 		else if (WasInputKeyJustPressed(EKeys::N)) Press(EButton::Next);
