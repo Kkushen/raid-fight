@@ -7,7 +7,7 @@ The first part is about screens, the last one about everything else that is seen
 1. `Measure`, then `Wall`, or the lounge behind it at half its light. Never a picture or a colour of its own as the ground.
 2. `Strip` with `NavTab` on top if there is somewhere else to go. A page that has to be read first (a story, an end) has none, and one gold button at its foot.
 3. One `Sheet` for what the page is about, on the right if there is a list, in the middle if there is none. The list stands on the left on the bare ground, under a `Section`.
-4. People are `Face`, never a drawing. Spells and talents are `Gem` or `Tile` with their painting, gear is `ItemCard`. Something that has no painting yet gets one (see New pictures) before the screen goes in.
+4. Use `Face` or `Illustration` for raiders. Match the exact outfit and fall back to its studio portrait. Spells and talents are `Gem` or `Tile` with their painting, gear is `ItemCard`. Something that has no painting yet gets one (see New pictures) before the screen goes in.
 5. A tree of talents is `Tree`, whosever talents they are. What is taken is `Glint`, what can be taken `Brass`, the rest steps back.
 6. Headings are `Head`, everything somebody reads is `Say` or `Tell`. A text has at most three lines, then comes the next page.
 7. One `Press` with `bMain`. Going back is a key in the `Strip`, or a plain `Press`.
@@ -19,7 +19,7 @@ Every screen and every new part of one follows this page. Look here first, use t
 
 ## The look
 
-**In one sentence:** calm dark grey, old gold for what is chosen or matters, painted pictures, clear capitals. A little past, a little future.
+Dark blue-green panels carry the painted portraits and gear. Use old gold for selection and a vermilion brushstroke for the active navigation tab.
 
 ## Colours
 
@@ -46,15 +46,15 @@ Beside those there are the colours of classes (`ClassColour`), of an item's qual
 
 | What | Drawn with | How it looks |
 |---|---|---|
-| The ground of a page | `Wall` | Dark grey, a little lighter in the middle |
+| The ground of a page | `Wall` | The mountain pass in `Interface/Art/pass.png`, at full strength on the loot page and dimmed elsewhere |
 | A large panel | `Sheet` | The only thing with a gold frame. All four corners cut. One or two on a page |
 | Rows, cards, tiles | `Slab` with `Dull` | A plate without a line around it, cut at the upper left and lower right |
 | The same when chosen | `Slab` with `Chosen` | Warm, a thin gold line, heavier at the two cut corners, a soft light around it |
-| A button | `Press`, `Priced` | Grey steel, bronze at the two cut corners |
+| A button | `Press`, `Priced` | Brushed blue-green metal with bronze corners |
 | The button that goes on | `Press` with `bMain` | Gold with dark letters. At most one on a page, for what most people came to do |
 | A key | `KeyBox` | A light grey cap with `White` letters, `Glint` only while it waits to be pressed. Every action that has a key shows it |
-| Tabs of a page | `NavTab` | The open one has gold light from below and a bright line |
-| A heading | `Section`, `Head` | Jost in capitals with a thin line below |
+| Tabs of a page | `NavTab` | The open one has a red brushstroke and a gold diamond below |
+| A heading | `Section`, `Head` | Gold Jost capitals with a diamond and a thin line below |
 | Text | `Say`, `Tell` | Open Sans, at least 11, and 13 or more where it matters |
 | A stat, spell, habit, call or order | `Tile`, or `Gem` in a diamond | Its painting. A plain drawing only below 24 |
 | Somebody | `Face`, `Painting` | Their face, not the sign of their class |
@@ -93,7 +93,7 @@ The figures are Epic's Paragon heroes, and everything else has to look as if it 
 - **One accent.** Old gold (`Brass`) is the colour of the guild, in the lounge as on the screens. Cold light belongs to the map on the war table. Neon belongs nowhere.
 - **Shapes** repeat those of the interface: eight corners, cut edges, a thin gold line let into something dark. Nothing round and soft, no plain boxes.
 - **Screens in the lounge** show what the real page shows: the same signs, faces and pictures, in the same colours. `unreal/Tools/hub/screens.py` draws them from the files of the interface, so nothing is drawn twice.
-- **Items** are modelled in Blender, one design for each name, in daylight on dark grey. Light only as an accent. `unreal/Tools/items/README.md` says how.
+- **Items** are modelled in Blender, one design for each name, in daylight on dark grey. Keep the studio wall smooth so `Pictures.cpp` can isolate the item and add the painted rarity background. `unreal/Tools/items/README.md` says how.
 - **Spells** have the colour of their school (`AFightDirector::ColourOf`), and paintings of them the same one. An effect is bright where it hits and for as long as it hits, and thin on its way.
 - **Areas on the ground** have the pattern that says what to do (`Ground.cpp`). What nobody has to react to leaves no mark.
 - **Nothing may look made by a script**: no even rows of the same thing, no flat colour without a surface, no default material. What is not good enough is left out.
