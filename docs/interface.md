@@ -92,7 +92,9 @@ The figures are Epic's Paragon heroes, and everything else has to look as if it 
 
 - **One accent.** Old gold (`Brass`) is the colour of the guild, in the lounge as on the screens. Cold light belongs to the map on the war table. Neon belongs nowhere.
 - **Shapes** repeat those of the interface: eight corners, cut edges, a thin gold line let into something dark. Nothing round and soft, no plain boxes.
-- **Screens in the lounge** show what the real page shows: the same signs, faces and pictures, in the same colours. `unreal/Tools/hub/screens.py` draws them from the files of the interface, so nothing is drawn twice.
+- **Screens in the lounge** show what the real page shows: the party, their mood and level, the three quests and the shop shelf. `Hall.cpp` repaints the glass when guild data changes. `unreal/Tools/hub/screens.py` supplies the fallback pictures for the level.
+- **The guild falcon** is a Blender relief. Run `blender -b --factory-startup -P unreal/Tools/hub/crest.py` to rebuild `unreal/Interface/Hall/falcon.mesh` and the editable `captures/Falcon.blend`. The hall mounts it over the hearth with its existing metal materials.
+- **An idle hall** holds the 3D view on the GPU after three seconds. The interface stays live. Use `-HallLive` to compare continuous rendering with the same frame limit.
 - **Items and quests** use transparent paintings in `Interface/Gear` and `Interface/Quests`. Quest backgrounds identify the objective type. `Pictures.cpp` applies the portrait brush texture to the background and the item itself, preserving sharp edges and tinting the background by rarity. Older JPEGs in `Interface/Items` use a smooth grey studio wall. See `unreal/Tools/items/README.md`.
 - **Spells** have the colour of their school (`AFightDirector::ColourOf`), and paintings of them the same one. An effect is bright where it hits and for as long as it hits, and thin on its way.
 - **Areas on the ground** have the pattern that says what to do (`Ground.cpp`). What nobody has to react to leaves no mark.

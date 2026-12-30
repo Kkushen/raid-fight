@@ -88,6 +88,8 @@ public:
 
 	/** Reads the guild again. Call after every change. */
 	void Reread();
+	bool bScreensDirty = true;
+	void MountFalcon();
 	/** The same after somebody came or went. */
 	void Changed() { Reread(); Gather(); }
 	/** Who this is about to read: stats, spells and talents. */
@@ -184,6 +186,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	FVector2D PreviousPointer = FVector2D::ZeroVector;
 	float IdleTime = 0;
+	bool bResting = false;
 	void Open(EPlace What);
 	/** To the next tab, or with -1 to the one before. */
 	void Step(int32 By);
@@ -246,6 +249,7 @@ public:
 
 	/** The usual thing for what the mouse is on, without a detour: a raider changes sides, and a piece goes to whoever gains most. */
 	void Quick(const FVector2D& Pixel);
+	bool HasRoomFrame(const FIntPoint& Size) const;
 	/** The next raider on the roster, or the one before. */
 	void Turn(int32 By, bool bUnspent = false);
 	/** Whether the mouse is on a screen instead of in the room. */
@@ -255,6 +259,10 @@ private:
 	/** Darkens the room and finds the places: a list on the left from PX on, LW wide, and a sheet on the right from SX on, SW wide. */
 	void Page();
 	void DrawNav();
+	void HallScreens();
+	void HoldRoom();
+	TSharedPtr<struct FHallFrame, ESPMode::ThreadSafe> Still;
+	void QuestArt(const FString& Name, float X, float Y, float W, float H);
 	void DrawRoster();
 	/** How many talents somebody has to choose. Undecided counts the points as well. */
 	static int32 TalentsOf(const RfMember& Who) { return FMath::Max(0, Who.Undecided - Who.Points); }

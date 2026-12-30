@@ -62,6 +62,7 @@ void FNewcomer::Spend(int32 Habit, int32 By)
 
 bool ALoungePlayer::InputKey(const FInputKeyEventArgs& Args)
 {
+	if (Args.Event == IE_Pressed) IdleTime = 0;
 	// Remembered as they come: letters like oe only become a key of the engine when somebody presses them for the first time.
 	if (Types() && !bOptions && (Args.Event == IE_Pressed || Args.Event == IE_Repeat)) Typed.Add(Args.Key);
 	return Super::InputKey(Args);

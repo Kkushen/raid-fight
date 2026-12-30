@@ -107,8 +107,10 @@ void ALoungeGame::BeginPlay()
 					Thing.Parts.Add(Part);
 					Thing.Room += Part->Bounds.GetBox();
 				}
-		if (UPointLightComponent* Lamp = It->ActorHasTag(TEXT("Fire")) ? It->FindComponentByClass<UPointLightComponent>() : nullptr) Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
+		if (UPointLightComponent* Lamp = It->ActorHasTag(TEXT("Fire")) ? It->FindComponentByClass<UPointLightComponent>() : nullptr)
+			Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
+	MountFalcon();
 	Kindle();
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
@@ -194,6 +196,7 @@ void ALoungeGame::Gather()
 		Body->Snap();
 		Body->Sit(SofaHeight);
 		Guests.Add({ One->Id, Seat, Part });
+		bScreensDirty = true; // release an idle view if a guest arrived late
 		Bodies.Add(Body);
 	}
 }
@@ -426,13 +429,19 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	ALoungeHud* Hud = Cast<ALoungeHud>(GetHUD());
 	if (!Game || !Hud) return;
 	Since += Seconds;
-	// The page paints an opaque wall. Leave the 3D room out of the frame once the fade has finished.
-	if (UGameViewportClient* View = GetWorld()->GetGameViewport())
-		View->bDisableWorldRendering = (Opened != EPlace::Nothing && Since >= 0.22f) || bOptions;
-	IdleTime = PreviousPointer == Mouse && !IsInputKeyDown(EKeys::AnyKey) ? IdleTime + Seconds : 0;
+	const bool bQuiet = PreviousPointer == Mouse && !IsInputKeyDown(EKeys::AnyKey);
+	IdleTime = bQuiet ? IdleTime + Seconds : 0;
 	PreviousPointer = Mouse;
+	bResting = false;
+	if (UGameViewportClient* View = GetWorld()->GetGameViewport())
+	{
+		bResting = Opened == EPlace::Nothing && !bOptions && !Game->bScreensDirty && IdleTime >= 3 &&
+			View->Viewport && Hud->HasRoomFrame(View->Viewport->GetSizeXY());
+		View->bDisableWorldRendering = bResting || (Opened != EPlace::Nothing && Since >= 0.22f) || bOptions;
+	}
 	const int32 Limit = FOptions::Get().Frames;
-	const int32 Wanted = IdleTime > 3 ? (Limit > 0 ? FMath::Min(30, Limit) : 30) : Limit;
+	const int32 Cap = IdleTime > 2 ? 20 : 60;
+	const int32 Wanted = Limit > 0 ? FMath::Min(Cap, Limit) : Cap;
 	if (GEngine && GEngine->GetMaxFPS() != Wanted) GEngine->SetMaxFPS(Wanted);
 	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
 	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
@@ -1133,6 +1142,7 @@ void ALoungeHud::DrawHUD()
 	Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
 	Player = Cast<ALoungePlayer>(PlayerOwner);
 	if (!Canvas || !Game || !Player || Game->Members.IsEmpty()) return;
+	HoldRoom();
 	Measure(1920); // the row of pages needs all of it
 	Spots.Reset();
 	Loads.Reset();
@@ -1155,6 +1165,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Ending) DrawEnding();
 	if (On == EPlace::Nothing)
 	{
+		HallScreens();
 		DrawNames();
 		if (Game->Quests.Num())
 		{
@@ -1169,9 +1180,14 @@ void ALoungeHud::DrawHUD()
 				const RfQuest& Q = Game->Quests[i];
 				const float Y = 176 + i * 60;
 				const FString Name = FRules::Text(Q.Name);
-				Say(Cut(Name, 13, 225), X + 20, Y, 13, White);
-				if (Q.Goal > 0) Say(FString::Printf(TEXT("%d/%d"), Q.Done, Q.Goal), X + 320, Y, 12, Glint, 1);
-				Thin(X + 20, Y + 32, 300, Q.Goal ? FMath::Clamp((float)Q.Done / Q.Goal, 0.f, 1.f) : 0.f, Brass, 0, 4);
+				QuestArt(Name, X + 20, Y, 44, 44);
+				Say(Cut(Name, 13, 242), X + 76, Y - 3, 13, White);
+				Coins(Q.Gold, X + 76, Y + 21, 11, Glint);
+				if (Q.Counts && Q.Goal > 0)
+				{
+					Thin(X + 148, Y + 29, 110, FMath::Clamp((float)Q.Done / Q.Goal, 0.f, 1.f), Brass, 0, 4);
+					Say(FString::Printf(TEXT("%d/%d"), Q.Done, Q.Goal), X + 320, Y + 20, 11, Glint, 1);
+				}
 				if (Over(X, Y, 340, 56)) Tip(Name, FRules::Text(Q.Text), X - 354, Y);
 			}
 		}
