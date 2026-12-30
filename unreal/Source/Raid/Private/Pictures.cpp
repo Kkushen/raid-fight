@@ -10,7 +10,7 @@ using namespace Paints;
 
 namespace
 {
-	struct FPainting { bool bPanel = false; FString File; TArray<FColor> Colours; int32 W = 0, H = 0; FIntRect Subject = FIntRect(0, 0, 0, 0); };
+	struct FPainting { bool bPaintedGear = false; FString File; TArray<FColor> Colours; int32 W = 0, H = 0; FIntRect Subject = FIntRect(0, 0, 0, 0); };
 
 	FString PathOf(const FString& File)
 	{
@@ -146,7 +146,7 @@ namespace
 		static FPainting Last;
 		if (Last.File == File) return Last;
 		Last.File = File;
-		Last.bPanel = false;
+		Last.bPaintedGear = false;
 		Last.Colours.Reset();
 		Last.W = Last.H = 0;
 		FImage Image;
@@ -160,8 +160,8 @@ namespace
 			Last.Colours.Append(Image.AsBGRA8().GetData(), Last.W * Last.H);
 			if (File.StartsWith(TEXT("Items/")))
 			{
-				Last.bPanel = Path.EndsWith(TEXT(".png"));
-				if (!Last.bPanel)
+				Last.bPaintedGear = Path.EndsWith(TEXT(".png"));
+				if (!Last.bPaintedGear)
 				{
 					MarkWall(Last);
 					FrameGear(Last);
@@ -242,6 +242,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			}
 			const FIntRect& Box = Of->Subject;
 			Scale = bItem ? FMath::Max(float(Box.Width()) / PW, float(Box.Height()) / PH) : FMath::Min(float(Of->W) / PW, float(Of->H) / PH);
+			if (Of->bPaintedGear) Scale *= 1.06f;
 			if (bCutout)
 			{
 				// Diagonal arrows need all four tips inside the diamond.
@@ -255,7 +256,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 		const float Covers = bDiamond ? FMath::Clamp(0.5f + (PW / 2.f - FMath::Abs(PX - PW / 2.f) - FMath::Abs(PY - PH / 2.f)) * UE_INV_SQRT_2, 0.f, 1.f) : 1;
 		if (Covers <= 0 || !Is.W) return FColor(0, 0, 0, 0);
 		const float U = PX / PW, V = PY / PH;
-		const float Tone = (bItem && !Is.bPanel) || bSpell ? (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f))) : 0.f;
+		const float Tone = (bItem && !Is.bPaintedGear) || bSpell ? (0.32f + 0.81f * Brush(U, V)) * (1 - 0.95f * (FMath::Square(U - 0.5f) + FMath::Square(V - 0.5f))) : 0.f;
 		auto Emblem = [&](float A, float R, float G, float B)
 		{
 			auto Channel = [&](float Colour, float Ground)
@@ -283,16 +284,16 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			for (int32 IX = FMath::FloorToInt(MX - Reach); IX < MX + Reach; IX++)
 			{
 				const float Part = (FMath::Min(MX + Reach, IX + 1.f) - FMath::Max(MX - Reach, (float)IX)) * (FMath::Min(MY + Reach, IY + 1.f) - FMath::Max(MY - Reach, (float)IY));
-				if (((bItem && !Is.bPanel) || bCutout) && (IX < 0 || IX >= Is.W || IY < 0 || IY >= Is.H)) { Wall += Part; All += Part; continue; }
+				if ((bItem || bCutout) && (IX < 0 || IX >= Is.W || IY < 0 || IY >= Is.H)) { Wall += Part; All += Part; continue; }
 				const FColor& At = Is.Colours[FMath::Clamp(IY, 0, Is.H - 1) * Is.W + FMath::Clamp(IX, 0, Is.W - 1)];
-				if (bCutout)
+				if (bCutout || Is.bPaintedGear)
 				{
 					const float Weight = Part * At.A / 255.f;
 					R += At.R * Weight; G += At.G * Weight; B += At.B * Weight;
 					Wall += Part - Weight; All += Part;
 					continue;
 				}
-				if (bItem && !Is.bPanel) Wall += Part * (At.A / 255.f);
+				if (bItem) Wall += Part * (At.A / 255.f);
 				R += At.R * Part; G += At.G * Part; B += At.B * Part; All += Part;
 			}
 		if (bCutout)
@@ -300,10 +301,20 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 			const float Mass = FMath::Max(All - Wall, 0.001f);
 			return Emblem(1 - Wall / All, 1.18f * R / Mass, 1.18f * G / Mass, 1.18f * B / Mass);
 		}
-		if (bItem && !Is.bPanel)
+		if (bItem)
 		{
 			const FColor Colours[] = { FColor(148, 139, 126), FColor(46, 154, 134), FColor(65, 130, 192), FColor(145, 98, 182), FColor(211, 135, 47) };
 			const FColor Tint = Colours[FMath::Clamp(Rarity, 0, 4)];
+			if (Is.bPaintedGear)
+			{
+				// Paint through the transparent areas with the portrait paper.
+				const float Paper = Wall * (0.32f + Brush(U, V));
+				auto Mix = [&](float Sum, float Ground)
+				{
+					return uint8(FMath::Clamp(FMath::RoundToInt((Sum + Paper * Ground) / All), 0, 255));
+				};
+				return FColor(Mix(R, Tint.R), Mix(G, Tint.G), Mix(B, Tint.B), FMath::RoundToInt(255 * Covers));
+			}
 			// Ink the dark side of a contour and break up the light into strokes.
 			const int32 Radius = FMath::Max(2, FMath::RoundToInt(Scale * 1.25f));
 			auto LightAt = [&](int32 DX, int32 DY)
