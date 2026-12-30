@@ -201,7 +201,7 @@ void ALoungeHud::DrawOwn()
 		const FString Called = FRules::Text(Stat.Name), Value = FRules::Text(Stat.Value);
 		const float Y = 502 + i * 78, Right = In + Room, Half = Room - 236;
 		const int32 Has = New.Points[i];
-		Tile(TEXT("trait/") + FRules::Text(Stat.Id), In + 16, Y + 16, 32, Bronze, Shown);
+		StatTile(TEXT("trait/") + FRules::Text(Stat.Id), In, Y, 32);
 		Say(Called, In + 42, Y + 4, 15, Faded(White, Shown), 0, false);
 		Say(Value, In + Half, Y + 4, 15, Faded(FLinearColor::White, Shown), 1);
 		Thin(In, Y + 42, Half, FCString::Atof(*Value) / 100, Faded(White, Shown));

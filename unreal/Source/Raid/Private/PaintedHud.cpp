@@ -636,7 +636,22 @@ FLinearColor APaintedHud::StatColour(const FString& Key)
 	if (Key == TEXT("stat/haste")) return Hex(TEXT("ffeb50"));
 	if (Key == TEXT("stat/crit")) return Hex(TEXT("ff963c"));
 	if (Key == TEXT("stat/power")) return Hex(TEXT("eec273"));
+	if (Key == TEXT("trait/rotation") || Key == TEXT("lead/off")) return Hex(TEXT("c697ff"));
+	if (Key == TEXT("trait/footwork") || Key == TEXT("lead/late")) return Hex(TEXT("46e3bf"));
+	if (Key == TEXT("trait/awareness") || Key == TEXT("lead/attention")) return Hex(TEXT("ffbc85"));
+	if (Key == TEXT("trait/discipline")) return Hex(TEXT("9baeff"));
+	if (Key == TEXT("trait/composure") || Key == TEXT("lead/cool")) return Hex(TEXT("4edbec"));
+	if (Key == TEXT("trait/greed")) return Hex(TEXT("dfeb83"));
+	if (Key == TEXT("habit/mood")) return Hex(TEXT("ff87b1"));
 	return FLinearColor::White;
+}
+
+void APaintedHud::StatTile(const FString& Key, float X, float Y, float Size)
+{
+	const FLinearColor Tint = StatColour(Key);
+	Slab(X, Y, Size, Size, 4, ESlab::Dull, Tint, Shown);
+	Fill(X + 2, Y + 2, Size - 4, Size - 4, Faded(Tint, .18f * Shown));
+	Symbol(Key, X + Size / 2, Y + Size / 2, Size - 7, Faded(Tint, Shown));
 }
 
 void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)

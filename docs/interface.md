@@ -56,8 +56,8 @@ Beside those there are the colours of classes (`ClassColour`), of an item's qual
 | Tabs of a page | `NavTab` | The open one has a red brushstroke and a gold diamond below |
 | A heading | `Section`, `Head` | Gold Jost capitals with a diamond and a thin line below |
 | Text | `Say`, `Tell` | Open Sans, at least 11, and 13 or more where it matters |
-| A stat | `Symbol` with `StatColour` | Use the same silhouette on the character sheet and gear. Tint the background on the sheet too. |
-| A spell, habit, call or order | `Tile`, or `Gem` in a diamond | Its painting. A plain drawing only below 24 |
+| A stat, habit or co-leader skill | `StatTile` on sheets, `Symbol` with `StatColour` on gear | Keep the silhouette and tint consistent across creation, recruitment and training. Habits use a separate palette from gear. |
+| A spell, call or order | `Tile`, or `Gem` in a diamond | Its painting. A plain drawing only below 24 |
 | Somebody | `Face`, `Painting` | Their face, not the sign of their class |
 | An item | `Treasure` in a `Hollow` | Its whole picture, with a line in the colour of its quality below and only a breath of that light above the line. `CardHigh` says how high a card has to be |
 | A value | `Thin` | A thin light bar on a dark grey track |

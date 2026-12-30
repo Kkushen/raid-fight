@@ -603,14 +603,7 @@ void ALoungeHud::DrawStat(const RfStat& Stat, const FString& Drawn, float X, flo
 	constexpr float Buy = 78;
 	const bool bAny = Do && Game->Stats.ContainsByPredicate([](const RfStat& One) { return One.Habit && One.DrillPrice > 0; });
 	const float End = Stat.Habit && bAny ? X + W - Buy - 14 : X + W; // the numbers stay in one line
-	if (Drawn.StartsWith(TEXT("stat/")))
-	{
-		const FLinearColor Tint = StatColour(Drawn);
-		Slab(X, Y - 1, 30, 30, 4, ESlab::Dull, Tint, Shown);
-		Fill(X + 2, Y + 1, 26, 26, Faded(Tint, .18f * Shown));
-		Symbol(Drawn, X + 15, Y + 14, 23, Faded(Tint, Shown));
-	}
-	else Tile(Drawn, X + 15, Y + 14, 30, Bronze, Shown);
+	StatTile(Drawn, X, Y - 1, 30);
 	Say(Name, X + 42, Y + 2, 14, Faded(White, Shown), 0, false);
 	Say(Value, End, Y + 2, 14, Faded(FLinearColor::White, Shown), 1);
 	if (Part >= 0) Thin(X, Y + 36, W, Part, Faded(Bar, Shown));
