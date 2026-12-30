@@ -18,6 +18,7 @@ FOptions& FOptions::Get()
 	if (bLoaded) return The;
 	bLoaded = true;
 	GConfig->GetInt(Section, TEXT("Quality"), The.Quality, GGameUserSettingsIni);
+	GConfig->GetInt(Section, TEXT("Shadows"), The.Shadows, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Picture"), The.Picture, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Window"), The.Window, GGameUserSettingsIni);
 	GConfig->GetInt(Section, TEXT("Frames"), The.Frames, GGameUserSettingsIni);
@@ -30,6 +31,8 @@ FOptions& FOptions::Get()
 	// for measuring and pictures
 	const TCHAR* Line = FCommandLine::Get();
 	FParse::Value(Line, TEXT("-FightQuality="), The.Quality);
+	FParse::Value(Line, TEXT("-FightShadows="), The.Shadows);
+	The.Shadows = FMath::Clamp(The.Shadows, -1, 1);
 	FParse::Value(Line, TEXT("-FightPicture="), The.Picture);
 	if (FString Bench; FParse::Value(Line, TEXT("-FightBench="), Bench)) The.Frames = 0;
 	The.Quality = FMath::Clamp(The.Quality, 0, 3);
@@ -45,6 +48,7 @@ void FOptions::Apply() const
 {
 	Scalability::FQualityLevels Levels;
 	Levels.SetFromSingleQualityLevel(Quality);
+	if (Shadows >= 0) Levels.SetShadowQuality(FMath::Min(Quality, Shadows));
 	Levels.SetTextureQuality(FMath::Max(Quality, 2)); // costs memory, not speed
 	Levels.ResolutionQuality = Picture;
 	Scalability::SetQualityLevels(Levels);
@@ -89,6 +93,7 @@ void FOptions::Settle(int32 Reached)
 void FOptions::Save() const
 {
 	GConfig->SetInt(Section, TEXT("Quality"), Quality, GGameUserSettingsIni);
+	GConfig->SetInt(Section, TEXT("Shadows"), Shadows, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Picture"), Picture, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Window"), Window, GGameUserSettingsIni);
 	GConfig->SetInt(Section, TEXT("Frames"), Frames, GGameUserSettingsIni);

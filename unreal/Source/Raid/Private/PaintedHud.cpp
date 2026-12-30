@@ -951,6 +951,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	struct FRow { const TCHAR* Name; const TCHAR* Note; int32* What; TArray<TPair<const TCHAR*, int32>> Picks; };
 	const FRow Rows[] = {
 		{ TEXT("Graphics"), TEXT("The biggest difference for your graphics card."), &Options.Quality, { { TEXT("Low"), 0 }, { TEXT("Medium"), 1 }, { TEXT("High"), 2 }, { TEXT("Best"), 3 } } },
+		{ TEXT("Shadows"), TEXT("Auto follows Graphics. Performance caps shadows at Medium and reduces fog. Off removes dynamic shadows."), &Options.Shadows, { { TEXT("Auto"), -1 }, { TEXT("Performance"), 1 }, { TEXT("Off"), 0 } } },
 		{ TEXT("Picture"), TEXT("Draws the world with fewer pixels. Text and buttons stay sharp."), &Options.Picture, { { TEXT("60%"), 60 }, { TEXT("75%"), 75 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Window"), TEXT("Borderless fills the screen too, and lets you change to other programs faster."), &Options.Window, { { TEXT("Fullscreen"), 0 }, { TEXT("Borderless"), 1 }, { TEXT("Window"), 2 } } },
 		{ TEXT("Frame limit"), TEXT("Fewer frames a second, a cooler and quieter computer."), &Options.Frames, { { TEXT("30"), 30 }, { TEXT("60"), 60 }, { TEXT("90"), 90 }, { TEXT("120"), 120 }, { TEXT("None"), 0 } } },
@@ -992,17 +993,17 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	for (const FRow& Row : Rows)
 	{
 		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
-		Say(Row.Name, X + 40, Down + 34, 16, White);
-		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 86)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
+		Say(Row.Name, X + 40, Down + 26, 16, White);
+		if (FBox2D(Snap(X + 40, Down), Snap(X + 250, Down + 79)).IsInside(Mouse)) Tip(Row.Name, Row.Note, X - 100, Down + 80);
 		constexpr float Gap = 8, All = 620;
 		const float Each = (All - (Row.Picks.Num() - 1) * Gap) / Row.Picks.Num();
 		float At = X + W - 40 - All;
 		for (const auto& Pick : Row.Picks)
 		{
-			const FBox2D Where(Snap(At, Down + 24), Snap(At + Each, Down + 72));
+			const FBox2D Where(Snap(At, Down + 16), Snap(At + Each, Down + 64));
 			const bool bOn = *Row.What == Pick.Value, bOver = Where.IsInside(Mouse);
-			Slab(At, Down + 24, Each, 48, 8, bOn ? ESlab::Chosen : ESlab::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent);
-			Say(Pick.Key, At + Each / 2, Down + 36, 13, bOn ? FLinearColor::White : Grey, 0.5f);
+			Slab(At, Down + 16, Each, 48, 8, bOn ? ESlab::Chosen : ESlab::Dull, bOver && !bOn ? Brass : FLinearColor::Transparent);
+			Say(Pick.Key, At + Each / 2, Down + 28, 13, bOn ? FLinearColor::White : Grey, 0.5f);
 			Settings.Add({ Where, [this, What = Row.What, To = Pick.Value]
 			{
 				*What = To;
@@ -1015,15 +1016,15 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 			} });
 			At += Each + Gap;
 		}
-		Down += 88;
+		Down += 79;
 	}
 	if (CanArrange())
 	{
 		Fill(X + 40, Down, W - 80, 1, Faded(Hair, 0.7f));
-		Say(TEXT("Fight screen"), X + 40, Down + 34, 16, White);
+		Say(TEXT("Fight screen"), X + 40, Down + 26, 16, White);
 		constexpr float All = 620;
-		const FBox2D Where(Snap(X + W - 40 - All, Down + 24), Snap(X + W - 40, Down + 72));
-		Press(X + W - 40 - All, Down + 24, All, 48, TEXT("Move anything"), Where.IsInside(Mouse));
+		const FBox2D Where(Snap(X + W - 40 - All, Down + 16), Snap(X + W - 40, Down + 64));
+		Press(X + W - 40 - All, Down + 16, All, 48, TEXT("Move anything"), Where.IsInside(Mouse));
 		Settings.Add({ Where, [this] { StartArranging(); return true; } });
 	}
 	DrawTip();

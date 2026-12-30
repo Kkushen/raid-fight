@@ -6,6 +6,7 @@
 struct RAID_API FOptions
 {
 	int32 Quality = 1;   // 0 low, 1 medium, 2 high, 3 best
+	int32 Shadows = -1; // follow graphics, 0 off, 1 cap at medium
 	int32 Picture = 100; // how many of the pixels the world is drawn with, in percent. The interface is always sharp
 	int32 Window = 1;    // 0 fullscreen, 1 a window without a frame over the whole screen, 2 a window. The numbers of EWindowMode
 	int32 Frames = 60;   // a second at most, 0 for no limit

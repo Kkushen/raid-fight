@@ -9,7 +9,8 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Engine/PostProcessVolume.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "FightDirector.h"
 #include "Fighter.h"
 #include "Kismet/GameplayStatics.h"
@@ -92,8 +93,6 @@ void ALoungeGame::BeginPlay()
 	Super::BeginPlay();
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
-		if (APostProcessVolume* Volume = Cast<APostProcessVolume>(*It))
-			if (Volume->Settings.WeightedBlendables.Array.ContainsByPredicate([](const FWeightedBlendable& One) { return One.Object && One.Object->GetFName() == TEXT("M_Outline"); })) OutlineVolume = Volume;
 		for (FThing& Thing : Things)
 			if (It->ActorHasTag(Thing.Tag))
 				if (UPrimitiveComponent* Part = Cast<UPrimitiveComponent>(It->GetRootComponent()))
@@ -198,16 +197,6 @@ EPlace ALoungeGame::Under(const FVector& From, const FVector& Way) const
 		Try(FBox(Feet - FVector(38, 38, 0), Feet + FVector(38, 38, Bodies[i]->Height())), PlaceOf(Guests[i].Id));
 	}
 	return Best;
-}
-
-void ALoungeGame::Light(EPlace What, bool bOn)
-{
-	if (APostProcessVolume* Volume = OutlineVolume.Get())
-		for (FWeightedBlendable& Blendable : Volume->Settings.WeightedBlendables.Array)
-			if (Blendable.Object && Blendable.Object->GetFName() == TEXT("M_Outline")) Blendable.Weight = bOn ? 1.f : 0.f;
-	auto Mark = [bOn](UPrimitiveComponent* Part) { if (Part) { Part->SetCustomDepthStencilValue(1); Part->SetRenderCustomDepth(bOn); } };
-	if (Things.IsValidIndex((int32)What)) for (const auto& Part : Things[(int32)What].Parts) Mark(Part.Get());
-	for (int32 i = 0; i < Bodies.Num(); i++) if (What == PlaceOf(Guests[i].Id)) Mark(Bodies[i]->Body);
 }
 
 FVector ALoungeGame::Above(EPlace What) const
@@ -392,7 +381,16 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	IdleTime = bQuiet ? IdleTime + Seconds : 0;
 	PreviousPointer = Mouse;
 	if (UGameViewportClient* View = GetWorld()->GetGameViewport())
-		View->bDisableWorldRendering = (Opened != EPlace::Nothing && Since >= 0.22f) || bOptions;
+	{
+		ALoungeCamera* Room = Cast<ALoungeCamera>(GetPawn());
+		if (Room && Opened == EPlace::Nothing && !bOptions)
+		{
+			FIntPoint Size;
+			GetViewportSize(Size.X, Size.Y);
+			Room->UpdateRoom(Game->bScreensDirty, Size);
+		}
+		View->bDisableWorldRendering = (Room && Room->RoomView) || (Opened != EPlace::Nothing && Since >= 0.22f) || bOptions;
+	}
 	const int32 Limit = FOptions::Get().Frames;
 	const bool bRoom = Opened == EPlace::Nothing && !bOptions;
 	const int32 Cap = IdleTime > 2 ? 15 : bRoom ? 30 : 60;
@@ -405,7 +403,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;
 	if (Opened == EPlace::Nothing && !Hud->Covers(Mouse) && DeprojectScreenPositionToWorld(Mouse.X, Mouse.Y, From, Way)) Now = Game->Under(From, Way);
-	if (Now != Hovered) { Game->Light(Hovered, false); Game->Light(Now, true); Hovered = Now; }
+	Hovered = Now;
 	CurrentMouseCursor = Hovered == EPlace::Nothing ? EMouseCursor::Default : EMouseCursor::Hand;
 
 	if (WasInputKeyJustPressed(EKeys::LeftMouseButton))
@@ -480,6 +478,12 @@ ALoungeCamera::ALoungeCamera()
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	RootComponent = Camera;
 	Camera->FieldOfView = 60;
+	Capture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("HallView"));
+	Capture->SetupAttachment(Camera);
+	Capture->bCaptureEveryFrame = false;
+	Capture->bCaptureOnMovement = false;
+	Capture->CaptureSource = SCS_FinalColorLDR;
+	Capture->FOVAngle = Camera->FieldOfView;
 	// The fixed room already has a reflection cubemap and a full set of lamps.
 	FPostProcessSettings& Settings = Camera->PostProcessSettings;
 	Settings.bOverride_DynamicGlobalIlluminationMethod = true;
@@ -488,6 +492,7 @@ ALoungeCamera::ALoungeCamera()
 	Settings.ReflectionMethod = EReflectionMethod::None;
 	Settings.bOverride_BloomIntensity = true;
 	Settings.BloomIntensity = 0;
+	Capture->PostProcessSettings = Settings;
 }
 
 void ALoungeCamera::BeginPlay()
@@ -495,6 +500,33 @@ void ALoungeCamera::BeginPlay()
 	Super::BeginPlay();
 	const FVector From(0, 1260, 770), At(0, -100, 105);
 	SetActorLocationAndRotation(From, (At - From).Rotation());
+	// Let textures stream in and the seated raiders settle before taking the still.
+	RefreshAt = GetWorld()->GetTimeSeconds() + 1.0;
+}
+
+void ALoungeCamera::UpdateRoom(bool bChanged, FIntPoint Size)
+{
+	if (Size.X <= 0 || Size.Y <= 0) return;
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bChanged)
+	{
+		bPending = true;
+		RefreshAt = FMath::Max(RefreshAt, Now + .12);
+	}
+	const double Scale = FMath::Min(1., 3200. / Size.GetMax());
+	const int32 W = FMath::Max(1, FMath::RoundToInt(Size.X * Scale));
+	const int32 H = FMath::Max(1, FMath::RoundToInt(Size.Y * Scale));
+	const bool bResize = !RoomView || RoomView->SizeX != W || RoomView->SizeY != H;
+	if ((!bPending && !bResize) || Now < RefreshAt) return;
+	if (bResize)
+	{
+		RoomView = NewObject<UTextureRenderTarget2D>(this);
+		RoomView->InitCustomFormat(W, H, PF_B8G8R8A8, false);
+		Capture->TextureTarget = RoomView;
+	}
+	Capture->CaptureScene();
+	bPending = false;
+	RefreshAt = Now + .25;
 }
 
 // ---- the screens ----
@@ -1101,7 +1133,10 @@ void ALoungeHud::DrawNames()
 		Left = Centre.X / Unit - Room - 154;
 		Top = Centre.Y / Unit - 22;
 	}
-	Slant(Left + 26, Top, Room - 26, 44, Faded(Night, 0.9f));
+	Left = FMath::RoundToFloat(Left);
+	Top = FMath::RoundToFloat(Top);
+	Slant(Left + 26, Top, Room - 26, 44, Faded(Night, 0.96f));
+	Fill(Left + 48, Top + 43, Room - 54, 2, Brass);
 	Gem(Left + 28, Top + 22, 28, Who ? TEXT("class/") + Class : FString(TEXT("key/")) + FString(Thing->Tag), Who ? ClassColour(Class) : Brass);
 	Head(Name, Left + 66, Top + 14, 22, FLinearColor::White);
 }
@@ -1119,6 +1154,9 @@ void ALoungeHud::DrawHUD()
 	bFull = false;
 	Shown = 1;
 	const EPlace On = Player->Opened;
+	if (On == EPlace::Nothing || Player->Since < .22f)
+		if (ALoungeCamera* Room = Cast<ALoungeCamera>(Player->GetPawn()); Room && Room->RoomView)
+			DrawTexture(Room->RoomView, 0, 0, Canvas->SizeX, Canvas->SizeY, 0, 0, 1, 1, FLinearColor::White, BLEND_Opaque);
 	if (On != EPlace::Own && On != EPlace::Nothing && On != EPlace::Quests) for (const RfMember& One : Game->Members) Meet(One.Id, PartOf(One));
 	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) for (const RfMember& One : Game->Recruits) Meet(One.Id, PartOf(One));
 	if (On == EPlace::Roster || (int32)On >= (int32)EPlace::Raider) DrawRoster();
@@ -1135,6 +1173,15 @@ void ALoungeHud::DrawHUD()
 	if (On == EPlace::Nothing)
 	{
 		HallScreens();
+		// A little motion on the glass without rendering the room again.
+		if (!Game->ChartGate.IsZero())
+		{
+			const FVector Gate = Canvas->Project(Game->ChartGate, false);
+			const float Wave = .5f + .5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 1.24);
+			const float X = Gate.X / Unit, Y = Gate.Y / Unit;
+			Shine(X, Y, 43 + 12 * Wave, FLinearColor(.03f, .8f, 1.f, .14f + .26f * Wave));
+			Shine(X, Y, 16, FLinearColor(.48f, .97f, 1.f, .12f + .33f * Wave));
+		}
 		DrawNames();
 		if (Game->Quests.Num())
 		{

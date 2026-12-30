@@ -81,7 +81,7 @@ static void Mount(FThing& Station, const TCHAR* File, const TArray<FName>& Repla
 	}
 	Model->SetWorldLocationAndRotation(Location, FRotator(0, Yaw, 0));
 	Model->RegisterComponent();
-	// Leave the map and live glass in place, including their hover outlines.
+	// Leave the map and live glass in place.
 	Station.Parts.RemoveAll([&Replace](const auto& Part)
 	{
 		UStaticMeshComponent* Old = Cast<UStaticMeshComponent>(Part.Get());

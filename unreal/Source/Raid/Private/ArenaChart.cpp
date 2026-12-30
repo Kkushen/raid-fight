@@ -139,6 +139,7 @@ void ALoungeGame::ProjectArena()
 		Map->SetWorldLocation(FVector(0,75 + Centre * ChartScale,96));
 		Map->SetWorldScale3D(FVector(ChartScale));
 		Map->RegisterComponent();
+		ChartGate = Map->GetComponentTransform().TransformPosition(FVector(0, Gate, 5.5));
 		Old->SetVisibility(false);
 		Part = Map;
 		Table.Room += Map->Bounds.GetBox();

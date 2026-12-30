@@ -11,25 +11,6 @@ HUB = '/Game/Raid/Hub/SM_Hub_'
 SKY = 1.7
 SAYS = json.load(open(os.path.abspath(ROOT + '../fetch/hub/places.json')))
 
-def make_outline():
-    """Draws a line around whatever is in the stencil, and a breath of light on it."""
-    k = Paint('M_Outline')
-    tune(k.m, material_domain=unreal.MaterialDomain.MD_POST_PROCESS)
-    picture = k.node(unreal.MaterialExpressionSceneTexture, scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0)
-    marks = k.node(unreal.MaterialExpressionSceneTexture, scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_STENCIL)
-    T = k.node(unreal.MaterialExpressionTime)
-    k.out(k.code("""
-float2 uv = GetDefaultSceneTextureUV(Parameters, 25), px = View.ViewSizeAndInvSize.zw * View.ViewSizeAndInvSize.y / 1080;
-float in_ = step(0.5, SceneTextureLookup(uv, 25, false).r);
-float2 x = float2(px.x, 0), y = float2(0, px.y), d = px * 4.24264;
-float near_ = max(max(step(0.5, SceneTextureLookup(uv + x * 2.2, 25, false).r), step(0.5, SceneTextureLookup(uv - x * 2.2, 25, false).r)), max(step(0.5, SceneTextureLookup(uv + y * 2.2, 25, false).r), step(0.5, SceneTextureLookup(uv - y * 2.2, 25, false).r)));
-float far_ = (step(0.5, SceneTextureLookup(uv + float2(d.x, d.y), 25, false).r) + step(0.5, SceneTextureLookup(uv + float2(-d.x, d.y), 25, false).r) + step(0.5, SceneTextureLookup(uv + float2(d.x, -d.y), 25, false).r) + step(0.5, SceneTextureLookup(uv - d, 25, false).r)) * 0.25;
-float beat = 0.85 + 0.15 * sin(T * 4); float3 gold = float3(1, 0.62, 0.18);
-return Picture.rgb + gold * ((1 - in_) * (near_ * 1.1 + far_ * 0.45) + in_ * 0.05) * beat;""", 3, Picture=(picture, 'Color'), Marks=(marks, 'Color'), T=T), unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    return k.done()
-
-outline = make_outline()
-
 # ---- the room ----
 fresh('/Game/Raid/Lounge')
 # a part of the room and the tag it has. What has no tag of its own is only there to be seen
@@ -56,8 +37,6 @@ tune(fill, mobility=unreal.ComponentMobility.MOVABLE, intensity=0.6, light_color
 
 look_through(auto_exposure_method=unreal.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.9, bloom_intensity=0.0, vignette_intensity=0.45,
              film_slope=0.92, film_toe=0.58, ambient_occlusion_intensity=0.8, ambient_occlusion_radius=80.0, motion_blur_amount=0.0)
-see = [a for a in actors.get_all_level_actors() if isinstance(a, unreal.PostProcessVolume)][0]
-s = see.get_editor_property('settings'); s.set_editor_property('weighted_blendables', unreal.WeightedBlendables(array=[unreal.WeightedBlendable(weight=0.0, object=outline)])); see.set_editor_property('settings', s)
 put(unreal.PlayerStart, (0, 9, 2))
 kind = unreal.load_class(None, '/Script/Raid.LoungeGame')
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings()

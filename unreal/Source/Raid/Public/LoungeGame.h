@@ -12,7 +12,7 @@
 #include "LoungeGame.generated.h"
 
 class AFighter;
-class APostProcessVolume;
+class USceneCaptureComponent2D;
 class UCameraComponent;
 class UPrimitiveComponent;
 
@@ -68,7 +68,6 @@ public:
 
 	/** What this line of sight meets first. */
 	EPlace Under(const FVector& From, const FVector& Way) const;
-	void Light(EPlace What, bool bOn);
 	/** A little above it, for its name. */
 	FVector Above(EPlace What) const;
 	/** The arena, with this boss from the war table. */
@@ -90,6 +89,7 @@ public:
 	bool bScreensDirty = true;
 	void Furnish();
 	void ProjectArena();
+	FVector ChartGate = FVector::ZeroVector;
 	/** The same after somebody came or went. */
 	void Changed() { Reread(); Gather(); }
 	/** Who this is about to read: stats, spells and talents. */
@@ -165,7 +165,6 @@ private:
 	TArray<FGuest> Guests;
 	UPROPERTY(Transient) TArray<TObjectPtr<AFighter>> Bodies; // as Guests
 	float Left = 0;             // of a step
-	TWeakObjectPtr<APostProcessVolume> OutlineVolume;
 	bool bLeaving = false;
 };
 
@@ -212,7 +211,7 @@ private:
 	TArray<FKey> Typed;         // since the last frame, while a text is open
 };
 
-/** Looks down into the room and leans a little with the mouse. */
+/** The fixed view is shared by the room capture and mouse picking. */
 UCLASS(Transient)
 class RAID_API ALoungeCamera : public APawn
 {
@@ -220,6 +219,8 @@ class RAID_API ALoungeCamera : public APawn
 
 public:
 	ALoungeCamera();
+	void UpdateRoom(bool bChanged, FIntPoint Size);
+	UPROPERTY(Transient) TObjectPtr<UTextureRenderTarget2D> RoomView;
 
 protected:
 	/** It stands still: whatever moves in the picture gets blurred and flickers. */
@@ -227,6 +228,9 @@ protected:
 
 private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+	UPROPERTY() TObjectPtr<USceneCaptureComponent2D> Capture;
+	double RefreshAt = 0;
+	bool bPending = true;
 };
 
 UCLASS(Transient)
