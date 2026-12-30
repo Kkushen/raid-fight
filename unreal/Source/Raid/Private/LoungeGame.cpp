@@ -338,6 +338,17 @@ void ALoungeGame::SetOut()
 
 // ---- the player ----
 
+void ALoungePlayer::FinishName(bool bSave)
+{
+	Typed.Reset();
+	if (bSave)
+	{
+		if (!FGuild::Rename(GuildDraft.TrimStartAndEnd())) return;
+		GetWorld()->GetAuthGameMode<ALoungeGame>()->Reread();
+	}
+	bNaming = false;
+}
+
 void ALoungePlayer::Open(EPlace What)
 {
 	if (What == EPlace::Roster && (int32)Opened >= (int32)EPlace::Raider) What = Opened; // the same page
@@ -397,6 +408,14 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	const int32 Wanted = Limit > 0 ? FMath::Min(Cap, Limit) : Cap;
 	if (GEngine && GEngine->GetMaxFPS() != Wanted) GEngine->SetMaxFPS(Wanted);
 	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
+	if (bNaming)
+	{
+		Type(GuildDraft);
+		if (WasInputKeyJustPressed(EKeys::Escape)) FinishName(false);
+		else if (WasInputKeyJustPressed(EKeys::Enter)) FinishName(true);
+		else if (WasInputKeyJustPressed(EKeys::LeftMouseButton)) Hud->Click(Mouse);
+		return;
+	}
 	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
 	if (bMustMakeOwn && Opened != EPlace::Own) Opened = EPlace::Own;
 
@@ -1211,6 +1230,22 @@ void ALoungeHud::DrawHUD()
 		}
 	}
 	if (On != EPlace::Opening && On != EPlace::Ending && !(On == EPlace::Own && Game->Rounds.IsEmpty())) DrawNav();
+	if (Player->bNaming)
+	{
+		Spots.Reset();
+		const float X = Across / 2 - 290;
+		Fill(0, 0, Across, Lowest, Faded(Night, .78f));
+		Sheet(X, 396, 580, 288);
+		Head(TEXT("Name your guild"), X + 36, 432, 26, Glint);
+		Slab(X + 36, 478, 508, 54, 6, ESlab::Dull, Brass);
+		const FString& Draft = Player->GuildDraft;
+		Say(Draft + TEXT("|"), X + 50, 490, Fit(Draft + TEXT("|"), 19, 476), FLinearColor::White);
+		Say(TEXT("Up to 24 characters. Include at least one letter."), X + 36, 544, 13, Grey);
+		const bool bValid = Draft.GetCharArray().ContainsByPredicate([](TCHAR C) { return FChar::IsAlpha(C); });
+		Press(X + 36, 592, 244, 56, TEXT("Cancel"), Spot(X + 36, 592, 244, 56, [this] { Player->FinishName(false); }));
+		Press(X + 300, 592, 244, 56, TEXT("Save name"), bValid && Spot(X + 300, 592, 244, 56, [this] { Player->FinishName(true); }), bValid, true);
+		return;
+	}
 	DrawLoad();
 	DrawTip();
 	if (Player->bOptions) DrawOptions(Player->Mouse);

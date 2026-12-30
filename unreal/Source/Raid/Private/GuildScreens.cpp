@@ -451,12 +451,7 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	Say(FRules::Text(Who.Temper), Text + 16 + Wide(Title, 14), 200, 14, Faded(Grey, Shown), 0, false);
 	Stars(Who.Tier, Text + HeadWide(Name, 38, false) + 26, 180, 13);
 	if (Who.Own) Crown(Text + HeadWide(Name, 38, false) + 26 + (FMath::Clamp(Who.Tier, 0, 2) + 1) * 26 + 6, 180, 17);
-	if (bRecruit)
-	{
-		const FString Gone = Who.Stays == 1 ? FString(TEXT("Gone after a win")) : FString::Printf(TEXT("Gone after %d wins"), Who.Stays);
-		if (Who.Stays) Say(Gone, In + Room, 200, 13, Faded(Grey, Shown), 1, false);
-	}
-	else
+	if (!bRecruit)
 	{
 		float Right = In + Room;
 		const TPair<int32, const TCHAR*> Counts[] = { { Who.Deaths, TEXT("key/dead") }, { Who.Kills, TEXT("role/2") } };
@@ -504,14 +499,20 @@ void ALoungeHud::DrawSheet(const RfMember& Who, bool bRecruit)
 	const RfTown& Town = Game->Town;
 	if (bRecruit)
 	{
+		// Older applicants with no timer also leave on the next win.
+		const int32 Wins = FMath::Max(1, Who.Stays);
+		const FString Until = FString::Printf(TEXT("Rotates out after %d %ls"), Wins, Wins == 1 ? TEXT("win") : TEXT("wins"));
+		constexpr float Offset = 260;
+		Slab(In, Y, Offset - 16, H, 8, ESlab::Dull, Bronze, Shown);
+		Say(Until, In + 122, Y + 18, Fit(Until, 13, 226), Faded(Glint, Shown), .5f);
 		const bool bCan = Who.Fee <= Town.Gold && Town.Raiders < Town.MostRaiders;
-		const bool bOver = Spot(In, Y, Room, H, [this, Id]
+		const bool bOver = Spot(In + Offset, Y, Room - Offset, H, [this, Id]
 		{
 			if (!FGuild::Hire(Id)) return;
 			Game->Changed();
 			for (int32 i = 0; i < Game->Members.Num(); i++) if (FRules::Text(Game->Members[i].Id) == Id) Player->Opened = (EPlace)((int32)EPlace::Raider + i);
 		});
-		Priced(In, Y, Room, H, Town.Raiders < Town.MostRaiders ? TEXT("Hire") : TEXT("No room left"), Town.Raiders < Town.MostRaiders ? Who.Fee : 0, bOver, bCan, true);
+		Priced(In + Offset, Y, Room - Offset, H, Town.Raiders < Town.MostRaiders ? TEXT("Hire") : TEXT("No room left"), Town.Raiders < Town.MostRaiders ? Who.Fee : 0, bOver, bCan, true);
 		return;
 	}
 	const int32 Page = Player->Page;

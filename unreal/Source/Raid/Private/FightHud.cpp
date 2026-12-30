@@ -45,6 +45,7 @@ namespace
 void AFightHud::Watch(AFightDirector* InDirector)
 {
 	Director = InDirector;
+	SecondCalls.Init(0, (int32)ECall::Count);
 	Leader = Cast<ARaidCommander>(PlayerOwner);
 	if (Director->IsGuild()) for (const RfLeader& One : FGuild::Leaders()) if (One.Hired && One.Comes) SecondName = FRules::Text(One.Name);
 	Director->OnHappening.AddUObject(this, &AFightHud::Happened);
@@ -145,6 +146,10 @@ void AFightHud::Happened(const RfEvent& Event)
 			if (FRules::Text(Event.Source) != TEXT("raid"))
 			{
 				NameSecond();
+				++SecondCalls[Which];
+				++CallTotal;
+				const int32 Elapsed = FMath::Max(0, FMath::FloorToInt(Event.Time - FMath::Max(0.f, Now.State.PulledAt)));
+				LastSecondCall = FString::Printf(TEXT("%ls   %d:%02d"), Acts[Which].Name, Elapsed / 60, Elapsed % 60);
 				OtherShout = { SecondName + TEXT(": ") + Shouts[Which], Brass, 0 };
 			}
 			else if (Director->bLead) break; // the autopilot needs no marks
@@ -226,7 +231,7 @@ FBox2D AFightHud::HomeOf(EPart Part) const
 		{
 			const int32 Columns = FMath::DivideAndRoundUp(Raid, 5), Tall = FMath::Min(5, Raid);
 			const float X = IsTight() ? 20 : 116;
-			return Is(X, 672 - Tall * (Raid > 10 ? 46 : Raid > 5 ? 54 : 66) - 46, X + 20 + FMath::Max(280, Columns * (Raid > 10 ? 116 : Raid > 5 ? 215 : 300)), 680);
+			return Is(X, 672 - Tall * (Raid > 10 ? 46 : Raid > 5 ? 54 : 66) - 116, X + 20 + FMath::Max(280, Columns * (Raid > 10 ? 116 : Raid > 5 ? 215 : 300)), 680);
 		}
 		case EPart::Target: return Is(312, 592, 834, 792);
 		case EPart::Coming: { const float X = FMath::Min(Middle + 416, Across - 334); return Is(X - 40, 128 + Low, X + 304, 424 + Low * 0.9f); }
@@ -652,10 +657,18 @@ void AFightHud::DrawEnd()
 	{
 		// Keep the victory meter on the same side as during combat.
 		const float W = FMath::Min(400.f, (Across - 860) / 2 - 60);
-		const int32 Rows = FMath::Clamp(Director->RaidSize(), 3, 10);
-		DrawMeter(bWon ? Across - W - 40 : 40, FMath::Max(Lists, 935.f - Rows * 23), W, Rows);
+		const int32 Reserve = bWon && !Falls.IsEmpty() ? 72 : 0;
+		const int32 Rows = FMath::Min(FMath::Clamp(Director->RaidSize(), 3, 10), FMath::Max(1, FMath::FloorToInt((935.f - Lists - Reserve) / 23)));
+		const float MeterTop = FMath::Max(Lists, 935.f - Rows * 23);
+		DrawMeter(bWon ? Across - W - 40 : 40, MeterTop, W, Rows);
 		float Down = Lists;
-		for (int32 i = 0; i < Falls.Num() && Down < (bLow ? 930 : 780); i++) Down = DrawFall(Falls[i], bWon ? 40 : Across - W - 40, Down, W, Falls.Num() > 5 ? 1 : 3);
+		const float End = bWon ? MeterTop : 968.f;
+		for (const FFall& Fall : Falls)
+		{
+			const int32 Hits = FMath::Min(Falls.Num() > 5 ? 1 : 3, FMath::FloorToInt((End - Down - 48) / 24));
+			if (Hits < 1) break;
+			Down = DrawFall(Fall, Across - W - 40, Down, W, Hits);
+		}
 	}
 	const struct { EButton What; const TCHAR* Key; const TCHAR* Text; } Offers[] = { { EButton::Again, TEXT("Enter"), TEXT("Run again") }, { EButton::Next, TEXT("N"), TEXT("Next boss") }, { EButton::Leave, TEXT("Backspace"), TEXT("Leave") } };
 	{
@@ -912,6 +925,25 @@ void AFightHud::DrawRaid()
 		Places.Add({ FBox2D(FVector2D(X - R, Middle - Step / 2) * Unit, FVector2D(X + W, Middle + Step / 2) * Unit), (EButton)((int32)EButton::Frame + i) });
 	}
 	if (Director->IsLesson()) return;
+	if (Director->IsGuild())
+	{
+		const float X = Side0 + By.X, Y = Top - 110;
+		const bool bActive = !SecondName.IsEmpty();
+		Slab(X, Y, 276, 60, 7, ESlab::Dull, bActive ? Bronze : Hair);
+		Symbol(TEXT("key/leader"), X + 22, Y + 20, 23, bActive ? Glint : Grey);
+		const FString Label = bActive ? FString(TEXT("Co-leader   ")) + SecondName : FString(TEXT("No co-leader"));
+		Say(Label, X + 42, Y + 6, Fit(Label, 14, 224), bActive ? Glint : Grey);
+		const FString Status = !bActive ? FString(TEXT("Assign at the war table")) : !CallTotal ? FString(TEXT("Ready to call")) :
+			FString::Printf(TEXT("%d %ls    Last   %ls"), CallTotal, CallTotal == 1 ? TEXT("call") : TEXT("calls"), *LastSecondCall);
+		Say(Status, X + 14, Y + 32, Fit(Status, 12, 250), CallTotal && OtherShout.Age < 2.4f ? Better : White);
+		if (bActive && Over(X, Y, 276, 60))
+		{
+			FString Detail;
+			for (int32 i = 0; i < (int32)ECall::Count; ++i)
+				Detail += FString::Printf(TEXT("%ls %d   "), Acts[i].Name, SecondCalls[i]);
+			Tip(SecondName + TEXT("   Calls this fight"), Detail, X + 284, Y);
+		}
+	}
 	const TCHAR* Names[] = { TEXT("All"), TEXT("Tank"), TEXT("Heal"), TEXT("Melee"), TEXT("Range") };
 	for (int32 i = 0; i < 5; i++) Tab((EButton)((int32)EButton::All + i), Side0 + By.X + i * 56, Top - 42, 52, Names[i], false);
 }
@@ -1230,7 +1262,6 @@ void AFightHud::DrawRage()
 	Fill(Notch - 1, Y - 2, 2, H + 4, Brass);
 	Diamond(Notch, Y - 3, 5, bHot ? Hot : Brass);
 	Symbol(bSilent ? TEXT("key/hush") : TEXT("key/rage"), X - 20, Y + H / 2, 30, bSilent || bHot ? FMath::Lerp(Hot, FLinearColor::White, 0.3f * Beat) : FMath::Lerp(Grey, Warm, Rage / FRules::HotFrom));
-	if (!SecondName.IsEmpty()) Say(SecondName + TEXT("   calling"), X + W + 22, Y - 3, 11, Brass);
 	if (Rules->State.CoLeaderRage > 0.01f) // whoever leads next to the player has a head of their own
 	{
 		const float Theirs = Rules->State.CoLeaderRage;

@@ -189,9 +189,12 @@ public:
 	void SkipIntro();
 	/** The end was read. Back into the room. */
 	void CloseEnding();
-	virtual bool Types() const override { return Opened == EPlace::Own; }
+	virtual bool Types() const override { return Opened == EPlace::Own || bNaming; }
 	/** Puts what was typed in this frame into the name. */
 	void Type(FString& Name);
+	bool bNaming = false;
+	FString GuildDraft;
+	void FinishName(bool bSave);
 	virtual bool InputKey(const FInputKeyEventArgs& Args) override;
 
 	EPlace Hovered = EPlace::Nothing, Opened = EPlace::Nothing;

@@ -133,6 +133,19 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_rename", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildRename(byte* name)
+    {
+        try
+        {
+            string value = Read(name).Trim();
+            if (value.Length is < 1 or > 24 || !value.Any(char.IsLetter) || value.Any(char.IsControl)) return 0;
+            Ours.Name = value;
+            return Did(true);
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_grow", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildGrow()
     {

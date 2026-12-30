@@ -172,6 +172,9 @@ private:
 	float DrawTakers(float Y, float Room, const TArray<FString>& Risen);
 	TArray<FFall> Falls;
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
+	TArray<int32> SecondCalls;
+	int32 CallTotal = 0;
+	FString LastSecondCall;
 	FString SecondName;             // of whoever leads next to the player
 	int32 Meter = 0;                // damage, healing, taken, kicks, deaths, or -1: folded away
 	int32 MeterFrom = 0;            // its first line

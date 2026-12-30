@@ -874,7 +874,9 @@ void APaintedHud::DrawSaves(float X, float Y, float W, float H, const FVector2D&
 		const float Top = Y + n * Step;
 		Slab(X, Top, W, Tall, 10, One.bPlaying ? ESlab::Chosen : ESlab::Dull);
 		const FString Own = One.Has.Own ? FRules::Text(One.Has.Own) : FString();
-		Say(FString::Printf(TEXT("Game %d"), One.Number) + (Own.IsEmpty() ? FString() : TEXT("   ") + Own), X + 24, Top + 16, 16, FLinearColor::White);
+		const FString Guild = One.Has.Name ? FRules::Text(One.Has.Name) : FString();
+		const FString Label = FString::Printf(TEXT("Game %d   "), One.Number) + Guild + (Own.IsEmpty() ? FString() : TEXT("   /   ") + Own);
+		Say(Cut(Label, 16, W - 420), X + 24, Top + 16, 16, FLinearColor::White);
 		Say(One.bDamaged ? FString(TEXT("This file is damaged.")) : FString::Printf(TEXT("%d raiders, best level %d, %d %ls beaten, %ls"), One.Has.Raiders, One.Has.Level, One.Has.Bosses, One.Has.Bosses == 1 ? TEXT("boss") : TEXT("bosses"), *FRules::Text(One.Has.Hall)), X + 24, Top + 47, 12, One.bDamaged ? Worse : Grey, 0, false);
 		const int32 Days = (Now.GetDate() - One.Played.GetDate()).GetDays();
 		const FString Day = Days == 0 ? FString(TEXT("Today")) : Days == 1 ? FString(TEXT("Yesterday")) : One.Played.ToString(TEXT("%d.%m.%Y"));
@@ -971,7 +973,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	Sheet(X, Y, W, H);
 	Head(TEXT("Settings"), X + 40, Y + 36, 34, FLinearColor::White);
 	float Along = X + 80 + HeadWide(TEXT("Settings"), 34);
-	const TCHAR* Pages[] = { TEXT("Game"), TEXT("Keys"), TEXT("Saves") };
+	const TCHAR* Pages[] = { TEXT("Game"), TEXT("Keys"), TEXT("Saves"), TEXT("Close game") };
 	for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Pages); i++)
 	{
 		const float Long = HeadWide(Pages[i], 20) + 32;
@@ -987,6 +989,20 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	KeyBox(X + W - 40 - Room, Y + 36, TEXT("O"), White);
 	Head(TEXT("Close"), X + W - 40 - Room + 36, Y + 41, 22, Shut.IsInside(Mouse) ? FLinearColor::White : White);
 	Settings.Add({ Shut, [] { return true; } });
+	if (OptionsTab == 3)
+	{
+		const float Mid = X + W / 2, Top = Y + H / 2;
+		Head(TEXT("Close game?"), Mid, Top - 92, 30, Glint, .5f);
+		Say(TEXT("You will return to the desktop. A fight in progress cannot be resumed."), Mid, Top - 40, 15, White, .5f);
+		const FBox2D Back(Snap(Mid - 252, Top + 20), Snap(Mid - 12, Top + 76));
+		const FBox2D Quit(Snap(Mid + 12, Top + 20), Snap(Mid + 252, Top + 76));
+		Press(Mid - 252, Top + 20, 240, 56, TEXT("Cancel"), Back.IsInside(Mouse));
+		Press(Mid + 12, Top + 20, 240, 56, TEXT("Close game"), Quit.IsInside(Mouse));
+		Settings.Add({ Back, [this] { OptionsTab = 0; return false; } });
+		Settings.Add({ Quit, [] { FPlatformMisc::RequestExit(false); return true; } });
+		Shown = Was;
+		return;
+	}
 	if (OptionsTab == 1) { DrawKeys(X + 40, Y + 92, W - 80, Mouse); DrawTip(); Shown = Was; return; }
 	if (OptionsTab == 2) { DrawSaves(X + 40, Y + 106, W - 80, H - 146, Mouse); Shown = Was; return; }
 	float Down = Y + 112;

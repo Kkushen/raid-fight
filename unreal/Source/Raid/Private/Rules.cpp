@@ -92,6 +92,7 @@ namespace
 		rf_guild_fill_t GuildFill = nullptr;
 		rf_guild_group_boss_t GuildGroupBoss = nullptr;
 		rf_guild_others_t GuildOthers = nullptr;
+		rf_guild_rename_t GuildRename = nullptr;
 		rf_guild_grow_t GuildGrow = nullptr;
 		rf_guild_raid_pick_t GuildRaidPick = nullptr;
 		rf_guild_raid_fill_t GuildRaidFill = nullptr;
@@ -146,6 +147,7 @@ namespace
 			Find(GuildLeaders, TEXT("rf_guild_leaders")); Find(GuildLeaderHire, TEXT("rf_guild_leader_hire")); Find(GuildLeaderLead, TEXT("rf_guild_leader_lead")); Find(GuildLeaderDismiss, TEXT("rf_guild_leader_dismiss"));
 			Find(GuildLeaderStats, TEXT("rf_guild_leader_stats")); Find(GuildLeaderTalents, TEXT("rf_guild_leader_talents")); Find(GuildLeaderTrain, TEXT("rf_guild_leader_train")); Find(GuildLeaderTeach, TEXT("rf_guild_leader_teach"));
 			Find(GuildGroups, TEXT("rf_guild_groups")); Find(GuildAssign, TEXT("rf_guild_assign")); Find(GuildFill, TEXT("rf_guild_fill")); Find(GuildGroupBoss, TEXT("rf_guild_group_boss")); Find(GuildOthers, TEXT("rf_guild_others"));
+			Find(GuildRename, TEXT("rf_guild_rename"));
 			Find(GuildGrow, TEXT("rf_guild_grow")); Find(GuildRaidPick, TEXT("rf_guild_raid_pick")); Find(GuildRaidFill, TEXT("rf_guild_raid_fill")); Find(GuildPool, TEXT("rf_guild_pool")); Find(GuildSeek, TEXT("rf_guild_seek"));
 			Find(GuildRival, TEXT("rf_guild_rival")); Find(GuildRivalMembers, TEXT("rf_guild_rival_members")); Find(GuildLadder, TEXT("rf_guild_ladder")); Find(GuildRounds, TEXT("rf_guild_rounds")); Find(GuildNews, TEXT("rf_guild_news"));
 			Find(GuildEnding, TEXT("rf_guild_ending")); Find(GuildEndRead, TEXT("rf_guild_end_read"));
@@ -430,6 +432,7 @@ bool FGuild::Swap(const FString& Quest) { return Done(Library().GuildSwap(TCHAR_
 bool FGuild::Pick(const FString& Member, bool bComes) { return Done(Library().GuildPick(TCHAR_TO_UTF8(*Member), bComes ? 1 : 0)); }
 bool FGuild::PickForRaid(const FString& Member, bool bComes) { return Done(Library().GuildRaidPick(TCHAR_TO_UTF8(*Member), bComes ? 1 : 0)); }
 bool FGuild::FillRaid() { return Done(Library().GuildRaidFill()); }
+bool FGuild::Rename(const FString& Name) { return Done(Library().GuildRename(TCHAR_TO_UTF8(*Name))); }
 bool FGuild::Grow() { return Done(Library().GuildGrow()); }
 bool FGuild::Seek(int32 Role) { return Done(Library().GuildSeek(Role)); }
 RfPool FGuild::Pool()

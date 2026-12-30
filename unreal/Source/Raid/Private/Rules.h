@@ -207,6 +207,7 @@ struct FGuild
 	/** The best raid there is. */
 	static bool FillRaid();
 	/** Into the next hall. */
+	static bool Rename(const FString& Name);
 	static bool Grow();
 	/** Asks for a role, or -1 for anybody. */
 	static bool Seek(int32 Role);

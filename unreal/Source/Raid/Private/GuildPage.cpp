@@ -101,7 +101,13 @@ void ALoungeHud::DrawGuild()
 	const RfRival& Rival = Game->Rival;
 
 	// ---- at home ----
-	Section(FRules::Text(Town.Name), PX, 118, LW);
+	Section(Cut(FRules::Text(Town.Name), 24, LW - 420), PX, 118, LW);
+	const float EditX = PX + LW - 390;
+	Press(EditX, 108, 140, 36, TEXT("Rename"), Spot(EditX, 108, 140, 36, [this]
+	{
+		Player->GuildDraft.Reset();
+		Player->bNaming = true;
+	}));
 	TurnToManager(PX + LW - 236, 108, 236);
 	DrawHall(PX, 172, LW);
 	Section(TEXT("News"), PX, 408, LW);
@@ -134,7 +140,7 @@ void ALoungeHud::DrawGuild()
 		Say(Who, X, 308, Fit(Who, 11, 82), Faded(White, Shown), 0.5f);
 		if (Over(X - 40, 238, 80, 90)) Tip(Who, FString::Printf(TEXT("%ls, level %d, gear +%d"), *Pretty(ClassOf(One)), One.Level, One.Power), X - 170, 336);
 	}
-	Say(FRules::Text(Town.Name), In, 350, 13, Faded(Brass, Shown));
+	Say(Cut(FRules::Text(Town.Name), 13, Room / 2 - 8), In, 350, 13, Faded(Brass, Shown));
 	Say(Name, In + Room, 350, 13, Faded(RivalRed, Shown), 1);
 	DrawAgainst(TEXT("Bosses"), Rival.OurBosses, Rival.TheirBosses, In, 392, Room, true);
 	DrawAgainst(TEXT("First kills"), Rival.OurFirsts, Rival.TheirFirsts, In, 432, Room, true);

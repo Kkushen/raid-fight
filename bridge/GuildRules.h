@@ -139,6 +139,7 @@ typedef int32_t (*rf_guild_quests_t)(RfQuest* Into, int32_t Room);
 typedef int32_t (*rf_guild_swap_t)(const char* Quest);
 // Comes 1: into the party. 0: onto the bench. Answers 0 if the party is full.
 typedef int32_t (*rf_guild_pick_t)(const char* Member, int32_t Comes);
+typedef int32_t (*rf_guild_rename_t)(const char* Name);
 // Moves into the next hall. Answers 0 if there is too little gold or something else is missing.
 typedef int32_t (*rf_guild_grow_t)(void);
 // Like rf_guild_pick, for the raid. Somebody can be in both.

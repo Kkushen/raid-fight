@@ -74,10 +74,15 @@ void ALoungePlayer::Type(FString& Name)
 	for (const FKey& Key : Typed)
 	{
 		if (Key == EKeys::BackSpace) { Name = Name.LeftChop(1); continue; }
-		if (Name.Len() >= FNewcomer::Longest) continue;
+		if (Name.Len() >= (bNaming ? 24 : FNewcomer::Longest)) continue;
+		if (bNaming && Key == EKeys::SpaceBar)
+		{
+			if (!Name.IsEmpty() && !Name.EndsWith(TEXT(" "))) Name += TEXT(" ");
+			continue;
+		}
 		// the key says which letter it is on this keyboard
 		const FString Is = Key == EKeys::Hyphen ? FString(TEXT("-")) : Key == EKeys::Apostrophe ? FString(TEXT("'")) : Key.GetDisplayName().ToString();
-		if (Is.Len() != 1 || !(FChar::IsAlpha(Is[0]) || Is[0] >= 0xC0 || Is[0] == TEXT('-') || Is[0] == TEXT('\''))) continue;
+		if (Is.Len() != 1 || !(FChar::IsAlpha(Is[0]) || (bNaming && FChar::IsDigit(Is[0])) || Is[0] >= 0xC0 || Is[0] == TEXT('-') || Is[0] == TEXT('\''))) continue;
 		Name += Name.IsEmpty() || bLarge ? Is.ToUpper() : Is.ToLower();
 	}
 	Typed.Reset();
