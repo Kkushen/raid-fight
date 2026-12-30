@@ -148,7 +148,7 @@ protected:
 	/** An item in its mist, without a frame. */
 	void Treasure(const RfItem& Item, float X, float Y, float W, float H, float Size);
 	/** One talent of a tree. With more than one of Ranks it shows how many it has, and bPicked is for the one the player is about to take. */
-	struct FTwig { FString Name, Text; int32 Row = 0; bool bOn = false, bOpen = true; int32 OpensAt = 0; TFunction<void()> Do; int32 Rank = 0, Ranks = 1; bool bPicked = false; };
+	struct FTwig { FString Name, Text; int32 Row = 0; bool bOn = false, bOpen = true; int32 OpensAt = 0; TFunction<void()> Do; int32 Rank = 0, Ranks = 1; bool bPicked = false; FString Next; };
 	/** Talents row by row from the top, with lines from each row to the next. What they say appears left of TipX. */
 	void Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, float H, float TipX);
 	/** A painting such as "Items/brannoch_shield", cut to this shape or to a diamond in it. False if there is none. */
@@ -186,13 +186,15 @@ protected:
 	/** A page for handing things out: what there is on the left, who could get it on the sheet. */
 	void DrawHandout(FHandout& Of, float X, float W, float SheetX, float SheetW, bool bDrag, TFunction<void()> Back = nullptr);
 	/** The symbols and numbers of what an item gives, around X. */
+	static FLinearColor StatColour(const FString& Key);
 	void ItemStats(const RfItem& Item, float X, float Y);
 	/** The strip along the top of a screen, then its tabs from left to right. Each answers where the next one begins, or with bRight, where the one before it ends. */
 	void Strip();
 	float NavTab(float X, const FString& Key, const FString& Text, bool bOn, TFunction<void()> Do, bool bRight = false);
 	/** A note next to what the mouse is on. Drawn on top by DrawTip, which comes last. */
-	void Tip(const FString& Title, const FString& Text, float X, float Y) { TipTitle = Title; TipText = Text; TipAt = FVector2D(X, Y); }
+	void Tip(const FString& Title, const FString& Text, float X, float Y) { TipRows.Reset(); TipTitle = Title; TipText = Text; TipAt = FVector2D(X, Y); }
 	/** The same about an item: what it gives, and what that means. */
+	void TipRow(const FString& Icon, const FString& Title, const FString& Detail = {}) { TipRows.Add({ Icon, Title, Detail }); }
 	void ItemTip(const RfItem& Item, float X, float Y);
 	/** Who somebody is and everything they wear, on top like a Tip. Slot is marked. In Handout.cpp. */
 	void Inspect(const RfMember& Who, const TArray<RfItem>& Has, int32 Slot, float X, float Y) { Inspected = Who; InspectedHas = Has; InspectedSlot = Slot; InspectedAt = FVector2D(X, Y); }

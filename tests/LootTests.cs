@@ -6,6 +6,51 @@ namespace Tests;
 /// <summary>What the stats on gear do, and that gear stays with whoever gets it.</summary>
 public class LootTests(ITestOutputHelper output)
 {
+    [Theory]
+    [InlineData(5, Quality.Uncommon, Quality.Rare)]
+    [InlineData(10, Quality.Rare, Quality.Epic)]
+    [InlineData(20, Quality.Epic, Quality.Epic)]
+    public void RarityFollowsTheSizeOfTheFight(int size, Quality usual, Quality special)
+    {
+        var raid = Enumerable.Range(0, size).Select(i => Classes.All[i % Classes.All.Length].Wears).ToArray();
+        var rng = new Random(172);
+        var found = Enumerable.Range(0, 500).SelectMany(_ => Loot.Drop(Halvard.Boss, raid, rng)).ToArray();
+        Assert.All(found, i => Assert.True(i.Quality == usual || i.Quality == special));
+        if (usual != special)
+        {
+            Assert.InRange(found.Count(i => i.Quality == usual) / (float)found.Length, .65f, .85f);
+            Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(Loot.PointsOf(i.Level, i.Quality), i.Might + i.Amount));
+        }
+        Assert.All(found.Where(i => i.Slot == Slot.Trinket), i => Assert.Equal(special, i.Quality));
+    }
+
+    [Fact]
+    public void GreensGiveStatsButAPairNeedsOneBlue()
+    {
+        Member m = Guild.FoundFive("Test", 4).Find("cruella")!;
+        Item ring = Ring(3, 2, Bonus.Haste, 2) with { Quality = Quality.Uncommon };
+        m.Gear = [ring, ring with { Id = "boots", Slot = Slot.Lower }];
+        Assert.Equal(4, Loot.Bonuses(m.Gear).Haste);
+        Assert.False(Loot.Effects(m).HasFlag(Quirk.Fleet));
+        m.Gear[0] = ring with { Quality = Quality.Rare };
+        Assert.True(Loot.Effects(m).HasFlag(Quirk.Fleet));
+    }
+
+    [Fact]
+    public void ArchiveKeepsTheLastTwelvePullsAndTheirAbilityTotals()
+    {
+        Guild g = Guild.FoundFive("Test", 4);
+        Fight f = Sim.Run(g.Pull(Brannoch.Boss));
+        for (int i = 0; i < 13; i++) g.Remember(f);
+        var history = Guild.Load(g.Save()).History;
+        Assert.Equal(12, history.Count);
+        Assert.Equal(f.Raiders.Count, history[0].Team.Count);
+        foreach (var (r, saved) in f.Raiders.Zip(history[0].Team))
+            foreach (var kind in new[] { LogKind.Damage, LogKind.Healing, LogKind.Taken })
+                Assert.Equal(f.Sums(kind, r.Id, LogSplit.Ability).Select(a => (a.Key, a.Amount, a.Hits, a.Criticals)),
+                    saved.Abilities.Where(a => a.Kind == kind).Select(a => (a.Ability, a.Amount, a.Hits, a.Crits)));
+    }
+
     private static Item Ring(int level, int might, Bonus bonus, int amount, string id = "ring") =>
         new(id, "Ring", Slot.Ring, Quality.Rare, level, MainStat.Any) { Points = might, Bonus = bonus, Amount = amount };
 
@@ -73,7 +118,7 @@ public class LootTests(ITestOutputHelper output)
     {
         Wearer[] all = [.. Classes.All.Select(c => c.Wears)];
         Item[] found = [.. Enumerable.Range(0, 300).SelectMany(seed => Loot.Drop(Encounters.Get("halvard"), all, new Random(seed)))];
-        Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(6, i.Might + i.Amount));
+        Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(Loot.PointsOf(5, i.Quality), i.Might + i.Amount));
         Assert.All(found.Where(i => i.Bonus == Bonus.Spirit), i => Assert.True(i.Main is MainStat.Any or MainStat.Intellect));
         Assert.All(found.Where(i => i.Bonus == Bonus.Stamina && i.Slot == Slot.Weapon), i => Assert.Equal(WeaponKind.Shield, i.Kind));
         Assert.True(found.Select(i => i.Bonus).Distinct().Count() == 5 && found.Select(i => i.Might).Distinct().Count() >= 4);
@@ -151,7 +196,8 @@ public class LootTests(ITestOutputHelper output)
     [Fact]
     public void EarlyDropsNeedAThirdPieceOrMorePoints()
     {
-        Assert.Equal([2, 3, 4, 5, 6, 8, 10], Enumerable.Range(1, 7).Select(Loot.PointsOf));
+        Assert.Equal([2, 2, 3, 3, 4, 4, 5], Enumerable.Range(1, 7).Select(n => Loot.PointsOf(n, Quality.Uncommon)));
+        Assert.Equal([2, 3, 4, 5, 6, 7, 8], Enumerable.Range(1, 7).Select(n => Loot.PointsOf(n)));
         Guild g = Guild.FoundFive("Test", 4);
         Member mage = g.Find("cruella")!;
         Item ring = Ring(1, 1, Bonus.Haste, 1, "a");

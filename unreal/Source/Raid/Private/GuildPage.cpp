@@ -111,6 +111,13 @@ void ALoungeHud::DrawGuild()
 	TurnToManager(PX + LW - 236, 108, 236);
 	DrawHall(PX, 172, LW);
 	Section(TEXT("News"), PX, 408, LW);
+	const float LogsX = PX + LW - 236;
+	Press(LogsX, 398, 236, 36, TEXT("Fight logs"), Spot(LogsX, 398, 236, 36, [this]
+	{
+		Player->bHistory = true;
+		PastFights = FGuild::History();
+		SelectPull(0, 0);
+	}));
 	float Y = 462;
 	for (const RfNews& One : Game->News)
 	{
@@ -177,4 +184,98 @@ void ALoungeHud::DrawGuild()
 			}
 		}
 	}
+}
+
+void ALoungeHud::SelectPull(int32 Pull, int32 Kind, int32 Who)
+{
+	PastPage = 0;
+	if (Who < 0)
+	{
+		PastPull = Pull;
+		PastKind = Kind;
+		PastTeam = FGuild::History(Pull, Kind);
+		if (!PastTeam.IsEmpty()) Who = PastTeam[0].Index;
+	}
+	PastWho = Who;
+	PastAbilities = Who < 0 ? TArray<RfPast>() : FGuild::History(Pull, Kind, Who);
+}
+
+void ALoungeHud::DrawHistory()
+{
+	Page();
+	const float End = SX + SW, TeamX = PX + 414, Right = TeamX + 390, Width = End - Right;
+	Section(TEXT("Fight logs"), PX, 118, 380);
+	Press(End - 206, 110, 206, 44, TEXT("Back to guild"), Spot(End - 206, 110, 206, 44, [this] { Player->bHistory = false; }));
+	if (PastFights.IsEmpty())
+	{
+		Say(TEXT("Your next guild fight will appear here. The last 12 fights are saved."), PX, 206, 16, Grey);
+		return;
+	}
+	Say(TEXT("Latest first    /    Last 12 fights"), PX, 172, 12, Grey);
+	for (int32 i = 0; i < PastFights.Num(); ++i)
+	{
+		const RfPast& F = PastFights[i];
+		const float Y = 214 + i * 68;
+		const bool Hover = Spot(PX, Y, 380, 62, [this, i] { SelectPull(i, PastKind); });
+		Slab(PX, Y, 380, 62, 7, i == PastPull ? ESlab::Chosen : ESlab::Dull, Hover ? Glint : Bronze);
+		const FString Boss = FRules::Text(F.Name);
+		Say(Boss, PX + 16, Y + 6, Fit(Boss, 14, 346), White);
+		Say(F.Won ? TEXT("Victory") : TEXT("Wipe"), PX + 16, Y + 33, 12, F.Won ? Better : Worse);
+		const int32 Sec = FMath::FloorToInt(F.Seconds);
+		Say(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), PX + 362, Y + 33, 12, Grey, 1);
+	}
+	const TCHAR* Tabs[] = { TEXT("Damage"), TEXT("Healing"), TEXT("Taken") };
+	for (int32 i = 0; i < 3; i++)
+	{
+		const float X = TeamX + i * 172;
+		const bool Hover = Spot(X, 110, 164, 44, [this, i] { SelectPull(PastPull, i); });
+		Press(X, 110, 164, 44, Tabs[i], Hover, true, i == PastKind);
+	}
+	const float Duration = FMath::Max(1.f, PastFights[PastPull].Seconds);
+	const float Step = FMath::Min(66.f, 812.f / FMath::Max(1, PastTeam.Num()));
+	float Total = 0;
+	for (const RfPast& R : PastTeam) Total += R.Amount;
+	Say(TEXT("Raider"), TeamX, 175, 13, Glint);
+	Say(FString::Printf(TEXT("%.0f total"), Total), TeamX + 356, 175, 13, Glint, 1);
+	for (int32 i = 0; i < PastTeam.Num(); i++)
+	{
+		const RfPast& R = PastTeam[i];
+		const float Y = 214 + i * Step, H = Step - 5, Ratio = R.Amount / FMath::Max(1.f, PastTeam[0].Amount);
+		const bool Hover = Spot(TeamX, Y, 356, H, [this, Index = R.Index] { SelectPull(PastPull, PastKind, Index); });
+		const FLinearColor Tint = ClassColour(FRules::Text(R.Class));
+		Slab(TeamX, Y, 356, H, 5, ESlab::Dull);
+		Fill(TeamX + 4, Y + 3, 348 * Ratio, H - 6, Faded(Tint, .32f));
+		if (Hover || R.Index == PastWho) Slab(TeamX, Y, 356, H, 5, ESlab::Rim, R.Index == PastWho ? Glint : Bronze);
+		Say(FRules::Text(R.Name), TeamX + 14, Y + H / 2 - 11, 13, White);
+		Say(FString::Printf(TEXT("%.0f   /   %.1f/s"), R.Amount, R.Amount / Duration), TeamX + 342, Y + H / 2 - 11, 12, White, 1);
+	}
+	const RfPast* Selected = PastTeam.FindByPredicate([this](const RfPast& R) { return R.Index == PastWho; });
+	if (!Selected) return;
+	Say(FRules::Text(Selected->Name) + TEXT("    /    Ability"), Right, 175, 13, Glint);
+	const TCHAR* Columns[] = { TEXT("Hits"), TEXT("Crits"), TEXT("Largest"), TEXT("Total"), TEXT("Share") };
+	for (int32 i = 0; i < 5; ++i) Say(Columns[i], End - 14 - (4 - i) * 100, 175, 12, Glint, 1);
+	constexpr int32 Rows = 13;
+	for (int32 i = 0; i < Rows && PastPage * Rows + i < PastAbilities.Num(); ++i)
+	{
+		const RfPast& A = PastAbilities[PastPage * Rows + i];
+		const float Y = 214 + i * 56, Share = A.Amount / FMath::Max(1.f, Selected->Amount);
+		Slab(Right, Y, Width, 50, 5, ESlab::Dull);
+		Fill(Right + 4, Y + 45, (Width - 8) * Share, 3, Brass);
+		const FString Name = FRules::Text(A.Name);
+		Tile(Name, Right + 25, Y + 24, 34, Bronze, Shown, PastKind == 1 ? TEXT("role/1") : TEXT("role/2"));
+		Say(Cut(Name, 13, Width - 540), Right + 54, Y + 13, 13, White);
+		const float Values[] = { (float)A.Hits, (float)A.Crits, A.Largest, A.Amount, Share * 100 };
+		for (int32 k = 0; k < 5; ++k)
+			Say(k == 4 ? FString::Printf(TEXT("%.1f%%"), Values[k]) : FString::Printf(TEXT("%.0f"), Values[k]), End - 14 - (4 - k) * 100, Y + 13, 13, k == 3 ? Glint : White, 1);
+		if (Over(Right, Y, Width, 50))
+		{
+			FString Detail = FString::Printf(TEXT("%.1f per second    /    %.1f per hit"), A.Amount / Duration, A.Amount / FMath::Max(A.Hits, 1));
+			if (A.Casts) Detail += FString::Printf(TEXT("\n%d casts"), A.Casts);
+			if (PastKind) Detail += FString::Printf(TEXT("\n%.0f %ls"), A.Wasted, PastKind == 1 ? TEXT("overhealing") : TEXT("avoidable"));
+			Tip(Name, Detail, End - 340, Y + 54);
+		}
+	}
+	if (!PastAbilities.Num()) Say(TEXT("No recorded hits"), Right, 228, 14, Grey);
+	if (PastPage > 0) Press(Right, 964, 168, 44, TEXT("Previous"), Spot(Right, 964, 168, 44, [this] { --PastPage; }));
+	if ((PastPage + 1) * Rows < PastAbilities.Num()) Press(End - 168, 964, 168, 44, TEXT("Next"), Spot(End - 168, 964, 168, 44, [this] { ++PastPage; }));
 }

@@ -351,6 +351,7 @@ void ALoungePlayer::FinishName(bool bSave)
 
 void ALoungePlayer::Open(EPlace What)
 {
+	bHistory = false;
 	if (What == EPlace::Roster && (int32)Opened >= (int32)EPlace::Raider) What = Opened; // the same page
 	if (Opened == EPlace::Nothing) Since = 0; // only out of the hall does a page fade in. From one to the next nothing may show in between
 	Opened = Opened == What ? EPlace::Nothing : What;
@@ -408,6 +409,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	const int32 Wanted = Limit > 0 ? FMath::Min(Cap, Limit) : Cap;
 	if (GEngine && GEngine->GetMaxFPS() != Wanted) GEngine->SetMaxFPS(Wanted);
 	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
+	if (Opened != EPlace::Guild) bHistory = false;
 	if (bNaming)
 	{
 		Type(GuildDraft);
@@ -463,8 +465,12 @@ void ALoungePlayer::PlayerTick(float Seconds)
 			else if (WasInputKeyJustPressed(EKeys::Q) || WasInputKeyJustPressed(EKeys::Left)) Step(-1);
 		}
 	}
-	if (WasInputKeyJustPressed(EKeys::Escape) && !bMustMakeOwn) Opened = EPlace::Nothing;
-	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bManager = !bManager; Picked.Empty(); } else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
+	if (WasInputKeyJustPressed(EKeys::Escape) && !bMustMakeOwn)
+	{
+		if (bHistory) bHistory = false;
+		else Opened = EPlace::Nothing;
+	}
+	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bHistory = false; bManager = !bManager; Picked.Empty(); } else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
 	if (Opened == EPlace::Guild && bManager)
 	{
 		if (WasInputKeyJustPressed(EKeys::Down)) Pick(1);
@@ -1184,6 +1190,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Loot) DrawEmpty(TEXT("key/chest"), TEXT("Empty"));
 	else if (On == EPlace::Quests) DrawQuests();
 	else if (On == EPlace::Merchant) DrawMerchant();
+	else if (On == EPlace::Guild && Player->bHistory) DrawHistory();
 	else if (On == EPlace::Guild && Player->bManager) DrawManager();
 	else if (On == EPlace::Guild) DrawGuild();
 	else if (On == EPlace::Own) DrawOwn();

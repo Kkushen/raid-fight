@@ -117,7 +117,7 @@ void APaintedHud::DrawInspect()
 	for (int32 i = 0; i < 4; i++)
 	{
 		const float SX = X + 34 + i % 2 * 104, SY = Y + 134 + i / 2 * 38;
-		Symbol(Sums[i].Drawn, SX, SY + 10, 22, White);
+		Symbol(Sums[i].Drawn, SX, SY + 10, 22, StatColour(Sums[i].Drawn));
 		Say(FString::Printf(TEXT("+%d%ls"), Sums[i].Much, Sums[i].Behind), SX + 20, SY, 12, White);
 	}
 	constexpr float First = 250, Each = (InspectW - First - 14) / 5, Size = 92;

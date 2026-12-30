@@ -71,10 +71,10 @@ void ALoungeHud::DrawManager()
 			Spent = One.Spent;
 			const FString Id = FRules::Text(One.Id);
 			FString Text = FRules::Text(One.Text);
-			if (One.Next) Text += TEXT(" Next rank: ") + FRules::Text(One.Next);
 			if (One.RuledOut) Text += TEXT(" You chose the other one.");
 			else if (One.Needs > One.Spent) Text += FString::Printf(TEXT(" Opens with %d points in this branch."), One.Needs);
 			FTwig& Twig = Twigs.Add_GetRef({ FRules::Text(One.Name), Text, One.Row, One.Rank > 0, One.Spent >= One.Needs, One.Needs });
+			if (One.Next) Twig.Next = FRules::Text(One.Next);
 			Twig.Rank = One.Rank;
 			Twig.Ranks = One.MostRanks;
 			if (!One.CanLearn) continue;
@@ -105,7 +105,7 @@ void ALoungeHud::DrawManager()
 	Tell(FRules::Text(Picked->Next ? Picked->Next : Picked->Text), In + 132, Y + 50, Room - Button - 180, 14, Faded(White, Shown));
 	for (const RfManagerTalent& Other : Game->ManagerTalents)
 		if (Other.Branch == Picked->Branch && Other.Row == Picked->Row && Other.Id != Picked->Id)
-			Say(TEXT("Locks out ") + FRules::Text(Other.Name) + TEXT("   /   ") + FRules::Text(Other.Text), In + 132, Y + 92, 12, Faded(Glint, Shown));
+			Say(TEXT("Locks out ") + FRules::Text(Other.Name), In + 132, Y + 92, 12, Faded(Glint, Shown));
 	const float X = In + Room - Button;
 	const bool bOver = Spot(X, Y + 20, Button, H, [this] { Player->Learn(); });
 	Press(X, Y + 20, Button, H, TEXT("Learn"), bOver, true, true);

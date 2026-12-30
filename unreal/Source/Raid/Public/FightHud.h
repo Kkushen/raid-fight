@@ -174,7 +174,11 @@ private:
 	float Due[5] = { -100, -100, -100, -100, -100 }; // when the thing comes that was last called, for every call
 	TArray<int32> SecondCalls;
 	int32 CallTotal = 0;
-	FString LastSecondCall;
+	FString LastSecondCall, SecondFocus;
+	int32 BestCall = -1, WeakCall = -1, LatestCall = -1;
+	TOptional<FVector2D> SecondTip;
+	void DrawSecondTip();
+	int32 LastCallTime[5] = { -1, -1, -1, -1, -1 };
 	FString SecondName;             // of whoever leads next to the player
 	int32 Meter = 0;                // damage, healing, taken, kicks, deaths, or -1: folded away
 	int32 MeterFrom = 0;            // its first line

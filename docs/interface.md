@@ -56,7 +56,8 @@ Beside those there are the colours of classes (`ClassColour`), of an item's qual
 | Tabs of a page | `NavTab` | The open one has a red brushstroke and a gold diamond below |
 | A heading | `Section`, `Head` | Gold Jost capitals with a diamond and a thin line below |
 | Text | `Say`, `Tell` | Open Sans, at least 11, and 13 or more where it matters |
-| A stat, spell, habit, call or order | `Tile`, or `Gem` in a diamond | Its painting. A plain drawing only below 24 |
+| A stat | `Symbol` with `StatColour` | Use the same silhouette on the character sheet and gear. Tint the background on the sheet too. |
+| A spell, habit, call or order | `Tile`, or `Gem` in a diamond | Its painting. A plain drawing only below 24 |
 | Somebody | `Face`, `Painting` | Their face, not the sign of their class |
 | An item | `Treasure` in a `Hollow` | Its whole picture, with a line in the colour of its quality below and only a breath of that light above the line. `CardHigh` says how high a card has to be |
 | A value | `Thin` | A thin light bar on a dark grey track |
@@ -103,3 +104,8 @@ The figures are Epic's Paragon heroes, and everything else has to look as if it 
 - **Areas on the ground** have the pattern that says what to do (`Ground.cpp`). What nobody has to react to leaves no mark.
 - **Nothing may look made by a script**: no even rows of the same thing, no flat colour without a surface, no default material. What is not good enough is left out.
 - Only free things, and only what may be passed on or fetched by everybody. They stand in `CREDITS.md`.
+
+
+### Guild fight logs
+
+Guild → Fight logs lists the 12 most recent player fights with per-raider totals and ability breakdowns. The current fight keeps its detailed timeline until the player leaves. Older saves start with an empty archive. Hover the co-leader above the party to see live call counts, strengths, latest call times and voice strain.

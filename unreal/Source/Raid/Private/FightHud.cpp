@@ -47,7 +47,13 @@ void AFightHud::Watch(AFightDirector* InDirector)
 	Director = InDirector;
 	SecondCalls.Init(0, (int32)ECall::Count);
 	Leader = Cast<ARaidCommander>(PlayerOwner);
-	if (Director->IsGuild()) for (const RfLeader& One : FGuild::Leaders()) if (One.Hired && One.Comes) SecondName = FRules::Text(One.Name);
+	if (Director->IsGuild()) for (const RfLeader& One : FGuild::Leaders()) if (One.Hired && One.Comes)
+	{
+		SecondName = FRules::Text(One.Name);
+		BestCall = One.Best;
+		WeakCall = One.Blind;
+		SecondFocus = FString::Printf(TEXT("Level %d    /    %ls"), One.Level, *FRules::Text(One.Temper));
+	}
 	Director->OnHappening.AddUObject(this, &AFightHud::Happened);
 }
 
@@ -149,6 +155,8 @@ void AFightHud::Happened(const RfEvent& Event)
 				++SecondCalls[Which];
 				++CallTotal;
 				const int32 Elapsed = FMath::Max(0, FMath::FloorToInt(Event.Time - FMath::Max(0.f, Now.State.PulledAt)));
+				LatestCall = Which;
+				LastCallTime[Which] = Elapsed;
 				LastSecondCall = FString::Printf(TEXT("%ls   %d:%02d"), Acts[Which].Name, Elapsed / 60, Elapsed % 60);
 				OtherShout = { SecondName + TEXT(": ") + Shouts[Which], Brass, 0 };
 			}
@@ -345,6 +353,7 @@ void AFightHud::DrawHUD()
 	Rules = Director ? Director->Rules() : nullptr;
 	if (!Rules || !Canvas || !Leader) return;
 	Measure();
+	SecondTip.Reset();
 	Places.Reset();
 	Rolls = FBox2D(ForceInit);
 	const float Seconds = FMath::Min(0.1f, (float)FApp::GetDeltaTime()); // the hand and the eye do not slow down with the fight
@@ -397,6 +406,7 @@ void AFightHud::DrawHUD()
 	else if (Leader->bArranges) DrawParts();
 	DrawLoad();
 	DrawTip();
+	if (SecondTip.IsSet() && !Rules->State.Over && !Leader->bOptions) DrawSecondTip();
 	if (Leader->bOptions) DrawOptions(Leader->Mouse);
 	Rules = nullptr;
 }
@@ -936,16 +946,41 @@ void AFightHud::DrawRaid()
 		const FString Status = !bActive ? FString(TEXT("Assign at the war table")) : !CallTotal ? FString(TEXT("Ready to call")) :
 			FString::Printf(TEXT("%d %ls    Last   %ls"), CallTotal, CallTotal == 1 ? TEXT("call") : TEXT("calls"), *LastSecondCall);
 		Say(Status, X + 14, Y + 32, Fit(Status, 12, 250), CallTotal && OtherShout.Age < 2.4f ? Better : White);
-		if (bActive && Over(X, Y, 276, 60))
-		{
-			FString Detail;
-			for (int32 i = 0; i < (int32)ECall::Count; ++i)
-				Detail += FString::Printf(TEXT("%ls %d   "), Acts[i].Name, SecondCalls[i]);
-			Tip(SecondName + TEXT("   Calls this fight"), Detail, X + 284, Y);
-		}
+		if (bActive && Over(X, Y, 276, 60)) SecondTip = FVector2D(X, Y);
 	}
 	const TCHAR* Names[] = { TEXT("All"), TEXT("Tank"), TEXT("Heal"), TEXT("Melee"), TEXT("Range") };
 	for (int32 i = 0; i < 5; i++) Tab((EButton)((int32)EButton::All + i), Side0 + By.X + i * 56, Top - 42, 52, Names[i], false);
+}
+
+void AFightHud::DrawSecondTip()
+{
+	constexpr float W = 414, H = 398;
+	const FVector2D At = SecondTip.GetValue();
+	const float X = At.X + W + 302 < Across ? At.X + 288 : FMath::Max(12., At.X - W - 12);
+	const float Y = FMath::Clamp((float)At.Y, 12.f, Lowest - H - 12);
+	Sheet(X, Y, W, H);
+	Gem(X + 47, Y + 49, 29, TEXT("key/leader"), Brass);
+	Head(SecondName, X + 92, Y + 24, 23, White);
+	Say(SecondFocus, X + 92, Y + 52, 12, Glint);
+	Fill(X + 20, Y + 88, W - 40, 1, Bronze);
+	Say(TEXT("Call"), X + 24, Y + 100, 12, Grey);
+	Say(TEXT("Count"), X + 292, Y + 100, 12, Grey, 1);
+	Say(TEXT("Last"), X + W - 24, Y + 100, 12, Grey, 1);
+	for (int32 i = 0; i < (int32)ECall::Count; ++i)
+	{
+		const float Row = Y + 130 + i * 44;
+		const int32 When = LastCallTime[i];
+		const FLinearColor Ink = When >= 0 ? White : Grey;
+		if (i == LatestCall) Fill(X + 18, Row, W - 36, 40, Faded(Better, .14f));
+		Tile(FString::Printf(TEXT("call/%d"), i), X + 42, Row + 20, 32, i == LatestCall ? Better : Bronze);
+		Say(Acts[i].Name, X + 70, Row + 9, 13, Ink);
+		if (i == BestCall || i == WeakCall)
+			Say(i == BestCall ? TEXT("Strong") : TEXT("Weak"), X + 163, Row + 10, 11, i == BestCall ? Better : Hurt);
+		Say(FString::FromInt(SecondCalls[i]), X + 292, Row + 9, 13, Ink, 1);
+		Say(When < 0 ? FString(TEXT("-")) : FString::Printf(TEXT("%d:%02d"), When / 60, When % 60), X + W - 24, Row + 9, 13, Ink, 1);
+	}
+	Say(TEXT("Voice strain"), X + 24, Y + 360, 12, Grey);
+	Thin(X + 148, Y + 370, W - 176, Rules->State.CoLeaderRage, Rules->State.CoLeaderRage >= FRules::HotFrom ? Hurt : Brass, 0, 6);
 }
 
 void AFightHud::Tab(EButton What, float X, float Y, float W, const FString& Text, bool bOn)

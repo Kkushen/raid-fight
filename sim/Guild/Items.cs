@@ -36,7 +36,8 @@ public sealed record Item(string Id, string Name, Slot Slot, Quality Quality, in
     /// <summary>Points of the main stat, each one percent more base damage and healing. Null in items from before levels were split up: see <see cref="Loot.Renewed"/>.</summary>
     public int? Points { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public int Might => Points ?? Level;
-    [System.Text.Json.Serialization.JsonIgnore] public int Armour => Slot is Slot.Upper or Slot.Lower ? 2 * Level : 0;
+    public int? ArmourPoints { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public int Armour => ArmourPoints ?? (Slot is Slot.Upper or Slot.Lower ? 2 * Level : 0);
     public Bonus Bonus { get; init; }
     public int Amount { get; init; }              // of the bonus
     public Quirk Boon { get; init; }
@@ -62,8 +63,13 @@ public static class Loot
     private const float PowerPerPoint = 0.01f;    // damage and healing
     private const float BonusChance = 0.8f;       // weapons and armour; rings always have a bonus, trinkets never
     private static readonly float[] MainShares = [0.25f, 0.4f, 0.4f, 0.6f]; // of the points of an item with a bonus
-    // One point per training stage, two from the first raid onward.
-    public static int PointsOf(int level) => level + 1 + Math.Max(0, level - 5);
+    // Greens grow every other stage. Blue and purple pieces grow one point per stage.
+    public static int PointsOf(int level, Quality quality = Quality.Rare) => quality switch
+    {
+        Quality.Uncommon => 2 + (level - 1) / 2,
+        Quality.Epic => level + 2,
+        _ => level + 1,
+    };
     public const int PairPoints = 4;
     /// <summary>How many things a boss carries: three for five raiders, five for ten, nine for twenty. This decides how often a stage has to be repeated.</summary>
     public static int DropsFor(int raiders) => Math.Max(2, (int)MathF.Round(1f + raiders * 0.4f));
@@ -79,7 +85,7 @@ public static class Loot
     };
 
     public static string ItemEffect(Item item) => item.Boon != Quirk.None ? Describe(item.Boon)
-        : item.Bonus == Bonus.None ? "" : $"Two pieces with {PairPoints}+ total {item.Bonus}. {Describe(Pair(item.Bonus))}";
+        : item.Bonus == Bonus.None ? "" : $"Two pieces with {PairPoints}+ total {item.Bonus}, one blue or better. {Describe(Pair(item.Bonus))}";
 
     private static string Short(Quirk boon) => boon switch
     {
@@ -93,7 +99,7 @@ public static class Loot
     private static Loadout Read(IEnumerable<Item> gear, Item? replacement = null)
     {
         int might = 0, health = 0, crit = 0, haste = 0, stamina = 0, spirit = 0;
-        Quirk seen = 0, pairs = 0, boons = 0;
+        Quirk seen = 0, pairs = 0, boons = 0, rare = 0;
         void Add(Item i)
         {
             might += i.Might;
@@ -108,11 +114,13 @@ public static class Loot
                 case Bonus.Spirit: spirit += i.Amount; break;
             }
             Quirk effect = Pair(i.Bonus);
+            if (i.Quality >= Quality.Rare) rare |= effect;
             pairs |= seen & effect;
             seen |= effect;
         }
         foreach (Item i in gear) if (replacement is null || i.Slot != replacement.Slot) Add(i);
         if (replacement is not null) Add(replacement);
+        pairs &= rare;
         if (crit < PairPoints) pairs &= ~Pair(Bonus.Crit);
         if (haste < PairPoints) pairs &= ~Pair(Bonus.Haste);
         if (stamina < PairPoints) pairs &= ~Pair(Bonus.Stamina);
@@ -156,6 +164,7 @@ public static class Loot
         {
             var others = m.Gear.Where(i => i.Slot != item.Slot && i.Bonus == item.Bonus && i.Amount > 0);
             int total = others.Sum(i => i.Amount) + item.Amount;
+            if (others.Any() && item.Quality < Quality.Rare && !others.Any(i => i.Quality >= Quality.Rare)) return $"Need blue {item.Bonus}";
             return total < PairPoints ? $"{item.Bonus} {total}/{PairPoints}" : $"Need 2nd {item.Bonus}";
         }
         return string.Join("  ", changes);
@@ -289,13 +298,14 @@ public static class Loot
     /// Weapons and armour come as often as there are raiders who use them. With wanted, only items that pass it: a guild that
     /// already has everything may get less.
     /// </summary>
-    public static List<Item> Drop(EncounterDef boss, IReadOnlyList<Wearer> raid, Random rng, Func<Item, bool>? wanted = null)
+    public static List<Item> Drop(EncounterDef boss, IReadOnlyList<Wearer> raid, Random rng, Func<Item, bool>? wanted = null, bool shop = false)
     {
+        int size = shop ? 5 : raid.Count is 5 or 10 or 20 ? raid.Count : Encounters.IsRaid(boss) ? 10 : 5;
         int count = DropsFor(raid.Count) + (raid.Count > 5 && boss.Difficulty > Difficulty.Normal ? 1 : 0);
         var drops = new List<Item>();
         for (int tries = 0; drops.Count < count && tries < 60 + count * 8; tries++)
         {
-            Item item = Roll(boss, raid[rng.Next(raid.Count)], rng);
+            Item item = Roll(boss, raid[rng.Next(raid.Count)], size, rng);
             if (wanted is not null && !wanted(item)) continue;
             if (drops.All(d => d.Name != item.Name) || tries > 40 + count * 4) drops.Add(item);
         }
@@ -310,33 +320,40 @@ public static class Loot
         return new Item($"path_{boss.Id}", boss.Drops.Weapons[(int)who.Weapon - 1], Slot.Weapon, Quality.Rare, level, who.Main) { Kind = who.Weapon, Points = might, Bonus = Bonus.Crit, Amount = points - might, From = boss.Name };
     })];
 
-    private static Item Roll(EncounterDef boss, Wearer wearer, Random rng)
+    private static Item Roll(EncounterDef boss, Wearer wearer, int size, Random rng)
     {
         Set set = boss.Drops;
         MainStat main = wearer.Main;
         int level = LevelOf(boss);
-        string id = Guid(rng), from = boss.Name;
+        // Reuse the item's random roll so rarity doesn't change the seeded slot and stat rolls.
+        long roll = rng.NextInt64();
+        string id = roll.ToString("x"), from = boss.Name;
         var slot = (Slot)rng.Next(5);
+        if (size <= 5 && slot == Slot.Trinket && (roll & 1) == 0) slot = (Slot)rng.Next(4);
+        bool special = slot == Slot.Trinket || (roll >> 1) % 16 < (size <= 5 ? 3 : 1);
+        Quality quality = size >= 20 ? Quality.Epic
+            : size <= 5 ? special ? Quality.Rare : Quality.Uncommon
+            : special ? Quality.Epic : Quality.Rare;
         if (slot == Slot.Trinket)
         {
             (string name, Quirk boon) = set.Trinkets[rng.Next(set.Trinkets.Length)];
-            return new Item(id, name, slot, Quality.Epic, level, MainStat.Any) { Points = level, Boon = boon, From = from };
+            return new Item(id, name, slot, quality, level, MainStat.Any) { Points = Math.Max(1, (level + 1) / 2), Boon = boon, From = from };
         }
         Bonus[] fit = BonusesFor(slot, wearer);
-        Bonus bonus = slot == Slot.Ring || rng.NextDouble() < BonusChance ? fit[rng.Next(fit.Length)] : Bonus.None;
-        int points = PointsOf(level);
+        Bonus bonus = slot == Slot.Ring || rng.NextDouble() < (quality == Quality.Uncommon ? .45 : BonusChance) ? fit[rng.Next(fit.Length)] : Bonus.None;
+        int points = PointsOf(level, quality);
         // Rings specialise. Weapons favour reliable output. Armour can roll either way.
         float share = slot switch { Slot.Ring => 0.25f, Slot.Weapon => 0.65f, _ => MainShares[rng.Next(MainShares.Length)] };
         int might = bonus == Bonus.None ? points : Math.Clamp((int)MathF.Round(points * share), 1, points - 1);
         string named = slot == Slot.Ring ? set.Rings[rng.Next(set.Rings.Length)]
             : slot == Slot.Weapon ? set.Weapons[(int)wearer.Weapon - 1] : (slot == Slot.Upper ? set.Uppers : set.Lowers)[(int)main - 1];
-        return new Item(id, named, slot, bonus == Bonus.None ? Quality.Uncommon : Quality.Rare, level, slot == Slot.Ring ? MainStat.Any : main)
+        return new Item(id, named, slot, quality, level, slot == Slot.Ring ? MainStat.Any : main)
         {
+            ArmourPoints = slot is Slot.Upper or Slot.Lower ? level : 0,
             Kind = slot == Slot.Weapon ? wearer.Weapon : WeaponKind.None, Points = might, Bonus = bonus, Amount = points - might, From = from,
         };
     }
 
-    private static string Guid(Random rng) => rng.NextInt64().ToString("x");
 
     public static string Describe(Quirk boon) => boon switch
     {

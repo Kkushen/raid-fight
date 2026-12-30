@@ -468,7 +468,11 @@ void APaintedHud::Tree(const TArray<FTwig>& Twigs, float X, float Y, float W, fl
 				Symbol(TEXT("key/lock"), X + 8, Top + R - 8, 18, Faded(Grey, Shown));
 				Say(FString::FromInt(One.OpensAt), X + 8, Top + R + 2, 12, Faded(Grey, Shown), 0.5f);
 			}
-			if (bOver) Tip(One.Name, One.Text, TipX - 360, Top);
+			if (bOver)
+			{
+				Tip(One.Name, One.Text, TipX - 360, Top);
+				if (!One.Next.IsEmpty()) TipRow(TEXT("stat/power"), TEXT("Next rank"), One.Next);
+			}
 		}
 	}
 }
@@ -623,6 +627,18 @@ void APaintedHud::Halves(const FString& Name, FString& First, FString& Second)
 	if (!Name.Split(TEXT(", "), &First, &Second)) { First = Name; Second.Empty(); }
 }
 
+FLinearColor APaintedHud::StatColour(const FString& Key)
+{
+	if (Key == TEXT("stat/main/1")) return Hex(TEXT("ff665a"));
+	if (Key == TEXT("stat/main/2")) return Hex(TEXT("61e589"));
+	if (Key == TEXT("stat/main/3")) return Hex(TEXT("579aff"));
+	if (Key == TEXT("stat/spirit")) return Hex(TEXT("8de6ff"));
+	if (Key == TEXT("stat/haste")) return Hex(TEXT("ffeb50"));
+	if (Key == TEXT("stat/crit")) return Hex(TEXT("ff963c"));
+	if (Key == TEXT("stat/power")) return Hex(TEXT("eec273"));
+	return FLinearColor::White;
+}
+
 void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)
 {
 	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/stamina"), TEXT("stat/spirit"), TEXT("stat/haste") };
@@ -633,7 +649,8 @@ void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)
 	for (int32 i = 0; i < Count; i++)
 	{
 		const float At = X + (i - (Count - 1) / 2.f) * 78;
-		Symbol(i ? FString(Kinds[Bonus]) : Main, At - 17, Y + 9, 20, Faded(White, Shown));
+		const FString Key = i ? FString(Kinds[Bonus]) : Main;
+		Symbol(Key, At - 17, Y + 9, 20, Faded(StatColour(Key), Shown));
 		Say(Texts[i], At - 3, Y - 1, 12, Faded(White, Shown));
 	}
 }
@@ -721,7 +738,8 @@ void APaintedHud::DrawTip()
 	float Down = Y + 48 + Lines.Num() * 22 + (Lines.Num() ? 6 : 0);
 	for (int32 i = 0; i < TipRows.Num(); i++)
 	{
-		Symbol(TipRows[i].Drawn, X + 31, Down + 11, 22, White);
+		Fill(X + 20, Down - 5, Room, 1, Faded(Hair, .65f));
+		Symbol(TipRows[i].Drawn, X + 31, Down + 11, 22, StatColour(TipRows[i].Drawn));
 		Say(TipRows[i].Gives, X + 54, Down, 12, White);
 		for (int32 k = 0; k < Means[i].Num(); k++) Say(Means[i][k], X + 54, Down + 23 + k * 20, 11, Grey, 0, false);
 		Down += 34 + Means[i].Num() * 20;

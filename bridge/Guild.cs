@@ -102,6 +102,7 @@ public static unsafe partial class Exports
             Session s = Get(fight);
             lock (Gate) if (!Unbooked.Remove(fight)) return 0;
             _report = Ours.Finish(s.Fight);
+            Ours.Remember(s.Fight);
             SaveGuild();
             return Fill(_report.Drops, into, room);
         }

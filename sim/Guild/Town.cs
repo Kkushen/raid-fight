@@ -303,7 +303,7 @@ public sealed partial class Guild
     private int SellTheUseless() => Unclaimed.Where(i => !WorthKeeping(i)).ToArray().Sum(Sell);
 
     /// <summary>What is epic has to be won.</summary>
-    private static bool ForSale(Item i) => i.Quality < Quality.Epic;
+    private static bool ForSale(Item i) => i.Quality < Quality.Epic && i.Slot != Slot.Trinket;
 
     /// <summary>Things somebody could use, as good as what the strongest boss beaten so far carries.</summary>
     private void Restock()
@@ -311,7 +311,7 @@ public sealed partial class Guild
         EncounterDef from = Met().FindLast(e => Kills.ContainsKey(KeyOf(e))) ?? Encounters.Five[0];
         Shelf = [];
         for (int tries = 0; Shelf.Count < OnTheShelf && tries < 20; tries++)
-            foreach (Item i in Loot.Drop(from, [.. Members.Select(m => m.Wears)], Dice(), i => ForSale(i) && Wanted(i)))
+            foreach (Item i in Loot.Drop(from, [.. Members.Select(m => m.Wears)], Dice(), i => ForSale(i) && Wanted(i), shop: true))
                 if (Shelf.Count < OnTheShelf && Shelf.All(o => o.Name != i.Name)) Shelf.Add(i);
     }
 

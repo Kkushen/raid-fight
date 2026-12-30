@@ -603,7 +603,14 @@ void ALoungeHud::DrawStat(const RfStat& Stat, const FString& Drawn, float X, flo
 	constexpr float Buy = 78;
 	const bool bAny = Do && Game->Stats.ContainsByPredicate([](const RfStat& One) { return One.Habit && One.DrillPrice > 0; });
 	const float End = Stat.Habit && bAny ? X + W - Buy - 14 : X + W; // the numbers stay in one line
-	Tile(Drawn, X + 15, Y + 14, 30, Bronze, Shown);
+	if (Drawn.StartsWith(TEXT("stat/")))
+	{
+		const FLinearColor Tint = StatColour(Drawn);
+		Slab(X, Y - 1, 30, 30, 4, ESlab::Dull, Tint, Shown);
+		Fill(X + 2, Y + 1, 26, 26, Faded(Tint, .18f * Shown));
+		Symbol(Drawn, X + 15, Y + 14, 23, Faded(Tint, Shown));
+	}
+	else Tile(Drawn, X + 15, Y + 14, 30, Bronze, Shown);
 	Say(Name, X + 42, Y + 2, 14, Faded(White, Shown), 0, false);
 	Say(Value, End, Y + 2, 14, Faded(FLinearColor::White, Shown), 1);
 	if (Part >= 0) Thin(X, Y + 36, W, Part, Faded(Bar, Shown));
@@ -661,7 +668,11 @@ void ALoungeHud::DrawTraining(const RfMember& Who, bool bRecruit, float In, floa
 			Fill(X - 7, Middle - 1, 14, 2, Faded(Glint, Shown));
 			Fill(X - 1, Middle - 7, 2, 14, Faded(Glint, Shown));
 		}
-		if (bOver) Tip(Name, FRules::Text(Skill.Text) + (Skill.Next ? TEXT(" Next rank: ") + FRules::Text(Skill.Next) : FString()), In + Half + 8, Y);
+		if (bOver)
+		{
+			Tip(Name, FRules::Text(Skill.Text), In + Half + 8, Y);
+			if (Skill.Next) TipRow(TEXT("stat/power"), TEXT("Next rank"), FRules::Text(Skill.Next));
+		}
 	}
 
 	// ---- talents: one of each row ----
@@ -678,16 +689,7 @@ void ALoungeHud::DrawTalents(float X, float Y, float W, float H, TFunction<void(
 	TArray<FTwig> Twigs;
 	for (const RfPick& Pick : Game->Talents)
 	{
-		FString Description = FRules::Text(Pick.Text);
-		if (Count[Pick.Row] > 1)
-		{
-			for (const RfPick& Other : Game->Talents)
-			{
-				if (Other.Row != Pick.Row || Other.Id == Pick.Id) continue;
-				Description += TEXT("\n\n") + FRules::Text(Other.Name) + (Other.Chosen ? TEXT(" (equipped)  ") : TEXT("  ")) + FRules::Text(Other.Text);
-			}
-		}
-		FTwig& One = Twigs.Add_GetRef({ FRules::Text(Pick.Name), Description, Pick.Row, Pick.Chosen != 0, Pick.Open != 0, Pick.OpensAt, nullptr });
+		FTwig& One = Twigs.Add_GetRef({ FRules::Text(Pick.Name), FRules::Text(Pick.Text), Pick.Row, Pick.Chosen != 0, Pick.Open != 0, Pick.OpensAt, nullptr });
 		if (Do && Count[Pick.Row] > 1) One.Do = [Do, Key = FRules::Text(Pick.Id)] { Do(Key); }; // one by itself is learned without asking
 	}
 	const bool bWaits = Do && Game->Talents.ContainsByPredicate([&](const RfPick& One) { return One.Open && Count[One.Row] > 1 && !Game->Talents.ContainsByPredicate([&](const RfPick& Other) { return Other.Row == One.Row && Other.Chosen; }); });

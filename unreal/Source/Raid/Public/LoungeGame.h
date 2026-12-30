@@ -202,6 +202,7 @@ public:
 	bool bTraining = false;     // the second page of a raider
 	bool bGround = false;       // the war table explains the areas on the ground instead of the boss
 	int32 Intro = 0;            // the page of the intro
+	bool bHistory = false;
 	bool bManager = false;      // the guild's second page: the player's own talents
 	FString Picked;             // the one of those that a point would go into. It is for good, so that takes a second step
 	/** Puts the point there. */
@@ -310,6 +311,10 @@ private:
 	void DrawGround();
 	/** The hall, the news, and the other guild. In GuildPage.cpp. */
 	void DrawGuild();
+	void DrawHistory();
+	void SelectPull(int32 Pull, int32 Kind, int32 Who = -1);
+	TArray<RfPast> PastFights, PastTeam, PastAbilities;
+	int32 PastPull = 0, PastKind = 0, PastWho = -1, PastPage = 0;
 	void DrawHall(float X, float Y, float W);
 	/** The player's own level and talents. In ManagerPage.cpp. */
 	void DrawManager();

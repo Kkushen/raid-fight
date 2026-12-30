@@ -221,6 +221,7 @@ struct FGuild
 	/** Oldest first. */
 	static TArray<RfRound> Rounds();
 	/** Newest first. */
+	static TArray<RfPast> History(int32 Pull = -1, int32 Kind = 0, int32 Who = -1);
 	static TArray<RfNews> News();
 	/** The end of the story, line by line, while it waits to be read. Otherwise empty. */
 	static TArray<RfNews> Ending();

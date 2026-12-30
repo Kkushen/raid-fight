@@ -301,7 +301,7 @@ bool APaintedHud::Picture(const FString& File, float X, float Y, float W, float 
 		}
 		if (bItem || Is.bIllustration)
 		{
-			const FColor Colours[] = { FColor(148, 139, 126), FColor(46, 154, 134), FColor(65, 130, 192), FColor(145, 98, 182), FColor(211, 135, 47) };
+			const FColor Colours[] = { FColor(148, 139, 126), FColor(58, 153, 85), FColor(65, 130, 192), FColor(145, 98, 182), FColor(211, 135, 47) };
 			const FColor Tint = Colours[FMath::Clamp(Rarity, 0, 4)];
 			if (Is.bIllustration)
 			{
