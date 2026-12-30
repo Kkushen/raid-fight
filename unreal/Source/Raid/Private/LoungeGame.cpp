@@ -18,8 +18,7 @@
 #include "LoungeParts.h"
 #include "Looks.h"
 #include "Misc/ConfigCacheIni.h"
-#include "NiagaraFunctionLibrary.h"
-#include "NiagaraSystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Options.h"
 #include "RaidLoading.h"
 #include "Rules.h"
@@ -42,8 +41,6 @@ namespace
 	const struct { FVector2D Spot, Looks; } Seats[] = { { { 249, -384 }, { -1, 0 } }, { { -249, -384 }, { 1, 0 } } };
 	constexpr float SofaHeight = 40;
 
-	/** The fire and its logs, from Epic's free examples. Without them the flames of the level burn. */
-	const TCHAR* const Fire = TEXT("/Game/NiagaraExamples/FX_Misc/NS_Fire.NS_Fire");
 	const TCHAR* const Logs = TEXT("/Game/NiagaraExamples/Gallery/StaticMesh/SM_FireplaceLogs.SM_FireplaceLogs");
 	/** Who may sit there, the best first. Nobody stands around in the lounge: they all rest with their weapons drawn. Armour, wings and claws do not go with a sofa. */
 	const TCHAR* const Sitters[] = { TEXT("Gideon/"), TEXT("Aurora/"), TEXT("Countess/"), TEXT("Yin/"), TEXT("Kallari/"), TEXT("Sparrow/") };
@@ -111,6 +108,7 @@ void ALoungeGame::BeginPlay()
 			Flames.Add({ Lamp, Lamp->Intensity, FMath::FRand() * 100 });
 	}
 	Furnish();
+	ProjectArena();
 	Kindle();
 	// the merchant may come without a stall, and the guild without a banner
 	for (const FThing& Thing : Things) if (Thing.Parts.IsEmpty() && FCString::Strcmp(Thing.Tag, TEXT("Stall")) && FCString::Strcmp(Thing.Tag, TEXT("Banner"))) UE_LOGF(LogLounge, Error, "The lounge has no %ls. Run make_lounge.py.", Thing.Tag);
@@ -123,22 +121,63 @@ void ALoungeGame::BeginPlay()
 	Gather();
 }
 
-TArray<FSoftObjectPath> ALoungeGame::Files() { return { FSoftObjectPath(Fire), FSoftObjectPath(Logs) }; }
+TArray<FSoftObjectPath> ALoungeGame::Files() { return { FSoftObjectPath(Logs) }; }
 
 void ALoungeGame::Kindle()
 {
-	UNiagaraSystem* Burns = LoadObject<UNiagaraSystem>(nullptr, Fire, nullptr, LOAD_NoWarn | LOAD_Quiet);
-	if (!Burns) return;
 	AActor* Middle = nullptr;
+	TArray<AActor*> Original;
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
-		if (It->ActorHasTag(TEXT("Flame"))) It->SetActorHiddenInGame(true);
+		if (It->ActorHasTag(TEXT("Flame"))) Original.Add(*It);
 		if (It->ActorHasTag(TEXT("Grate"))) Middle = *It;
 	}
-	if (!Middle) return;
+	if (!Middle || Original.IsEmpty()) return;
 	const FVector At = Middle->GetActorLocation();
-	for (const float Side : { -22.f, 18.f }) // it spreads when it is made larger, so it is two of them
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Burns, At + FVector(Side, 8, 18), FRotator(0, Side * 3, 0), FVector(1.4, 1.2, Side > 0 ? 2.9 : 2.3), false);
+	// One mesh, animated entirely by the level's scrolling noise material.
+	if (UPrimitiveComponent* Plane = Cast<UPrimitiveComponent>(Original[0]->GetRootComponent()); Plane && Plane->GetMaterial(0))
+	{
+		UProceduralMeshComponent* Fire = NewObject<UProceduralMeshComponent>(Original[0]);
+		Fire->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Fire->SetCastShadow(false);
+		TArray<FVector> P;
+		TArray<FVector2D> UV;
+		TArray<int32> Faces;
+		auto Tongue = [&](float X, float Y, float Z, float Width, float Height, float Lean, float Bend)
+		{
+			for (int32 i = 0; i <= 6; i++)
+			{
+				const float T = i / 6.f;
+				const float Centre = X + Lean * T + Bend * FMath::Sin(T * 6.28f) * T;
+				const float Half = Width * (.5f - .16f * T);
+				const int32 N = P.Num();
+				// Fold the softer edge of the flame texture over the ridge of each tongue.
+				const float Ridge = (Bend < 0 ? .604f : .661f) - T * .12f;
+				for (int32 Side : { -1, 0, 1 })
+				{
+					P.Emplace(Centre + Half * Side, Y - T * 6, Z + Height * T);
+					const float U = Side == 0 ? Ridge : 1.f;
+					UV.Emplace(Bend < 0 ? 1 - U : U, 1 - T);
+				}
+				if (i) for (int32 J : { N, N + 1 }) Faces.Append({ J-3, J, J-2, J-2, J, J+1 });
+			}
+		};
+		Tongue(-48, -3, 10, 47, 57, 8, 6);
+		Tongue(-26, -8, 8, 63, 84, 15, -11);
+		Tongue(0, -5, 9, 58, 68, 3, 9);
+		Tongue(21, -9, 11, 54, 83, -4, 12);
+		Tongue(43, -4, 8, 47, 66, 6, -9);
+		Tongue(-15, 9, 10, 52, 43, -5, 6);
+		Tongue(29, 11, 9, 49, 53, -11, 7);
+		Tongue(-32, 18, 3, 62, 33, 5, 7);
+		Tongue(0, 20, 6, 82, 48, -7, -6);
+		Tongue(38, 21, 4, 65, 41, 5, -8);
+		Fire->CreateMeshSection(0, P, Faces, {}, UV, {}, {}, false);
+		Fire->SetMaterial(0, Plane->GetMaterial(0));
+		Fire->SetWorldLocation(At);
+		Fire->RegisterComponent();
+		for (AActor* Old : Original) Old->GetRootComponent()->SetVisibility(false);
+	}
 	if (UStaticMesh* Wood = LoadObject<UStaticMesh>(nullptr, Logs, nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		AStaticMeshActor* Pile = GetWorld()->SpawnActor<AStaticMeshActor>(At + FVector(0, 0, 14), FRotator::ZeroRotator);

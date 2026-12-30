@@ -90,6 +90,7 @@ public:
 	void Reread();
 	bool bScreensDirty = true;
 	void Furnish();
+	void ProjectArena();
 	/** The same after somebody came or went. */
 	void Changed() { Reread(); Gather(); }
 	/** Who this is about to read: stats, spells and talents. */
