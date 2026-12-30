@@ -84,18 +84,21 @@ namespace
 		static const TMap<FString, int32> Cells = {
 			{TEXT("Spells/call_0"), 0}, {TEXT("Spells/call_1"), 1}, {TEXT("Spells/call_2"), 2},
 			{TEXT("Spells/call_3"), 3}, {TEXT("Spells/order_23"), 4}, {TEXT("Spells/order_10"), 5},
-			{TEXT("Spells/call_4"), 6}, {TEXT("Spells/order_26"), 7}, {TEXT("Spells/order_5"), 8}
+			{TEXT("Spells/call_4"), 6}, {TEXT("Spells/order_26"), 7}, {TEXT("Spells/order_5"), 8},
+			{TEXT("Spells/order_21"), 9}, {TEXT("Spells/order_22"), 10}, {TEXT("Spells/order_19"), 11},
+			{TEXT("Spells/order_14"), 12}, {TEXT("Spells/order_15"), 13}, {TEXT("Spells/order_17"), 14},
+			{TEXT("Spells/order_18"), 15}, {TEXT("Spells/order_13"), 16}, {TEXT("Spells/order_20"), 17}
 		};
 		const int32* Cell = Cells.Find(File);
 		if (!Cell) return nullptr;
-		static const TArray<FPainting> Tiles = []()
+		auto ReadSheet = [](const TCHAR* Sheet, bool bOrders)
 		{
 			TArray<FPainting> Result;
 			FImage Image;
-			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art/commands.png");
+			const FString Path = FPaths::ProjectDir() / TEXT("Interface/Art") / Sheet;
 			if (!FPaths::FileExists(Path) || !FImageUtils::LoadImage(*Path, Image) || Image.SizeX < 96 || Image.SizeY < 96) return Result;
 			Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
-			const int32 Rows[] = {0, Image.SizeY / 3, Image.SizeY * 811 / 1254, Image.SizeY};
+			const int32 Rows[] = {0, Image.SizeY / 3, bOrders ? Image.SizeY * 2 / 3 : Image.SizeY * 811 / 1254, Image.SizeY};
 			for (int32 i = 0; i < 9; i++)
 			{
 				FPainting& Tile = Result.AddDefaulted_GetRef();
@@ -107,8 +110,12 @@ namespace
 				for (int32 y = 0; y < Tile.H; y++) Tile.Colours.Append(Start + y * Image.SizeX, Tile.W);
 			}
 			return Result;
-		}();
-		return Tiles.IsValidIndex(*Cell) ? &Tiles[*Cell] : nullptr;
+		};
+		static const TArray<FPainting> Calls = ReadSheet(TEXT("commands.png"), false);
+		static const TArray<FPainting> Orders = ReadSheet(TEXT("orders.png"), true);
+		const TArray<FPainting>& Tiles = *Cell < 9 ? Calls : Orders;
+		const int32 Index = *Cell % 9;
+		return Tiles.IsValidIndex(Index) ? &Tiles[Index] : nullptr;
 	}
 
 	/** Only the last one is kept: what is on the screen has been painted at its size already. */
