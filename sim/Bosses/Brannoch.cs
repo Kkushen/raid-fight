@@ -45,7 +45,7 @@ public static class Brannoch
         Hardnesses = [1f, 2.85f, 3.6f],
         Harder = b => b.Change("boulder", "Heroic, Boulder Toss: Two rocks at once, at two different raiders.", a => a.Its<Zone>(z => z with { Count = 2 })),
         IsLesson = true,
-        Tuning = [new(1.885f, 2.65f, 0.95f, 2.6f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
+        Tuning = [new(1.885f, 2.8f, 0.95f, 2.65f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
         Drops = new(["Iris Guard", "Breach Cutter", "Slipstream Talons", "Relay Bow", "Orbit Staff"], ["Gatecrash Rig", "Runner's Harness", "Field Medic Jacket"],
             ["Piston Greaves", "Quiet Steps", "Vector Boots"], ["Lockring", "Split Halo"],
             [("Last Pulse", Quirk.CheatDeath), ("Brannoch's Scrambler", Quirk.QuickKick)]),

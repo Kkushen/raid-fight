@@ -44,7 +44,7 @@ public static class Ashka
         Hardnesses = [1f, 3.25f, 4.3f],
         Harder = b => b.Change("the_pack", "Heroic, The Pack: Three pups instead of two.", a => a.Its<Summon>(s => s with { Count = new(3, 6, 10, 12) })),
         Asks = false,
-        Tuning = TunedForFive(1.72f, 3.35f, 1.13f, 2.48f),
+        Tuning = TunedForFive(1.74f, 3.5f, 1.13f, 2.52f),
         Drops = new(["Shield of the Old Alpha", "Alpha's Jawbone", "Milk Teeth", "Howling Bow", "Moonlit Antler"], ["Packleader's Hauberk", "Shed Winter Fur", "Howler's Mantle"],
             ["Wolfhide Greaves", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Band Cut from a Collar"],
             [("Paw Print in Amber", Quirk.Fleet), ("First Howl", Quirk.KillRush)]),

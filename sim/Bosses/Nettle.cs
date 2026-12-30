@@ -39,7 +39,7 @@ public static class Nettle
         Hardnesses = [1f, 2.25f, 2.6f],
         Harder = b => b.Change("spore_seeds", "Heroic, Spore Seeds: Three raiders carry a seed instead of two.", a => a.Its<Zone>(z => z with { Count = new(3, 6, 9, 14) })),
         Asks = false,
-        Tuning = TunedForFive(2.4f, 4.183f, 2.0f, 4.312f),
+        Tuning = TunedForFive(2.37f, 4.3f, 2.0f, 4.22f),
         Drops = new(["Barkwall Shield", "Root That Bit Back", "Reed-Thin Blades", "Willow Recurve", "Staff of Slow Rot"], ["Barkmail Hauberk", "Mudlark's Coat", "Robes of Wet Moss"],
             ["Stilts of the Mire", "Leech-Proof Leathers", "Fen-Walker Leggings"], ["Ring of Clinging Ivy", "Toadstool Signet"],
             [("Last Sip of the Brew", Quirk.Vampiric), ("Seed That Never Burst", Quirk.QuickDefense)]),

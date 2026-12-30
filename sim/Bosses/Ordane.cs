@@ -37,7 +37,7 @@ public static class Ordane
         Hardnesses = [1f, 2.2f, 2.6f],
         Harder = b => b.Change("judgement", "Heroic, Judgement: Takes all five to share it instead of four.", a => a.Its<Zone>(z => z with { SoakNeeded = new(5, 10, 18, 34) })),
         Asks = false,
-        Tuning = TunedForFive(2.451f, 3.074f, 1.141f, 2.631f),
+        Tuning = TunedForFive(2.39f, 3.1f, 1.1f, 2.57f),
         Drops = new(["Temple Door Shield", "Verdict", "Candle Snuffers", "Bow of the Last Vigil", "Staff of the Empty Hall"], ["Temple Guard's Cuirass", "Pilgrim's Coat", "Choir Robes for One"],
             ["Kneeler's Greaves", "Processional Leathers", "Vigil Leggings"], ["Halo, Slightly Bent", "Ring of the Closed Door"],
             [("Feather That Never Fell", Quirk.Fleet), ("Prayer Nobody Answered", Quirk.Unshaken)]),
