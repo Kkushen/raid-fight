@@ -84,7 +84,7 @@ The health of a boss and Bloodlust have a frame of their own. Nothing else has.
 
 ## New pictures
 
-Spells, talents, stats, habits, calls and orders are painted from the drawings in `unreal/Interface/symbols.txt` by `unreal/Tools/paint_spells.py`. The two 3 by 3 sheets `Interface/Art/commands.png` and `orders.png` override the main calls and orders. `CommandArt` in `Pictures.cpp` maps each cell to its action. The other ability icons use the brush texture and the original school colours. Items are made in `unreal/Tools/items/`. Whatever comes from somewhere else has to be free to pass on and stands in `CREDITS.md`.
+The four 4 × 4 transparent sheets in `Interface/Art/` cover stats, traits, commands and tides. `IconArt` in `Pictures.cpp` maps each cell to its ability. Other abilities use their silhouettes from `Interface/symbols.txt`. The school colour comes from the paintings made by `unreal/Tools/paint_spells.py`. All use the equipment brush texture. Items are made in `unreal/Tools/items/`. Whatever comes from somewhere else has to be free to pass on and stands in `CREDITS.md`.
 
 ## Everything that is not a screen
 

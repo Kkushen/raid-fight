@@ -1,5 +1,7 @@
 The pictures of items in `unreal/Interface/Items` are our own models, made in Blender. No outside art.
 
+Brannoch's set uses transparent renders in `unreal/Interface/Gear`. Run `blender -b -P gate.py` from this folder for the full set or append `-- 0 11` for the shield and first ring. Slot numbers start at zero in `names.py`. If a PNG is absent the game uses the original JPEG.
+
 ```
 blender -b -P make.py -- renders brannoch            # the items of a boss, about 12 s each on a graphics card
 blender -b -P make.py -- renders "Milk Teeth" 40 720 # one item, quick and rough. With `blend` at the end the model is saved too
