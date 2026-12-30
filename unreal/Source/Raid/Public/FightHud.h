@@ -181,6 +181,18 @@ private:
 	void DrawSecondTip();
 	int32 LastCallTime[5] = { -1, -1, -1, -1, -1 };
 	FString SecondName;             // of whoever leads next to the player
+	struct FMeterRow
+	{
+		int32 Unit;
+		float Much;
+		RfMeter Of;
+		FString Name, Amount, Rate, Share;
+		FLinearColor Colour;
+	};
+	TArray<FMeterRow> MeterRows;
+	float MeterTime = -1;
+	int32 MeterKind = -1;
+	bool bFinalMeter = false;
 	int32 Meter = 0;                // damage, healing, taken, kicks, deaths, or -1: folded away
 	int32 MeterFrom = 0;            // its first line
 	int32 LogTab = 0, LogWho = 0;   // damage, healing, taken or deaths, and of whom. 0 is everybody

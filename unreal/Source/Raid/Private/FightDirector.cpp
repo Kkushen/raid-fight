@@ -936,12 +936,13 @@ void AFightDirector::MarkZones()
 		const float Limit = Fight->State.ArenaRadius + FVector2f(Zone.X, Zone.Y).Size() + 0.5f;
 		const float Length = bLine && Zone.Turns != 0 ? FMath::Min(Zone.Radius, Limit) : Zone.Radius;
 		const float Reach = FMath::Max(bLine ? Length / 2 : Length, 0.5f);
-		const float Angle = Zone.Shape == 0 ? 0 : FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)); // circles lie as the world does, so that their patterns fit together
-		// a decal looks down its own X, and its Y and Z lie on the ground
-		Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X + (bLine ? Zone.DirX * Reach : 0), Zone.Y + (bLine ? Zone.DirY * Reach : 0), 0) * Metre, FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
-		Widen(*Mark->Decal, Reach * Metre);
 		if (Mark->UpdatedAt != Fight->State.Time)
 		{
+			const float Angle = Zone.Shape == 0 ? 0 : FMath::RadiansToDegrees(FMath::Atan2(Zone.DirY, Zone.DirX)); // circles lie as the world does, so that their patterns fit together
+			// a decal looks down its own X, and its Y and Z lie on the ground
+			Mark->Decal->SetActorLocationAndRotation(FVector(Zone.X + (bLine ? Zone.DirX * Reach : 0), Zone.Y + (bLine ? Zone.DirY * Reach : 0), 0) * Metre, FQuat(FRotator(0, Angle, 0)) * FQuat(FRotator(-90, 0, 0)));
+			Widen(*Mark->Decal, Reach * Metre);
+			Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
 			Mark->UpdatedAt = Fight->State.Time;
 			Mark->Paint->SetScalarParameterValue(TEXT("Inner"), Zone.InnerRadius / Reach);
 			Mark->Paint->SetScalarParameterValue(TEXT("HalfAngle"), Zone.HalfAngle);
@@ -979,7 +980,6 @@ void AFightDirector::MarkZones()
 			Mark->Rock->SetActorLocationAndRotation(At, FRotator(Now * 130, Now * 70, 0));
 			if (Part >= 1) { Mark->Rock->Destroy(); Mark->Rock = nullptr; }
 		}
-		Mark->Paint->SetScalarParameterValue(TEXT("Burning"), Zone.Impacted ? 1 : 0);
 	}
 	for (auto It = Zones.CreateIterator(); It; ++It)
 		if (!It->Value.bSeen) { if (It->Value.Decal) It->Value.Decal->Destroy(); if (It->Value.Rock) { if (It->Value.bLay) Break(*It->Value.Rock); It->Value.Rock->Destroy(); } if (It->Value.Floor) It->Value.Floor->Destroy(); It.RemoveCurrent(); }

@@ -246,7 +246,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> Tube;
 	float Loud(const struct FSpellArt& Art) const;
 
-	int32 Bursts = 0;   // this frame
+	float BurstBudget = 4;
+	bool bLightFx = false;
 	float Quiet = 1;    // 1 for a small group
 	double LastHit = 0;
 	double Clock = 0;

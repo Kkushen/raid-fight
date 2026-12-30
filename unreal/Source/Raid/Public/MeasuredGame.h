@@ -33,6 +33,8 @@ private:
 
 	TArray<float> Frames, GameTimes, DrawTimes, GpuTimes;
 	FString Shot;
+	int32 WindowStart = 0;
+	float WindowTime = 0;
 	float Lived = 0, Wait = 4, Bench = 0;
 	bool bShotTaken = false;
 	int32 Film = 0, Filmed = 0;

@@ -1,4 +1,5 @@
 #include "Fighter.h"
+#include "Options.h"
 
 #include "Animation/AnimSequenceBase.h"
 #include "CascadeFunctionLibrary.h"
@@ -32,7 +33,7 @@ AFighter::AFighter()
 void AFighter::Dress(const FFighterLook& InLook, float Scale)
 {
 	Look = InLook;
-	Body->bDisableClothSimulation = Look.bStiff;
+	Body->bDisableClothSimulation = Look.bStiff || FOptions::Get().Quality <= 1;
 	Body->SetSkeletalMeshAsset(Look.Mesh);
 	Body->SetWorldScale3D(FVector(Look.Scale * Scale));
 	if (Look.Block)

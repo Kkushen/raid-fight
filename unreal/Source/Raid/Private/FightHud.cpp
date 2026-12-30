@@ -1441,37 +1441,51 @@ void AFightHud::DrawMeter(float X, float Y, float W, int32 Rows)
 	}
 	if (Meter < 0) return;
 	if (Meter == 4) { DrawDeaths(X, Y + 27, W, Rows); return; }
-	struct FRow { const RfUnit* Who; float Much; RfMeter Of; };
-	TArray<RfMeter> Counted = Rules->Meters();
-	for (RfMeter& One : Counted) One.Avoidable = FMath::Min(One.Avoidable, One.Taken); // the last blow can be larger than what was left
-	TArray<FRow> List;
-	float All = 0;
-	for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++)
+	// Keep scrolling and hover live between snapshots. Never hold pointers into Units.
+	auto& List = MeterRows;
+	const float Now = Rules->State.Time;
+	if (MeterKind != Meter || Now < MeterTime || Now - MeterTime >= 0.15f || bFinalMeter != !!Rules->State.Over)
 	{
-		const RfUnit& Who = Rules->Units[i];
-		const RfMeter* Of = Counted.FindByPredicate([&](const RfMeter& One) { return One.Unit == Who.Id; });
-		if (!Of) continue;
-		const float Much = Meter == 0 ? Of->Damage : Meter == 1 ? Of->Healing : Meter == 2 ? Of->Taken : Of->Kicks + Of->Dispels;
-		if (Much < 0.5f) continue;
-		List.Add({ &Who, Much, *Of });
-		All += Much;
+		MeterKind = Meter;
+		MeterTime = Now;
+		bFinalMeter = !!Rules->State.Over;
+		TArray<RfMeter> Counted = Rules->Meters();
+		for (RfMeter& One : Counted) One.Avoidable = FMath::Min(One.Avoidable, One.Taken); // the last blow can be larger than what was left
+		List.Reset();
+		float All = 0;
+		for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++)
+		{
+			const RfUnit& Who = Rules->Units[i];
+			const RfMeter* Of = Counted.FindByPredicate([&](const RfMeter& One) { return One.Unit == Who.Id; });
+			if (!Of) continue;
+			const float Much = Meter == 0 ? Of->Damage : Meter == 1 ? Of->Healing : Meter == 2 ? Of->Taken : Of->Kicks + Of->Dispels;
+			if (Much < 0.5f) continue;
+			List.Add({ Who.Id, Much, *Of, FRules::Text(Who.Name), {}, {}, {}, ClassColour(FRules::Text(Who.Kind)) });
+			All += Much;
+		}
+		List.Sort([](const FMeterRow& A, const FMeterRow& B) { return A.Much > B.Much; });
+		const float Seconds = FMath::Max(1.f, Rules->Clock());
+		for (FMeterRow& Row : List)
+		{
+			Row.Amount = FString::FormatAsNumber(FMath::RoundToInt(Row.Much));
+			Row.Rate = Meter < 2 ? FString::Printf(TEXT("%.1f"), Row.Much / Seconds) : FString::FormatAsNumber(FMath::RoundToInt(Row.Of.Avoidable));
+			Row.Share = FString::Printf(TEXT("%.0f%%"), 100 * Row.Much / FMath::Max(1.f, All));
+		}
 	}
-	List.Sort([](const FRow& A, const FRow& B) { return A.Much > B.Much; });
-	const float Seconds = FMath::Max(1.f, Rules->Clock());
 	const int32 From = Roll(X, Y + 27, W, Rows, List.Num());
 	const RfUnit* Asked = nullptr;
 	float AskedAt = 0;
 	for (int32 i = From; i < FMath::Min(From + Rows, List.Num()); i++)
 	{
-		const FRow& Row = List[i];
+		const FMeterRow& Row = List[i];
 		const float Top = Y + 27 + (i - From) * 23;
 		const bool bOver = Meter < 3 && Over(X, Top, W, 23);
-		if (bOver) { Asked = Row.Who; AskedAt = Top; }
-		const FLinearColor Class = ClassColour(FRules::Text(Row.Who->Kind));
+		if (bOver) { Asked = Rules->Units.FindByPredicate([&](const RfUnit& U) { return U.Id == Row.Unit; }); AskedAt = Top; }
+		const FLinearColor Class = Row.Colour;
 		Fill(X, Top, W, 21, Faded(Night, 0.84f));
 		Fill(X, Top, W * Row.Much / List[0].Much, 21, Dulled(Class));
 		Say(FString::FromInt(i + 1), X + 8, Top + 2, 10, White);
-		Say(FRules::Text(Row.Who->Name), X + 26, Top + 1, Fit(FRules::Text(Row.Who->Name), 11, W - 190), FLinearColor::White);
+		Say(Row.Name, X + 26, Top + 1, Fit(Row.Name, 11, W - 190), FLinearColor::White);
 		if (Meter == 3)
 		{
 			// kicks, then dispels
@@ -1481,14 +1495,14 @@ void AFightHud::DrawMeter(float X, float Y, float W, int32 Rows)
 			Say(FString::FromInt(Row.Of.Dispels), X + W - 34, Top + 1, 11, Row.Of.Dispels ? FLinearColor::White : Grey);
 			continue;
 		}
-		Say(FString::FormatAsNumber(FMath::RoundToInt(Row.Much)), X + W - 98, Top + 1, 11, White, 1);
-		if (Meter < 2) Say(FString::Printf(TEXT("%.1f"), Row.Much / Seconds), X + W - 52, Top + 1, 11, FLinearColor::White, 1);
+		Say(Row.Amount, X + W - 98, Top + 1, 11, White, 1);
+		if (Meter < 2) Say(Row.Rate, X + W - 52, Top + 1, 11, FLinearColor::White, 1);
 		else // what nobody had to stand in
 		{
 			Fill(X, Top + 18, W * Row.Of.Avoidable / List[0].Much, 3, Hurt);
-			if (Row.Of.Avoidable >= 0.5f) Say(FString::FormatAsNumber(FMath::RoundToInt(Row.Of.Avoidable)), X + W - 52, Top + 1, 11, Worse, 1);
+			if (Row.Of.Avoidable >= 0.5f) Say(Row.Rate, X + W - 52, Top + 1, 11, Worse, 1);
 		}
-		Say(FString::Printf(TEXT("%.0f%%"), 100 * Row.Much / FMath::Max(1.f, All)), X + W - 8, Top + 1, 11, White, 1);
+		Say(Row.Share, X + W - 8, Top + 1, 11, White, 1);
 		if (bOver) Frame(X, Top, W, 21, 1, Glint);
 	}
 	if (Asked) DrawWork(*Asked, X > Across / 2 ? X - 392 : X + W + 16, AskedAt, 380);

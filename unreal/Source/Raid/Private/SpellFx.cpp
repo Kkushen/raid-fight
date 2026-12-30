@@ -1,4 +1,5 @@
 #include "SpellFx.h"
+#include "Options.h"
 
 #include "CascadeFunctionLibrary.h"
 #include "Animation/AnimSequenceBase.h"
@@ -22,7 +23,7 @@
 namespace
 {
 	const TCHAR* const Souls = TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulSiphon/FX/P_SoulSwirls");
-	constexpr int32 MostBursts = 6; // a frame. More at once is noise to the eye and work for the graphics card
+	constexpr int32 MostBursts = 6; // maximum credit. More at once is noise to the eye and work for the graphics card
 
 	template <class T = UParticleSystem> T* Load(const TCHAR* Path)
 	{
@@ -114,7 +115,7 @@ void USpellFx::Give(FSpellGlow& Glow)
 	Glow = FSpellGlow();
 }
 
-void USpellFx::Crowd(int32 Raiders) { Quiet = FMath::GetMappedRangeValueClamped(FVector2f(5, 20), FVector2f(0.85f, 0.4f), (float)Raiders); }
+void USpellFx::Crowd(int32 Raiders) { bLightFx = FOptions::Get().Quality <= 1; Quiet = FMath::GetMappedRangeValueClamped(FVector2f(5, 20), FVector2f(0.85f, 0.4f), (float)Raiders); }
 
 float USpellFx::Loud(const FSpellArt& Art) const { return Art.bFoe ? 1 : Quiet; }
 
@@ -128,6 +129,12 @@ UParticleSystemComponent* USpellFx::Glow(int32 School, USceneComponent* On, FNam
 
 UFXSystemComponent* USpellFx::Spawn(UFXSystemAsset* What, const FTransform& Where, const FLinearColor& Colour, bool bKeep)
 {
+	if (!bKeep)
+	{
+		// Shared by muzzle flashes and impacts, even when several sim steps land together.
+		if (BurstBudget < 1) return nullptr;
+		BurstBudget -= 1;
+	}
 	if (UNiagaraSystem* New = ::Cast<UNiagaraSystem>(What))
 	{
 		UNiagaraComponent* Made = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), New, Where.GetLocation(), Where.Rotator(), Where.GetScale3D(), !bKeep, false, bKeep ? ENCPoolMethod::ManualRelease : ENCPoolMethod::AutoRelease);
@@ -135,11 +142,12 @@ UFXSystemComponent* USpellFx::Spawn(UFXSystemAsset* What, const FTransform& Wher
 		Dye(Made, Colour);
 		Made->SetCustomTimeDilation(bKeep ? 1 : 1.7f); // made for the eye alone. In a fight the ground has to be free again soon
 		Made->Activate(true);
-		if (!bKeep) // what comes back from the pool may still be in the list from the last time
+		Endings.RemoveAllSwap([Made](const FSpellEnding& E) { return E.What == Made; });
+		if (!bKeep)
 		{
-			FSpellEnding* Mine = Endings.FindByPredicate([Made](const FSpellEnding& E) { return E.What == Made; });
-			if (!Mine) { Mine = &Endings.AddDefaulted_GetRef(); Mine->What = Made; }
-			Mine->Left = 0.7f;
+			FSpellEnding& End = Endings.AddDefaulted_GetRef();
+			End.What = Made;
+			End.Left = bLightFx ? 0.45f : 0.7f;
 		}
 		return Made;
 	}
@@ -151,6 +159,17 @@ UParticleSystemComponent* USpellFx::Pooled(UParticleSystem* What, const FTransfo
 	UParticleSystemComponent* Made = UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), What, Where, !bKeep, bKeep ? EPSCPoolMethod::ManualRelease : EPSCPoolMethod::AutoRelease);
 	// The engine forgets that one from the pool has its shaders already, complains about it, and the game stands still while it writes that down
 	if (Made && !Made->GetPSOPrecacheComponentData().IsPSOPrecacheCalled()) Made->PrecachePSOs();
+	if (Made)
+	{
+		// A pooled impact may come back as a missile before its old deadline.
+		Endings.RemoveAllSwap([Made](const FSpellEnding& E) { return E.What == Made; });
+		if (!bKeep)
+		{
+			FSpellEnding& End = Endings.AddDefaulted_GetRef();
+			End.What = Made;
+			End.Left = bLightFx ? 0.6f : 1.2f;
+		}
+	}
 	return Made;
 }
 
@@ -181,7 +200,7 @@ void USpellFx::Dye(UFXSystemComponent* What, const FLinearColor& Colour)
 
 void USpellFx::Burst(UFXSystemAsset* What, const FVector& Where, float Size, const FLinearColor& Colour)
 {
-	if (!What || Bursts++ >= MostBursts) return;
+	if (!What) return;
 	Spawn(What, FTransform(FRotator::ZeroRotator, Where, FVector(Size)), Colour, false);
 }
 
@@ -234,13 +253,13 @@ void USpellFx::Blast(int32 School, const FVector& Where, float Size) { if (Schoo
 void USpellFx::Arrive(FName Spell, int32 School, const FVector& Chest, const FVector& Feet)
 {
 	const FSpellArt* Art = ArtOf(Spell);
-	if (!Art) { Hit(School, Chest, Quiet < 0.8f ? 0.38f : 0.6f); return; }
-	const float Size = Loud(*Art);
-	if (!Art->bFoe && Art->HitSize <= 1 && Quiet < 0.8f) // twenty of them hit something all the time, and nobody looks at each of these
+	if ((!Art || (!Art->bFoe && Art->HitSize <= 1)) && (Quiet < 0.8f || bLightFx)) // twenty of them hit something all the time, and nobody looks at each of these
 	{
-		if (Clock - LastHit < 0.15) return;
+		if (Clock - LastHit < (bLightFx ? 0.22 : 0.15)) return;
 		LastHit = Clock;
 	}
+	if (!Art) { Hit(School, Chest, Quiet < 0.8f ? 0.38f : 0.6f); return; }
+	const float Size = Loud(*Art);
 	Burst(Art->Hit, Chest, Art->HitSize * Size, Art->Colour);
 	Burst(Art->Ground, Feet + FVector(0, 0, 5), Art->GroundSize * Size, Art->Colour);
 }
@@ -334,7 +353,8 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 	Flight.Spell = Spell;
 	if (!bOwn) { Flight.Missile = Pooled(Schools[School].Missile, FTransform(Flight.From), true); return &Flight; }
 	const FRotator Way = (Flight.To - From).Rotation();
-	if (UFXSystemAsset* Goes = Find(Art->Flies)) Flight.Missile = Spawn(Goes, FTransform(Way, From, FVector(Art->FliesSize * Loud(*Art))), Art->Colour, true);
+	if (!bLightFx || Art->bFoe || (!Art->Shaft && Art->Missile == EMissile::None))
+		if (UFXSystemAsset* Goes = Find(Art->Flies)) Flight.Missile = Spawn(Goes, FTransform(Way, From, FVector(Art->FliesSize * Loud(*Art))), Art->Colour, true);
 	if (Art->Shaft)
 	{
 		Flight.Shaft = NewObject<UStaticMeshComponent>(Stage);
@@ -347,7 +367,7 @@ FSpellFlight* USpellFx::Launch(FName Spell, int32 School, const FVector& From, c
 	}
 	if (Art->Missile == EMissile::None) return &Flight;
 	Flight.Body = Art->Shape ? Body(*Art->Shape, Art->Colour) : Take(Ball, OrbPaint, Art->Colour);
-	Flight.Tail = Take(Cone, TailPaint, Art->Colour * Loud(*Art));
+	if (!bLightFx || Art->bFoe) Flight.Tail = Take(Cone, TailPaint, Art->Colour * Loud(*Art));
 	if (Flight.Body.Paint && !Art->Shape) Flight.Body.Paint->SetScalarParameterValue(TEXT("Power"), Art->Missile == EMissile::Orb ? 1.5f : 3);
 	const float Size = Art->Size * Loud(*Art);
 	if (Flight.Body.Mesh) Flight.Body.Mesh->SetWorldScale3D(Art->Shape ? FVector(Size) : Art->Missile == EMissile::Arrow ? FVector(1.1, 0.07, 0.07) * Size : Art->Missile == EMissile::Disc ? FVector(0.75, 0.75, 0.14) * Size : FVector(0.34) * Size);
@@ -564,12 +584,16 @@ void USpellFx::Soul(int32 Id, const FVector& Where, const AFighter* Owner, const
 void USpellFx::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
-	Bursts = 0;
+	BurstBudget = FMath::Min(bLightFx ? 3.f : float(MostBursts), BurstBudget + Seconds * (bLightFx ? 10.f : 32.f));
 	Clock += Seconds;
 	for (int32 i = Endings.Num() - 1; i >= 0; i--)
 	{
 		if ((Endings[i].Left -= Seconds) > 0) continue;
-		if (UNiagaraComponent* What = ::Cast<UNiagaraComponent>(Endings[i].What.Get())) { What->SetCustomTimeDilation(5); What->Deactivate(); } // the rest of its life goes by quickly
+		if (UFXSystemComponent* What = Endings[i].What.Get(); What && What->IsActive())
+		{
+			if (UNiagaraComponent* New = ::Cast<UNiagaraComponent>(What)) New->SetCustomTimeDilation(5);
+			What->Deactivate();
+		}
 		Endings.RemoveAtSwap(i);
 	}
 	for (int32 i = Flights.Num() - 1; i >= 0; i--)
@@ -618,6 +642,7 @@ void USpellFx::Tick(float Seconds)
 		const AFighter* On = Stay.On.Get();
 		if (On && On->IsDown() && !Stay.bStays) Stay.Ends = FMath::Min(Stay.Ends, Stay.Age);
 		if (Stay.Age >= Stay.Ends + Fading || !On) { Drop(Stay); Stays.RemoveAt(i); continue; }
+		if (Stay.bStays && !Stay.Stands && !Stay.Shell.Mesh && Stay.Age - Seconds >= 0.6f && Stay.Age < Stay.Ends) continue;
 		if (!Stay.bStays) Stay.Where = On->GetActorLocation();
 		const FSpellArt* Art = ArtOf(Stay.Spell);
 		const float Grown = FMath::InterpEaseOut(0.f, 1.f, FMath::Min(1.f, Stay.Age / 0.3f), 2.f), Fade = FMath::Clamp((Stay.Ends + Fading - Stay.Age) / Fading, 0.f, 1.f);
@@ -630,10 +655,15 @@ void USpellFx::Tick(float Seconds)
 		if (Stay.Shell.Mesh && Art)
 		{
 			const bool bDome = Art->Shell > 3;
-			Stay.Shell.Mesh->SetWorldLocationAndRotation(bDome ? Stay.Where : On->GetActorLocation() + FVector(0, 0, On->Height() * 0.5f), FRotator(0, bDome ? 0 : On->Heading(), 0));
-			Stay.Shell.Mesh->SetWorldScale3D(FVector(Art->Shell * 2 * (bDome ? Grown : 0.8f + 0.2f * Grown)));
-			Stay.Shell.Paint->SetScalarParameterValue(TEXT("Fade"), Fade * Grown * Art->Strength * Loud(*Art) * (bDome ? 1 : 1 + 2 * FMath::Exp(-Stay.Age * 3)) * (Covered.Contains(On) && !bDome ? 0 : 1));
-			if (!bDome) Covered.Add(On); // several around one raider hide them, the newest is enough
+			const bool bCovered = !bDome && Covered.Contains(On);
+			Stay.Shell.Mesh->SetVisibility(!bCovered);
+			if (!bCovered)
+			{
+				Stay.Shell.Mesh->SetWorldLocationAndRotation(bDome ? Stay.Where : On->GetActorLocation() + FVector(0, 0, On->Height() * 0.5f), FRotator(0, bDome ? 0 : On->Heading(), 0));
+				Stay.Shell.Mesh->SetWorldScale3D(FVector(Art->Shell * 2 * (bDome ? Grown : 0.8f + 0.2f * Grown)));
+				Stay.Shell.Paint->SetScalarParameterValue(TEXT("Fade"), Fade * Grown * Art->Strength * Loud(*Art) * (bDome ? 1 : 1 + 2 * FMath::Exp(-Stay.Age * 3)));
+				if (!bDome) Covered.Add(On); // several around one raider hide them, the newest is enough
+			}
 		}
 		if (Stay.Around.Mesh && Art) // out of the ground, and back into it
 		{

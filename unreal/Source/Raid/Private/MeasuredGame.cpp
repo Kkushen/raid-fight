@@ -53,11 +53,24 @@ void AMeasuredGame::Tick(float Seconds)
 	if (!Shot.IsEmpty() && Bench <= 0 && !bShotTaken && Lived >= Wait) { FScreenshotRequest::RequestScreenshot(Shot, true, false); bShotTaken = true; }
 	if (Bench > 0 && Lived >= Wait)
 	{
-		if (FApp::GetDeltaTime() > 0.02) UE_LOGF(LogRaid, Display, "SLOW %.1f ms: %ls", FApp::GetDeltaTime() * 1000, *Doing());
-		Frames.Add(Seconds * 1000);
+		if (FApp::GetDeltaTime() > 0.05) UE_LOGF(LogRaid, Display, "SLOW %.1f ms: %ls", FApp::GetDeltaTime() * 1000, *Doing());
+		Frames.Add(FApp::GetDeltaTime() * 1000); // world delta is clamped during a long hitch
 		GameTimes.Add(FPlatformTime::ToMilliseconds(GGameThreadTime));
 		DrawTimes.Add(FPlatformTime::ToMilliseconds(GRenderThreadTime));
 		GpuTimes.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()));
+		WindowTime += Seconds;
+		if (WindowTime >= 15)
+		{
+			auto Mean = [&](const TArray<float>& Values)
+			{
+				double Total = 0;
+				for (int32 i = WindowStart; i < Values.Num(); ++i) Total += Values[i];
+				return Total / (Values.Num() - WindowStart);
+			};
+			UE_LOGF(LogRaid, Display, "INTERVAL %.0f s: frame %.2f game %.2f render %.2f gpu %.2f ms", Lived - Wait, Mean(Frames), Mean(GameTimes), Mean(DrawTimes), Mean(GpuTimes));
+			WindowStart = Frames.Num();
+			WindowTime = 0;
+		}
 	}
 	if (Bench > 0 ? Lived >= Wait + Bench : bShotTaken && Lived >= Wait + 1.5f)
 	{
