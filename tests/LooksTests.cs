@@ -71,21 +71,28 @@ public class LooksTests
         });
     }
 
+    private static void PaintedItem(string name)
+    {
+        string key = name.ToLowerInvariant().Replace(' ', '_');
+        string path = BridgeTests.Find("unreal", "Interface", "Gear", key + ".png");
+        using var image = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[26];
+        image.ReadExactly(header);
+        Assert.True(header[25] == 6, $"{name} needs an RGBA PNG for the painted background");
+    }
+
+    [Fact]
+    public void EverySupplyHasAPicture() => Assert.All(Guild.Offers, offer => PaintedItem(offer.Name));
+
     [Fact]
     public void EverythingABossCarriesHasAPicture()
     {
-        string items = Path.GetDirectoryName(BridgeTests.Find("unreal", "Interface", "Items", "milk_teeth.jpg"))!;
         Wearer[] everybody = [.. Classes.All.Select(c => c.Wears)];
         Assert.All(Encounters.All, boss =>
         {
             var names = Enumerable.Range(0, 300).SelectMany(seed => Loot.Drop(boss, everybody, new Random(seed))).Select(i => i.Name).ToHashSet();
             Assert.Equal(15, names.Count);
-            Assert.All(names, n =>
-            {
-                string key = n.ToLowerInvariant().Replace(' ', '_');
-                Assert.True(File.Exists(Path.Combine(items, "..", "Gear", key + ".png")) ||
-                    File.Exists(Path.Combine(items, key + ".jpg")), $"no picture of {n}");
-            });
+            Assert.All(names, PaintedItem);
         });
     }
 

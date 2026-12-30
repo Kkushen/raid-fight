@@ -1,6 +1,8 @@
 The pictures of items in `unreal/Interface/Items` are our own models, made in Blender. No outside art.
 
-Brannoch uses original square illustrations in `unreal/Interface/Gear` with their own backgrounds. The filename follows the current drop name in `sim/Bosses/Brannoch.cs`, in lowercase with underscores for spaces. The old Blender designs and names remain available for reference. Running `blender -b -P gate.py` exports those to `renders/legacy-gate`.
+Boss drops and supplies use transparent square RGBA paintings in `unreal/Interface/Gear`. File names follow the current names in the rules, lowercase with underscores for spaces. Leave clear space around each silhouette, including inside the rings. `Pictures.cpp` uses the alpha channel to add portrait brushwork tinted by rarity, then adds strokes to the item midtones at display size.
+
+The old Blender designs and names remain available for reference. Running `blender -b -P gate.py` exports those to `renders/legacy-gate`.
 
 ```
 blender -b -P make.py -- renders brannoch            # the items of a boss, about 12 s each on a graphics card
