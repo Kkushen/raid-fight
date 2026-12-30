@@ -249,7 +249,31 @@ public static class Loot
         // The first word of a boss's old name is still his id.
         EncounterDef? from = Encounters.All.FirstOrDefault(e => e.Name == item.From) ?? Encounters.All.FirstOrDefault(e => e.Id == (item.From ?? "").Split(',')[0].ToLowerInvariant());
         if (item.Points is null) item = item with { Points = item.Boon != Quirk.None ? item.Level : item.Bonus == Bonus.None ? (2 * item.Level + 2) : item.Level, Amount = item.Bonus == Bonus.None ? 0 : (2 * item.Level + 2) - item.Level };
-        item = item with { From = from?.Name ?? item.From, Name = item.Name switch { "Morvane's Claws" => "Torrick's Claws", "Ashbound Breastplate" => "Gate Warden's Breastplate", _ => item.Name } };
+        item = item with
+        {
+            From = from?.Name ?? item.From,
+            Name = item.Name switch
+            {
+                "Morvane's Claws" => "Torrick's Claws",
+                "Ashbound Breastplate" => "Gate Warden's Breastplate",
+                "Shield of the Broken Gate" => "Iris Guard",
+                "Battering Beam" => "Breach Cutter",
+                "Hinge-Iron Blades" => "Slipstream Talons",
+                "Gatewatch Bow" => "Relay Bow",
+                "Branch from the Broken Gate" => "Orbit Staff",
+                "Gatekeeper's Breastplate" => "Gatecrash Rig",
+                "Doorman's Leathers" => "Runner's Harness",
+                "Vest of Patched Banners" => "Field Medic Jacket",
+                "Greaves That Held the Door" => "Piston Greaves",
+                "Climber's Breeches" => "Quiet Steps",
+                "Leggings of the Long Walk" => "Vector Boots",
+                "Door Knocker Ring" => "Lockring",
+                "Band of the First Watch" => "Split Halo",
+                "Last Nail of the Gate" => "Last Pulse",
+                "Brannoch's Lost Voice" => "Brannoch's Scrambler",
+                _ => item.Name
+            }
+        };
         if (item.Slot != Slot.Weapon || item.Kind != WeaponKind.None) return item;
         WeaponKind kind = owner is Wearer w && w.Main == item.Main ? w.Weapon : item.Main switch { MainStat.Strength => WeaponKind.Shield, MainStat.Agility => WeaponKind.Blades, _ => WeaponKind.Staff };
         return item with { Kind = kind, Name = from?.Drops.Weapons[(int)kind - 1] ?? item.Name };

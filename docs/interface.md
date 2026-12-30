@@ -93,7 +93,7 @@ The figures are Epic's Paragon heroes, and everything else has to look as if it 
 - **One accent.** Old gold (`Brass`) is the colour of the guild, in the lounge as on the screens. Cold light belongs to the map on the war table. Neon belongs nowhere.
 - **Shapes** repeat those of the interface: eight corners, cut edges, a thin gold line let into something dark. Nothing round and soft, no plain boxes.
 - **Screens in the lounge** show what the real page shows: the same signs, faces and pictures, in the same colours. `unreal/Tools/hub/screens.py` draws them from the files of the interface, so nothing is drawn twice.
-- **Items** are modelled in Blender, one design for each name, in daylight on dark grey. Keep the studio wall smooth so `Pictures.cpp` can isolate the item and add the painted rarity background. `unreal/Tools/items/README.md` says how.
+- **Items** use a square painted panel in `Interface/Gear` with a single silhouette and a faint geometric background. Where there is no panel, the Blender renders in `Interface/Items` use a smooth grey studio wall so `Pictures.cpp` can isolate the item. See `unreal/Tools/items/README.md`.
 - **Spells** have the colour of their school (`AFightDirector::ColourOf`), and paintings of them the same one. An effect is bright where it hits and for as long as it hits, and thin on its way.
 - **Areas on the ground** have the pattern that says what to do (`Ground.cpp`). What nobody has to react to leaves no mark.
 - **Nothing may look made by a script**: no even rows of the same thing, no flat colour without a surface, no default material. What is not good enough is left out.

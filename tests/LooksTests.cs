@@ -80,7 +80,12 @@ public class LooksTests
         {
             var names = Enumerable.Range(0, 300).SelectMany(seed => Loot.Drop(boss, everybody, new Random(seed))).Select(i => i.Name).ToHashSet();
             Assert.Equal(15, names.Count);
-            Assert.All(names, n => Assert.True(File.Exists(Path.Combine(items, n.ToLowerInvariant().Replace(' ', '_') + ".jpg")), $"no picture of {n}"));
+            Assert.All(names, n =>
+            {
+                string key = n.ToLowerInvariant().Replace(' ', '_');
+                Assert.True(File.Exists(Path.Combine(items, "..", "Gear", key + ".png")) ||
+                    File.Exists(Path.Combine(items, key + ".jpg")), $"no picture of {n}");
+            });
         });
     }
 

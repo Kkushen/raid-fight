@@ -644,7 +644,14 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 	const float Middle = X + W / 2, High = H - 88;
 	Slab(X, Y, W, H, 16, bLit ? ESlab::Chosen : ESlab::Dull, FLinearColor::Transparent, Shown);
 	Treasure(Item, X + 3, Y + 3, W - 6, High - 3, FMath::Min(W, High) * 0.84f);
-	if (bLit) Slab(X, Y, W, H, 16, ESlab::Rim, FLinearColor::Transparent, Shown); // the picture lies over its corner
+	const FLinearColor Edge = bLit ? Glint : Hex(TEXT("968873"));
+	if (Item.Level > 0 && High >= 90)
+	{
+		Diamond(X + 27, Y + 27, 24, Faded(Night, 0.94f * Shown));
+		Diamond(X + 27, Y + 27, 24, Faded(Edge, Shown), 1.5f);
+		Say(FString::FromInt(Item.Level), X + 27, Y + 15, 13, Faded(White, Shown), 0.5f);
+	}
+	Slab(X, Y, W, H, 16, ESlab::Rim, Edge, Shown * (bLit ? 1.f : 0.68f));
 	Fill(X + 15, Y + H - 49, W - 30, 1, Faded(QualityColour(Item.Quality), 0.32f * Shown));
 	Diamond(Middle, Y + H - 49, 3, Faded(QualityColour(Item.Quality), Shown));
 	if (Fit(Name, 12, W - 18) > 10) Say(Name, Middle, Y + H - 78, Fit(Name, 12, W - 18), Faded(White, Shown), 0.5f);

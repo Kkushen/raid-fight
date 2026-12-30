@@ -448,6 +448,18 @@ public unsafe class TownTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void GateGearKeepsItsRollsOnLoad()
+    {
+        Guild g = New(4);
+        Item radio = new("legacy", "Brannoch's Lost Voice", Slot.Trinket, Quality.Epic, 2, MainStat.Any)
+            { Points = 2, Boon = Quirk.QuickKick, From = Brannoch.Boss.Name };
+        g.Unclaimed.Add(radio);
+        Guild back = Guild.Load(g.Save());
+        Assert.Contains(radio with { Name = "Brannoch's Scrambler" }, back.Unclaimed);
+        Assert.Contains(radio with { Name = "Brannoch's Scrambler" }, Guild.Load(back.Save()).Unclaimed);
+    }
+
+    [Fact]
     public void AnOldSaveGetsTheNewThings()
     {
         Guild g = New(4);
@@ -457,7 +469,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         (g.Version, g.Gold, g.Quests, g.Shelf, g.Applicants) = (0, 0, [], [], []);
         Guild back = Guild.Load(g.Save());
         Assert.Equal((Prices.Start, 3, 3, 5), (back.Gold, back.Quests.Count, back.Shelf.Count, back.Applicants.Count));
-        Assert.Equal(("Gatewatch Bow", "Shield of the Broken Gate"), (back.Find("yolofant")!.Gear[0].Name, back.Unclaimed[0].Name));
+        Assert.Equal(("Relay Bow", "Iris Guard"), (back.Find("yolofant")!.Gear[0].Name, back.Unclaimed[0].Name));
         Assert.All(back.Members, m => Assert.Equal((3, 2), (Guild.LevelOf(m), m.Def.Talents.Count))); // four wins open two rows, and both offer a choice
         Assert.Equal(back.Save(), Guild.Load(back.Save()).Save());
     }

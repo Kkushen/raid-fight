@@ -46,9 +46,9 @@ public static class Brannoch
         Harder = b => b.Change("boulder", "Heroic, Boulder Toss: Two rocks at once, at two different raiders.", a => a.Its<Zone>(z => z with { Count = 2 })),
         IsLesson = true,
         Tuning = [new(1.885f, 2.65f, 0.95f, 2.6f), new(4.4f, 2.85f, 1.2f, 3f), new(9.5f, 2.6f, 1.2f, 3.4f), new(18f, 2.6f, 1.2f, 3.6f)],
-        Drops = new(["Shield of the Broken Gate", "Battering Beam", "Hinge-Iron Blades", "Gatewatch Bow", "Branch from the Broken Gate"], ["Gatekeeper's Breastplate", "Doorman's Leathers", "Vest of Patched Banners"],
-            ["Greaves That Held the Door", "Climber's Breeches", "Leggings of the Long Walk"], ["Door Knocker Ring", "Band of the First Watch"],
-            [("Last Nail of the Gate", Quirk.CheatDeath), ("Brannoch's Lost Voice", Quirk.QuickKick)]),
+        Drops = new(["Iris Guard", "Breach Cutter", "Slipstream Talons", "Relay Bow", "Orbit Staff"], ["Gatecrash Rig", "Runner's Harness", "Field Medic Jacket"],
+            ["Piston Greaves", "Quiet Steps", "Vector Boots"], ["Lockring", "Split Halo"],
+            [("Last Pulse", Quirk.CheatDeath), ("Brannoch's Scrambler", Quirk.QuickKick)]),
     };
 
     private static BossAbility Boulder(float first, float every) => new(new("boulder", "Boulder Toss", Physical, 1.6f), first, every)

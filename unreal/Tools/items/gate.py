@@ -8,7 +8,7 @@ from mathutils import Vector, Matrix
 
 here = Path(__file__).resolve().parent
 items = runpy.run_path(str(here / 'names.py'))['SETS']['brannoch']
-out = here.parents[1] / 'Interface' / 'Gear'
+out = here / 'renders' / 'legacy-gate'
 out.mkdir(parents=True, exist_ok=True)
 data = bpy.data
 
