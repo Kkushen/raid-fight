@@ -115,7 +115,12 @@ void USpellFx::Give(FSpellGlow& Glow)
 	Glow = FSpellGlow();
 }
 
-void USpellFx::Crowd(int32 Raiders) { bLightFx = FOptions::Get().Quality <= 1; Quiet = FMath::GetMappedRangeValueClamped(FVector2f(5, 20), FVector2f(0.85f, 0.4f), (float)Raiders); }
+void USpellFx::Crowd(int32 Raiders)
+{
+	bLightFx = FOptions::Get().Quality <= 1;
+	bBriefBuffs = bLightFx && Raiders > 10;
+	Quiet = FMath::GetMappedRangeValueClamped(FVector2f(5, 20), FVector2f(0.85f, 0.4f), (float)Raiders);
+}
 
 float USpellFx::Loud(const FSpellArt& Art) const { return Art.bFoe ? 1 : Quiet; }
 
@@ -389,6 +394,8 @@ void USpellFx::Begin(FName Spell, const AFighter* On, float Seconds)
 	Stay.Spell = Spell; Stay.On = On; Stay.Ends = Seconds; Stay.bStays = Art->bStays;
 	Stay.Where = On->GetActorLocation() * FVector(1, 1, 0);
 	PutOn(*Art, On, Stay.Worn);
+	// In large raids a personal buff needs an opening flash, not a looping emitter.
+	Stay.bBrief = bBriefBuffs && On->bRaider && Art->bLasts && !Art->bFoe && Art->Self && !Stay.Worn.IsEmpty();
 	if (USkeletalMesh* Shape = Art->Stands ? ::Cast<USkeletalMesh>(Held.FindRef(Art->Stands).Get()) : nullptr)
 	{
 		Stay.Heading = On->Heading();
@@ -643,6 +650,11 @@ void USpellFx::Tick(float Seconds)
 	{
 		FSpellStay& Stay = Stays[i];
 		Stay.Age += Seconds;
+		if (Stay.bBrief && Stay.Age >= 1.2f)
+		{
+			TakeOff(Stay.Worn);
+			Stay.bBrief = false;
+		}
 		constexpr float Fading = 0.35f;
 		const AFighter* On = Stay.On.Get();
 		if (On && On->IsDown() && !Stay.bStays) Stay.Ends = FMath::Min(Stay.Ends, Stay.Age);

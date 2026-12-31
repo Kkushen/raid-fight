@@ -78,6 +78,8 @@ struct FSpellStay
 {
 	GENERATED_BODY()
 
+	bool bBrief = false;
+
 	UPROPERTY(Transient) FSpellGlow Shell;
 	UPROPERTY(Transient) TObjectPtr<UDecalComponent> Rune;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RunePaint;
@@ -247,7 +249,7 @@ private:
 	float Loud(const struct FSpellArt& Art) const;
 
 	float BurstBudget = 4;
-	bool bLightFx = false;
+	bool bLightFx = false, bBriefBuffs = false;
 	float Quiet = 1;    // 1 for a small group
 	double LastHit = 0;
 	double Clock = 0;
