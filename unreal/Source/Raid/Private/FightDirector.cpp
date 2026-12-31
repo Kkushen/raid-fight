@@ -1,4 +1,5 @@
 #include "FightDirector.h"
+#include "Options.h"
 
 #include "Backstage.h"
 #include "BossLooks.h"
@@ -252,6 +253,13 @@ AFighter* AFightDirector::Bring(int32 Index)
 	Fighter->Dress(LookFor(Wears(Index)), Scale);
 	Fighter->Body->SetBoundsScale(1.8f); // a swung weapon reaches far out of them, and out there old shadows are never wiped away
 	Fighter->Body->bEnableUpdateRateOptimizations = Raiders > 10; // it leaves out poses, and a blow is over in a few of them
+	// Keep the boss at full detail and reduce mesh cost for crowded raids.
+	const int32 Quality = FOptions::Get().Quality;
+	if (Unit.Role != RoleBoss && (Quality == 0 || (Quality == 1 && Raiders > 10)))
+	{
+		const int32 Last = Fighter->Body->GetNumLODs() - 1;
+		if (Last > 0) Fighter->Body->SetMinLOD(FMath::Min(Last, Quality == 0 ? 2 : 1));
+	}
 	Fighter->bRaider = Unit.Role < RoleBoss;
 	Fighter->bHelper = Unit.Role > RoleBoss;
 	Fighter->Place(FVector2D(Unit.X, Unit.Y) * Metre, FVector2D(Unit.FaceX, Unit.FaceY), false);

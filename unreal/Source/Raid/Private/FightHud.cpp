@@ -45,6 +45,13 @@ namespace
 void AFightHud::Watch(AFightDirector* InDirector)
 {
 	Director = InDirector;
+	RaidLabels.Reset();
+	AuraTime = -1;
+	MeterKind = -1;
+	// Large raids first show portraits on the results screen. Decode sheets during loading.
+	if (const FRules* Fight = Director->Rules())
+		for (int32 i = 0; i < Director->RaidSize() && i < Fight->Units.Num(); ++i)
+			Meet(Fight->Units[i].Id, Director->Find(Fight->Units[i].Id));
 	SecondCalls.Init(0, (int32)ECall::Count);
 	Leader = Cast<ARaidCommander>(PlayerOwner);
 	if (Director->IsGuild()) for (const RfLeader& One : FGuild::Leaders()) if (One.Hired && One.Comes)
@@ -185,17 +192,61 @@ void AFightHud::Happened(const RfEvent& Event)
 	}
 }
 
-TArray<const RfAura*> AFightHud::IllsOf(int32 Who) const
+void AFightHud::PrepareRaid()
 {
-	TArray<const RfAura*> All;
+	const int32 Count = FMath::Min(Director->RaidSize(), Rules->Units.Num());
+	const bool bResize = LabelScale != Unit || RaidLabels.Num() != Count;
+	bool bFit = bResize;
+	RaidLabels.SetNum(Count);
+	LabelScale = Unit;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const RfUnit& Who = Rules->Units[i];
+		FRaidLabel& Label = RaidLabels[i];
+		if (bResize || Label.NameId != Who.Name)
+		{
+			Label.NameId = Who.Name;
+			Label.Name = FRules::Text(Who.Name);
+			for (int32& Size : Label.NameSize) Size = 0;
+		}
+		if (Label.KindId != Who.Kind)
+		{
+			Label.KindId = Who.Kind;
+			Label.Kind = FRules::Text(Who.Kind);
+			Label.Colour = ClassColour(Label.Kind);
+		}
+		if (Label.SpecialId != Who.Special)
+		{
+			Label.SpecialId = Who.Special;
+			Label.Special = FRules::Text(Who.Special);
+			bFit = true;
+		}
+	}
+	if (bFit)
+	{
+		SpecialSize = 11;
+		for (const FRaidLabel& Label : RaidLabels)
+			if (Label.SpecialId) SpecialSize = Fit(Label.Special, SpecialSize, (Count > 5 ? (350.f - 3) / 2 : 350.f) - 84);
+	}
+	if (!bResize && AuraTime == Rules->State.Time) return;
+	AuraTime = Rules->State.Time;
+	// Copy the visible effects once per simulation step. The bridge replaces its arrays on read.
+	TMap<int32, int32, TInlineSetAllocator<32>> Slots;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		RaidLabels[i].Ills.Reset();
+		Slots.Add(Rules->Units[i].Id, i);
+	}
 	for (const RfAura& One : Rules->Auras)
 	{
-		if (One.Unit != Who || !One.Harmful) continue;
-		const FString Id = FRules::Text(One.Id);
-		if (Id == TEXT("last_shot") || Id.StartsWith(TEXT("shot_"))) continue; // these have a number over their heads
-		if (One.Cleansable) All.Insert(&One, 0); else All.Add(&One);
+		if (!One.Harmful) continue;
+		const int32* Index = Slots.Find(One.Unit);
+		if (!Index) continue;
+		const FString& Id = FRules::Text(One.Id);
+		if (Id == TEXT("last_shot") || Id.StartsWith(TEXT("shot_"))) continue;
+		auto& Ills = RaidLabels[*Index].Ills;
+		if (One.Cleansable) Ills.Insert(One, 0); else Ills.Add(One);
 	}
-	return All;
 }
 
 // ---- where everything is ----
@@ -368,12 +419,13 @@ void AFightHud::DrawHUD()
 	if (Director->RaidSize() <= 10 || Rules->State.Over) // at the end everybody is on the screen
 		for (int32 i = 0; i < Director->RaidSize() && i < Rules->Units.Num(); i++) if (Rules->Units[i].Alive || Rules->State.Over) Meet(Rules->Units[i].Id, Director->Find(Rules->Units[i].Id));
 	if (const RfUnit* One = Alone()) if (One->Alive) Meet(One->Id, Director->Find(One->Id));
-	if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) Meet(Rules->Units[Director->RaidSize()].Id, Director->Find(Rules->Units[Director->RaidSize()].Id), true);
+	if (!Rules->State.Over && Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) Meet(Rules->Units[Director->RaidSize()].Id, Director->Find(Rules->Units[Director->RaidSize()].Id), true);
 	if (!Rules->State.Over) // the end has the screen for itself
 	{
 		Fade(0, 800, Across, 280, FLinearColor(0, 0, 0, 0.6f)); // or bright ground swallows the names of the buttons
 		DrawOverHeads(); DrawNamed();
 		if (Director->Arrived() && Rules->Units.IsValidIndex(Director->RaidSize())) DrawBoss(Rules->Units[Director->RaidSize()]);
+		PrepareRaid();
 		DrawRaid();
 		DrawComing();
 		if (Director->Arrived()) { DrawTargets(); DrawButtons(); if (Leader->Knows(EButton::Bloodlust)) DrawLust(); }
@@ -885,9 +937,10 @@ void AFightHud::DrawRaid()
 	for (int32 i = 0; i < FMath::Min(Raid, Rules->Units.Num()); i++)
 	{
 		const RfUnit& Who = Rules->Units[i];
-		const FString Kind = FRules::Text(Who.Kind);
+		FRaidLabel& Label = RaidLabels[i];
+		const FString& Kind = Label.Kind;
 		const float X = Side0 + By.X + R + i / 5 * (W + (bSmall ? 7 : R + 14)), Middle = Top + (i % 5 + 0.5f) * Step, Y = Middle - H / 2, Part = Who.Alive ? FMath::Clamp(Who.Hp / Who.MaxHp, 0.f, 1.f) : 0;
-		const FLinearColor Class = ClassColour(Kind);
+		const FLinearColor Class = Label.Colour;
 		const bool bChosen = Leader->Selected.Contains(Who.Id), bOver = Leader->Hovered == Who.Id, bAimed = Boss.Casting && Boss.CastTarget == Who.Id;
 		Slant(X, Y, W, H, Faded(Night, 0.86f));
 		Slant(X, Y, W * Part, H, Dulled(Class));
@@ -907,10 +960,12 @@ void AFightHud::DrawRaid()
 		else if (!bSmall) Face(Who.Id, Kind, X, Middle, R, bAimed ? Danger : bOver ? Brass : Class, bChosen, Who.Alive ? 1 : 0.35f);
 		else Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
 		if (bSmall && (bChosen || bAimed || bOver)) Frame(X - 2, Y - 2, W + 4, H + 4, 2, bAimed ? Danger : bChosen ? Glint : Brass);
-		const TArray<const RfAura*> Sick = Who.Alive ? IllsOf(Who.Id) : TArray<const RfAura*>();
-		const int32 Shows = FMath::Min(Sick.Num(), bSmall ? 2 : 3);
+		const auto& Sick = Label.Ills;
+		const int32 Shows = Who.Alive ? FMath::Min(Sick.Num(), bSmall ? 2 : 3) : 0;
 		const float In = X + (bSmall ? 10 : R + 10);
-		Say(FRules::Text(Who.Name), In, Middle - (bSmall ? 17 : 12), Fit(FRules::Text(Who.Name), bSmall ? 10 : 13, X + W - In - (bSmall ? 18 + Shows * 19 : 62)), Who.Alive ? FLinearColor::White : Grey);
+		int32& NameSize = Label.NameSize[Shows];
+		if (!NameSize) NameSize = Fit(Label.Name, bSmall ? 10 : 13, X + W - In - (bSmall ? 18 + Shows * 19 : 62));
+		Say(Label.Name, In, Middle - (bSmall ? 17 : 12), NameSize, Who.Alive ? FLinearColor::White : Grey);
 		const float End = X + W - (bSmall ? 20 : 24), Line = bSmall ? Middle + 9 : Middle; // of the lamps
 		if (!Who.Alive) Symbol(Rules->State.Raises > 0 ? TEXT("role/1") : TEXT("key/dead"), End, Middle, 20, Rules->State.Raises > 0 ? Better : Grey);
 		else
@@ -939,7 +994,7 @@ void AFightHud::DrawRaid()
 		const bool bNumber = !bSmall && Director->NamedOnes().ContainsByPredicate([&](const AFightDirector::FNamed& One) { return One.Who == Who.Id && One.At > Now; });
 		for (int32 n = 0; n < Shows; n++)
 		{
-			const RfAura& Ill = *Sick[n];
+			const RfAura& Ill = Sick[n];
 			const float Size = bSmall ? 10 : 15, IX = bSmall ? X + W - 20 - n * 19 : X + W + (bNumber ? 58 : 20) + n * 34, IY = bSmall ? Y + 11 : Middle, Left = Ill.Duration > 0 ? Ill.ExpiresAt - Now : 1e6f;
 			const FLinearColor School = AFightDirector::ColourOf(Ill.School);
 			if (Ill.Cleansable) Diamond(IX, IY, Size, Faded(Better, 0.65f + 0.35f * FMath::Sin(Clock * 6)), 0, bSmall ? 6 : 10); // a healer can take it off
@@ -1521,8 +1576,7 @@ void AFightHud::DrawSpecials()
 	Tab(EButton::AllSpecials, Left, Top - 34, 100, KeyFor(EButton::AllSpecials) + TEXT("  All now"), false);
 	Tab(EButton::Save, Left + 106, Top - 34, 118, KeyFor(EButton::Save) + TEXT("  Save them"), Alive && Saving * 2 >= Alive);
 	Tab(EButton::Raise, Left + 230, Top - 34, 120, Rules->State.Raises > 0 ? FString::Printf(TEXT("%ls  Raise (%d)"), *KeyFor(EButton::Raise), Rules->State.Raises) : FString::Printf(TEXT("Raise in %.0f"), Rules->State.RaiseAt - Now), false);
-	int32 Size = 11; // the same for all of them
-	for (int32 i = 0; i < Raid; i++) if (Rules->Units[i].Special) Size = Fit(FRules::Text(Rules->Units[i].Special), Size, W - 84);
+	const int32 Size = SpecialSize;
 	for (int32 i = 0; i < Raid; i++)
 	{
 		const RfUnit& Who = Rules->Units[i];
@@ -1531,17 +1585,17 @@ void AFightHud::DrawSpecials()
 		const float X = Left + (i / Tall) * (W + Gap), Y = Top + (i % Tall) * (H + Gap), Wait = Who.SpecialAt - Now;
 		const FBox2D Where(FVector2D(X, Y) * Unit, FVector2D(X + W, Y + H) * Unit);
 		const bool bOver = Where.IsInside(Leader->Mouse), bReady = Who.Alive && Wait <= 0 && !Rules->IsSilent();
-		const FLinearColor Class = ClassColour(FRules::Text(Who.Kind));
+		const FLinearColor Class = RaidLabels[i].Colour;
 		const bool bWaits = Who.Alive && Wait > 0;
 		Slant(X, Y, W, H, Faded(Night, 0.84f));
 		if (bWaits) Slant(X, Y, W * (1 - FMath::Clamp(Wait / FMath::Max(1.f, Who.SpecialCool), 0.f, 1.f)), H, Faded(Class, 0.14f));
 		else if (bReady) Slant(X, Y, W, H, Faded(Class, bOver ? 0.45f : 0.26f));
 		if (const float Flash = Flashes.FindRef((int32)What); Flash > 0) Slant(X, Y, W, H, Faded(FLinearColor::White, 0.5f * Flash));
 		Fill(X, Y, 3, H, Who.Alive ? Class : Grey);
-		const FString Special = FRules::Text(Who.Special);
+		const FString& Special = RaidLabels[i].Special;
 		Tile(Special, X + 21, Y + H / 2, FMath::Min(28.f, H - 6), Faded(Bronze, 0.6f), bReady ? 1 : 0.5f);
 		Say(Special, X + 42, Y + 1, Size, bReady ? FLinearColor::White : Grey);
-		Say(FRules::Text(Who.Name), X + 42, Y + H - 16, 9, Who.Alive ? FMath::Lerp(Class, White, 0.35f) : Grey, 0, false);
+		Say(RaidLabels[i].Name, X + 42, Y + H - 16, 9, Who.Alive ? FMath::Lerp(Class, White, 0.35f) : Grey, 0, false);
 		if (bWaits) Head(FString::Printf(TEXT("%.0f"), FMath::CeilToFloat(Wait)), X + W - 14, Y + H / 2 - 8, 22, White, 1, false);
 		else if (Who.Alive && Who.Saves) Diamond(X + W - 24, Y + H / 2, 7, Glint); // kept for later
 		Places.Add({ Where, What });

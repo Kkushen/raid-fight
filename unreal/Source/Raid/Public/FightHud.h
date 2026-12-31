@@ -115,7 +115,18 @@ private:
 	void Happened(const RfEvent& Event);
 	struct FFall { int32 Who; float At; TArray<RfHit> Hits; };
 	/** What the enemy has put on this raider. What a healer can take off comes first. */
-	TArray<const RfAura*> IllsOf(int32 Who) const;
+	struct FRaidLabel
+	{
+		int32 NameId = -1, KindId = -1, SpecialId = -1;
+		FString Name, Kind, Special;
+		FLinearColor Colour;
+		int32 NameSize[4] = {};
+		TArray<RfAura, TInlineAllocator<3>> Ills;
+	};
+	TArray<FRaidLabel> RaidLabels;
+	float LabelScale = 0, AuraTime = -1;
+	int32 SpecialSize = 11;
+	void PrepareRaid();
 	const FFall* LastFall(int32 Who) const;
 	/** Answers where the next one would begin. */
 	float DrawFall(const FFall& Fall, float X, float Y, float W, int32 Most = 5);
