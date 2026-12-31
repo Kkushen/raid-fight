@@ -194,12 +194,12 @@ void AFightHud::Happened(const RfEvent& Event)
 
 void AFightHud::PrepareRaid()
 {
-	const int32 Count = FMath::Min(Director->RaidSize(), Rules->Units.Num());
-	const bool bResize = LabelScale != Unit || RaidLabels.Num() != Count;
+	const int32 RaidCount = FMath::Min(Director->RaidSize(), Rules->Units.Num());
+	const bool bResize = LabelScale != Unit || RaidLabels.Num() != RaidCount;
 	bool bFit = bResize;
-	RaidLabels.SetNum(Count);
+	RaidLabels.SetNum(RaidCount);
 	LabelScale = Unit;
-	for (int32 i = 0; i < Count; ++i)
+	for (int32 i = 0; i < RaidCount; ++i)
 	{
 		const RfUnit& Who = Rules->Units[i];
 		FRaidLabel& Label = RaidLabels[i];
@@ -226,13 +226,13 @@ void AFightHud::PrepareRaid()
 	{
 		SpecialSize = 11;
 		for (const FRaidLabel& Label : RaidLabels)
-			if (Label.SpecialId) SpecialSize = Fit(Label.Special, SpecialSize, (Count > 5 ? (350.f - 3) / 2 : 350.f) - 84);
+			if (Label.SpecialId) SpecialSize = Fit(Label.Special, SpecialSize, (RaidCount > 5 ? (350.f - 3) / 2 : 350.f) - 84);
 	}
 	if (!bResize && AuraTime == Rules->State.Time) return;
 	AuraTime = Rules->State.Time;
 	// Copy the visible effects once per simulation step. The bridge replaces its arrays on read.
 	TMap<int32, int32, TInlineSetAllocator<32>> Slots;
-	for (int32 i = 0; i < Count; ++i)
+	for (int32 i = 0; i < RaidCount; ++i)
 	{
 		RaidLabels[i].Ills.Reset();
 		Slots.Add(Rules->Units[i].Id, i);

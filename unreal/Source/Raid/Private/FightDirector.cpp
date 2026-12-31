@@ -258,7 +258,7 @@ AFighter* AFightDirector::Bring(int32 Index)
 	if (Unit.Role != RoleBoss && (Quality == 0 || (Quality == 1 && Raiders > 10)))
 	{
 		const int32 Last = Fighter->Body->GetNumLODs() - 1;
-		if (Last > 0) Fighter->Body->SetMinLOD(FMath::Min(Last, Quality == 0 ? 2 : 1));
+		if (Last > 0) Fighter->Body->OverrideMinLOD(FMath::Min(Last, Quality == 0 ? 2 : 1));
 	}
 	Fighter->bRaider = Unit.Role < RoleBoss;
 	Fighter->bHelper = Unit.Role > RoleBoss;
