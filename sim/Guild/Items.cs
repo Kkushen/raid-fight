@@ -61,7 +61,8 @@ public sealed record Item(string Id, string Name, Slot Slot, Quality Quality, in
 /// </summary>
 internal readonly record struct Taste(float Crit, float Haste, float Room = 999f, float CritPays = 0f, float SpiritPays = 0f)
 {
-    public float Output(Stats s) => (1f + Crit * s.Crit / 100f) * (1f + Haste * MathF.Min(s.Haste, Room + CritPays * s.Crit + SpiritPays * s.Spirit) / 100f) / (1f + Haste * MathF.Min(0f, Room) / 100f);
+    // Yard weights were measured with double crits. Keep the resource benefit intact.
+    public float Output(Stats s, float critDamage) => (1f + (Crit + critDamage - 2f) * s.Crit / 100f) * (1f + Haste * MathF.Min(s.Haste, Room + CritPays * s.Crit + SpiritPays * s.Spirit) / 100f) / (1f + Haste * MathF.Min(0f, Room) / 100f);
 }
 
 /// <summary>What bosses carry. Every boss has its own names; level follows boss and difficulty.</summary>
@@ -213,7 +214,13 @@ public static class Loot
     {
         Stats s = gear.Stats + (m.Born?.Stats ?? default);
         float power = 1f + PowerPerPoint * gear.Might + Prices.Growth(m.Xp);
-        return (power * Classes.Get(m.Def.Class).Taste.Output(s), Vitality(gear.Health, m.Xp) + s.MoreHealth);
+        ClassDef cls = Classes.Get(m.Def.Class);
+        float critDamage = Skills.CritMultiplier;
+        if (s.Crit > 0 && cls.Role != Role.Healer)
+            for (int i = 0; i < m.Def.Talents.Count; i++)
+                foreach (Perk perk in cls.Talent(m.Def.Talents[i]).Perks)
+                    if (perk is Gain gain) critDamage = MathF.Max(critDamage, gain.CritDamage);
+        return (power * cls.Taste.Output(s, critDamage), Vitality(gear.Health, m.Xp) + s.MoreHealth);
     }
 
     /// <summary>What it would change for them to wear this instead of what they have in that place, in percent.</summary>

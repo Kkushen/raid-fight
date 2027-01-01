@@ -33,8 +33,8 @@ public static class Sheet
         "reaver" => "Frenzy already grants attack speed. Crit adds burst to those fast swings.",
         "lightbringer" => "Direct crits return mana. Spirit sustains long fights when Haste drains it.",
         "wildkeeper" => "Haste speeds up healing ticks. Spirit helps keep heals running on long pulls.",
-        "tidecaller" => "Crit can double Healing Wave. Add Spirit if faster casts drain your mana.",
-        "stormkeeper" => "Intellect strengthens heals. Direct crits restore mana as well as doubling hits.",
+        "tidecaller" => "Crit boosts Healing Wave. Add Spirit if faster casts drain your mana.",
+        "stormkeeper" => "Intellect strengthens heals. Direct crits also restore mana.",
         _ => ""
     };
 
@@ -49,14 +49,16 @@ public static class Sheet
         int main = (int)MathF.Round((m.Power - 1f) * 100f);
         SpellDef[] kit = Skills.Trained(Guild.Kit(m), m.Ranks);
         SpellDef usual = (m.Role == Role.Healer ? kit.Where(x => x.IsHeal).MaxBy(x => x.Amount) : kit.LastOrDefault(x => x.Amount > 0f && x.Use == Use.Always)) ?? kit[^1]; // what they press most
+        float critDamage = Talents.Gains(cls, m.Def.Talents).CritDamage;
+        string critical = critDamage == Skills.CritMultiplier ? "Critical hits and heals land for 180%." : "Critical hits deal 200% damage. Critical heals land for 180%.";
         string gives = cls.MostCharges > 0 ? cls.Kit.FirstOrDefault(x => x.Lights > 0 && x.Amount > 0f) is SpellDef builder ? $" A critical {builder.Name} also gives one more {Singular(cls.Charges)}." : ""
             : cls.Resource == Resource.None ? "" : $" A direct crit also gives back {Skills.Num(Skills.CritGives(cls))} {cls.Resource.ToString().ToLowerInvariant()}.";
         var lines = new List<StatLine>
         {
             new(m.Main.ToString().ToLowerInvariant(), m.Main.ToString(), $"+{main}", $"One point adds 1% base damage and healing. Every 5 XP adds one point and 1% base health up to level 10.",
                 $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Health comes from XP, armour and Stamina.", false),
-            new("crit", "Crit", $"{s.Crit}%", $"The chance that a hit or heal counts double.{gives}",
-                s.Crit == 0 ? "Nothing yet. Look for gear with crit." : $"About one in {MathF.Round(100f / s.Crit)} hits counts double.", false),
+            new("crit", "Crit", $"{s.Crit}%", $"{critical}{gives}",
+                s.Crit == 0 ? "Nothing yet. Look for gear with crit." : $"About one in {MathF.Round(100f / s.Crit)} hits is critical.", false),
             new("haste", "Haste", $"{s.Haste}%", $"One point makes attacks, casts and everything over time 1% faster.{(cls.Resource == Resource.Mana ? " Mana can run out sooner. Spirit restores it." : "")}",
                 s.Haste == 0 ? "Nothing yet. Look for gear with haste." : $"What took 10 seconds takes {S(10f / (1f + s.Haste / 100f))}.", false),
             new("stamina", "Stamina", $"+{s.Stamina}", "One point is 1.5% more health, on top of XP and armour.", $"Health is {Skills.Num(health * (m.Vitality + s.MoreHealth))} instead of {Skills.Num(health * m.Vitality)}.", false),

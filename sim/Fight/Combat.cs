@@ -478,13 +478,13 @@ public sealed partial class Fight
         else if (PickEnemy(by) is Enemy target && InRange(by, end, target)) Land(by, end, target);
     }
 
-    /// <summary>2 for a critical hit, otherwise 1. Nobody without crit costs a roll, so their fights stay as they were.</summary>
-    private float Luck(Unit by, Unit on)
+    /// <summary>Nobody without crit costs a roll, so their fights stay as they were.</summary>
+    private float Luck(Unit by, Unit on, bool healing = false)
     {
         if (by.Crit <= 0f || Roll() >= by.Crit) return 1f;
         _lucky = true;
         Emit(EventKind.Critical, by.Id, on.Id);
-        return 2f;
+        return healing ? Skills.CritMultiplier : by.Gains.CritDamage;
     }
 
     private bool _lucky; // since LandOn last looked
@@ -532,7 +532,7 @@ public sealed partial class Fight
     private void Heal(Raider target, float amount, Raider healer, string what, School school)
     {
         if (!target.Alive) return;
-        float luck = Luck(healer, target);
+        float luck = Luck(healer, target, healing: true);
         amount *= healer.HealingDoneMod * luck;
         float real = MathF.Min(amount, target.MaxHp - target.Hp);
         target.Hp += real;

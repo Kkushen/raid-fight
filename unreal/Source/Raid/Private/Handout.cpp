@@ -89,11 +89,14 @@ FString FHandout::Owner(int32 Id) const
 
 void APaintedHud::DrawStatChanges(const RfMember& Who, const RfGain& Gain, float Right, float Mid, float Room, float Height)
 {
-	static const TCHAR* Mains[] = { TEXT("Main"), TEXT("Str"), TEXT("Agi"), TEXT("Int") };
-	const struct { int32 Amount; const TCHAR* Name; } Stats[] = {
-		{ Gain.Power, Mains[FMath::Clamp(Who.Main, 0, 3)] }, { Gain.Crit, TEXT("Crit") },
-		{ Gain.Haste, TEXT("Haste") }, { Gain.Stamina, TEXT("Stam") },
-		{ Gain.Spirit, TEXT("Spirit") }, { Gain.Armour, TEXT("Arm") }
+	static const FString Keys[] = {
+		TEXT("stat/power"), TEXT("stat/main/1"), TEXT("stat/main/2"), TEXT("stat/main/3"),
+		TEXT("stat/crit"), TEXT("stat/haste"), TEXT("stat/stamina"), TEXT("stat/spirit"), TEXT("role/0")
+	};
+	const struct { int32 Amount; const FString& Key; bool Percent; } Stats[] = {
+		{ Gain.Power, Keys[FMath::Clamp(Who.Main, 0, 3)], false }, { Gain.Crit, Keys[4], true },
+		{ Gain.Haste, Keys[5], true }, { Gain.Stamina, Keys[6], false },
+		{ Gain.Spirit, Keys[7], false }, { Gain.Armour, Keys[8], true }
 	};
 	// Gains first. Even a swap changing all six stats fits in two lines.
 	int32 Order[6], Many = 0;
@@ -103,14 +106,17 @@ void APaintedHud::DrawStatChanges(const RfMember& Who, const RfGain& Gain, float
 	if (!Many) { Say(TEXT("Same stats"), Right, Mid - 9, 10, Faded(Grey, Shown), 1); return; }
 	const int32 Columns = (Many + 1) / 2;
 	const float Step = Room / Columns;
-	const int32 Size = Height < 48 || Columns == 3 ? 10 : Columns == 2 ? 11 : 12;
+	const int32 Size = Height < 48 || Columns == 3 ? 11 : 12;
+	const float Icon = Columns == 3 ? 13.f : Height < 48 ? 15.f : 18.f;
 	for (int32 i = 0; i < Many; ++i)
 	{
 		const auto& Stat = Stats[Order[i]];
-		const FString Label = FString::Printf(TEXT("%+d %ls"), Stat.Amount, Stat.Name);
+		const FString Label = FString::Printf(TEXT("%+d%ls"), Stat.Amount, Stat.Percent ? TEXT("%") : TEXT(""));
 		const float End = Right - (FMath::Min(Columns, Many - i / Columns * Columns) - 1 - i % Columns) * Step;
 		const float Y = Mid + (Many == 1 ? 0 : i < Columns ? -1 : 1) * FMath::Min(11.f, Height / 4);
-		Say(Label, End, Y - Size * 0.85f, Fit(Label, Size, Step - 4), Faded(Stat.Amount > 0 ? Better : Worse, Shown), 1);
+		const int32 FontSize = Fit(Label, Size, Step - Icon - 5);
+		Say(Label, End - Icon - 3, Y - FontSize * 0.85f, FontSize, Faded(Stat.Amount > 0 ? Better : Worse, Shown), 1);
+		Symbol(Stat.Key, End - Icon / 2, Y, Icon, Faded(StatColour(Stat.Key), Shown));
 	}
 }
 
@@ -254,9 +260,9 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 		if (Over(OX + Old, Top, Far - OX - Old + 14, Tall))
 		{
 			TArray<FString> Changes;
-			const auto Add = [&Changes](int32 Much, const TCHAR* Stat) { if (Much) Changes.Add(FString::Printf(TEXT("%+d %ls"), Much, Stat)); };
+			const auto Add = [&Changes](int32 Much, const TCHAR* Stat) { if (Much) Changes.Add(FString::Printf(TEXT("%+d%ls%ls"), Much, Stat[0] == '%' ? TEXT("") : TEXT(" "), Stat)); };
 			const TCHAR* MainNames[] = { TEXT("main"), TEXT("Strength"), TEXT("Agility"), TEXT("Intellect") };
-			Add(Gain.Power, MainNames[FMath::Clamp(Who.Main, 0, 3)]); Add(Gain.Crit, TEXT("crit")); Add(Gain.Haste, TEXT("haste")); Add(Gain.Stamina, TEXT("stamina")); Add(Gain.Spirit, TEXT("spirit")); Add(Gain.Armour, TEXT("armour"));
+			Add(Gain.Power, MainNames[FMath::Clamp(Who.Main, 0, 3)]); Add(Gain.Crit, TEXT("% crit")); Add(Gain.Haste, TEXT("% haste")); Add(Gain.Stamina, TEXT("stamina")); Add(Gain.Spirit, TEXT("spirit")); Add(Gain.Armour, TEXT("% base health from armour"));
 			Tip(Called, Detail + TEXT("\n") + FString::Join(Changes, TEXT("   ")), Left - 350, Top);
 		}
 	}

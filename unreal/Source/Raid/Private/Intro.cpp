@@ -164,7 +164,7 @@ void ALoungeHud::IntroGear(float X, float W)
 	Head(TEXT("Two matching pieces"), Right, 148, 32, White);
 	Tell(TEXT("Reach 4 points in a secondary stat across at least two items to unlock its effect. Identical effects never stack."), Right, 208, Each, 16, White);
 	const struct { const TCHAR* Icon; const TCHAR* Name; const TCHAR* Text; const TCHAR* Pair; } Rows[] = {
-		{ TEXT("crit"), TEXT("Crit"), TEXT("Chance to hit or heal for double."), TEXT("Any enemy death readies all your spells.") },
+		{ TEXT("crit"), TEXT("Crit"), TEXT("Chance to hit or heal for 180%."), TEXT("Any enemy death readies all your spells.") },
 		{ TEXT("haste"), TEXT("Haste"), TEXT("Faster casts, attacks and periodic effects."), TEXT("Run 20% faster.") },
 		{ TEXT("stamina"), TEXT("Stamina"), TEXT("+1.5% base health per point."), TEXT("Using a defensive restores 35% health.") },
 		{ TEXT("spirit"), TEXT("Spirit"), TEXT("+1 mana per minute per point for casters."), TEXT("Stress cannot rise above 30%.") }

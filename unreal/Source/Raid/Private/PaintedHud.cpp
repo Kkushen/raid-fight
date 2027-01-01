@@ -717,7 +717,7 @@ void APaintedHud::ItemTip(const RfItem& Item, float X, float Y)
 	if (Item.Power) TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
 		FString::Printf(TEXT("+%d%% base damage and healing.%ls%ls"), Item.Power, Item.Armour ? *FString::Printf(TEXT(" Armour adds %d%% base health."), Item.Armour) : TEXT(""), Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
 	else if (Item.Armour) TipRows.Add({ TEXT("stat/stamina"), TEXT("Armour"), FString::Printf(TEXT("+%d%% base health."), Item.Armour) });
-	if (Item.Crit) TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Crit), TEXT("A higher chance that a hit or heal counts double.") });
+	if (Item.Crit) TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Crit), TEXT("Raises critical chance. Critical hits and heals start at 180%.") });
 	if (Item.Stamina) TipRows.Add({ TEXT("stat/stamina"), FString::Printf(TEXT("+%d stamina"), Item.Stamina), FString::Printf(TEXT("%.3g%% more health."), Item.Stamina * 1.5f) });
 	if (Item.Spirit) TipRows.Add({ TEXT("stat/spirit"), FString::Printf(TEXT("+%d spirit"), Item.Spirit), FString::Printf(TEXT("%d more mana a minute, out of 100. Only for those who use mana."), Item.Spirit) });
 	if (Item.Haste) TipRows.Add({ TEXT("stat/haste"), FString::Printf(TEXT("+%d%% haste"), Item.Haste), TEXT("Attacks, casts and everything over time are that much faster.") });

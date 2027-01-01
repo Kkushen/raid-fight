@@ -5,6 +5,25 @@ namespace Tests;
 
 public class TalentTests
 {
+    [Theory]
+    [InlineData("tinker", "tinker_powder")]
+    [InlineData("revenant", "revenant_grudge")]
+    public void CriticalDamageTalentsRewardCritGear(string cls, string talent)
+    {
+        // Later casts can differ because zero Crit skips an RNG roll.
+        float Damage(int crit, params string[] choices)
+        {
+            var hero = new RaiderDef("a", "A", cls, Role.Ranged, 100f, Sim.Average)
+                { Talents = choices, Stats = new Stats(crit, 0, 0) };
+            Fight fight = Sim.Run(new Fight(1, Sim.Boss(), [hero]), until: 15f);
+            return fight.Log.First(line => line.Kind == LogKind.Damage).Amount;
+        }
+        float plain = Damage(0);
+        Assert.Equal(1.8f, Damage(100) / plain, 3);
+        Assert.Equal(1.02f, Damage(0, talent) / plain, 3);
+        Assert.Equal(2f, Damage(100, talent) / Damage(0, talent), 3);
+    }
+
     [Fact]
     public void ClassesAreCompleteAndTheirIdsUnique()
     {

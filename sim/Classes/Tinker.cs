@@ -15,8 +15,8 @@ internal static class Tinker
     ],
     [
         [
-            new("tinker_powder", "Dry Powder", "Deals 4% more damage.",
-                new Gain { Damage = 1.04f }),
+            new("tinker_powder", "Dry Powder", "Deals 2% more damage. Critical hits deal 200% damage instead of 180%.",
+                new Gain { Damage = 1.02f, CritDamage = 2f }),
             new("tinker_opening", "Wide Scatter", "Grenade can bounce across 12 metres instead of 6 and hit one extra target.",
                 new Tweak("grenade", s => s with { Radius = 12f, Targets = s.Targets + 1 })),
         ],

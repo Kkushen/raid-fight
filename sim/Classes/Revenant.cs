@@ -17,8 +17,8 @@ internal static class Revenant
     ],
     [
         [
-            new("revenant_grudge", "Old Grudge", "Deals 4% more damage.",
-                new Gain { Damage = 1.04f }),
+            new("revenant_grudge", "Old Grudge", "Deals 2% more damage. Critical hits deal 200% damage instead of 180%.",
+                new Gain { Damage = 1.02f, CritDamage = 2f }),
             new("revenant_opening", "Soul Tithe", "Soul Bolt returns 15% of its damage as health.",
                 new Tweak("soul_bolt", s => s with { Leech = 0.15f })),
         ],

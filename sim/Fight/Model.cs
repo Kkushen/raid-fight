@@ -130,7 +130,7 @@ public abstract class Unit
     internal Gain Gains { get; init; } = new(); // from talents
     internal float Toughness { get; init; } = 1f; // from talents: of a hit, what is left
     internal float Quickness { get; init; } = 1f; // from gear: haste they always have
-    internal float Crit { get; init; }          // from gear: chance for a hit or heal to count double
+    internal float Crit { get; init; }          // from gear: chance for a critical hit or heal
     internal float DamageDoneMod { get; set; } = 1f;
     internal float DamageTakenMod { get; set; } = 1f;
     internal float HealingDoneMod { get; set; } = 1f;

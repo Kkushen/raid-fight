@@ -47,6 +47,7 @@ public sealed record Learn(SpellDef Spell, string? Before = null) : Perk
 public sealed record Gain : Perk
 {
     public float Damage { get; init; } = 1f;
+    public float CritDamage { get; init; } = Skills.CritMultiplier;
     public float Healing { get; init; } = 1f;
     public float Taken { get; init; } = 1f;      // of a hit, what is left
     public float Speed { get; init; } = 1f;
@@ -55,6 +56,7 @@ public sealed record Gain : Perk
 
     internal Gain With(Gain o) => new()
     {
+        CritDamage = MathF.Max(CritDamage, o.CritDamage),
         Damage = Damage * o.Damage, Healing = Healing * o.Healing, Taken = Taken * o.Taken, Speed = Speed * o.Speed, Fuel = Fuel + o.Fuel, Rage = Rage + o.Rage,
     };
 }

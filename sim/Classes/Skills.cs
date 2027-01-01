@@ -13,6 +13,8 @@ public static class Skills
 
     public static readonly IReadOnlyDictionary<string, int> None = new Dictionary<string, int>();
 
+    public const float CritMultiplier = 1.8f;
+
     /// <summary>What a critical hit gives back of mana, energy, focus or rage. Classes that count charges get one more of those instead, from the spells that build them.</summary>
     public static float CritGives(ClassDef cls) => cls.Resource switch { Resource.None => 0f, Resource.Mana => 1f, _ => 3f };
 
