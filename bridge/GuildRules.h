@@ -240,6 +240,8 @@ typedef int32_t (*rf_guild_leader_dismiss_t)(const char* Leader);
 typedef int32_t (*rf_guild_draft_t)(int32_t Picks);
 
 // ---- their own raider ----
+typedef int32_t (*rf_guild_own_talents_t)(const char* Class, const char* Trait, RfPick* Into, int32_t Room);
+typedef int32_t (*rf_guild_own_skills_t)(const char* Class, const char* Trait, RfSkill* Into, int32_t Room);
 // The player makes one raider per guild, whenever RfTown.CanMakeOwn is 1: a name, a class from rf_classes, a look of that class, a trait, and 8 points on
 // five habits, at most 4 on one. Points is always five numbers, in this order: rotation, footwork, awareness, discipline, composure. They start weak and get
 // better at all five in every fight they are in, faster where the points went. On the bench they do not. They never leave.

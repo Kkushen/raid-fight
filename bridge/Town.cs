@@ -202,25 +202,33 @@ public static unsafe partial class Exports
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_skills", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildSkills(byte* member, RfSkill* into, int room)
     {
-        try
-        {
-            Member m = Anybody(member);
-            ClassDef cls = Classes.Get(m.Def.Class);
-            int n = 0;
-            foreach (SpellDef s in Guild.Kit(m))
-            {
-                if (n >= room) break;
-                int rank = m.Ranks.GetValueOrDefault(s.Id);
-                bool more = Skills.CanTrain(s) && rank < Skills.MostRanks;
-                into[n++] = new RfSkill
-                {
-                    Id = Number(s.Id), Name = Number(s.Name), School = (int)s.School, Rank = rank, MostRanks = Skills.CanTrain(s) ? Skills.MostRanks : 0, CanTrain = more && Guild.PointsOf(m) > 0 ? 1 : 0,
-                    Text = Number(Skills.Describe(Skills.Trained(s, rank), cls, m.Power)), Next = Number(more ? Skills.Describe(Skills.Trained(s, rank + 1), cls, m.Power) : ""),
-                };
-            }
-            return n;
-        }
+        try { return FillSkills(Anybody(member), into, room); }
         catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_own_skills", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildOwnSkills(byte* cls, byte* trait, RfSkill* into, int room)
+    {
+        try { return FillSkills(Guild.Newborn(Playable(cls), "", Read(trait), new()), into, room); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    private static int FillSkills(Member m, RfSkill* into, int room)
+    {
+        ClassDef cls = Classes.Get(m.Def.Class);
+        int n = 0;
+        foreach (SpellDef s in Guild.Kit(m))
+        {
+            if (n >= room) break;
+            int rank = m.Ranks.GetValueOrDefault(s.Id);
+            bool more = Skills.CanTrain(s) && rank < Skills.MostRanks;
+            into[n++] = new RfSkill
+            {
+                Id = Number(s.Id), Name = Number(s.Name), School = (int)s.School, Rank = rank, MostRanks = Skills.CanTrain(s) ? Skills.MostRanks : 0, CanTrain = more && Guild.PointsOf(m) > 0 ? 1 : 0,
+                Text = Number(Skills.Describe(Skills.Trained(s, rank), cls, m.Power)), Next = Number(more ? Skills.Describe(Skills.Trained(s, rank + 1), cls, m.Power) : ""),
+            };
+        }
+        return n;
     }
 
     private static string TalentText(Member m, TalentDef talent)
@@ -234,21 +242,29 @@ public static unsafe partial class Exports
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_talents", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildTalents(byte* member, RfPick* into, int room)
     {
-        try
-        {
-            Member m = Anybody(member);
-            int n = 0, row = 0, level = Guild.LevelOf(m);
-            TalentDef[][] tree = Classes.Get(m.Def.Class).Tree;
-            foreach (TalentDef[] choices in tree)
-            {
-                int at = Prices.RowsOpenAt(tree.Length)[row];
-                foreach (TalentDef t in choices)
-                    if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(TalentText(m, t)), Row = row, Chosen = m.Def.Talents.Contains(t.Id) ? 1 : 0, Open = level >= at ? 1 : 0, OpensAt = at };
-                row++;
-            }
-            return n;
-        }
+        try { return FillTalents(Anybody(member), into, room); }
         catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_own_talents", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildOwnTalents(byte* cls, byte* trait, RfPick* into, int room)
+    {
+        try { return FillTalents(Guild.Newborn(Playable(cls), "", Read(trait), new()), into, room); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    private static int FillTalents(Member m, RfPick* into, int room)
+    {
+        int n = 0, row = 0, level = Guild.LevelOf(m);
+        TalentDef[][] tree = Classes.Get(m.Def.Class).Tree;
+        foreach (TalentDef[] choices in tree)
+        {
+            int at = Prices.RowsOpenAt(tree.Length)[row];
+            foreach (TalentDef t in choices)
+                if (n < room) into[n++] = new RfPick { Id = Number(t.Id), Name = Number(t.Name), Text = Number(TalentText(m, t)), Row = row, Chosen = m.Def.Talents.Contains(t.Id) ? 1 : 0, Open = level >= at ? 1 : 0, OpensAt = at };
+            row++;
+        }
+        return n;
     }
 
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_learn", CallConvs = [typeof(CallConvCdecl)])]

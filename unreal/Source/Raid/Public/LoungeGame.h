@@ -187,7 +187,7 @@ public:
 	static int32 IntroPages();
 	void TurnIntro(int32 By);
 	void SkipIntro();
-	int32 Picks = 0;
+	int32 Picks = 0, ChildTab = 0;
 	int32 PickCount(int32 Job) const;
 	/** The end was read. Back into the room. */
 	void CloseEnding();
@@ -289,6 +289,14 @@ private:
 	void IntroTalents(float X, float W);
 	void IntroGear(float X, float W);
 	void IntroDraft(float X, float W);
+	int32 DraftTab = 0;
+	bool bPinnedVolunteer = false;
+	FString PreviewClass;
+	int32 PreviewTrait = 0;
+	TArray<RfSkill> ChildSkills;
+	TArray<RfPick> ChildTalents;
+	void PreviewTabs(int32& Current, const FString& First, float X, float Y, float W);
+	void PreviewKit(int32 At, const FString& Class, const TArray<RfSkill>& Spells, const TArray<RfPick>& Picks, float X, float Y, float W, float H);
 	void IntroManager(float X, float W);
 	void IntroWay(float X, float W);
 	/** The five in a row, to choose the one a page is about. */

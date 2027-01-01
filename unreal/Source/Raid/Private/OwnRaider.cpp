@@ -171,7 +171,25 @@ void ALoungeHud::DrawOwn()
 
 	// ---- what comes of it ----
 	const float In = SX + 40, Room = SW - 80, Text = In + 264;
+	PreviewTabs(Player->ChildTab, TEXT("Your child"), SX, 42, SW);
 	Sheet(SX, 118, SW, 920);
+	if (Player->ChildTab)
+	{
+		if (Class != PreviewClass || New.Trait != PreviewTrait)
+		{
+			PreviewClass = Class;
+			PreviewTrait = New.Trait;
+			const FString TraitId = FRules::Text(New.Trait);
+			ChildSkills = FGuild::OwnSkills(Class, TraitId);
+			ChildTalents = FGuild::OwnTalents(Class, TraitId);
+		}
+		Crest(TEXT("class/") + Class, In + 30, 185, 29, false, Shown);
+		Head(FRules::Text(New.Classes[New.Class].Name), In + 80, 153, 27, White, 0, false);
+		Tell(FRules::Text(New.Classes[New.Class].Text), In + 80, 195, Room - 80, 14, Glint);
+		PreviewKit(Player->ChildTab, Class, ChildSkills, ChildTalents, In, 269, Room, 637);
+		Press(In, 934, Room, 66, TEXT("Back to your child"), Spot(In, 934, Room, 66, [this] { Player->ChildTab = 0; }));
+		return;
+	}
 	Shine(In + 118, 276, 260, Faded(Of, 0.3f * Shown));
 	Slab(In, 158, 236, 236, 10, ESlab::Hollow, Brass, Shown);
 	Painting(PictureOf(New.Look % Looks), Class, In + 6, 164, 224, Shown);

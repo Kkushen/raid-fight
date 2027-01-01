@@ -193,6 +193,29 @@ public class OwnTests
     }
 
     [Fact]
+    public unsafe void PreviewShowsEveryClassBeforeJoining()
+    {
+        delegate* unmanaged[Cdecl]<byte*, byte*, RfSkill*, int, int> skills = &Exports.GuildOwnSkills;
+        delegate* unmanaged[Cdecl]<byte*, byte*, RfPick*, int, int> talents = &Exports.GuildOwnTalents;
+        var spells = stackalloc RfSkill[32];
+        var picks = stackalloc RfPick[32];
+        foreach (ClassDef cls in Classes.All)
+        {
+            string trait = Guild.TraitsFor(cls)[0].Id;
+            Member child = Guild.Newborn(cls, "", trait, new());
+            fixed (byte* id = Encoding.UTF8.GetBytes(cls.Id + "\0"), chosen = Encoding.UTF8.GetBytes(trait + "\0"))
+            {
+                int count = skills(id, chosen, spells, 32);
+                Assert.Equal(Guild.Kit(child).Count(), count);
+                for (int i = 0; i < count; i++) Assert.True(spells[i].Text != 0 && spells[i].Rank == 0);
+                int n = talents(id, chosen, picks, 32);
+                Assert.Equal(cls.Tree.Sum(row => row.Length), n);
+                for (int i = 0; i < n; i++) Assert.Equal(Prices.RowsOpenAt(cls.Tree.Length)[picks[i].Row], picks[i].OpensAt);
+            }
+        }
+    }
+
+    [Fact]
     public unsafe void TheScreenCanMakeThem()
     {
         string path = Path.Combine(Path.GetTempPath(), $"own_{Guid.NewGuid():n}.json");

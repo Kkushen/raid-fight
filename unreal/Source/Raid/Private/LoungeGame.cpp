@@ -456,7 +456,11 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		if (Since > 1 && (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::SpaceBar) || WasInputKeyJustPressed(EKeys::Escape))) CloseEnding(); // not with the key that ended the fight
 		return;
 	}
-	if (Types()) Type(Game->Newcomer.Name);
+	if (Types())
+	{
+		if (ChildTab) Typed.Reset();
+		else Type(Game->Newcomer.Name);
+	}
 	else
 	{
 		if (!bMustMakeOwn)

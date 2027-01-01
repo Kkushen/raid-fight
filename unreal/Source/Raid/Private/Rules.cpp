@@ -56,6 +56,8 @@ namespace
 		rf_guild_undo_t GuildUndo = nullptr;
 		rf_guild_undo_item_t GuildUndoItem = nullptr;
 		rf_guild_settle_t GuildSettle = nullptr;
+		rf_guild_own_skills_t GuildOwnSkills = nullptr;
+		rf_guild_own_talents_t GuildOwnTalents = nullptr;
 		rf_guild_draft_t GuildDraft = nullptr;
 		rf_guild_town_t GuildTown = nullptr;
 		rf_guild_report_t GuildReport = nullptr;
@@ -142,6 +144,8 @@ namespace
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildPeek, TEXT("rf_guild_peek")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
 			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildPath, TEXT("rf_guild_path")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
 			Find(GuildShare, TEXT("rf_guild_share")); Find(GuildUndo, TEXT("rf_guild_undo")); Find(GuildUndoItem, TEXT("rf_guild_undo_item")); Find(GuildSettle, TEXT("rf_guild_settle")); Find(GuildBuyFor, TEXT("rf_guild_buy_for"));
+			Find(GuildOwnSkills, TEXT("rf_guild_own_skills"));
+			Find(GuildOwnTalents, TEXT("rf_guild_own_talents"));
 			Find(GuildDraft, TEXT("rf_guild_draft")); Find(GuildTown, TEXT("rf_guild_town")); Find(GuildReport, TEXT("rf_guild_report")); Find(GuildStats, TEXT("rf_guild_stats")); Find(GuildSkills, TEXT("rf_guild_skills")); Find(GuildTalents, TEXT("rf_guild_talents"));
 			Find(GuildLearn, TEXT("rf_guild_learn")); Find(GuildTrain, TEXT("rf_guild_train")); Find(GuildUnlearn, TEXT("rf_guild_unlearn")); Find(GuildDrill, TEXT("rf_guild_drill")); Find(GuildShop, TEXT("rf_guild_shop"));
 			Find(GuildShelf, TEXT("rf_guild_shelf")); Find(GuildBuy, TEXT("rf_guild_buy")); Find(GuildSell, TEXT("rf_guild_sell")); Find(GuildQuests, TEXT("rf_guild_quests")); Find(GuildSwap, TEXT("rf_guild_swap"));
@@ -402,6 +406,16 @@ namespace
 }
 
 bool FGuild::Draft(int32 Picks) { return Done(Library().GuildDraft(Picks)); }
+
+TArray<RfSkill> FGuild::OwnSkills(const FString& Class, const FString& Trait)
+{
+	return List<RfSkill>([&](RfSkill* Into, int32 Room) { return Library().GuildOwnSkills(TCHAR_TO_UTF8(*Class), TCHAR_TO_UTF8(*Trait), Into, Room); });
+}
+
+TArray<RfPick> FGuild::OwnTalents(const FString& Class, const FString& Trait)
+{
+	return List<RfPick>([&](RfPick* Into, int32 Room) { return Library().GuildOwnTalents(TCHAR_TO_UTF8(*Class), TCHAR_TO_UTF8(*Trait), Into, Room); });
+}
 
 RfTown FGuild::Town()
 {

@@ -77,6 +77,54 @@ void ALoungeHud::DrawOpening()
 	Press(Left + Room - 320, IntroFoot, 320, 60, At == DraftPage ? TEXT("Confirm five") : At == Last ? TEXT("Open roster") : TEXT("Next"), bReady && Spot(Left + Room - 320, IntroFoot, 320, 60, [this] { Player->TurnIntro(1); }), bReady, true);
 }
 
+void ALoungeHud::PreviewTabs(int32& Current, const FString& First, float X, float Y, float W)
+{
+	const FString Names[] = { First, TEXT("Abilities"), TEXT("Talents") };
+	const float Each = W / 3;
+	for (int32 i = 0; i < 3; i++)
+	{
+		const float L = X + Each * i;
+		const bool bOn = Current == i;
+		const bool bHover = Spot(L, Y, Each, 54, [&Current, i] { Current = i; });
+		if (bOn || bHover) Fade(L, Y, Each, 54, Faded(Brass, bOn ? 0.21f : 0.1f));
+		Fill(L, Y + 52, Each, bOn ? 3 : 1, bOn ? Glint : Bronze);
+		Head(Names[i], L + Each / 2, Y + 13, 19, bOn || bHover ? White : Grey, 0.5f);
+	}
+}
+
+void ALoungeHud::PreviewKit(int32 At, const FString& Class, const TArray<RfSkill>& Spells, const TArray<RfPick>& Picks, float X, float Y, float W, float H)
+{
+	if (At == 2)
+	{
+		TArray<FTwig> Twigs;
+		for (const RfPick& Pick : Picks)
+			Twigs.Add_GetRef({ FRules::Text(Pick.Name), FRules::Text(Pick.Text), Pick.Row, false, Pick.Open != 0, Pick.OpensAt, nullptr });
+		Tree(Twigs, X, Y, W, H, X);
+		return;
+	}
+	const float Tall = FMath::Min(112.f, H / FMath::Max(1, Spells.Num()));
+	for (int32 i = 0; i < Spells.Num(); i++)
+	{
+		const RfSkill& Spell = Spells[i];
+		const float Top = Y + i * Tall;
+		const FString Name = FRules::Text(Spell.Name), Description = FRules::Text(Spell.Text);
+		const bool bHover = Over(X, Top, W, Tall);
+		if (bHover) Fill(X, Top, W, Tall, Faded(White, 0.06f));
+		Tile(Name, X + 32, Top + Tall / 2, FMath::Min(Tall - 10, 54.f), ClassColour(Class), Shown);
+		Say(Name, X + 76, Top + 4, 15, White);
+		const TArray<FString> Lines = Broken(Description, 12, W - 88);
+		const int32 Count = FMath::Min(Lines.Num(), FMath::Max(1, FMath::FloorToInt((Tall - 32) / 19)));
+		for (int32 j = 0; j < Count; j++)
+			Say(Lines[j] + (j == Count - 1 && Count < Lines.Num() ? TEXT("...") : TEXT("")), X + 76, Top + 31 + 19 * j, 12, Grey, 0, false);
+		Fill(X, Top + Tall - 1, W, 1, Hair);
+		if (bHover)
+		{
+			Tip(Name, Description, X - 360, Top);
+			if (Spell.Next) TipRow(TEXT("stat/power"), TEXT("Next rank"), FRules::Text(Spell.Next));
+		}
+	}
+}
+
 void ALoungeHud::IntroDraft(float X, float W)
 {
 	const int32 Tanks = Player->PickCount(0), Healers = Player->PickCount(1), Damage = Player->PickCount(2);
@@ -84,39 +132,78 @@ void ALoungeHud::IntroDraft(float X, float W)
 	Say(FString::Printf(TEXT("Tank  %d / 1          Healer  %d / 1          Damage  %d / 3"), Tanks, Healers, Damage), X + W / 2, 167, 19, Glint, 0.5f);
 	const int32 Order[] = { 0, 2, 4, 5, 7, 1, 3, 6, 8, 9 };
 	const TCHAR* Roles[] = { TEXT("Tank"), TEXT("Healer"), TEXT("Melee"), TEXT("Ranged") };
-	const float Step = FMath::Min(286.f, W / 5), Width = Step - 16;
+	const float Panel = FMath::Min(620.f, W * 0.36f), Step = (W - Panel - 22) / 5, Width = Step - 12;
+	if (!Game->Members.IsValidIndex(IntroWho)) IntroWho = 0;
 	for (int32 n = 0; n < 10; n++)
 	{
 		const int32 i = Order[n], Bit = 1 << i;
 		if (!Game->Members.IsValidIndex(i)) continue;
 		const RfMember& M = Game->Members[i];
-		const float L = X + W / 2 + (n % 5 - 2.5f) * Step + 8, Y = 221 + n / 5 * 341;
+		const float L = X + n % 5 * Step, Y = 221 + n / 5 * 341;
 		const bool bOn = (Player->Picks & Bit) != 0, bDamageFull = !bOn && M.Role >= 2 && Damage == 3;
-		const bool bHover = Spot(L, Y, Width, 325, [this, i, Bit, bOn, bDamageFull]
+		const bool bHover = Spot(L, Y, Width, 278, [this, i, Bit, bOn, bDamageFull]
 		{
+			if (!bPinnedVolunteer) IntroWho = i;
 			if (bDamageFull) return;
 			const int32 Job = Game->Members[i].Role;
 			if (!bOn && Job < 2)
 				for (int32 j = 0; j < Game->Members.Num(); j++)
 					if (Game->Members[j].Role == Job) Player->Picks &= ~(1 << j);
 			Player->Picks ^= Bit;
-			IntroWho = i;
 		});
-		Slab(L, Y, Width, 325, 10, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bHover ? Brass : Bronze, Shown);
-		const float Light = Shown * (bDamageFull ? 0.45f : bOn || bHover ? 1.f : 0.8f);
-		if (!Illustration(M.Id, L + 5, Y + 5, Width - 10, 228, Light))
-			Painting(M.Id, ClassOf(M), L + 5, Y + 5, FMath::Min(228.f, Width - 10), Light);
-		Fade(L + 5, Y + 128, Width - 10, 105, Faded(Night, Shown));
+		if (bHover && !bPinnedVolunteer) IntroWho = i;
+		Slab(L, Y, Width, 278, 10, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bHover ? Brass : Bronze, Shown);
+		const float Light = Shown * (bDamageFull ? 0.45f : bOn || bHover || IntroWho == i ? 1.f : 0.8f);
+		if (!Illustration(M.Id, L + 5, Y + 5, Width - 10, 205, Light))
+			Painting(M.Id, ClassOf(M), L + 5, Y + 5, FMath::Min(205.f, Width - 10), Light);
+		Fade(L + 5, Y + 105, Width - 10, 105, Faded(Night, Shown));
 		Fill(L + 5, Y + 5, 74, 30, Faded(Night, 0.8f));
 		Stars(M.Tier, L + 20, Y + 20, 10);
 		if (bOn) { Fill(L + Width - 90, Y + 5, 85, 30, Night); Say(TEXT("Picked"), L + Width - 48, Y + 9, 13, Glint, 0.5f); }
-		Say(FRules::Text(M.Name), L + Width / 2, Y + 187, 20, White, 0.5f);
+		Say(FRules::Text(M.Name), L + Width / 2, Y + 166, 18, White, 0.5f);
 		const FString Label = FString(Roles[M.Role]) + TEXT("   /   ") + Pretty(ClassOf(M));
-		Say(Label, L + Width / 2, Y + 241, Fit(Label, 15, Width - 14), Glint, 0.5f);
-		Say(FRules::Text(M.Trait), L + Width / 2, Y + 281, 14, White, 0.5f);
-		if (bHover) Tip(FRules::Text(M.Trait), FRules::Text(M.TraitText) + FString::Printf(TEXT("  Rotation %d, footwork %d."), M.Rotation, M.Footwork), L, Y + 190);
+		Say(Label, L + Width / 2, Y + 215, Fit(Label, 15, Width - 14), Glint, 0.5f);
+		Say(FRules::Text(M.Trait), L + Width / 2, Y + 247, 13, White, 0.5f);
+		const bool bPin = Spot(L, Y + 281, Width, 43, [this, i]
+		{
+			bPinnedVolunteer = !bPinnedVolunteer || IntroWho != i;
+			IntroWho = i;
+		});
+		const bool bPinned = bPinnedVolunteer && IntroWho == i;
+		Press(L, Y + 281, Width, 43, bPinned ? TEXT("Unpin") : TEXT("Inspect"), bPin || bPinned);
 	}
-	Say(TEXT("Click again to remove a pick. Once you confirm, your child joins as your sixth raider."), X + W / 2, 910, 15, Grey, 0.5f);
+	Say(TEXT("Hover to compare. Pin a raider with Inspect to read their abilities and talents."), X + Step * 2.5f, 910, 14, Grey, 0.5f);
+	if (!Game->Members.IsValidIndex(IntroWho)) return;
+	const RfMember& Who = Game->Members[IntroWho];
+	Game->Study(Who);
+	const float Left = X + W - Panel, In = Left + 28, Room = Panel - 56;
+	Sheet(Left, 218, Panel, 714);
+	Head(FRules::Text(Who.Name), In, 244, 27, White, 0, false);
+	Say(Pretty(ClassOf(Who)) + TEXT("   /   ") + FRules::Text(Who.Temper), In + Room, 249, 14, Glint, 1);
+	PreviewTabs(DraftTab, TEXT("Attributes"), In, 288, Room);
+	if (DraftTab)
+	{
+		PreviewKit(DraftTab, ClassOf(Who), Game->Skills, Game->Talents, In, 362, Room, 546);
+		return;
+	}
+	Tile(FRules::Text(Who.Trait), In + 24, 399, 46, Bronze, Shown);
+	Say(FRules::Text(Who.Trait), In + 62, 364, 16, Glint);
+	Tell(FRules::Text(Who.TraitText), In + 62, 395, Room - 62, 13, White);
+	const float Half = Room / 2 - 15;
+	Section(TEXT("Stats"), In, 463, Half);
+	Section(TEXT("Habits"), In + Room - Half, 463, Half);
+	int32 Rows[2] = {};
+	for (const RfStat& Stat : Game->Stats)
+	{
+		const FString Key = FRules::Text(Stat.Id);
+		const int32 Side = Stat.Habit ? 1 : 0;
+		const float L = Side ? In + Room - Half : In, Top = 518 + Rows[Side]++ * 55;
+		const FString Icon = Side ? (Key == TEXT("mood") ? FString(TEXT("habit/mood")) : TEXT("trait/") + Key) :
+			Rows[0] == 1 ? FString::Printf(TEXT("stat/main/%d"), Who.Main) : TEXT("stat/") + Key;
+		DrawStat(Stat, Icon, L, Top, Half, Side ? FCString::Atof(*FRules::Text(Stat.Value)) / 100 : -1,
+			Key == TEXT("greed") ? Hurt : Key == TEXT("mood") ? MoodColour(Who.Mood) : White, nullptr);
+	}
+	if (Who.GearGuide) Tell(FRules::Text(Who.GearGuide), In, 795, Half, 12, Glint);
 }
 
 void ALoungeHud::IntroStory(float X, float W)
