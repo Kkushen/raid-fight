@@ -98,7 +98,7 @@ void ALoungeHud::PreviewKit(int32 At, const FString& Class, const TArray<RfSkill
 	{
 		TArray<FTwig> Twigs;
 		for (const RfPick& Pick : Picks)
-			Twigs.Add_GetRef({ FRules::Text(Pick.Name), FRules::Text(Pick.Text), Pick.Row, false, Pick.Open != 0, Pick.OpensAt, nullptr });
+			Twigs.Add(FTwig{ FRules::Text(Pick.Name), FRules::Text(Pick.Text), Pick.Row, false, Pick.Open != 0, Pick.OpensAt, nullptr });
 		Tree(Twigs, X, Y, W, H, X);
 		return;
 	}
