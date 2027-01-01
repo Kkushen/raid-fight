@@ -120,11 +120,11 @@ void ALoungeHud::DrawOwn()
 	const auto PictureOf = [&New](int32 Which) { return -3000 - New.Classes[New.Class].Id * 16 - Which; };
 
 	// ---- who they are ----
-	Section(TEXT("Class"), PX, 118, LW);
+	Section(TEXT("Your child"), PX, 42, LW);
 	constexpr int32 Columns = 6;
 	constexpr float Gap = 12, Tall = 98;
 	const float Wide1 = (LW - (Columns - 1) * Gap) / Columns;
-	Tell(TEXT("Your son or daughter has volunteered. Choose a class, a look and a trait. Spend all eight habit points."), PX + LW / 2, 132, LW - 20, 12, Faded(Grey, Shown), 0.5f);
+	Tell(TEXT("Your son or daughter has volunteered. Choose their class, look and trait, then spend eight points on habits."), PX, 93, LW, 15, Faded(White, Shown));
 	for (int32 i = 0; i < New.Classes.Num(); i++)
 	{
 		const RfClass& One = New.Classes[i];

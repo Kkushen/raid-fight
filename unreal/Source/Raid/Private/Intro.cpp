@@ -134,8 +134,8 @@ void ALoungeHud::IntroStory(float X, float W)
 	const TCHAR* const Lines[] =
 	{
 		TEXT("Command has hired you as raid manager. Twenty seats are waiting on the last ship out. Your job is to build the best team alive and bring it home."),
-		TEXT("The last crew defeated every boss you see above. Then they sailed beyond the coast to face the creature waiting there. Nobody came back."),
-		TEXT("We recovered their combat logs. In the simulation chamber you can fight those bosses as often as it takes. Start with five raiders. Train twenty."),
+		TEXT("The last crew defeated every boss in our archive. Then they sailed beyond the coast to face the creature waiting there. Nobody came back."),
+		TEXT("We rebuilt their battles from the combat logs. In the simulation chamber, you can wipe at dawn and fight again by breakfast. Start with five raiders. Train twenty."),
 		TEXT("Team Fluid wants those seats too. Their manager, the Machine, is an AI that studies every run. Beat it to the ship. Out there, you have to win on your first try."),
 	};
 	constexpr float Wide1 = 1120;
@@ -146,17 +146,17 @@ void ALoungeHud::IntroStory(float X, float W)
 
 const RfMember* ALoungeHud::IntroFaces(float X, float W, float Y, float Size)
 {
-	TArray<int32> Five;
-	for (int32 i = 0; i < Game->Members.Num(); i++) if (Game->Town.Drafting || Game->Members[i].InParty) Five.Add(i);
-	if (Five.IsEmpty()) return nullptr;
-	if (!Five.Contains(IntroWho)) IntroWho = Five[0];
-	const float Step = W / Five.Num();
+	TArray<int32> Volunteers;
+	for (int32 i = 0; i < Game->Members.Num(); i++) if (Game->Town.Drafting || Game->Members[i].InParty) Volunteers.Add(i);
+	if (Volunteers.IsEmpty()) return nullptr;
+	if (!Volunteers.Contains(IntroWho)) IntroWho = Volunteers[0];
+	const float Step = W / Volunteers.Num();
 	Size = FMath::Min(Size, Step - 12);
-	for (int32 n = 0; n < Five.Num(); n++)
+	for (int32 n = 0; n < Volunteers.Num(); n++)
 	{
-		const RfMember& Who = Game->Members[Five[n]];
+		const RfMember& Who = Game->Members[Volunteers[n]];
 		const float Left = X + n * Step + (Step - Size) / 2;
-		const bool bOn = Five[n] == IntroWho, bOver = Spot(Left, Y, Size, Size + 58, [this, Is = Five[n]] { IntroWho = Is; });
+		const bool bOn = Volunteers[n] == IntroWho, bOver = Spot(Left, Y, Size, Size + 58, [this, Is = Volunteers[n]] { IntroWho = Is; });
 		Slab(Left, Y, Size, Size, 8, ESlab::Dull, bOn ? Glint : bOver ? Brass : FLinearColor::Transparent, Shown);
 		Painting(Who.Id, ClassOf(Who), Left + 5, Y + 5, Size - 10, Shown * (bOn || bOver ? 1 : 0.75f));
 		Symbol(FString::Printf(TEXT("role/%d"), FMath::Clamp(Who.Role, 0, 3)), Left + Size - 20, Y + 20, 22, Faded(White, Shown));
@@ -170,7 +170,7 @@ const RfMember* ALoungeHud::IntroFaces(float X, float W, float Y, float Size)
 
 void ALoungeHud::IntroFive(float X, float W)
 {
-	Tell(TEXT("Your raiders choose their own abilities. You call the shots. Pick a volunteer to see what they can do, from healing a wound to interrupting a cast."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("Raiders use abilities on their own. Pick a portrait to see who can interrupt a cast or heal an ally."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 200);
 	if (!Who) return;
 	Say(FRules::Text(Who->Name) + TEXT(", ") + FRules::Text(Who->Temper), X, 474, 15, Faded(Glint, Shown));
@@ -245,7 +245,7 @@ void ALoungeHud::IntroGear(float X, float W)
 	const float Width = (Each - 40) / 3;
 	for (int32 i = 0; i < Count; i++)
 		ItemCard(IntroPath[i], Left + i * (Width + 20), 550, Width, 278, false);
-	Say(TEXT("Hover to inspect a drop. Awards bind when you leave loot."), Left, 850, 14, Grey);
+	Say(TEXT("Hover to inspect a drop. Undo an award before you leave loot."), Left, 850, 14, Grey);
 }
 
 void ALoungeHud::IntroManager(float X, float W)
@@ -282,7 +282,7 @@ void ALoungeHud::IntroWay(float X, float W)
 	}
 	const TCHAR* const Lines[] =
 	{
-		TEXT("Your starting five are ready. Your child is on the bench. Open Roster (R) to swap them in, train habits or recruit more raiders."),
+		TEXT("Your five are ready. Your child starts on the bench. Open Roster (R) to swap raiders, train habits or recruit. Spend talent points in Training (Tab)."),
 		TEXT("Spend gold wisely. Buy gear and supplies at the Quartermaster (M), or save for a co-leader at the War Table (B)."),
 		TEXT("Check Quests (J) before you fight. Complete them for gold and hand out the gear you earn in Loot (L)."),
 		TEXT("Open the War Table (B), select Brannoch and start the simulation (Enter). Time will stop for your first Dodge, Kick and Brace."),
