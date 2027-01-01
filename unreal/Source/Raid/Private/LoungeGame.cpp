@@ -419,7 +419,8 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		return;
 	}
 	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
-	if (bMustMakeOwn && Opened != EPlace::Own) Opened = EPlace::Own;
+	if (Game->Town.Drafting) Opened = EPlace::Opening;
+	else if (bMustMakeOwn) Opened = EPlace::Own;
 
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;

@@ -6,55 +6,117 @@
 using namespace Paints;
 using namespace Lounge;
 
-// What a new guild sees first: the story, the five, what they can do, how they grow, and what they will wear. One page each, and it can be skipped.
-
 namespace
 {
-const TCHAR* const IntroNames[] = { TEXT("First Try"), TEXT("Your five"), TEXT("Talents"), TEXT("Gear"), TEXT("You"), TEXT("The way there") };
+	const TCHAR* const IntroNames[] = { TEXT("First Try"), TEXT("Stats and equipment"), TEXT("Abilities"), TEXT("Talents"), TEXT("Choose your five"), TEXT("Leading the guild"), TEXT("Your first mission") };
+	constexpr int32 DraftPage = 4;
 	constexpr float IntroFoot = 960;
 }
 
 int32 ALoungePlayer::IntroPages() { return UE_ARRAY_COUNT(IntroNames); }
 
+int32 ALoungePlayer::PickCount(int32 Role) const
+{
+	const ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
+	int32 Count = 0;
+	for (int32 i = 0; i < Game->Members.Num(); i++)
+		if ((Picks & (1 << i)) && FMath::Min(2, Game->Members[i].Role) == Role) Count++;
+	return Count;
+}
+
 void ALoungePlayer::SkipIntro()
 {
-	Intro = 0;
-	const ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
-	Opened = Game && Game->Town.CanMakeOwn ? EPlace::Own : EPlace::Roster;
+	if (GetWorld()->GetAuthGameMode<ALoungeGame>()->Town.Drafting) Intro = DraftPage;
+	else Opened = EPlace::Roster;
 }
 
 void ALoungePlayer::TurnIntro(int32 By)
 {
-	Intro += By;
-	if (Intro >= IntroPages()) SkipIntro();
-	Intro = FMath::Max(0, Intro);
+	ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
+	if (Game->Town.Drafting)
+	{
+		if (Intro == DraftPage && By > 0)
+		{
+			if (PickCount(0) != 1 || PickCount(1) != 1 || PickCount(2) != 3 || !FGuild::Draft(Picks)) return;
+			Game->Changed();
+			Opened = EPlace::Own;
+		}
+		else Intro = FMath::Clamp(Intro + By, 0, DraftPage);
+	}
+	else if (Intro + By >= IntroPages()) SkipIntro();
+	else Intro = FMath::Max(DraftPage + 1, Intro + By);
 }
 
 void ALoungeHud::DrawOpening()
 {
 	Page();
-	const int32 At = FMath::Clamp(Player->Intro, 0, ALoungePlayer::IntroPages() - 1);
+	const bool bDrafting = Game->Town.Drafting;
+	const int32 First = bDrafting ? 0 : DraftPage + 1, Last = bDrafting ? DraftPage : ALoungePlayer::IntroPages() - 1;
+	const int32 At = FMath::Clamp(Player->Intro, First, Last);
 	const float Middle = Across / 2, Left = PX, Room = SX + SW - PX;
 	Section(IntroNames[At], Left, 60, Room);
 	switch (At)
 	{
 		case 0: IntroStory(Left, Room); break;
-		case 1: IntroFive(Left, Room); break;
-		case 2: IntroTalents(Left, Room); break;
-		case 3: IntroGear(Left, Room); break;
-		case 4: IntroManager(Left, Room); break;
+		case 1: IntroGear(Left, Room); break;
+		case 2: IntroFive(Left, Room); break;
+		case 3: IntroTalents(Left, Room); break;
+		case DraftPage: IntroDraft(Left, Room); break;
+		case 5: IntroManager(Left, Room); break;
 		default: IntroWay(Left, Room); break;
 	}
-	for (int32 i = 0; i < ALoungePlayer::IntroPages(); i++)
+	for (int32 i = First; i <= Last; i++)
 	{
-		const float X = Middle + (i - (ALoungePlayer::IntroPages() - 1) / 2.f) * 34;
+		const float X = Middle + (i - (First + Last) / 2.f) * 34;
 		const bool bOver = Spot(X - 15, IntroFoot + 15, 30, 30, [this, i] { Player->Intro = i; });
 		Diamond(X, IntroFoot + 30, i == At ? 10 : 7, Faded(i == At || bOver ? Glint : Bronze, Shown), i == At ? 0 : 1.5f);
 	}
-	const bool bLast = At == ALoungePlayer::IntroPages() - 1;
-	if (At) Press(Left, IntroFoot, 180, 60, TEXT("Back"), Spot(Left, IntroFoot, 180, 60, [this] { Player->TurnIntro(-1); }));
-	if (!bLast) Press(Left + Room - 520, IntroFoot, 180, 60, TEXT("Skip"), Spot(Left + Room - 520, IntroFoot, 180, 60, [this] { Player->SkipIntro(); }));
-	Press(Left + Room - 320, IntroFoot, 320, 60, bLast ? TEXT("Begin") : TEXT("Next"), Spot(Left + Room - 320, IntroFoot, 320, 60, [this] { Player->TurnIntro(1); }), true, true);
+	if (At > First) Press(Left, IntroFoot, 180, 60, TEXT("Back"), Spot(Left, IntroFoot, 180, 60, [this] { Player->TurnIntro(-1); }));
+	if (At < Last) Press(Left + Room - 580, IntroFoot, 240, 60, bDrafting ? TEXT("Skip to draft") : TEXT("Skip"), Spot(Left + Room - 580, IntroFoot, 240, 60, [this] { Player->SkipIntro(); }));
+	const bool bReady = At != DraftPage || (Player->PickCount(0) == 1 && Player->PickCount(1) == 1 && Player->PickCount(2) == 3);
+	Press(Left + Room - 320, IntroFoot, 320, 60, At == DraftPage ? TEXT("Confirm five") : At == Last ? TEXT("Open roster") : TEXT("Next"), bReady && Spot(Left + Room - 320, IntroFoot, 320, 60, [this] { Player->TurnIntro(1); }), bReady, true);
+}
+
+void ALoungeHud::IntroDraft(float X, float W)
+{
+	const int32 Tanks = Player->PickCount(0), Healers = Player->PickCount(1), Damage = Player->PickCount(2);
+	Say(TEXT("Ten raiders volunteered for the first run. Pick one tank, one healer and any three damage dealers."), X + W / 2, 122, 18, White, 0.5f);
+	Say(FString::Printf(TEXT("Tank  %d / 1          Healer  %d / 1          Damage  %d / 3"), Tanks, Healers, Damage), X + W / 2, 167, 19, Glint, 0.5f);
+	const int32 Order[] = { 0, 2, 4, 5, 7, 1, 3, 6, 8, 9 };
+	const TCHAR* Roles[] = { TEXT("Tank"), TEXT("Healer"), TEXT("Melee"), TEXT("Ranged") };
+	const float Step = FMath::Min(286.f, W / 5), Width = Step - 16;
+	for (int32 n = 0; n < 10; n++)
+	{
+		const int32 i = Order[n], Bit = 1 << i;
+		if (!Game->Members.IsValidIndex(i)) continue;
+		const RfMember& M = Game->Members[i];
+		const float L = X + W / 2 + (n % 5 - 2.5f) * Step + 8, Y = 221 + n / 5 * 341;
+		const bool bOn = (Player->Picks & Bit) != 0, bFull = !bOn && M.Role >= 2 && Damage == 3;
+		const bool bHover = Spot(L, Y, Width, 325, [this, i, Bit, bOn, bFull]
+		{
+			if (bFull) return;
+			const int32 Role = Game->Members[i].Role;
+			if (!bOn && Role < 2)
+				for (int32 j = 0; j < Game->Members.Num(); j++)
+					if (Game->Members[j].Role == Role) Player->Picks &= ~(1 << j);
+			Player->Picks ^= Bit;
+			IntroWho = i;
+		});
+		Slab(L, Y, Width, 325, 10, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bHover ? Brass : Bronze, Shown);
+		const float Light = Shown * (bFull ? 0.45f : bOn || bHover ? 1.f : 0.8f);
+		if (!Illustration(M.Id, L + 5, Y + 5, Width - 10, 228, Light))
+			Painting(M.Id, ClassOf(M), L + 5, Y + 5, FMath::Min(228.f, Width - 10), Light);
+		Fade(L + 5, Y + 128, Width - 10, 105, Faded(Night, Shown));
+		Fill(L + 5, Y + 5, 74, 30, Faded(Night, 0.8f));
+		Stars(M.Tier, L + 20, Y + 20, 10);
+		if (bOn) { Fill(L + Width - 90, Y + 5, 85, 30, Night); Say(TEXT("Picked"), L + Width - 48, Y + 9, 13, Glint, 0.5f); }
+		Say(FRules::Text(M.Name), L + Width / 2, Y + 187, 20, White, 0.5f);
+		const FString Label = FString(Roles[M.Role]) + TEXT("   /   ") + Pretty(ClassOf(M));
+		Say(Label, L + Width / 2, Y + 241, Fit(Label, 15, Width - 14), Glint, 0.5f);
+		Say(FRules::Text(M.Trait), L + Width / 2, Y + 281, 14, White, 0.5f);
+		if (bHover) Tip(FRules::Text(M.Trait), FRules::Text(M.TraitText) + FString::Printf(TEXT("  Rotation %d, footwork %d."), M.Rotation, M.Footwork), L, Y + 190);
+	}
+	Say(TEXT("Click again to remove a pick. Once you confirm, your child joins as your sixth raider."), X + W / 2, 910, 15, Grey, 0.5f);
 }
 
 void ALoungeHud::IntroStory(float X, float W)
@@ -71,24 +133,25 @@ void ALoungeHud::IntroStory(float X, float W)
 	}
 	const TCHAR* const Lines[] =
 	{
-		TEXT("Eleven years ago you sent twenty friends past the coast. Every Sunday, someone still puts fresh batteries in the radio."),
-		TEXT("This morning you heard Marit counting down from three."),
-		TEXT("The old fights are simulations. You can lose everyone at the gate and have them back for supper. Start with five. Train twenty."),
-		TEXT("Team Fluid has an AI for a manager. Beat it to the ship. Out past the coast you get one attempt, and anyone you lose stays dead."),
+		TEXT("Command has hired you as raid manager. Twenty seats are waiting on the last ship out. Your job is to build the best team alive and bring it home."),
+		TEXT("The last crew defeated every boss you see above. Then they sailed beyond the coast to face the creature waiting there. Nobody came back."),
+		TEXT("We recovered their combat logs. In the simulation chamber you can fight those bosses as often as it takes. Start with five raiders. Train twenty."),
+		TEXT("Team Fluid wants those seats too. Their manager, the Machine, is an AI that studies every run. Beat it to the ship. Out there, you have to win on your first try."),
 	};
 	constexpr float Wide1 = 1120;
 	Sheet(X + (W - Wide1) / 2, 330, Wide1, 580);
-	float Y = 400;
-	for (const TCHAR* Line : Lines) Y = Tell(Line, X + W / 2, Y, Wide1 - 160, 22, Faded(White, Shown), 0.5f) + 40;
+	float Y = 375;
+	for (const TCHAR* Line : Lines) Y = Tell(Line, X + W / 2, Y, Wide1 - 140, 20, Faded(White, Shown), 0.5f) + 30;
 }
 
 const RfMember* ALoungeHud::IntroFaces(float X, float W, float Y, float Size)
 {
 	TArray<int32> Five;
-	for (int32 i = 0; i < Game->Members.Num(); i++) if (Game->Members[i].InParty) Five.Add(i);
+	for (int32 i = 0; i < Game->Members.Num(); i++) if (Game->Town.Drafting || Game->Members[i].InParty) Five.Add(i);
 	if (Five.IsEmpty()) return nullptr;
 	if (!Five.Contains(IntroWho)) IntroWho = Five[0];
 	const float Step = W / Five.Num();
+	Size = FMath::Min(Size, Step - 12);
 	for (int32 n = 0; n < Five.Num(); n++)
 	{
 		const RfMember& Who = Game->Members[Five[n]];
@@ -107,7 +170,7 @@ const RfMember* ALoungeHud::IntroFaces(float X, float W, float Y, float Size)
 
 void ALoungeHud::IntroFive(float X, float W)
 {
-	Tell(TEXT("Your five fight on their own. Pick a portrait to read their habits. When a cast needs stopping, call on your tank or a damage raider."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("Your raiders choose their own abilities. You call the shots. Pick a volunteer to see what they can do, from healing a wound to interrupting a cast."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 200);
 	if (!Who) return;
 	Say(FRules::Text(Who->Name) + TEXT(", ") + FRules::Text(Who->Temper), X, 474, 15, Faded(Glint, Shown));
@@ -133,7 +196,7 @@ void ALoungeHud::IntroFive(float X, float W)
 
 void ALoungeHud::IntroTalents(float X, float W)
 {
-	Tell(TEXT("Even a wipe earns XP. Spend points on skills and pick one talent per open row. You can switch those picks for free between fights."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("XP unlocks skill points and talent rows. Improve an ability or change how it works. Pick one talent per row and switch freely between fights."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 130);
 	if (!Who) return;
 	Section(Pretty(ClassOf(*Who)), X, 410, W);
@@ -142,24 +205,24 @@ void ALoungeHud::IntroTalents(float X, float W)
 
 void ALoungeHud::IntroGear(float X, float W)
 {
-	const RfMember* First = Game->Members.FindByPredicate([](const RfMember& M) { return M.InParty; });
+	const RfMember* First = Game->Members.IsEmpty() ? nullptr : &Game->Members[0];
 	if (!First) return;
 	const FString Id = FRules::Text(First->Id);
 	if (IntroPathOf != Id) { IntroPathOf = Id; IntroPath = FGuild::Path(Id); }
 	const float Left = X + 92, Span = W - 184, Each = Span * 0.47f;
 	Head(TEXT("What a drop changes"), Left, 148, 32, White);
-	Tell(TEXT("An item binds to one raider. You can undo the last award before leaving loot, or sell an unclaimed drop from the chest."), Left, 208, Each, 16, White);
+	Tell(TEXT("Each class uses one main stat. Match the icon on a drop to the stat on your raider. Rings adapt to whoever wears them."), Left, 208, Each, 16, White);
 	const struct { const TCHAR* Icon; const TCHAR* Name; const TCHAR* Text; } Stats[] = {
 		{ TEXT("main/1"), TEXT("Strength"), TEXT("Plate") }, { TEXT("main/2"), TEXT("Agility"), TEXT("Leather") }, { TEXT("main/3"), TEXT("Intellect"), TEXT("Cloth") }
 	};
 	for (int32 i = 0; i < 3; i++)
 	{
 		const float At = Left + i * Each / 3;
-		Symbol(FString(TEXT("stat/")) + Stats[i].Icon, At + 22, 355, 40, Brass);
+		StatTile(FString(TEXT("stat/")) + Stats[i].Icon, At, 333, 40);
 		Say(Stats[i].Name, At + 56, 326, 16, White);
 		Say(Stats[i].Text, At + 56, 358, 13, Grey);
 	}
-	Tell(TEXT("Each main point adds 1% base damage and healing. Weapons favour this stat. Rings favour a secondary. Upper and lower armour each add 2% base health per item level."), Left, 416, Each, 15, White);
+	Tell(TEXT("Each main point adds 1% base damage and healing. All healers use Intellect. Chest pieces and legwear also grant health. Check the tooltip for the exact bonus."), Left, 416, Each, 15, White);
 	const float Right = Left + Span - Each;
 	Head(TEXT("Secondary stats"), Right, 148, 32, White);
 	Tell(TEXT("Every point works on its own. Your one trinket slot can also give you a special effect, like faster movement or less stress."), Right, 208, Each, 16, White);
@@ -182,12 +245,12 @@ void ALoungeHud::IntroGear(float X, float W)
 	const float Width = (Each - 40) / 3;
 	for (int32 i = 0; i < Count; i++)
 		ItemCard(IntroPath[i], Left + i * (Width + 20), 550, Width, 278, false);
-	Say(TEXT("Hover a weapon to compare its stats."), Left, 850, 14, Grey);
+	Say(TEXT("Hover to inspect a drop. Awards bind when you leave loot."), Left, 850, 14, Grey);
 }
 
 void ALoungeHud::IntroManager(float X, float W)
 {
-	Tell(TEXT("Your first point can strengthen All In, buy quicker feet, better pay or cheaper recruits. Manager choices are permanent. Picking one side closes the other."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("You learn from every challenge too. Spend your manager points wisely in Guild (G, then Tab). Once spent, they are permanent."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const TCHAR* Names[] = { TEXT("Fights"), TEXT("Gold"), TEXT("Recruiting") };
 	constexpr float Gap = 60;
 	const float Each = (W - 2 * Gap) / 3;
@@ -203,8 +266,10 @@ void ALoungeHud::IntroManager(float X, float W)
 			Twig.Ranks = One.MostRanks;
 		}
 		Section(Names[Branch], Left, 230, Each);
-		Tree(Twigs, Left, 296, Each, 600, Branch ? Left : Left + Each + 380);
+		Tree(Twigs, Left, 296, Each, 500, Branch ? Left : Left + Each + 380);
 	}
+	Head(TEXT("Co-leaders"), X, 818, 25, Glint);
+	Tell(TEXT("Hire a co-leader at the War Table (B) to make calls alongside you. Check their habits first. A late call can cost a life, and their pay comes out of your winnings."), X, 868, W, 17, White);
 }
 
 void ALoungeHud::IntroWay(float X, float W)
@@ -217,10 +282,10 @@ void ALoungeHud::IntroWay(float X, float W)
 	}
 	const TCHAR* const Lines[] =
 	{
-		TEXT("Press R for your roster. Drag your child onto a raider of the same role to swap them into the party."),
-		TEXT("Open the chest with L, the quartermaster with M and your quests with J. Recruits gain experience while you fight. Check their level before hiring."),
-		TEXT("Press B for the war table. Pick Brannoch and press Enter. The simulation pauses for your first Dodge, Kick and Brace."),
-		TEXT("Press G to see how Team Fluid is doing. Your manager talents are on the second tab."),
+		TEXT("Your starting five are ready. Your child is on the bench. Open Roster (R) to swap them in, train habits or recruit more raiders."),
+		TEXT("Spend gold wisely. Buy gear and supplies at the Quartermaster (M), or save for a co-leader at the War Table (B)."),
+		TEXT("Check Quests (J) before you fight. Complete them for gold and hand out the gear you earn in Loot (L)."),
+		TEXT("Open the War Table (B), select Brannoch and start the simulation (Enter). Time will stop for your first Dodge, Kick and Brace."),
 	};
 	float Y = 260;
 	for (const TCHAR* Line : Lines) Y = Tell(Line, X, Y, W * 0.52f, 22, Faded(White, Shown)) + 40;

@@ -20,6 +20,37 @@ public class OwnTests
     }
 
     [Fact]
+    public void DraftSurvivesReloadAndTheChildKeepsTheChosenFive()
+    {
+        HashSet<string> lineups = [];
+        for (int seed = 0; seed < 12; seed++)
+        {
+            Guild g = Guild.FoundFive("Draft", seed);
+            Assert.True(g.Draft(0));
+            Assert.Equal(new[] { 2, 2, 3, 3 }, Enum.GetValues<Role>().Select(role => g.Members.Count(m => m.Role == role)));
+            Assert.Equal(10, g.Members.Select(m => m.Id).Distinct().Count());
+            string[] ids = [.. g.Members.Select(m => m.Id)];
+            lineups.Add(string.Join(",", ids));
+            g = Guild.Load(g.Save());
+            Assert.Equal(ids, g.Members.Select(m => m.Id));
+            Assert.False(g.Draft(0));
+            Assert.False(g.Draft(31));
+            Assert.False(g.Draft(1 | 4 | 16 | 32));
+            Assert.False(g.MakeOwn("Qyra", "ranger", "sharp", 8, Gifts()));
+            int picks = 1 | 4 | (seed % 2 == 0 ? 112 : 896);
+            Assert.True(g.Draft(picks));
+            Assert.False(g.Draft(picks));
+            g = Guild.Load(g.Save());
+            Assert.True(g.MakeOwn("Qyra", "ranger", "sharp", 8, Gifts()));
+            Assert.Equal(ids.Where((_, i) => (picks & (1 << i)) != 0), g.Party.Select(m => m.Id));
+            Assert.False(g.Own!.InParty);
+            Assert.Equal("", g.Warning);
+            Assert.All(g.Shelf, item => Assert.NotEmpty(g.Wanting(item)));
+        }
+        Assert.True(lineups.Count > 1);
+    }
+
+    [Fact]
     public void TheFirstPartyHasFiveJobsAndTheShopFitsThem()
     {
         for (int seed = 0; seed < 24; seed++)

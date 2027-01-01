@@ -184,6 +184,7 @@ struct FGuild
 
 	// ---- the town. What answers false was not possible: too little gold, no points, no room ----
 	static RfTown Town();
+	static bool Draft(int32 Picks);
 	/** The last fight since the game started. False if there was none. */
 	static bool Report(RfReport& Into, TArray<RfQuest>& Quests);
 	static TArray<RfStat> Stats(const FString& Member);

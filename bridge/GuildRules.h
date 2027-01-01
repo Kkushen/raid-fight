@@ -85,7 +85,7 @@ typedef int32_t (*rf_guild_settle_t)(void);
 // Groups: how many parties of five can go out at once, with the player's, and NextGroups how many in the next hall. Leaders of MostLeaders co-leaders are
 // hired. Reached is the highest stage of a boss they have beaten.
 // CanMakeOwn 1: the player has not made a raider of their own yet. MostRaiders and NextRoom count one more once they have.
-typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn; } RfTown;
+typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn, Drafting; } RfTown;
 // The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
 // Shared is what the co-leader took, already taken off Gold.
@@ -235,6 +235,9 @@ typedef int32_t (*rf_guild_leader_train_t)(const char* Leader, const char* Habit
 typedef int32_t (*rf_guild_leader_teach_t)(const char* Leader, const char* Talent);
 // For good, without the fee.
 typedef int32_t (*rf_guild_leader_dismiss_t)(const char* Leader);
+
+// Zero draws volunteers for a new guild. Otherwise a bit per member selects the five.
+typedef int32_t (*rf_guild_draft_t)(int32_t Picks);
 
 // ---- their own raider ----
 // The player makes one raider per guild, whenever RfTown.CanMakeOwn is 1: a name, a class from rf_classes, a look of that class, a trait, and 8 points on

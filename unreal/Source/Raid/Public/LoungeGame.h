@@ -187,6 +187,8 @@ public:
 	static int32 IntroPages();
 	void TurnIntro(int32 By);
 	void SkipIntro();
+	int32 Picks = 0;
+	int32 PickCount(int32 Role) const;
 	/** The end was read. Back into the room. */
 	void CloseEnding();
 	virtual bool Types() const override { return Opened == EPlace::Own || bNaming; }
@@ -286,6 +288,7 @@ private:
 	void IntroFive(float X, float W);
 	void IntroTalents(float X, float W);
 	void IntroGear(float X, float W);
+	void IntroDraft(float X, float W);
 	void IntroManager(float X, float W);
 	void IntroWay(float X, float W);
 	/** The five in a row, to choose the one a page is about. */

@@ -56,6 +56,7 @@ namespace
 		rf_guild_undo_t GuildUndo = nullptr;
 		rf_guild_undo_item_t GuildUndoItem = nullptr;
 		rf_guild_settle_t GuildSettle = nullptr;
+		rf_guild_draft_t GuildDraft = nullptr;
 		rf_guild_town_t GuildTown = nullptr;
 		rf_guild_report_t GuildReport = nullptr;
 		rf_guild_stats_t GuildStats = nullptr;
@@ -141,7 +142,7 @@ namespace
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildPeek, TEXT("rf_guild_peek")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
 			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildPath, TEXT("rf_guild_path")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
 			Find(GuildShare, TEXT("rf_guild_share")); Find(GuildUndo, TEXT("rf_guild_undo")); Find(GuildUndoItem, TEXT("rf_guild_undo_item")); Find(GuildSettle, TEXT("rf_guild_settle")); Find(GuildBuyFor, TEXT("rf_guild_buy_for"));
-			Find(GuildTown, TEXT("rf_guild_town")); Find(GuildReport, TEXT("rf_guild_report")); Find(GuildStats, TEXT("rf_guild_stats")); Find(GuildSkills, TEXT("rf_guild_skills")); Find(GuildTalents, TEXT("rf_guild_talents"));
+			Find(GuildDraft, TEXT("rf_guild_draft")); Find(GuildTown, TEXT("rf_guild_town")); Find(GuildReport, TEXT("rf_guild_report")); Find(GuildStats, TEXT("rf_guild_stats")); Find(GuildSkills, TEXT("rf_guild_skills")); Find(GuildTalents, TEXT("rf_guild_talents"));
 			Find(GuildLearn, TEXT("rf_guild_learn")); Find(GuildTrain, TEXT("rf_guild_train")); Find(GuildUnlearn, TEXT("rf_guild_unlearn")); Find(GuildDrill, TEXT("rf_guild_drill")); Find(GuildShop, TEXT("rf_guild_shop"));
 			Find(GuildShelf, TEXT("rf_guild_shelf")); Find(GuildBuy, TEXT("rf_guild_buy")); Find(GuildSell, TEXT("rf_guild_sell")); Find(GuildQuests, TEXT("rf_guild_quests")); Find(GuildSwap, TEXT("rf_guild_swap"));
 			Find(GuildPick, TEXT("rf_guild_pick")); Find(GuildRecruits, TEXT("rf_guild_recruits")); Find(GuildHire, TEXT("rf_guild_hire")); Find(GuildDismiss, TEXT("rf_guild_dismiss"));
@@ -277,6 +278,7 @@ namespace
 		if (Answer < 0) UE_LOGF(LogRules, Error, "The guild could not be opened: %ls", *Library().Why());
 		if (Answer == 2) UE_LOGF(LogRules, Warning, "The guild's file was damaged and is kept as .broken. A new guild begins.");
 		if (Answer < 0) return false;
+		if (Answer != 1 && !FGuild::Draft(0)) return false;
 		Playing = Number;
 		return true;
 	}
@@ -398,6 +400,8 @@ namespace
 		return Answer > 0;
 	}
 }
+
+bool FGuild::Draft(int32 Picks) { return Done(Library().GuildDraft(Picks)); }
 
 RfTown FGuild::Town()
 {

@@ -8,6 +8,13 @@ namespace RaidFight.Bridge;
 
 public static unsafe partial class Exports
 {
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_draft", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildDraft(int picks)
+    {
+        try { return Did(Ours.Draft(picks)); }
+        catch (Exception e) { return Fail(e); }
+    }
+
     private static ClassDef Playable(byte* cls) => Array.Find(Classes.All, c => c.Id == Read(cls)) ?? throw new ArgumentException($"There is no class \"{Read(cls)}\".");
 
     private static Dictionary<string, int> Gifts(int* points)

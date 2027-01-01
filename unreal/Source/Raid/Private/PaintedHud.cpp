@@ -700,7 +700,7 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 	{
 		Diamond(X + 27, Y + 27, 24, Faded(Night, 0.94f * Shown));
 		Diamond(X + 27, Y + 27, 24, Faded(Edge, Shown), 1.5f);
-		Say(FString::FromInt(Item.Level), X + 27, Y + 15, 13, Faded(White, Shown), 0.5f);
+		Say(FString::FromInt(Item.Level), X + 27, Y + 18, 13, Faded(White, Shown), 0.5f);
 	}
 	Slab(X, Y, W, H, 16, ESlab::Rim, Edge, Shown * (bLit ? 1.f : 0.68f));
 	Fill(X + 15, Y + H - 49, W - 30, 1, Faded(QualityColour(Item.Quality), 0.32f * Shown));
@@ -721,8 +721,8 @@ void APaintedHud::ItemTip(const RfItem& Item, float X, float Y)
 	Tip(FRules::Text(Item.Name), Item.Text ? FRules::Text(Item.Text) : FString(), X, Y);
 	const int32 Main = FMath::Clamp(Item.Main, 0, 3);
 	if (Item.Power) TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
-		FString::Printf(TEXT("+%d%% base damage and healing.%ls%ls"), Item.Power, Item.Armour ? *FString::Printf(TEXT(" Armour adds %d%% base health."), Item.Armour) : TEXT(""), Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
-	else if (Item.Armour) TipRows.Add({ TEXT("stat/stamina"), TEXT("Armour"), FString::Printf(TEXT("+%d%% base health."), Item.Armour) });
+		FString::Printf(TEXT("+%d%% base damage and healing.%ls"), Item.Power, Main ? TEXT("") : TEXT(" Adapts to the wearer's main stat.")) });
+	if (Item.Armour) TipRows.Add({ TEXT("role/0"), TEXT("Armour bonus"), FString::Printf(TEXT("+%d%% base health from this piece."), Item.Armour) });
 	if (Item.Crit) TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Crit), TEXT("Raises critical chance. Critical hits and heals start at 180%.") });
 	if (Item.Stamina) TipRows.Add({ TEXT("stat/stamina"), FString::Printf(TEXT("+%d stamina"), Item.Stamina), FString::Printf(TEXT("%.3g%% more health."), Item.Stamina * 1.5f) });
 	if (Item.Spirit) TipRows.Add({ TEXT("stat/spirit"), FString::Printf(TEXT("+%d spirit"), Item.Spirit), FString::Printf(TEXT("%d more mana a minute, out of 100. Only for those who use mana."), Item.Spirit) });

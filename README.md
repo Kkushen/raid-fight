@@ -4,7 +4,7 @@ Start with one tank, one healer and three damage raiders. They fight on their ow
 
 You manage a guild training a team of twenty. The old heroes defeated the bosses, then vanished on their final mission. Your recruits practise against simulations of those fights, where they can fall and try again. The Machine trains the rival guild, Team Fluid. The race is for twenty seats and a single live attempt. This build focuses on the training campaign. The final live encounter is planned for a later update.
 
-Start it with `play.cmd`. A new guild first asks you to create your raider, then draws five recruits for the first party. It opens the guild's room seen from above, where L, R, M, J, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival. The crown on the bench of the roster can create a raider later.
+Start it with `play.cmd`. A new guild draws ten volunteers. Choose one of two tanks, one of two healers and three damage dealers from three melee and three ranged volunteers. Then create your child. It opens the guild's room seen from above, where L, R, M, J, B and G (or a click) open loot that is still to hand out, roster, merchant, quests, the war table that leads into a fight, and the page of your guild and its rival. The crown on the bench of the roster can create a raider later.
 
 The training yard is the last entry on the war table: one hero against dummies that never hit back, spell by spell or in the normal rotation, a table of what every class does, and every figure with its outfits and animations.
 
@@ -12,9 +12,9 @@ The training yard is the last entry on the war table: one hero against dummies t
 
 ## The first evening
 
-- Create your own raider before the five recruits arrive. Stars summarize current habits, especially rotation and footwork. They affect recruitment fees and how long a recruit waits. Fast Learner increases XP.
+- Your child starts on the bench after you choose your first five. Stars summarize current habits, especially rotation and footwork. They affect recruitment fees and how long a recruit waits. Fast Learner increases XP.
 - The first Brannoch clear has a shorter health bar. Replays use full health. Tanks and damage raiders can kick. Warn before a cast or interrupt during the blue cast bar.
-- Item level sets the budget. The first five stages grant 2, 3, 4, 5 and 6 points on ordinary gear. Each main point adds 1% base output. Weapons favour main stats, rings favour secondary stats and only upper and lower armour add 2% base health per level. Healing avoidable damage costs extra mana.
+- Item level sets the budget. The first five stages grant 2, 3, 4, 5 and 6 points on ordinary gear. Each main point adds 1% base output. Weapons favour main stats, rings favour secondary stats and only upper and lower armour add 1% base health per level on new drops. Healing avoidable damage costs extra mana.
 - Secondary stats grant their listed values. Each raider has one trinket slot. Paw Print in Amber grants 15% run speed and First Howl reduces incoming stress by 25%. Neither adds main stat. The speed bonus does not stack with Light Feet, Light Steps or Quick Feet.
 - Award gear in the results or chest. Undo is available until you leave the handout. Sell unwanted drops in the chest. A wipe awards no boss drops.
 - Every 5 XP gives 1% base output and health, even between levels. A spell rank adds 3% strength or shortens its cooldown by 3%. The automatic third talent arrives at level 5.

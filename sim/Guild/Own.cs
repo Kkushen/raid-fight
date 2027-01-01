@@ -21,6 +21,46 @@ public sealed partial class Guild
     /// <summary>The unchanged founding roster, before anyone has taken part in a fight.</summary>
     [JsonIgnore] public bool OpeningParty => Rounds.Count == 0 && Kills.Count == 0 && Members.Count == PartySize && Members.All(m => Roster.Starting.Any(r => r.Id == m.Id));
 
+    public bool Drafting { get; set; }
+
+    // Zero starts a draft. Each bit then selects one volunteer in the saved member order.
+    public bool Draft(int picks)
+    {
+        if (picks == 0)
+        {
+            if (!OpeningParty || Members.Any(m => m.Gear.Count != 0 || m.Xp != 0)) return false;
+            Random rng = Dice();
+            HashSet<string> taken = Known();
+            Members.Clear();
+            foreach (Role role in Enum.GetValues<Role>())
+            {
+                ClassDef[] choices = [.. Classes.All.Where(c => c.Role == role)];
+                rng.Shuffle(choices);
+                int count = role is Role.Tank or Role.Healer ? 2 : 3;
+                for (int i = 0; i < count; i++)
+                {
+                    Member m = Hire(Roster.Newcomer(rng, choices[i % choices.Length], taken));
+                    m.InParty = false;
+                    LearnTheGiven(m);
+                    Members.Add(m);
+                }
+            }
+            HandOutTraits();
+            HandOutOutfits();
+            Drafting = true;
+            return true;
+        }
+        if (!Drafting || picks < 0 || picks >> Members.Count != 0) return false;
+        List<Member> team = [.. Members.Where((_, i) => (picks & (1 << i)) != 0)];
+        if (team.Count != PartySize || team.Count(m => m.Role == Role.Tank) != 1 || team.Count(m => m.Role == Role.Healer) != 1) return false;
+        Members = team;
+        foreach (Member m in Members) m.InParty = true;
+        Drafting = false;
+        RebuildBonds();
+        Restock();
+        return true;
+    }
+
     /// <summary>Traits that would do something for this class.</summary>
     public static Trait[] TraitsFor(ClassDef cls) => [.. Trait.All.Where(t => t.Suits(Newborn(cls, "", "", new()).Def))];
 
@@ -66,6 +106,7 @@ public sealed partial class Guild
         ArgumentOutOfRangeException.ThrowIfNegative(outfit);
         if (gifts.Any(g => !GiftHabits.Contains(g.Key) || g.Value is < 0 or > MostGifts) || gifts.Values.Sum() != GiftPoints)
             throw new ArgumentException($"There are {GiftPoints} points to spend, and at most {MostGifts} on one habit.");
+        if (Drafting) return false;
         bool replace = beforeRecruits && OpeningParty;
         if (OwnProblem(name, cls, outfit, replace) != "") return false;
 
