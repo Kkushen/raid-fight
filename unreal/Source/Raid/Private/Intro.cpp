@@ -15,12 +15,12 @@ namespace
 
 int32 ALoungePlayer::IntroPages() { return UE_ARRAY_COUNT(IntroNames); }
 
-int32 ALoungePlayer::PickCount(int32 Role) const
+int32 ALoungePlayer::PickCount(int32 Job) const
 {
 	const ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
 	int32 Count = 0;
 	for (int32 i = 0; i < Game->Members.Num(); i++)
-		if ((Picks & (1 << i)) && FMath::Min(2, Game->Members[i].Role) == Role) Count++;
+		if ((Picks & (1 << i)) && FMath::Min(2, Game->Members[i].Role) == Job) Count++;
 	return Count;
 }
 
@@ -50,7 +50,7 @@ void ALoungePlayer::TurnIntro(int32 By)
 void ALoungeHud::DrawOpening()
 {
 	Page();
-	const bool bDrafting = Game->Town.Drafting;
+	const bool bDrafting = Game->Town.Drafting != 0;
 	const int32 First = bDrafting ? 0 : DraftPage + 1, Last = bDrafting ? DraftPage : ALoungePlayer::IntroPages() - 1;
 	const int32 At = FMath::Clamp(Player->Intro, First, Last);
 	const float Middle = Across / 2, Left = PX, Room = SX + SW - PX;
@@ -91,19 +91,19 @@ void ALoungeHud::IntroDraft(float X, float W)
 		if (!Game->Members.IsValidIndex(i)) continue;
 		const RfMember& M = Game->Members[i];
 		const float L = X + W / 2 + (n % 5 - 2.5f) * Step + 8, Y = 221 + n / 5 * 341;
-		const bool bOn = (Player->Picks & Bit) != 0, bFull = !bOn && M.Role >= 2 && Damage == 3;
-		const bool bHover = Spot(L, Y, Width, 325, [this, i, Bit, bOn, bFull]
+		const bool bOn = (Player->Picks & Bit) != 0, bDamageFull = !bOn && M.Role >= 2 && Damage == 3;
+		const bool bHover = Spot(L, Y, Width, 325, [this, i, Bit, bOn, bDamageFull]
 		{
-			if (bFull) return;
-			const int32 Role = Game->Members[i].Role;
-			if (!bOn && Role < 2)
+			if (bDamageFull) return;
+			const int32 Job = Game->Members[i].Role;
+			if (!bOn && Job < 2)
 				for (int32 j = 0; j < Game->Members.Num(); j++)
-					if (Game->Members[j].Role == Role) Player->Picks &= ~(1 << j);
+					if (Game->Members[j].Role == Job) Player->Picks &= ~(1 << j);
 			Player->Picks ^= Bit;
 			IntroWho = i;
 		});
 		Slab(L, Y, Width, 325, 10, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bHover ? Brass : Bronze, Shown);
-		const float Light = Shown * (bFull ? 0.45f : bOn || bHover ? 1.f : 0.8f);
+		const float Light = Shown * (bDamageFull ? 0.45f : bOn || bHover ? 1.f : 0.8f);
 		if (!Illustration(M.Id, L + 5, Y + 5, Width - 10, 228, Light))
 			Painting(M.Id, ClassOf(M), L + 5, Y + 5, FMath::Min(228.f, Width - 10), Light);
 		Fade(L + 5, Y + 128, Width - 10, 105, Faded(Night, Shown));

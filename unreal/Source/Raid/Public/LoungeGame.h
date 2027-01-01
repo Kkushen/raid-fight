@@ -188,7 +188,7 @@ public:
 	void TurnIntro(int32 By);
 	void SkipIntro();
 	int32 Picks = 0;
-	int32 PickCount(int32 Role) const;
+	int32 PickCount(int32 Job) const;
 	/** The end was read. Back into the room. */
 	void CloseEnding();
 	virtual bool Types() const override { return Opened == EPlace::Own || bNaming; }
