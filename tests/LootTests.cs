@@ -356,8 +356,36 @@ public class LootTests(ITestOutputHelper output)
         string before = g.Save();
         Assert.Equal(2, g.ShareEvenly());
         Assert.True(all[0].Worn(Slot.Ring) is not null && all[1].Worn(Slot.Ring) is not null);
-        Assert.True(g.TakeBack()); // both at once
+        Assert.True(g.TakeBack("a"));
+        Assert.Null(all[0].Worn(Slot.Ring));
+        Assert.Equal("b", all[1].Worn(Slot.Ring)!.Id);
+        Assert.False(g.TakeBack("a"));
+        Assert.True(g.TakeBack());
         Assert.Equal(before, g.Save());
+    }
+
+    [Fact]
+    public void UndoAMiddleAwardReplaysLaterSwapsInTheSameSlot()
+    {
+        Guild g = Guild.FoundFive("Test", 4);
+        Member m = g.Find("cruella")!;
+        m.Gear.Add(Ring(1, 1, Bonus.Crit, 1, "original"));
+        Item a = Ring(2, 2, Bonus.Crit, 2, "a") with { Slot = Slot.Lower };
+        Item b = Ring(3, 3, Bonus.Crit, 2, "b") with { Quality = Quality.Epic };
+        Item c = Ring(4, 4, Bonus.Haste, 2, "c") with { Quality = Quality.Epic };
+        g.Unclaimed.AddRange([a, b, c]);
+        string start = g.Save();
+        g.Award(a, m);
+        g.Award(c, m);
+        string withoutB = g.Save();
+        Assert.True(g.TakeBack());
+        g.Award(b, m);
+        g.Award(c, m);
+        Assert.True(g.TakeBack("b"));
+        Assert.Equal(withoutB, g.Save());
+        Assert.True(g.TakeBack("a"));
+        Assert.True(g.TakeBack("c"));
+        Assert.Equal(start, g.Save());
     }
 
     [Fact]

@@ -176,7 +176,8 @@ struct FGuild
 	/** Everything in the chest, to whoever has the worst gear of those who gain by it. Answers how many things found somebody. */
 	static int32 Share();
 	/** Takes back the last Give or Share. */
-	static bool Undo();
+	static bool Undo(int32 Item = 0);
+	static int32 AwardedTo(int32 Item);
 	static bool CanUndo();
 	/** From now on nothing can be taken back. */
 	static void Settle();

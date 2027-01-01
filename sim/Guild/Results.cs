@@ -120,7 +120,7 @@ public sealed partial class Guild
     {
         if (!item.Suits(to.Wears) || !Unclaimed.Contains(item)) return;
         Item? old = to.Worn(item.Slot);
-        var before = new Handout(item, to, old, old is null ? 0 : SellsFor(old), [.. Members.Select(m => (m, m.Mood, m.Def.Bonds))]) { At = Unclaimed.IndexOf(item) };
+        var before = new Handout(item, to, old, old is null ? 0 : SellsFor(old), [.. Members.Select(m => (m, m.Mood, m.Def.Bonds))]) { At = Unclaimed.IndexOf(item), OldAt = old == null ? -1 : to.Gear.IndexOf(old) };
         int gain = to.Gain(item);
         foreach (Member m in Wanting(item))
         {
@@ -138,37 +138,49 @@ public sealed partial class Guild
         if (gain != 0) Cheer(to, Math.Sign(gain) * Math.Min(0.16f, 0.04f + 0.008f * Math.Abs(gain)) * (0.6f + 0.6f * to.Def.Personality.Greed)); // nobody likes a step down
         if (item.Quality >= Quality.Epic)
         {
+            if (Log.Count == 60) before = before with { Displaced = Log[^1] };
             Tell(NewsKind.Loot, $"{to.Name} receives {item.Name}.");
             before = before with { News = Log[0] };
         }
-        _handed.Push([before]);
+        _handed.Push(before);
     }
 
     /// <summary>One item handed over, and how things were before.</summary>
     private sealed record Handout(Item Item, Member To, Item? Old, int Gold, (Member Who, float Mood, IReadOnlyList<Bond> Bonds)[] Moods) 
     {
         public int At { get; init; }              // in the chest
+        public int OldAt { get; init; }
+        public News? Displaced { get; init; }
         public News? News { get; init; }
     }
 
-    private readonly Stack<Handout[]> _handed = [];
+    private readonly Stack<Handout> _handed = [];
 
     /// <summary>Whether <see cref="TakeBack"/> has something to undo.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool CanTakeBack => _handed.Count > 0;
 
-    /// <summary>Undoes the last hand-over, or all of the last <see cref="ShareEvenly"/>, as if it never happened. False if there is nothing to undo.</summary>
-    public bool TakeBack()
+    public string? AwardedTo(string id) => _handed.FirstOrDefault(h => h.Item.Id == id)?.To.Id;
+
+    /// <summary>Replay later awards to preserve their recipients and recalculate sales, envy and bonds.</summary>
+    public bool TakeBack(string? id = null)
     {
-        if (!_handed.TryPop(out Handout[]? last)) return false;
-        foreach (Handout h in last.Reverse())
+        if (!_handed.TryPeek(out Handout? last)) return false;
+        id ??= last.Item.Id;
+        if (AwardedTo(id) == null) return false;
+        var later = new Stack<Handout>();
+        while (_handed.TryPop(out Handout? h))
         {
             h.To.Gear.Remove(h.Item);
-            if (h.Old is not null) h.To.Gear.Add(h.Old);
+            if (h.Old is not null) h.To.Gear.Insert(h.OldAt, h.Old);
             Unclaimed.Insert(h.At, h.Item);
             Gold -= h.Gold;
             foreach ((Member who, float mood, IReadOnlyList<Bond> bonds) in h.Moods) { who.Mood = mood; who.Def = who.Def with { Bonds = bonds }; }
             if (h.News is not null) Log.Remove(h.News);
+            if (h.Displaced is not null) Log.Add(h.Displaced);
+            if (h.Item.Id == id) break;
+            later.Push(h);
         }
+        foreach (Handout h in later) Award(h.Item, h.To);
         return true;
     }
 
@@ -184,9 +196,7 @@ public sealed partial class Guild
         int before = _handed.Count;
         foreach (Item item in Unclaimed.OrderByDescending(i => i.Level).ToArray())
             if (Wanting(item).MinBy(m => m.GearLevel) is Member m) Award(item, m); // among equals the one who gains most
-        Handout[][] all = [.. Enumerable.Range(0, _handed.Count - before).Select(_ => _handed.Pop()).Reverse()];
-        if (all.Length > 0) _handed.Push([.. all.SelectMany(h => h)]);
-        return all.Length;
+        return _handed.Count - before;
     }
 }
 

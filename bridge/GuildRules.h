@@ -65,7 +65,9 @@ typedef int32_t (*rf_guild_give_t)(const char* Item, const char* Member);
 
 // Everything in the chest at once, each to whoever has the lowest item level of all in the guild who gain by it. Answers how many found somebody.
 typedef int32_t (*rf_guild_share_t)(void);
-// Takes back the last rf_guild_give, or all of the last rf_guild_share, with the gold and the moods. Call it again for the one before. Really 0 only asks whether
+// Really 0 returns the recipient id while reversible. Really 1 undoes only this item.
+typedef int32_t (*rf_guild_undo_item_t)(const char* Item, int32_t Really);
+// Takes back one award, even after auto-assign. Really 0 only asks whether
 // there is something to take back. Answers 1, or 0 if not.
 typedef int32_t (*rf_guild_undo_t)(int32_t Really);
 // The player leaves the screen where things are handed out: nothing can be taken back any more. A new fight, buying, selling and letting go do that too.

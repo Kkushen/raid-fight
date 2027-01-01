@@ -54,6 +54,7 @@ namespace
 		rf_guild_give_t GuildGive = nullptr;
 		rf_guild_share_t GuildShare = nullptr;
 		rf_guild_undo_t GuildUndo = nullptr;
+		rf_guild_undo_item_t GuildUndoItem = nullptr;
 		rf_guild_settle_t GuildSettle = nullptr;
 		rf_guild_town_t GuildTown = nullptr;
 		rf_guild_report_t GuildReport = nullptr;
@@ -139,7 +140,7 @@ namespace
 			Find(Order, TEXT("rf_order")); Find(Text, TEXT("rf_text")); Find(Error, TEXT("rf_error")); Find(End, TEXT("rf_end"));
 			Find(GuildOpen, TEXT("rf_guild_open")); Find(GuildPeek, TEXT("rf_guild_peek")); Find(GuildFight, TEXT("rf_guild_fight")); Find(GuildFinish, TEXT("rf_guild_finish")); Find(GuildMembers, TEXT("rf_guild_members"));
 			Find(GuildChest, TEXT("rf_guild_chest")); Find(GuildWorn, TEXT("rf_guild_worn")); Find(GuildPath, TEXT("rf_guild_path")); Find(GuildGains, TEXT("rf_guild_gains")); Find(GuildGive, TEXT("rf_guild_give"));
-			Find(GuildShare, TEXT("rf_guild_share")); Find(GuildUndo, TEXT("rf_guild_undo")); Find(GuildSettle, TEXT("rf_guild_settle")); Find(GuildBuyFor, TEXT("rf_guild_buy_for"));
+			Find(GuildShare, TEXT("rf_guild_share")); Find(GuildUndo, TEXT("rf_guild_undo")); Find(GuildUndoItem, TEXT("rf_guild_undo_item")); Find(GuildSettle, TEXT("rf_guild_settle")); Find(GuildBuyFor, TEXT("rf_guild_buy_for"));
 			Find(GuildTown, TEXT("rf_guild_town")); Find(GuildReport, TEXT("rf_guild_report")); Find(GuildStats, TEXT("rf_guild_stats")); Find(GuildSkills, TEXT("rf_guild_skills")); Find(GuildTalents, TEXT("rf_guild_talents"));
 			Find(GuildLearn, TEXT("rf_guild_learn")); Find(GuildTrain, TEXT("rf_guild_train")); Find(GuildUnlearn, TEXT("rf_guild_unlearn")); Find(GuildDrill, TEXT("rf_guild_drill")); Find(GuildShop, TEXT("rf_guild_shop"));
 			Find(GuildShelf, TEXT("rf_guild_shelf")); Find(GuildBuy, TEXT("rf_guild_buy")); Find(GuildSell, TEXT("rf_guild_sell")); Find(GuildQuests, TEXT("rf_guild_quests")); Find(GuildSwap, TEXT("rf_guild_swap"));
@@ -381,7 +382,8 @@ bool FGuild::Give(const FString& Item, const FString& Member)
 }
 
 int32 FGuild::Share() { return FMath::Max(0, Library().GuildShare()); }
-bool FGuild::Undo() { return Library().GuildUndo(1) == 1; }
+bool FGuild::Undo(int32 Item) { return (Item ? Library().GuildUndoItem(TCHAR_TO_UTF8(*FRules::Text(Item)), 1) : Library().GuildUndo(1)) == 1; }
+int32 FGuild::AwardedTo(int32 Item) { return FMath::Max(0, Library().GuildUndoItem(TCHAR_TO_UTF8(*FRules::Text(Item)), 0)); }
 bool FGuild::CanUndo() { return Library().GuildUndo(0) == 1; }
 void FGuild::Settle() { Library().GuildSettle(); }
 

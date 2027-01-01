@@ -207,6 +207,20 @@ public static unsafe partial class Exports
         catch (Exception e) { return Fail(e); }
     }
 
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_undo_item", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildUndoItem(byte* item, int really)
+    {
+        try
+        {
+            string id = Read(item);
+            if (really == 0) return Number(Ours.AwardedTo(id));
+            if (!Ours.TakeBack(id)) return 0;
+            SaveGuild();
+            return 1;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_settle", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildSettle()
     {

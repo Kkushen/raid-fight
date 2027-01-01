@@ -22,6 +22,7 @@ namespace
 
 void FHandout::Read()
 {
+	Recipients.Reset();
 	Chest = FGuild::Chest();
 	Members = FGuild::Members();
 	Worn.Reset();
@@ -60,9 +61,17 @@ void FHandout::Share()
 	Done();
 }
 
-void FHandout::Undo()
+int32 FHandout::Recipient(int32 ItemId)
 {
-	if (!FGuild::Undo()) return;
+	if (!bUndo) return 0;
+	if (const int32* Found = Recipients.Find(ItemId)) return *Found;
+	return Recipients.Add(ItemId, FGuild::AwardedTo(ItemId));
+}
+
+void FHandout::Undo(int32 ItemId)
+{
+	if (!FGuild::Undo(ItemId)) return;
+	if (ItemId) Picked = ItemId;
 	Thanks.Empty();
 	Done();
 }
@@ -163,6 +172,7 @@ void APaintedHud::DrawInspect()
 			continue;
 		}
 		Treasure(*Has, Middle - Size / 2 + 4, Y + 20, Size - 8, Size - 8, Size * 0.82f);
+		if (Over(Left, Y + 10, Each, 190)) ItemTip(*Has, Middle - 170, Y + 110);
 		const TArray<FString> Lines = Broken(FRules::Text(Has->Name), 11, Each - 12);
 		const int32 Many = FMath::Min(2, Lines.Num());
 		for (int32 i = 0; i < Many; i++) Say(i == 1 && Lines.Num() > 2 ? Cut(Lines[1] + TEXT(" ") + Lines[2], 11, Each - 12) : Lines[i], Middle, Y + 114 + i * 19, 11, QualityColour(Has->Quality), 0.5f);
@@ -301,7 +311,7 @@ void APaintedHud::DrawHandout(FHandout& Of, float X, float W, float SheetX, floa
 	struct FWay { const TCHAR* Name; bool bMain; TFunction<void()> Do; };
 	TArray<FWay> Ways;
 	if (Back) Ways.Add({ TEXT("Back"), false, MoveTemp(Back) });
-	if (Of.bUndo) Ways.Add({ TEXT("Undo"), false, [&Of] { Of.Undo(); } });
+	if (Of.bUndo) Ways.Add({ TEXT("Undo last"), false, [&Of] { Of.Undo(); } });
 	if (Of.Chest.Num()) Ways.Add({ TEXT("Auto-assign"), false, [&Of] { Of.Share(); } });
 	constexpr float High = 76, Y = 1038 - High;
 	const float Each = (W - 2 * Gap) / 3;

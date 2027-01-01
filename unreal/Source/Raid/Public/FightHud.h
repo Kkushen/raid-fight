@@ -47,6 +47,7 @@ public:
 	/** After the fight: what is to be handed out, and whether its page is open. */
 	FHandout Loot;
 	bool bHanding = false;
+	int32 PinnedRaider = 0;
 	/** After the fight: the page that says who did what with which ability, and when. */
 	bool bLog = false;
 	bool bRecap = false;

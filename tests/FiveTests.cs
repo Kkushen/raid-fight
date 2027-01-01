@@ -284,7 +284,11 @@ public unsafe class FiveTests(ITestOutputHelper output)
                     Assert.True(gains[to].Damage + gains[to].Healing > 0 && gains[to].Damage * gains[to].Healing == 0 );
                     Assert.Equal(chest[0].Armour > 0 || chest[0].Stamina > 0, gains[to].Survival > 0);
                     Assert.Equal((0, won, 1), (Undo(0), Share(), Undo(0)));
-                    Assert.Equal((1, won, 0), (Undo(1), Chest(chest, 16), Undo(1)));
+                    delegate* unmanaged[Cdecl]<byte*, int, int> undoItem = &Exports.GuildUndoItem;
+                    Assert.True(undoItem(item, 0) > 0);
+                    Assert.Equal((1, 0, 1), (undoItem(item, 1), undoItem(item, 0), Chest(chest, 16)));
+                    for (int i = 2; i <= won; i++) Assert.Equal((1, i), (Undo(1), Chest(chest, 16)));
+                    Assert.Equal(0, Undo(1));
                     fixed (byte* who = C(Say(gains[to].Member)))
                     {
                         for (int i = 0; i < 5; i++)

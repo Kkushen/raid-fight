@@ -28,7 +28,8 @@ struct FHandout
 	void Give(int32 To);
 	/** Everything, to whoever has the worst gear of those who gain by it. */
 	void Share();
-	void Undo();
+	void Undo(int32 ItemId = 0);
+	int32 Recipient(int32 ItemId);
 	void Sell();
 	/** Nothing can be taken back any more. */
 	void Settle();
@@ -37,6 +38,7 @@ struct FHandout
 
 
 private:
+	TMap<int32, int32> Recipients;
 	void Done() { if (Changed) Changed(); else Read(); }
 	int32 Picked = 0;
 };
