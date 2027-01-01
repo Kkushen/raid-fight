@@ -39,7 +39,7 @@ The training yard is the last entry on the war table: one hero against dummies t
 | In the lounge: up and down, right click | The next raider on the roster or boss on the war table. Right click sends a raider to the party or the bench |
 | War table: Last line-up | Brings back whoever you last took to this boss, if others are chosen now |
 | War table: supplies with a price | Buys what you packed for the last fight once more |
-| After a fight: click an item, then a raider, or drag it there | Hands out the loot. Undo takes it back |
+| After a fight, click a raider | Pin their gear. Pick a drop and use Equip selected, or drag it to a raider. Undo below a drop takes back just that item, even after Auto-assign. |
 | Lounge → Settings → Saves | Delete, then Confirm. A recovery copy goes to Deleted Saves beside the guild files. Deleting the current game opens the most recent other playable save or starts a new game. |
 | Escape | The settings, or closes what is open |
 | After a win: N | On to the next boss, without going home first |

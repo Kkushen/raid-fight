@@ -109,3 +109,11 @@ The figures are Epic's Paragon heroes, and everything else has to look as if it 
 ### Guild fight logs
 
 Guild → Fight logs lists the 12 most recent player fights with per-raider totals and ability breakdowns. The current fight keeps its detailed timeline until the player leaves. Older saves start with an empty archive. Hover the co-leader above the party to see live call counts, strengths, latest call times and voice strain.
+
+### Victory loot
+
+Click a party row to pin its equipment above the drops. Click the row again or Unpin to return to the reward summary. Equip selected and drag-and-drop both award an item. Undo below a drop reverses only that award. Undo last reverses one award, including after Auto-assign.
+
+### Arena rendering
+
+The combat camera uses the sky cubemap on the lake with screen-space reflections, dynamic global illumination and screen-space ambient occlusion off. On load, the director trims distant scenery, small instanced plants and background shadows. Height fog and boss phase lighting remain active. Keep gameplay actors and ground warnings out of the scenery pass.

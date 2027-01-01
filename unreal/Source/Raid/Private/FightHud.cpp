@@ -531,7 +531,8 @@ void AFightHud::DrawTakers(float W, const TArray<FString>& Risen)
 		const bool bRose = Risen.Contains(FRules::Text(Who.Id));
 		const float Mid = Top + H / 2;
 		const bool bTrade = H >= 64 && bCan && Loot.Gains[To].Trade;
-		const float NameRoom = Left - (bCan ? 154 : 0);
+		// Trinkets change at most the main stat, leaving more room for effect names.
+		const float NameRoom = Left - (bCan ? (Now->Slot == 4 ? 72 : 154) : 0);
 		Say(Cut(Name, 13, NameRoom), In, Mid - (bTrade ? 31 : 21), 13, Faded(FLinearColor::White, Lit));
 		const FString Level = FString::Printf(TEXT("Level %d"), Who.Level);
 		if (!bCan || bTrade || !Loot.Gains[To].Trade) Say(Level, In, Mid - (bTrade ? 9 : 0), 11, bRose ? Faded(Glint, Shown) : Faded(Grey, Lit));
