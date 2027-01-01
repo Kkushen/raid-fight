@@ -31,6 +31,16 @@ AFightCamera::AFightCamera()
 	Camera->PostProcessSettings.MotionBlurAmount = 0;
 	Camera->PostProcessSettings.bOverride_SceneFringeIntensity = true;
 	Camera->PostProcessSettings.SceneFringeIntensity = 0;
+	// Keep the sky cubemap on the lake without tracing the scene again.
+	auto& View = Camera->PostProcessSettings;
+	View.bOverride_ReflectionMethod = true;
+	View.ReflectionMethod = EReflectionMethod::None;
+	View.bOverride_ScreenSpaceReflectionIntensity = true;
+	View.ScreenSpaceReflectionIntensity = 0;
+	View.bOverride_DynamicGlobalIlluminationMethod = true;
+	View.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
+	View.bOverride_AmbientOcclusionIntensity = true;
+	View.AmbientOcclusionIntensity = 0;
 }
 
 void AFightCamera::Turn(const FVector2D& By)

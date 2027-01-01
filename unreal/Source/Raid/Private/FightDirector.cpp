@@ -9,6 +9,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Engine/SkeletalMesh.h"
@@ -360,6 +361,26 @@ void AFightDirector::FindPortal()
 		if (UDirectionalLightComponent* Day = It->FindComponentByClass<UDirectionalLightComponent>(); Day && !Sun) { Sun = Day; SunColour = Day->GetLightColor(); SunPower = Day->Intensity; }
 		if (USkyLightComponent* Above = It->FindComponentByClass<USkyLightComponent>(); Above && !Sky) { Sky = Above; SkyColour = Above->GetLightColor(); SkyPower = Above->Intensity; }
 		if (UExponentialHeightFogComponent* Haze = It->FindComponentByClass<UExponentialHeightFogComponent>(); Haze && !Fog) { Fog = Haze; FogColour = Haze->FogInscatteringLuminance; FogGlow = Haze->DirectionalInscatteringLuminance; FogThick = Haze->FogDensity; }
+		// Trim only scenery placed by the level. Never cull spawned actors or combat markers.
+		if (It->HasAnyFlags(RF_WasLoaded))
+		{
+			TInlineComponentArray<UStaticMeshComponent*> Meshes(*It);
+			for (UStaticMeshComponent* Piece : Meshes)
+			{
+				if (Piece->IsA<UInstancedStaticMeshComponent>())
+				{
+					Piece->SetCastShadow(false);
+					if (Piece->GetStaticMesh() && Piece->GetStaticMesh()->GetBounds().SphereRadius < 300) Piece->SetVisibility(false);
+					continue;
+				}
+				const auto& Bounds = Piece->Bounds;
+				const double NearEdge = Bounds.Origin.Size2D() - Bounds.SphereRadius;
+				if (NearEdge < 3000) continue; // platform, water and sky
+				Piece->SetCastShadow(false);
+				if (NearEdge > 10500 || (NearEdge > 5600 && Bounds.SphereRadius < 350))
+					Piece->SetVisibility(false);
+			}
+		}
 		if (It->ActorHasTag(TEXT("Portal")))
 		{
 			if (UStaticMeshComponent* Mesh = It->FindComponentByClass<UStaticMeshComponent>()) Portal = Mesh->CreateDynamicMaterialInstance(0);
@@ -369,6 +390,12 @@ void AFightDirector::FindPortal()
 			if (ULightComponent* Light = It->FindComponentByClass<ULightComponent>()) { PortalLights.Add(Light); PortalPower.Add(Light->Intensity); PortalColour = Light->GetLightColor(); }
 		}
 	}
+	if (Sun)
+	{
+		Sun->SetEnableLightShaftBloom(false);
+		Sun->SetDynamicShadowDistanceMovableLight(7800.f);
+	}
+	if (Fog) Fog->SetVolumetricFog(false);
 }
 
 bool AFightDirector::HasTurned() const { return Fight && Fight->State.Turned != 0; }
