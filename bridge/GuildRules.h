@@ -154,7 +154,7 @@ typedef int32_t (*rf_guild_hire_t)(const char* Recruit);
 // They go back into the pool, where the rival guild may find them. They take their gear along. Answers 0 if only five are left.
 typedef int32_t (*rf_guild_dismiss_t)(const char* Member);
 // The hired ones first, whoever leads for the player at the top, then a cheap one and a good one for hire. A new cheap one after every win, a new good
-// one after every third. The hired ones stay.
+// one after every third. Guests leave after one fight. Expired contracts stay for renewal.
 typedef int32_t (*rf_guild_leaders_t)(RfLeader* Into, int32_t Room);
 // Answers 0 if there is too little gold or MostLeaders are hired already. They lead the first other party that has people and no leader, or else the
 // player's, and whoever led that one is free.

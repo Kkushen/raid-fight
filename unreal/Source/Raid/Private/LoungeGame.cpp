@@ -357,6 +357,7 @@ void ALoungePlayer::Open(EPlace What)
 	const int32 Station = (int32)What >= (int32)EPlace::Raider ? (int32)EPlace::Roster : (int32)What;
 	if (Station >= 0 && Station < (int32)EPlace::Things && (Game->Town.HallTour & (1 << Station)) && FGuild::Visit(Station))
 		Game->Town.HallTour &= ~(1 << Station);
+	if (What == EPlace::War) Game->Leading = 0;
 	if (What == EPlace::Roster && (int32)Opened >= (int32)EPlace::Raider) What = Opened; // the same page
 	if (Opened == EPlace::Nothing) Since = 0; // only out of the hall does a page fade in. From one to the next nothing may show in between
 	Opened = Opened == What ? EPlace::Nothing : What;
@@ -1054,10 +1055,10 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 		const int32 Letters = Fit(Name, 14, Each - 46);
 		Say(Name, Left + 14, Top + 8, Letters, Faded(FLinearColor::White, Shown));
 		Say(FString::FromInt(Who.Level), Left + 22 + Wide(Name, Letters), Top + 9, 13, Faded(Brass, Shown));
-		if (Who.Hired)
+		if (Who.Hired && bSmall)
 		{
 			const FString LeftText = Who.Guest ? FString(TEXT("Booked")) : FString::Printf(TEXT("%d left"), Who.FightsLeft);
-			Say(LeftText, Left + Each - 12, Top + (bSmall ? 77 : 32), 11, Glint, 1);
+			Say(LeftText, Left + Each - 12, Top + 77, 11, Glint, 1);
 		}
 		if (Who.Hired && Who.Undecided) Note(Left + Each - 6, Top + 6, 14);
 		if (bSmall)
@@ -1067,7 +1068,8 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 		}
 		else
 		{
-			Say(FRules::Text(Who.Temper), Left + 14, Top + 32, 11, Faded(Brass, Shown), 0, false);
+			const FString Status = !Who.Hired ? FRules::Text(Who.Temper) : Who.Guest ? FString(TEXT("Next fight booked")) : FString::Printf(TEXT("%d / 10 fights left"), Who.FightsLeft);
+			Say(Status, Left + 14, Top + 32, 11, Faded(Who.Hired ? Glint : Brass, Shown), 0, false);
 			DrawEyes(Who, Left + Each - 26, Top + 28, 16);
 			Say(FString::Printf(TEXT("Sees %.0f of 10"), Who.Attention * 10), Left + 14, Top + 58, 11, Faded(White, Shown));
 			Say(FString::Printf(TEXT("%.1f s off"), Who.Off), Left + Each / 2 + 6, Top + 58, 11, Faded(White, Shown));
@@ -1076,10 +1078,10 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 		}
 		if (Who.Guest || (Who.Hired && !Who.FightsLeft))
 		{
-			const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id, Guest = Who.Guest]
+			const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id, Number = Who.Id, Guest = Who.Guest]
 			{
 				if (Guest) { if (FGuild::DismissLeader(Id)) { Game->Leading = 0; Game->Reread(); } }
-				else { Player->Open(EPlace::Guild); Player->bContracts = true; }
+				else { Player->Open(EPlace::Guild); Player->bContracts = true; Player->bManager = false; Game->Leading = Number; }
 			});
 			Press(Left + 10, Low - 44, Each - 20, 36, Who.Guest ? TEXT("Cancel") : TEXT("Renew (G)"), bOver);
 			if (bOver && Who.Guest) Tip(Name, TEXT("Cancel this booking for a full refund."), Left, Top - 110);
@@ -1128,7 +1130,7 @@ void ALoungeHud::DrawLeader(const RfLeader& Who)
 
 	const bool bContract = Player->bContracts || (Who.Hired && !Who.FightsLeft);
 	const FString Term = Who.Guest ? FString(TEXT("Booked for your next fight. Cancel before the pull for a full refund.")) :
-		Who.Hired ? (Who.FightsLeft ? FString::Printf(TEXT("%d of 10 fights left. Wipes count. Fights at home cost nothing."), Who.FightsLeft) : FString(TEXT("Contract ended. Renew for ten fights to keep their training."))) :
+		Who.Hired ? (Who.FightsLeft ? FString::Printf(TEXT("%d of 10 fights left. Wipes count. Sitting out keeps the count unchanged."), Who.FightsLeft) : FString(TEXT("Contract ended. Renew for ten fights to keep their training."))) :
 		bContract ? FString(TEXT("Ten fights, including wipes. Counts only when they lead.")) : FString(TEXT("Your next fight only, win or wipe. Longer contracts are in Guild (G)."));
 	Tell(Term, In, 321, Room, 14, Glint);
 	Section(TEXT("Skills"), In, 386, Half);

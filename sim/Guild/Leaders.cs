@@ -119,7 +119,7 @@ public sealed partial class Guild
     /// <summary>A sought-after co-leader looks for a guild until so many wins later, so that there is time to save up for them.</summary>
     private const int GoodOnesWait = 3;
 
-    /// <summary>Everybody who was hired. They stay, with all they have learned.</summary>
+    /// <summary>Includes expired contracts until renewed or dismissed.</summary>
     public List<CoLead> Staff { get; set; } = [];
 
     /// <summary>As many as there are parties, and at least two to choose from.</summary>
@@ -190,7 +190,6 @@ public sealed partial class Guild
         if (guest)
         {
             Lead(who, 1);
-            Tell(NewsKind.Info, $"{who.Name} will call your next fight for {cost} gold and {who.Share}% of the winnings.");
             return true;
         }
         int free = Enumerable.Range(2, Groups - 1).FirstOrDefault(n => LeaderOf(n) is null && GroupOf(n).Any());
@@ -212,7 +211,7 @@ public sealed partial class Guild
         return true;
     }
 
-    /// <summary>For good. Nobody gets a fee back.</summary>
+    /// <summary>Cancel an unused booking for a refund, or release a contracted leader.</summary>
     public bool LetGo(CoLead who)
     {
         if (!Staff.Remove(who)) return false;
@@ -223,6 +222,7 @@ public sealed partial class Guild
             who.Guest = false;
             who.FightsLeft = CoLead.Contract;
             LeadersForHire.Add(who);
+            LeadersForHire.Sort((a, b) => a.Booking.CompareTo(b.Booking));
             return true;
         }
         Tell(NewsKind.Info, $"{who.Name} is let go.");

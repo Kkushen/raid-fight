@@ -59,7 +59,7 @@ public sealed partial class Guild
         static CoLead Voiced(CoLead l) => l.Skill.Cool > 0f ? l : l with { Skill = l.Skill with { Cool = 1f } }; // saves from before that was a thing
         Staff = [.. Staff.Select(Voiced)];
         LeadersForHire = [.. LeadersForHire.Select(Voiced)];
-        if (LeadersForHire.Count == 0) LookForLeaders();
+        if (LeadersForHire.Count == 0 && !Staff.Any(l => l.Guest)) LookForLeaders();
     }
 
     // ---- who fights -----------------------------------------------------------------------------------
