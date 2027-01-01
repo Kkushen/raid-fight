@@ -18,8 +18,8 @@ internal static class Tidecaller
         [
             new("tidecaller_song", "Old Songs", "Heals 4% more.",
                 new Gain { Healing = 1.04f }),
-            new("tidecaller_opening", "Rolling Wave", "Cast Healing Wave while moving. It takes 1.6 seconds instead of 2.",
-                new Tweak("healing_wave", s => s with { Mobile = true, CastTime = 1.6f })),
+            new("tidecaller_opening", "Rolling Wave", "Cast Healing Wave while moving. It takes 1.6 seconds instead of 2. Cleansing Tide safely dispels a second ally within 8m.",
+                new Tweak("healing_wave", s => s with { Mobile = true, CastTime = 1.6f }), new Habit(Quirk.CleansingTide)),
         ],
         [
             new("tidecaller_undertow", "Undertow", "Chain Heal jumps once more.",

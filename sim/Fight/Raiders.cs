@@ -28,9 +28,10 @@ public sealed partial class Fight
             return;
         }
 
-        if (IsLockedUp(r)) { r.Moving = false; return; }
+        if (r.Stunned || IsLockedUp(r)) { r.Moving = false; return; }
         StepCast(r);
         if (_practice && !_rotates) { StepPerformer(r); return; }
+        if (_cleansable > 0 && _tick % 5 == 0 && r.Role == Role.Healer && r.Raising is null) TryDispel(r, automatic: true);
         StepSpecial(r);
         SaveThemselves(r);
         NoticeZones(r);
@@ -49,7 +50,9 @@ public sealed partial class Fight
         }
         if (StepRaising(r)) return;
         AutoInterrupt(r);
-        AutoDispel(r);
+        // Keep the original attention check in the seed sequence for ordinary burns.
+        if (r.Role == Role.Healer && Time >= r.DispelReadyAt && Roll() <= 0.007f * r.Def.Personality.Awareness && _cleansable > 0)
+            TryDispel(r, automatic: true, ordinary: true);
         if (r.Role == Role.Tank) MindThreat(r);
         DoJob(r);
     }
@@ -456,43 +459,12 @@ public sealed partial class Fight
         }
     }
 
-    private const float DispelEvery = 8f;
-
-    /// <summary>Takes one harmful thing off somebody, all of its stacks: off whoever was named, or whoever carries the most.</summary>
-    private bool TryDispel(Raider r, Raider? wanted = null)
-    {
-        if (r.Role != Role.Healer || Time < r.DispelReadyAt || Time < r.KnockedUntil) return false;
-        Raider? best = null;
-        int most = 0;
-        foreach (Raider o in Raiders)
-        {
-            if (!o.Alive || (wanted is not null && o != wanted) || !CanHeal(r, o)) continue;
-            foreach (Aura a in o.Auras) if (a.Def.Cleansable && a.Stacks > most) (best, most) = (o, a.Stacks);
-        }
-        if (best is null) return false;
-        int i = best.Auras.FindIndex(a => a.Def.Cleansable && a.Stacks == most);
-        string what = best.Auras[i].Id;
-        r.DispelReadyAt = Time + DispelEvery;
-        r.Dispels++;
-        RemoveAura(best, i);
-        RefreshMods(best);
-        Emit(EventKind.Dispelled, r.Id, best.Id, what);
-        return true;
-    }
-
-    /// <summary>By themselves healers get around to it sooner or later, mostly later.</summary>
-    private void AutoDispel(Raider r)
-    {
-        if (r.Role != Role.Healer || Time < r.DispelReadyAt || Roll() > 0.007f * r.Def.Personality.Awareness) return;
-        TryDispel(r);
-    }
-
     private Raider? BestDispeller(Order order)
     {
         Raider? best = null, wanted = Find(order.TargetId) as Raider;
         foreach (Raider r in Raiders)
         {
-            if (!r.Alive || r.Role != Role.Healer || Time < r.DispelReadyAt || (wanted is not null && !CanHeal(r, wanted))) continue;
+            if (!r.Alive || !CanDispel(r) || (wanted is not null && !CanHeal(r, wanted))) continue;
             if (best is null || r.Def.Personality.Discipline > best.Def.Personality.Discipline) best = r;
         }
         return best;

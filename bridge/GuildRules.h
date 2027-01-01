@@ -189,6 +189,8 @@ typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; floa
 // One round of fights: how many bosses each had beaten after it, and the fight the rival had in it. Left is what was left of the boss.
 typedef struct RfRound { int32_t Ours, Theirs, Boss, Name, Difficulty, Won; float Left; } RfRound;
 // Kind: 0 news, 1 good, 2 bad, 3 loot, 4 about the rival.
+typedef struct RfReview { int32_t Target, Effect, Healer, Result; float At, Delay; } RfReview;
+typedef int32_t (*rf_review_t)(int32_t Fight, int32_t Pull, RfReview* Into, int32_t Room);
 typedef struct RfPast { int32_t Name, Class, Index, Won, Hits, Crits, Casts; float Seconds, Amount, Wasted, Largest; } RfPast;
 // Negative pull lists fights. Negative who lists raiders. Otherwise returns ability totals for that raider.
 typedef int32_t (*rf_guild_history_t)(int32_t Pull, int32_t Kind, int32_t Who, RfPast* Into, int32_t Room);

@@ -31,7 +31,7 @@ public static class Nettle
             "Bitter Brew: After 5 seconds, she heals herself for 9% of her health.",
             "Spore Seeds: Vines drag everybody but the tank into one heap and hold them for up to 6 seconds. Two random raiders carry a seed that bursts after 5.5 seconds and damages everybody within 4 metres.",
             "Thorns [Area]: Grow where a seed bursts, for 40 seconds. Whoever stands in them takes damage.",
-            "Spore Rot [Debuff]: Stays for 24 seconds on everybody hit by the seed of somebody else, and hurts every 2 seconds. Stacks up to 4 times. Can be dispelled.",
+            "Spore Rot [Debuff]: Stays for 24 seconds on everybody hit by the seed of somebody else, and deals increasing poison damage every 2 seconds. Stacks up to 4 times. Can be dispelled.",
             "Bog Leap: Picks the spot where a random raider stands, and lands on it 3 seconds later. Damages everybody within 4 metres of it. She does not follow whoever walks away.",
         ],
         Phases = [new(0.75f, "Nettle opens her seed pods!"), new(0.45f, "Nettle leaves the mire!") { Turns = true }],
@@ -47,7 +47,7 @@ public static class Nettle
     };
 
     /// <summary>For everybody who stood too close. The carrier only takes the burst.</summary>
-    private static AuraDef Rot => new("spore_rot", "Spore Rot", Nature, 24f) { Harmful = true, Cleansable = true, MaxStacks = 4, TickEvery = 2f, TickAmount = 5f };
+    private static AuraDef Rot => new("spore_rot", "Spore Rot", Nature, 24f) { Harmful = true, Cleansable = true, MaxStacks = 4, TickEvery = 2f, TickAmount = 3.25f, Effect = Affliction.Poison };
 
     private static Zone Thorns => new("thorns", "Thorns", Nature, HazardShape.Circle, 2.4f) { Delay = 1.2f, Lasts = 40f, Burn = 5f };
 

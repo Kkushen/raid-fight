@@ -590,6 +590,62 @@ float APaintedHud::KeyBox(float X, float Y, const FString& Key, const FLinearCol
 	return W;
 }
 
+void APaintedHud::DrawReview(const TArray<RfReview>& Events, float X, float Y, float W, int32& PageIndex)
+{
+	Section(TEXT("Dispels"), X, Y, W);
+	if (Events.IsEmpty())
+	{
+		Say(TEXT("No dispels, missed effects or deaths recorded for this fight."), X, Y + 64, 15, Grey);
+		return;
+	}
+	struct FHealerLine { int32 Count = 0, Unsafe = 0; float Delay = 0; };
+	TMap<int32, FHealerLine, TInlineSetAllocator<8>> Totals;
+	int32 Missed = 0, DeathCount = 0;
+	for (const RfReview& Event : Events)
+	{
+		if (Event.Result == 3) { DeathCount++; continue; }
+		if (Event.Result >= 2) { Missed++; continue; }
+		FHealerLine& Line = Totals.FindOrAdd(Event.Healer);
+		Line.Count++;
+		Line.Delay += Event.Delay;
+		Line.Unsafe += Event.Result;
+	}
+	Say(FString::Printf(TEXT("Raid    %d expired or lost on death    /    %d deaths"), Missed, DeathCount), X + W, Y + 3, 14, Glint, 1);
+	Y += 54;
+	for (const auto& Pair : Totals)
+	{
+		const FHealerLine& H = Pair.Value;
+		Say(FRules::Text(Pair.Key), X + 12, Y, 15, White);
+		Say(FString::Printf(TEXT("%d dispelled      %.1fs average      %d unsafe"), H.Count, H.Delay / H.Count, H.Unsafe), X + W, Y, 14, H.Unsafe ? Worse : Better, 1);
+		Y += 32;
+	}
+	Y += 16;
+	Section(TEXT("What happened"), X, Y, W);
+	const int32 Rows = FMath::Max(1, FMath::FloorToInt((1000 - Y - 50) / 42));
+	const int32 Pages = FMath::DivideAndRoundUp(Events.Num(), Rows);
+	PageIndex = FMath::Clamp(PageIndex, 0, Pages - 1);
+	if (Pages > 1)
+	{
+		Press(X + W - 260, Y, 90, 34, TEXT("Prev"), Spot(X + W - 260, Y, 90, 34, [&PageIndex] { PageIndex = FMath::Max(0, PageIndex - 1); }), PageIndex > 0);
+		Say(FString::Printf(TEXT("%d / %d"), PageIndex + 1, Pages), X + W - 130, Y + 5, 13, Grey, 0.5f);
+		Press(X + W - 90, Y, 90, 34, TEXT("Next"), Spot(X + W - 90, Y, 90, 34, [&PageIndex, Pages] { PageIndex = FMath::Min(Pages - 1, PageIndex + 1); }), PageIndex + 1 < Pages);
+	}
+	Y += 50;
+	for (int32 i = PageIndex * Rows; i < FMath::Min(Events.Num(), (PageIndex + 1) * Rows); i++, Y += 42)
+	{
+		const RfReview& E = Events[i];
+		const int32 S = FMath::Max(0, FMath::FloorToInt(E.At));
+		const TCHAR* Labels[] = { TEXT("Dispel"), TEXT("Unsafe"), TEXT("Expired"), TEXT("Killed by"), TEXT("Died with") };
+		const FString Detail = E.Result <= 1 ? FString::Printf(TEXT("%s    %.1fs"), *FRules::Text(E.Healer), E.Delay) : FString();
+		if (i % 2 == 0) Fill(X, Y, W, 40, Faded(Plate, 0.65f));
+		Say(FString::Printf(TEXT("%d:%02d"), S / 60, S % 60), X + 10, Y + 8, 14, Grey);
+		Say(FRules::Text(E.Target), X + W * 0.11f, Y + 8, Fit(FRules::Text(E.Target), 14, W * 0.18f), White);
+		Say(Labels[FMath::Clamp(E.Result, 0, 4)], X + W * 0.3f, Y + 8, 14, E.Result == 0 ? Better : E.Result == 2 ? Brass : Worse);
+		Say(FRules::Text(E.Effect), X + W * 0.46f, Y + 8, Fit(FRules::Text(E.Effect), 14, W * 0.28f), White);
+		if (!Detail.IsEmpty()) Say(Detail, X + W - 10, Y + 8, Fit(Detail, 14, W * 0.23f), Grey, 1);
+	}
+}
+
 void APaintedHud::Section(const FString& Text, float X, float Y, float W)
 {
 	if (!Text.IsEmpty())

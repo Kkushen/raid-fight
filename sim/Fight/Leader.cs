@@ -253,7 +253,7 @@ public sealed class Leader
 
     private void WatchHarm(Fight f)
     {
-        if (f.Time < _dispelsAt || !f.Raiders.Exists(r => r.Alive && r.Auras.Exists(a => a.Def.Cleansable))) return;
+        if (f.Time < _dispelsAt || !f.Raiders.Exists(r => r.Alive && r.Auras.Exists(a => a.Def.Cleansable && !f.UnsafeDispel(r, a)))) return;
         _dispelsAt = f.Time + 6f;
         Plan(f, null, 1f, g => Say(g, new Order(Groups.Healers, OrderKind.Dispel)));
     }

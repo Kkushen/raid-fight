@@ -43,7 +43,7 @@ public unsafe struct RfChoice { public int Title, Text; public fixed int Names[4
 public struct RfPerson { public int Id, Temper; public float Awareness, Greed, Composure, Discipline; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfAura { public int Unit, Id, Name, School, Stacks, Harmful, Cleansable, Source; public float ExpiresAt, Duration; }
+public struct RfAura { public int Unit, Id, Name, School, Stacks, Harmful, Cleansable, Source, Effect, Unsafe; public float ExpiresAt, Duration; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfMeter { public int Unit, Kicks, Dispels, Falls; public float Damage, Healing, Taken, Avoidable; }
@@ -179,7 +179,7 @@ public static unsafe partial class Exports
             foreach (Aura a in u.Auras)
             {
                 if (n >= room) return n;
-                into[n++] = new RfAura { Unit = Number(u.Id), Id = Number(a.Id), Name = Number(a.Name), School = (int)a.Def.School, Stacks = a.Stacks, Harmful = a.Def.Harmful ? 1 : 0, Cleansable = a.Def.Cleansable ? 1 : 0, Source = Number(a.SourceId), ExpiresAt = a.ExpiresAt, Duration = a.Def.Duration };
+                into[n++] = new RfAura { Unit = Number(u.Id), Id = Number(a.Id), Name = Number(a.Name), School = (int)a.Def.School, Stacks = a.Stacks, Harmful = a.Def.Harmful ? 1 : 0, Cleansable = a.Def.Cleansable ? 1 : 0, Effect = (int)a.Def.Effect, Unsafe = f.UnsafeDispel(u, a) ? 1 : 0, Source = Number(a.SourceId), ExpiresAt = a.ExpiresAt, Duration = a.Def.Duration };
             }
             return n;
         }

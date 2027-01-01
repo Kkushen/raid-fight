@@ -1022,14 +1022,31 @@ void AFightHud::DrawRaid()
 			const RfAura& Ill = Sick[n];
 			const float Size = bSmall ? 10 : 15, IX = bSmall ? X + W - 20 - n * 19 : X + W + (bNumber ? 58 : 20) + n * 34, IY = bSmall ? Y + 11 : Middle, Left = Ill.Duration > 0 ? Ill.ExpiresAt - Now : 1e6f;
 			const FLinearColor School = AFightDirector::ColourOf(Ill.School);
-			if (Ill.Cleansable) Diamond(IX, IY, Size, Faded(Better, 0.65f + 0.35f * FMath::Sin(Clock * 6)), 0, bSmall ? 6 : 10); // a healer can take it off
+			// Affliction order in the rules. Other debuffs keep their own symbol.
+			static const TCHAR* Icons[] = { TEXT(""), TEXT("spore_rot"), TEXT("fireball"), TEXT("blood_scent"), TEXT("holy_fire"), TEXT("frost_cut"), TEXT("slow_death"), TEXT("deep_poison"), TEXT("blood_drinker") };
+			static const TCHAR* Hints[] = {
+				TEXT(""), TEXT("Poison damage rises every 2s."), TEXT("Dispel before it explodes on the raid."),
+				TEXT("Leaves fire within 3m for 12s on dispel or expiry."), TEXT("Dispelling hits allies within 6m."),
+				TEXT("Stacks every 4s. Slows per stack and freezes for 2s at five."), TEXT("Healing received is halved."),
+				TEXT("The first carrier spreads this within 5m every 3s."), TEXT("Heal above 90% to stop bleeding.") };
+			const int32 Effect = FMath::Clamp(Ill.Effect, 0, (int32)UE_ARRAY_COUNT(Icons) - 1);
+			const FLinearColor Edge = Ill.Unsafe ? Hurt : Ill.Cleansable ? Better : FMath::Lerp(School, FLinearColor::White, 0.2f);
 			Diamond(IX, IY, Size, FLinearColor(School.R * 0.25f + 0.01f, School.G * 0.25f + 0.01f, School.B * 0.25f + 0.01f));
-			Symbol(FRules::Text(Ill.Id), IX, IY, Size * 1.1f, Faded(FLinearColor::White, Left < 2 ? 0.6f + 0.4f * FMath::Sin(Clock * 12) : 1), FString::Printf(TEXT("school/%d"), Ill.School));
-			Diamond(IX, IY, Size, Ill.Cleansable ? Better : FMath::Lerp(School, FLinearColor::White, 0.2f), Ill.Cleansable ? 2 : 1.5f);
-			if (Ill.Stacks > 1) Say(FString::FromInt(Ill.Stacks), IX + Size * 0.75f, IY + (bSmall ? -4 : 0), bSmall ? 9 : 11, FLinearColor::White, 0.5f);
+			Symbol(Effect ? FString(Icons[Effect]) : FRules::Text(Ill.Id), IX, IY, Size * 1.18f, White, FString::Printf(TEXT("school/%d"), Ill.School));
+			Diamond(IX, IY, Size, Edge, 2);
+			if (Ill.Stacks > 1) Say(FString::FromInt(Ill.Stacks), IX + Size * 0.77f, IY - Size, bSmall ? 9 : 11, White, 0.5f);
+			if (Left < 1000 && Ill.Duration > 0)
+			{
+				Fill(IX - Size, IY + Size, 2 * Size * FMath::Clamp(Left / Ill.Duration, 0.f, 1.f), 2, Edge);
+				Say(FString::FromInt(FMath::CeilToInt(FMath::Max(0.f, Left))), IX, IY + Size + 1, bSmall ? 8 : 10, Left <= 2 ? Worse : White, 0.5f);
+			}
+			Places.Add({ FBox2D(FVector2D(IX - Size, IY - Size) * Unit, FVector2D(IX + Size, IY + Size) * Unit), (EButton)((int32)EButton::Frame + i) });
 			if (!Over(IX - Size, IY - Size, 2 * Size, 2 * Size)) continue;
-			const FString Lasts = Left < 1000 ? FString::Printf(TEXT("%.0f seconds left"), FMath::CeilToFloat(FMath::Max(0.f, Left))) : FString(TEXT("Until the end"));
-			Tip(FRules::Text(Ill.Name), Ill.Stacks > 1 ? FString::Printf(TEXT("%d stacks. "), Ill.Stacks) + Lasts : Lasts, IX + 24, IY - 30);
+			FString Details = Effect == 8 ? FString() : Left < 1000 ? FString::Printf(TEXT("%.0fs left. "), FMath::CeilToFloat(FMath::Max(0.f, Left))) : FString(TEXT("Until the end. "));
+			if (Ill.Stacks > 1) Details += FString::Printf(TEXT("%d stacks. "), Ill.Stacks);
+			Details += Hints[Effect];
+			Details += Ill.Unsafe ? TEXT(" Allies too close. Spread first.") : Ill.Cleansable ? TEXT(" Can be dispelled.") : TEXT(" Cannot be dispelled.");
+			Tip(FRules::Text(Ill.Name), Details, IX + 24, IY - 30);
 		}
 		if (bOver && !Who.Alive) if (const FFall* Fall = LastFall(Who.Id)) DrawFall(*Fall, FMath::Clamp<double>(Side0 + 490 + By.X, 20, Across - 420), FMath::Min(Y, 560.f), 400);
 		Places.Add({ FBox2D(FVector2D(X - R, Middle - Step / 2) * Unit, FVector2D(X + W, Middle + Step / 2) * Unit), (EButton)((int32)EButton::Frame + i) });

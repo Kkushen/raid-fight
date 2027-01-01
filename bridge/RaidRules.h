@@ -47,7 +47,7 @@ typedef struct RfChoice { int32_t Title, Text, Names[4], Texts[4]; } RfChoice;
 typedef struct RfPerson { int32_t Id, Temper; float Awareness, Greed, Composure, Discipline; } RfPerson;
 
 // Something a unit carries. Unit and Source are ids, Id is the kind of aura. Cleansable: the order Dispel takes it off.
-typedef struct RfAura { int32_t Unit, Id, Name, School, Stacks, Harmful, Cleansable, Source; float ExpiresAt, Duration; } RfAura;
+typedef struct RfAura { int32_t Unit, Id, Name, School, Stacks, Harmful, Cleansable, Source, Effect, Unsafe; float ExpiresAt, Duration; } RfAura;
 
 // What a raider has done and suffered since the pull. Avoidable is damage they could have dodged. Falls: how often they died.
 typedef struct RfMeter { int32_t Unit, Kicks, Dispels, Falls; float Damage, Healing, Taken, Avoidable; } RfMeter;

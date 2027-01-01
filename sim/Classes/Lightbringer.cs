@@ -18,8 +18,8 @@ internal static class Lightbringer
         [
             new("lightbringer_faith", "Faith", "Heals 4% more.",
                 new Gain { Healing = 1.04f }),
-            new("lightbringer_opening", "First Aid", "Quick Mend takes 0.6 seconds instead of 1.2. Mana cost stays the same.",
-                new Tweak("quick_mend", s => s with { CastTime = 0.6f })),
+            new("lightbringer_opening", "First Aid", "Quick Mend takes 0.6 seconds instead of 1.2. Mana cost stays the same. Purifying Light shields dispelled allies for 8 for 6s.",
+                new Tweak("quick_mend", s => s with { CastTime = 0.6f }), new Habit(Quirk.PurifyingLight)),
         ],
         [
             new("lightbringer_beacon", "Beacon", "Radiant Mend also heals the tank for 6.",

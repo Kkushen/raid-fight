@@ -28,7 +28,7 @@ public static class Lisbeth
         Story = "Lisbeth sang on the river ferry until it sank with forty people on board. She asked to be heard again. Boats that followed her lantern at night were found empty. The twenty came by daylight.",
         Briefing =
         [
-            "Grasp: Pulls a random raider towards her for 5.5 seconds. They cannot move or cast meanwhile, and take heavy damage at the end.",
+            "Grasp: Pulls a random raider towards her for 5.5 seconds. They cannot move or cast meanwhile, and take heavy damage at the end. Corruption halves healing received for 10s or until dispelled.",
             "Sweeping Light: A beam as long as the arena turns around her for 8 seconds, left or right at random. It damages whoever it passes, and they take 35% more damage for 60 seconds. Below 40%, it turns back after 2.5 seconds and moves 40% faster from then on.",
             "Last Note: After 4 seconds, her voice damages the whole raid. Cannot be interrupted.",
         ],
@@ -57,7 +57,7 @@ public static class Lisbeth
 
     private static BossAbility Grasp(float first, float every) => new(new("grasp", "Grasp", Frost, 5.5f) { Interruptible = true }, first, every)
     {
-        Target = TargetRule.RandomNonTank, Drags = 1.8f, Holds = 6f, OnFinish = [new HitTarget("Grasp", Frost, 32f)],
+        Target = TargetRule.RandomNonTank, Drags = 1.8f, Holds = 6f, OnFinish = [new HitTarget("Grasp", Frost, 32f) { Aura = new("corruption", "Corruption", Frost, 10f) { Harmful = true, Cleansable = true, Effect = Affliction.Corruption } }],
     };
 
     private static BossAbility LastNote(float first, float every) => new(new("last_note", "Last Note", Frost, 4f) { Danger = Danger.RaidHit }, first, every)

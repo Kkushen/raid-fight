@@ -203,7 +203,10 @@ public sealed partial class Guild
 // Store the sums used by the fight meter, never live units or individual hits.
 public sealed record PastAbility(LogKind Kind, string Ability, int Hits, int Crits, int Casts, float Amount, float Wasted, float Largest);
 public sealed record PastRaider(string Name, string Class, List<PastAbility> Abilities);
-public sealed record PastFight(string Boss, bool Won, float Seconds, List<PastRaider> Team);
+public sealed record PastFight(string Boss, bool Won, float Seconds, List<PastRaider> Team)
+{
+    public List<DispelEvent> Review { get; init; } = [];
+}
 
 public sealed partial class Guild
 {
@@ -221,7 +224,7 @@ public sealed partial class Guild
                     abilities.Add(new(kind, a.Key, a.Hits, a.Criticals, a.Casts, a.Amount, a.Wasted, a.Largest));
             team.Add(new(r.Name, r.Def.Class, abilities));
         }
-        History.Insert(0, new(Label(fight.Encounter), fight.Won, fight.Time - fight.PulledAt, team));
+        History.Insert(0, new(Label(fight.Encounter), fight.Won, fight.Time - fight.PulledAt, team) { Review = [.. fight.DispelLog] });
         if (History.Count > 12) History.RemoveRange(12, History.Count - 12);
     }
 }

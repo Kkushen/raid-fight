@@ -282,7 +282,7 @@ void ARaidCommander::Buttons(float Seconds)
 		}
 		if (AFightHud* Hud = Screen(); Hud && Hud->bLog)
 		{
-			const FKey Tabs[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six };
+			const FKey Tabs[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven };
 			for (int32 i = 0; i < UE_ARRAY_COUNT(Tabs); i++) if (WasInputKeyJustPressed(Tabs[i])) Hud->TurnLog(i);
 			if (WasInputKeyJustPressed(EKeys::Tab)) Hud->SwapLog();
 			if (WasInputKeyJustPressed(EKeys::Up)) Hud->StepLog(-1);

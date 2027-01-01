@@ -21,8 +21,8 @@ internal static class Stormkeeper
         [
             new("stormkeeper_storm", "Gathering Storm", "Heals and deals 4% more.",
                 new Gain { Damage = 1.04f, Healing = 1.04f }),
-            new("stormkeeper_opening", "Storm Watch", "Storm Shield is ready every 8 seconds instead of 12.",
-                new Tweak("storm_shield", s => s with { Cooldown = 8f })),
+            new("stormkeeper_opening", "Storm Watch", "Storm Shield is ready every 8 seconds instead of 12. Quick Cleanse reduces Dispel cooldown from 8s to 6s.",
+                new Tweak("storm_shield", s => s with { Cooldown = 8f }), new Habit(Quirk.QuickCleanse)),
         ],
         [
             new("stormkeeper_twin", "Forked Spark", "Storm Cut heals the two most hurt for 9 each.",

@@ -28,7 +28,7 @@ public static class Ordane
         Story = "The priests ran when the temple burned. Aldith asked for the strength to hold it alone, and then she never stopped. She killed looters and pilgrims alike. The twenty knocked first. It didn't help.",
         Briefing =
         [
-            "Halo: After 4 seconds, light damages the whole raid. Cannot be interrupted.",
+            "Halo: After 4 seconds, light damages the whole raid. Cannot be interrupted. Unstable Magic hurts one non-tank every 2s for 12s. Dispelling damages allies within 6m.",
             "Judgement: Marks a random raider, follows them, and comes down on them 6 seconds later. The damage is split between everybody within 4 metres. With fewer than four inside, the whole raid takes damage on top.",
             "Holy Ground: The floor within 7 metres of her glows. After 3 seconds it damages everybody inside, and then it burns for 6 seconds.",
         ],
@@ -56,7 +56,7 @@ public static class Ordane
 
     private static BossAbility Halo(float first, float every) => new(new("halo", "Halo", Holy, 4f) { Danger = Danger.RaidHit }, first, every)
     {
-        Holds = 9f, OnFinish = [new HitRaid("Halo", Holy, 22f)],
+        Holds = 9f, OnFinish = [new HitRaid("Halo", Holy, 21f), new Afflict(new("unstable_magic", "Unstable Magic", Holy, 12f) { Harmful = true, Cleansable = true, Effect = Affliction.Unstable, TickEvery = 2f, TickAmount = 2f })],
     };
 
     private static BossAbility HolyGround(float first, float every) => new(new("holy_ground", "Holy Ground", Holy, 1.4f), first, every)

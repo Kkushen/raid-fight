@@ -31,7 +31,7 @@ public static class Gorrum
         [
             "Rock Throw: Throws a rock at the spot where a random raider stands. It lands 3 seconds later and damages everybody within 4 metres. The rock stays there, and nobody can shoot, cast or heal through it.",
             "Earthshaker: After 6 seconds, damages everybody who has no rock between him and them. Whoever is hit takes 35% more damage for 50 seconds. All rocks break. Cannot be interrupted.",
-            "Pummel: Winds up for 2.6 seconds, then hits the tank very hard. Cannot be interrupted.",
+            "Pummel: Winds up for 2.6 seconds, then hits the tank very hard. Cannot be interrupted. Leaves a bleed until healed above 90%. Cannot be dispelled.",
         ],
         Phases = [new(0.75f, "Gorrum raises both fists!"), new(0.3f, "Gorrum stands up!") { Turns = true }],
         EnrageAt = 145f,
@@ -61,6 +61,6 @@ public static class Gorrum
 
     private static BossAbility Pummel(float first, float every) => new(new("pummel", "Pummel", Physical, 2.6f) { Danger = Danger.TankHit }, first, every)
     {
-        Target = TargetRule.CurrentTank, Holds = 8f, OnFinish = [new HitTarget("Pummel", Physical, 45f)],
+        Target = TargetRule.CurrentTank, Holds = 8f, OnFinish = [new HitTarget("Pummel", Physical, 45f) { Aura = new("grievous_wound", "Grievous Wound", Physical, 3600f) { Harmful = true, Effect = Affliction.Wound, TickEvery = 2f, TickAmount = 1f } }],
     };
 }

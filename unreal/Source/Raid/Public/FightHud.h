@@ -213,6 +213,7 @@ private:
 	float LogFrom = 0, LogTo = 0;   // the part of the fight that is looked at, in seconds since the pull. LogTo 0 is all of it
 	float LogGrab = -1;             // where the mouse went down on the curve
 	FString LogAsked;               // what the lists below were added up for
+	TArray<RfReview> DispelReview;
 	TArray<RfSum> LogRaid, LogRows;
 	TArray<float> LogFlow, Smoothed;
 	float LogPeak = 1, WorkAt = -1;

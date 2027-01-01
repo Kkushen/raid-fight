@@ -326,6 +326,7 @@ private:
 	void DrawContracts();
 	void DrawHistory();
 	void SelectPull(int32 Pull, int32 Kind, int32 Who = -1);
+	TArray<RfReview> PastReview;
 	TArray<RfPast> PastFights, PastTeam, PastAbilities;
 	int32 PastPull = 0, PastKind = 0, PastWho = -1, PastPage = 0;
 	void DrawHall(float X, float Y, float W);

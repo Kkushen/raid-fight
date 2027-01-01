@@ -169,6 +169,7 @@ protected:
 	static float CardHigh(float W) { return (W - 6) * 373 / 448 + 91; }
 	float KeyBox(float X, float Y, const FString& Key, const FLinearColor& Colour, float H = 24);
 	/** A heading with a line below. */
+	void DrawReview(const TArray<RfReview>& Events, float X, float Y, float W, int32& PageIndex);
 	void Section(const FString& Text, float X, float Y, float W);
 	/** The look of a button. bMain is for the one that goes on, at most one on a page. */
 	void Press(float X, float Y, float W, float H, const FString& Text, bool bOver, bool bCan = true, bool bMain = false);

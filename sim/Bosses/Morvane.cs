@@ -11,6 +11,8 @@ public static class Morvane
         Speed = 3.4f, MeleeDamage = 6f,
     };
 
+    private static readonly Afflict MoltenBlood = new(new("molten_blood", "Molten Blood", Fire, 10f)
+        { Harmful = true, Cleansable = true, Effect = Affliction.Molten, TickEvery = 2f, TickAmount = 4f });
     private static readonly AuraDef Smoulder = new("smoulder", "Smouldering", Fire, 16f) { Harmful = true, Cleansable = true, MaxStacks = 3, TickEvery = 2f, TickAmount = 1.6f };
 
     /// <summary>What his own fire does for him while he stands in it.</summary>
@@ -34,12 +36,12 @@ public static class Morvane
                 new(new("embers", "Falling Embers", Fire, 1.2f), 14f, 15f)
                 {
                     UntilPhase = 2,
-                    OnFinish = [Embers(new(3, 5, 9, 16))],
+                    OnFinish = [MoltenBlood, Embers(new(3, 5, 9, 16))],
                 },
                 new(new("embers", "Falling Embers", Fire, 1.2f), 4f, 15f)
                 {
                     FromPhase = 3,
-                    OnFinish = [Embers(new(4, 7, 12, 20))],
+                    OnFinish = [MoltenBlood, Embers(new(4, 7, 12, 20))],
                 },
                 Pulse("heat_wave", "Heat Wave", Fire, 13.5f, 4f, 6f),
             ],
@@ -51,7 +53,7 @@ public static class Morvane
         [
             "Soul Scorch: After 3 seconds, burns the whole raid for heavy damage.",
             "Cinder Slam: Winds up for 2.4 seconds, then hits everybody in a wide cone towards the tank, up to 14 metres.",
-            "Falling Embers: Fire falls on the spots where several random raiders stand, 2 seconds later. It damages everybody within 3 metres and burns there for 8 seconds.",
+            "Falling Embers: Fire falls on the spots where several random raiders stand, 2 seconds later. It damages everybody within 3 metres and burns there for 8 seconds. Molten Blood burns one non-tank every 2s. On dispel or after 10s, it leaves a 3m pool for 12s.",
             "Smouldering [Debuff]: Stays for 16 seconds on everybody hit by falling embers, and hurts every 2 seconds. Stacks up to 3 times. Can be dispelled.",
             "Stoked [Buff]: While Torrick stands in burning embers, he deals 7% more damage every 1.5 seconds, up to 6 times. It fades 7 seconds after he leaves the fire.",
             "Cinderlings [Summon]: Crawl out at 68% and at 40% and attack healers first. When the whole wave is dead, Torrick is stunned for 8 seconds and takes double damage.",

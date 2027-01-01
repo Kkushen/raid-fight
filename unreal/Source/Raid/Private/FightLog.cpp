@@ -10,7 +10,7 @@ using namespace Paints;
 
 namespace
 {
-	const TCHAR* Kinds[] = { TEXT("Damage"), TEXT("Healing"), TEXT("Taken"), TEXT("Deaths"), TEXT("Avoidable"), TEXT("Overheal") };
+	const TCHAR* Kinds[] = { TEXT("Damage"), TEXT("Healing"), TEXT("Taken"), TEXT("Deaths"), TEXT("Avoidable"), TEXT("Overheal"), TEXT("Dispels") };
 	const TCHAR* Ends[] = { TEXT("Targets"), TEXT("Healed"), TEXT("From"), TEXT(""), TEXT("From"), TEXT("Healed") }; // who was at the other end
 	constexpr int32 Deaths = 3;
 	FString Minutes(float Seconds) { const int32 S = FMath::Max(0, FMath::FloorToInt(Seconds)); return FString::Printf(TEXT("%d:%02d"), S / 60, S % 60); }
@@ -56,6 +56,7 @@ void AFightHud::DrawWork(const RfUnit& Who, float X, float Y, float W)
 
 void AFightHud::TurnLog(int32 Tab)
 {
+	if (Tab == 6) DispelReview = Rules->Review();
 	LogTab = FMath::Clamp(Tab, 0, (int32)UE_ARRAY_COUNT(Kinds) - 1);
 	LogFirst = 0;
 	LogRow = 0;
@@ -112,7 +113,7 @@ void AFightHud::DrawLog()
 	Places.Add({ FBox2D(FVector2D::ZeroVector, FVector2D(Across, 1080) * Unit), EButton::Covered }); // nothing behind it
 	Rolls = Places[0].Where; // the wheel is for the lists
 	Shown = 1;
-	ReadLog();
+	if (LogTab != 6) ReadLog();
 	Wall();
 	Strip();
 	float Along = 40;
@@ -120,6 +121,7 @@ void AFightHud::DrawLog()
 	NavTab(Across - 40, TEXT("Esc"), TEXT("Back"), false, [this] { bLog = false; }, true);
 
 	const float PX = 40, All = Across - 80, Long = FMath::Max(1.f, Rules->Clock());
+	if (LogTab == 6) { DrawReview(DispelReview, PX, 126, All, LogRow); return; }
 	const bool bPart = LogTo > 0;
 	DrawFlow(PX, 104, All, Long);
 	const float Seconds = bPart ? FMath::Max(1.f, LogTo - LogFrom) : Long, Top = 356;

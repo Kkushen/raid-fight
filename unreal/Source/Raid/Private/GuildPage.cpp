@@ -229,6 +229,7 @@ void ALoungeHud::SelectPull(int32 Pull, int32 Kind, int32 Who)
 	{
 		PastPull = Pull;
 		PastKind = Kind;
+		if (Kind == 3) { PastReview = FRules::ReadReview(0, Pull); PastWho = -1; return; }
 		PastTeam = FGuild::History(Pull, Kind);
 		if (!PastTeam.IsEmpty()) Who = PastTeam[0].Index;
 	}
@@ -260,13 +261,14 @@ void ALoungeHud::DrawHistory()
 		const int32 Sec = FMath::FloorToInt(F.Seconds);
 		Say(FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60), PX + 362, Y + 33, 12, Grey, 1);
 	}
-	const TCHAR* Tabs[] = { TEXT("Damage"), TEXT("Healing"), TEXT("Taken") };
-	for (int32 i = 0; i < 3; i++)
+	const TCHAR* Tabs[] = { TEXT("Damage"), TEXT("Healing"), TEXT("Taken"), TEXT("Dispels") };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Tabs); i++)
 	{
 		const float X = TeamX + i * 172;
 		const bool Hover = Spot(X, 110, 164, 44, [this, i] { SelectPull(PastPull, i); });
 		Press(X, 110, 164, 44, Tabs[i], Hover, true, i == PastKind);
 	}
+	if (PastKind == 3) { DrawReview(PastReview, TeamX, 184, End - TeamX, PastPage); return; }
 	const float Duration = FMath::Max(1.f, PastFights[PastPull].Seconds);
 	const float Step = FMath::Min(66.f, 812.f / FMath::Max(1, PastTeam.Num()));
 	float Total = 0;

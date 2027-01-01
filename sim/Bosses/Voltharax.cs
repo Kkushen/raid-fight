@@ -51,7 +51,7 @@ public static class Voltharax
                     OnFinish = [new Repel(8f), new HitRaid("Repulse", Storm, 9f), new Zone("void_pool", "Void Pool", Shadow, HazardShape.Circle, 3f)
                     {
                         Count = new(2, 4, 7, 12), Delay = 2.2f, Lasts = 7f, Damage = 22f, Burn = 9f, Leaves = StormBurn,
-                    }],
+                    }, new Afflict(new("living_bomb", "Living Bomb", Storm, 8f) { Harmful = true, Cleansable = true, Effect = Affliction.Bomb })],
                 },
                 new(new("static_charge", "Static Charge", Storm, 0.8f), 6f, 7f)
                 {
@@ -71,7 +71,7 @@ public static class Voltharax
             "Thunder Ring: A ring of lightning rolls outwards from her and damages everybody it passes. It has three gaps.",
             "Tempest Call: After 3 seconds, damages the whole raid heavily.",
             "The Harpoon: Its chain lies on the ground for 8 seconds, and the damage is split between those who hold it. With enough of them, she crashes, is stunned for 8 seconds and takes double damage. With too few, the whole raid takes damage.",
-            "Repulse: Throws everybody 8 metres away from her for light damage, and Void Pools appear under several raiders.",
+            "Repulse: Throws everybody 8 metres away from her for light damage, and Void Pools appear under several raiders. Living Bomb explodes on the raid after 8s unless dispelled.",
             "Void Pool [Area]: After 2 seconds, damages everybody within 3 metres and burns there for 7 seconds. Whoever is hit takes damage for 18 more seconds, which can be dispelled.",
             "Discharge: Damages the whole raid every 6 seconds. Cannot be avoided.",
         ],

@@ -90,6 +90,8 @@ public sealed class Aura
     public required AuraDef Def { get; init; }
     public required string SourceId { get; init; }
     public int Stacks { get; internal set; } = 1;
+    public float FirstAt { get; init; }
+    public bool Secondary { get; internal set; }
     public float AppliedAt { get; internal set; }
     public float ExpiresAt { get; internal set; }
     public float AbsorbLeft { get; internal set; }

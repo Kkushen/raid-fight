@@ -7,8 +7,30 @@ namespace RaidFight.Bridge;
 [StructLayout(LayoutKind.Sequential)]
 public struct RfPast { public int Name, Class, Index, Won, Hits, Crits, Casts; public float Seconds, Amount, Wasted, Largest; }
 
+[StructLayout(LayoutKind.Sequential)]
+public struct RfReview { public int Target, Effect, Healer, Result; public float At, Delay; }
+
 public static unsafe partial class Exports
 {
+    [UnmanagedCallersOnly(EntryPoint = "rf_review", CallConvs = [typeof(CallConvCdecl)])]
+    public static int Review(int fight, int pull, RfReview* into, int room)
+    {
+        try
+        {
+            var events = pull < 0 ? Get(fight).Fight.DispelLog : Ours.History[pull].Review;
+            if (room == 0) return events.Count;
+            int n = 0;
+            foreach (var e in events)
+            {
+                if (n >= room) break;
+                into[n++] = new() { Target = Number(e.Target), Effect = Number(e.Effect), Healer = Number(e.Healer),
+                    Result = (int)e.Result, At = e.At, Delay = e.Delay };
+            }
+            return n;
+        }
+        catch (Exception e) { return Fail(e); }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_history", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildHistory(int pull, int kind, int who, RfPast* into, int room)
     {

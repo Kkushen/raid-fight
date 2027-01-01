@@ -108,6 +108,7 @@ namespace
 		rf_guild_rival_members_t GuildRivalMembers = nullptr;
 		rf_guild_ladder_t GuildLadder = nullptr;
 		rf_guild_rounds_t GuildRounds = nullptr;
+		rf_review_t Review = nullptr;
 		rf_guild_history_t GuildHistory = nullptr;
 		rf_guild_news_t GuildNews = nullptr;
 		rf_guild_ending_t GuildEnding = nullptr;
@@ -158,6 +159,7 @@ namespace
 			Find(GuildGroups, TEXT("rf_guild_groups")); Find(GuildAssign, TEXT("rf_guild_assign")); Find(GuildFill, TEXT("rf_guild_fill")); Find(GuildGroupBoss, TEXT("rf_guild_group_boss")); Find(GuildOthers, TEXT("rf_guild_others"));
 			Find(GuildRename, TEXT("rf_guild_rename"));
 			Find(GuildGrow, TEXT("rf_guild_grow")); Find(GuildRaidPick, TEXT("rf_guild_raid_pick")); Find(GuildRaidFill, TEXT("rf_guild_raid_fill")); Find(GuildPool, TEXT("rf_guild_pool")); Find(GuildSeek, TEXT("rf_guild_seek"));
+			Find(Review, TEXT("rf_review"));
 			Find(GuildHistory, TEXT("rf_guild_history"));
 			Find(GuildRival, TEXT("rf_guild_rival")); Find(GuildRivalMembers, TEXT("rf_guild_rival_members")); Find(GuildLadder, TEXT("rf_guild_ladder")); Find(GuildRounds, TEXT("rf_guild_rounds")); Find(GuildNews, TEXT("rf_guild_news"));
 			Find(GuildEnding, TEXT("rf_guild_ending")); Find(GuildEndRead, TEXT("rf_guild_end_read"));
@@ -480,6 +482,20 @@ int32 FGuild::Beaten()
 	return Most;
 }
 TArray<RfRound> FGuild::Rounds() { return List<RfRound>([](RfRound* Into, int32 Room) { return Library().GuildRounds(Into, Room); }); }
+TArray<RfReview> FRules::Review() const { return ReadReview(Handle, -1); }
+
+TArray<RfReview> FRules::ReadReview(int32 Fight, int32 Pull)
+{
+	TArray<RfReview> Rows;
+	const int32 Count = Library().Review(Fight, Pull, nullptr, 0);
+	if (Count > 0)
+	{
+		Rows.SetNumUninitialized(Count);
+		Rows.SetNum(FMath::Clamp(Library().Review(Fight, Pull, Rows.GetData(), Count), 0, Count));
+	}
+	return Rows;
+}
+
 TArray<RfPast> FGuild::History(int32 Pull, int32 Kind, int32 Who) { return List<RfPast>([=](RfPast* Into, int32 Room) { return Library().GuildHistory(Pull, Kind, Who, Into, Room); }); }
 TArray<RfNews> FGuild::News() { return List<RfNews>([](RfNews* Into, int32 Room) { return Library().GuildNews(Into, Room); }); }
 TArray<RfNews> FGuild::Ending()

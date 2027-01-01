@@ -8,7 +8,7 @@ public static class Ysolde
 {
     private static readonly AuraDef RimeBrand = new("rime_brand", "Rime Brand", Frost, 3.8f) { Harmful = true };
     private static readonly AuraDef SharedWinter = new("shared_winter", "Shared Winter", Frost, 7f) { Harmful = true };
-    private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
+    private static readonly AuraDef Chill = new("chill", "Bone Chill", Frost, 20f) { Harmful = true, Cleansable = true, MaxStacks = 5, Effect = Affliction.Frostbite, Speed = 0.93f, TickEvery = 2f, TickAmount = 1f };
 
     private static readonly AuraDef IceArmour = new("ice_armour", "Ice Armour", Frost, 12f);
 
@@ -67,7 +67,7 @@ public static class Ysolde
         Briefing =
         [
             "Glacial Hymn: After 3 seconds, damages the whole raid and gives everybody Bone Chill.",
-            "Bone Chill [Debuff]: For 20 seconds, hurts every 2 seconds and slows by 7%. Stacks up to 5 times. Can be dispelled.",
+            "Bone Chill [Debuff]: For 20 seconds, hurts every 2 seconds and slows by 7%. Gains a stack every 4s. At 5 stacks, freezes for 2s and resets to 1. Can be dispelled.",
             "Rime Brand: Marks several random raiders. After 4 seconds, each mark bursts and damages everybody within 4 metres of whoever carries it.",
             "Shared Winter: Marks a random raider. After 7 seconds, the damage is split between everybody within 4 metres of them. With too few inside, the whole raid takes damage on top.",
             "Shatterline: Walls of ice shoot from her towards several random raiders after 2 seconds. They damage whoever stands in the way, and stay for 5 seconds.",

@@ -533,8 +533,11 @@ public sealed partial class Fight
         if (!target.Alive) return;
         float luck = Luck(healer, target, healing: true);
         amount *= healer.HealingDoneMod * luck;
+        if (target.Auras.Exists(a => a.Def.Effect == Affliction.Corruption)) amount *= 0.5f;
         float real = MathF.Min(amount, target.MaxHp - target.Hp);
         target.Hp += real;
+        if (target.HpFraction > 0.9f && target.Auras.Find(a => a.Def.Effect == Affliction.Wound) is Aura wound)
+            RemoveAura(target, target.Auras.IndexOf(wound));
         // Only actual recovery costs extra. A self-heal can clear the wound too.
         float urgent = MathF.Min(real, target.Untreated);
         target.Untreated -= urgent;
@@ -572,12 +575,20 @@ public sealed partial class Fight
         }
         if (aura is null)
         {
-            aura = new Aura { Def = def, Source = source, SourceId = source.Id, NextTickAt = Time + def.TickEvery, Stacks = Math.Min(def.MaxStacks, stacks) };
+            aura = new Aura { FirstAt = Time, Def = def, Source = source, SourceId = source.Id, NextTickAt = Time + def.TickEvery, Stacks = Math.Min(def.MaxStacks, stacks) };
             target.Auras.Add(aura);
+            if (def.Cleansable && target is Raider) _cleansable++;
         }
         else
         {
+            aura.Secondary = false;
             aura.Stacks = Math.Max(aura.Stacks, Math.Min(def.MaxStacks, aura.Stacks + stacks)); // another spell may allow fewer
+        }
+        if (def.Effect == Affliction.Frostbite && aura.Stacks == 5)
+        {
+            aura.Stacks = 1;
+            CancelCast(target);
+            ApplyAura(target, FrozenSolid, source);
         }
         aura.AppliedAt = Time;
         aura.Spot = target.Pos;
@@ -604,6 +615,7 @@ public sealed partial class Fight
     {
         Aura a = unit.Auras[index];
         unit.Auras.RemoveAt(index);
+        if (a.Def.Cleansable && unit is Raider) _cleansable--;
         Emit(EventKind.AuraRemoved, a.SourceId, unit.Id, a.Def.Id, school: a.Def.School);
     }
 
@@ -664,6 +676,14 @@ public sealed partial class Fight
             {
                 a.NextTickAt += a.Def.TickEvery / (a.Source is not Raider ticker ? 1f : a.Def.Harmful ? ticker.FesterMod : ticker.GrowthMod);
                 float amount = a.Def.TickAmount * a.Stacks;
+                if (a.Def.Effect == Affliction.Poison) amount *= 1f + 0.1f * MathF.Min(11, MathF.Floor((Time - a.FirstAt + 0.01f) / 2f) - 1);
+                if (a.Def.Effect == Affliction.Frostbite && Time < a.ExpiresAt && Time - a.AppliedAt >= 3.99f)
+                {
+                    float end = a.ExpiresAt;
+                    ApplyAura(unit, a.Def, a.Source ?? Boss);
+                    a.ExpiresAt = end;
+                }
+                if (a.Def.Effect == Affliction.Contagion && !a.Secondary) SpreadInfection(unit, a);
                 if (a.Def.Field > 0f) BurnTheField(a, amount);
                 else if (a.Def.Pool > 0f) FillThePool(a, amount);
                 else if (a.Def.Harmful)
@@ -674,11 +694,18 @@ public sealed partial class Fight
                 }
                 else if (unit is Raider friend && a.Source is Raider healer) Heal(friend, amount, healer, a.Def.Name, a.Def.School);
                 if (!unit.Alive) return;
-                i = unit.Auras.IndexOf(a); // the tick may have broken a shield earlier in the list
+                i = unit.Auras.IndexOf(a); // a tick may break a shield or heal a wound
             }
             if (Time < a.ExpiresAt) continue;
             RemoveAura(unit, i--);
             changed = true;
+            if (unit is Raider r && a.Def.Cleansable)
+            {
+                Review(r, a, Removal.Expired);
+                ResolveDebuff(r, a, false);
+                if (!unit.Alive) return;
+                i = Math.Min(i, unit.Auras.Count - 1);
+            }
             if (a.Stored > 0f || a.Def.EndsWith is not null) (_ranOut ??= []).Add(a);
         }
         if (changed) RefreshMods(unit);
@@ -758,7 +785,7 @@ public sealed partial class Fight
 
         CancelCast(unit);
         unit.Moving = false;
-        if (unit is Raider gone) { gone.Falls++; gone.Raising = null; gone.SpecialUntil = 0f; }
+        if (unit is Raider gone) { ReviewDeath(gone); gone.Falls++; gone.Raising = null; gone.SpecialUntil = 0f; }
         for (int i = unit.Auras.Count - 1; i >= 0; i--)
         {
             Aura a = unit.Auras[i];

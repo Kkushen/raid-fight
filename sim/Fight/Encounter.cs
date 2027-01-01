@@ -531,7 +531,7 @@ public sealed partial class Fight
         {
             if (!r.Alive) continue;
             Hurt(r, hit.Damage * (hit.Steady ? _tuning.Attrition : _tuning.Mechanics * Braced(r)), by, hit.Name, hit.School);
-            if (hit.Aura is not null) ApplyAura(r, hit.Aura, by);
+            if (r.Alive && hit.Aura is not null) ApplyAura(r, hit.Aura, by);
         }
     }
 
@@ -540,7 +540,7 @@ public sealed partial class Fight
         if (by.CastTarget is not Raider { Alive: true } target) return;
         if (hit.Damage > 0f) Hurt(target, hit.Damage * _tuning.Tank * Braced(target), by, hit.Name, hit.School);
         AuraDef? aura = _tanks < 2 && hit.SoloAura is not null ? hit.SoloAura : hit.Aura;
-        if (aura is not null) ApplyAura(target, aura, by);
+        if (target.Alive && aura is not null) ApplyAura(target, aura, by);
     }
 
     internal void SummonAdds(Summon summon)

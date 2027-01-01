@@ -52,6 +52,8 @@ public:
 	/** Ends the fight for the guild: loot, moods, kills. Walking out of a pulled fight counts as a wipe. Answers the new items, once. */
 	TArray<RfItem> Finish();
 	~FRules();
+	TArray<RfReview> Review() const;
+	static TArray<RfReview> ReadReview(int32 Fight, int32 Pull);
 
 	/** One twentieth of a second. False once the fight is over. With bLead, a script gives the orders. */
 	bool Step(bool bLead);

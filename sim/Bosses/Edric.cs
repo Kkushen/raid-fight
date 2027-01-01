@@ -38,7 +38,7 @@ public static class Edric
         [
             "The Drowned: Six drowned soldiers with little health climb out of the ice at the edge.",
             "Planted Blade: Drives his sword into the ice. After 3 seconds the ground within 7 metres of it damages everybody inside, and burns for 14 seconds. While Edric stands in it, he takes 90% less damage and deals 35% more.",
-            "Thunderclap: After 4 seconds, lightning damages the whole raid. Cannot be interrupted.",
+            "Thunderclap: After 4 seconds, lightning damages the whole raid. Cannot be interrupted. Contagion hurts one non-tank for 12s and spreads to one ally within 5m every 3s. Can be dispelled.",
             "Lightning [Area]: Below 35%, it strikes two spots near random raiders every 6 seconds, 2 seconds after they light up. It damages everybody within 3 metres.",
         ],
         Phases = [new(0.75f, "Edric turns his sword to the ice!"), new(0.35f, "The sky over the lake goes dark!") { Turns = true, Weather = new(Lightning, 5f, 6f) }],
@@ -76,7 +76,7 @@ public static class Edric
 
     private static BossAbility Thunderclap(float first, float every) => new(new("thunderclap", "Thunderclap", Storm, 4f) { Danger = Danger.RaidHit }, first, every)
     {
-        Holds = 9f, OnFinish = [new HitRaid("Thunderclap", Storm, 21f)],
+        Holds = 9f, OnFinish = [new HitRaid("Thunderclap", Storm, 21f), new Afflict(new("contagion", "Contagion", Storm, 12f) { Harmful = true, Cleansable = true, Effect = Affliction.Contagion, TickEvery = 3f, TickAmount = 3f })],
     };
 }
 
