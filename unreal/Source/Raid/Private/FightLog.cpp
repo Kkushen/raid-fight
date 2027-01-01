@@ -56,7 +56,6 @@ void AFightHud::DrawWork(const RfUnit& Who, float X, float Y, float W)
 
 void AFightHud::TurnLog(int32 Tab)
 {
-	if (Tab == 6) DispelReview = Rules->Review();
 	LogTab = FMath::Clamp(Tab, 0, (int32)UE_ARRAY_COUNT(Kinds) - 1);
 	LogFirst = 0;
 	LogRow = 0;
@@ -76,6 +75,12 @@ void AFightHud::ReadLog()
 	const FString Asked = FString::Printf(TEXT("%d %d %d %.1f %.1f"), LogTab, LogWho, bLogEnds, LogFrom, LogTo);
 	if (Asked == LogAsked) return;
 	LogAsked = Asked;
+	if (LogTab == 6)
+	{
+		DispelReview = Rules->Review();
+		LogOrder.Reset();
+		return;
+	}
 	const ELog Kind = LogTab == Deaths ? ELog::Taken : (ELog)LogTab;
 	const float Pulled = FMath::Max(0.f, Rules->State.PulledAt), From = LogTo > 0 ? Pulled + LogFrom : 0, To = LogTo > 0 ? Pulled + LogTo : 1e9f;
 	const FString Who = LogWho && LogTab != Deaths ? FRules::Text(LogWho) : FString(); // the deaths are always those of the raid
@@ -113,7 +118,7 @@ void AFightHud::DrawLog()
 	Places.Add({ FBox2D(FVector2D::ZeroVector, FVector2D(Across, 1080) * Unit), EButton::Covered }); // nothing behind it
 	Rolls = Places[0].Where; // the wheel is for the lists
 	Shown = 1;
-	if (LogTab != 6) ReadLog();
+	ReadLog();
 	Wall();
 	Strip();
 	float Along = 40;
