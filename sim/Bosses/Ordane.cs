@@ -41,7 +41,7 @@ public static class Ordane
         VeteranTuning = TunedForFive(2.39f, 3.1f, 1.1f, 2.57f),
         Drops = new(["Temple Door Shield", "Verdict", "Candle Snuffers", "Bow of the Last Vigil", "Staff of the Empty Hall"], ["Temple Guard's Cuirass", "Pilgrim's Coat", "Choir Robes for One"],
             ["Kneeler's Greaves", "Processional Leathers", "Vigil Leggings"], ["Halo, Slightly Bent", "Ring of the Closed Door"],
-            [("Feather That Never Fell", Quirk.Fleet), ("Prayer Nobody Answered", Quirk.Unshaken)]),
+            [("Feather That Never Fell", Quirk.Swift), ("Prayer Nobody Answered", Quirk.Steady)]),
     };
 
     private static BossAbility Judgement(float first, float every) => new(new("judgement", "Judgement", Holy, 1.2f), first, every)

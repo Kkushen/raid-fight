@@ -86,6 +86,6 @@ public static class Ysolde
         Tuning = [new(2.29f, 1.24f, 0.6f, 0.8f), new(6.873f, 3.195f, 2.94f, 1.218f), new(9f, 1.8f, 1.94f, 1.62f), new(16.59f, 1.71f, 1.94f, 1.62f)],
         Drops = new(["Frozen Aegis", "Shatterline", "Icicles of the Queen", "Winter's Reach", "Staff of the Frozen Hymn"], ["Glacier Cuirass", "Snowfox Jerkin", "Robes of Shared Winter"],
             ["Rimeforged Greaves", "Thin-Ice Leathers", "Snowdrift Leggings"], ["Hoarfrost Band", "Ring of the Long Night"],
-            [("Tear That Never Thawed", Quirk.Unshaken), ("Whisper of the Hymn", Quirk.QuickKick)]),
+            [("Tear That Never Thawed", Quirk.Steady), ("Whisper of the Hymn", Quirk.QuickKick)]),
     };
 }

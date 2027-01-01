@@ -85,7 +85,7 @@ public static class Voltharax
         Tuning = [new(2.38f, 1.73f, 1.15f, 1.34f), new(12.782f, 4.41f, 3.612f, 3.234f), new(9.3f, 2.45f, 1.85f, 1.65f), new(15.65f, 2.09f, 1.76f, 1.59f)],
         Drops = new(["Stormwall", "Arc Sweeper", "What the Sky Threw", "Thunderhead Bow", "Conductor's Staff"], ["Hollow Sky Hauberk", "Stormchaser Jerkin", "Robes of the Hollow Storm"],
             ["Thunderhead Greaves", "Updraft Leathers", "Cloudbreak Leggings"], ["Halo of Quiet Thunder", "Static Loop"],
-            [("Bottled Lightning", Quirk.Fleet), ("Eye of the Storm", Quirk.QuickDefense)]),
+            [("Bottled Lightning", Quirk.Swift), ("Eye of the Storm", Quirk.QuickDefense)]),
     };
 
     private static Zone Beam(int count) => new("arc_sweep", "Arc Sweep", Storm, HazardShape.Line, 45f)

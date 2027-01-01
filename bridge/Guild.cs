@@ -7,7 +7,7 @@ namespace RaidFight.Bridge;
 // The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own, Pairs, GearTenths, GearGuide; }
+public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own, TrinketText, GearTenths, GearGuide; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Crit, Stamina, Spirit, Haste, Text, From, Kind, Look, Price, Level, Armour; }
@@ -242,7 +242,7 @@ public static unsafe partial class Exports
                 Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded, Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
                 InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Group = m.InParty ? 1 : m.Group, Fee = Ours.FeeOf(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
                 Tier = Guild.TierOf(m.Def), TierName = Number(Guild.Tiers[Guild.TierOf(m.Def)]), Rotation = (int)MathF.Round(100f * m.Def.Personality.Rotation), Footwork = (int)MathF.Round(100f * m.Def.Personality.Footwork), Stays = m.Stays, Own = m.IsOwn ? 1 : 0,
-                Pairs = Number(Loot.Pairs(m)), GearGuide = Number(Sheet.GearGuide(m)), GearTenths = (int)MathF.Round(m.GearLevel * 10),
+                TrinketText = m.Worn(Slot.Trinket) is Item trinket ? Number(Loot.ItemEffect(trinket)) : 0, GearGuide = Number(Sheet.GearGuide(m)), GearTenths = (int)MathF.Round(m.GearLevel * 10),
             };
         }
         return n;

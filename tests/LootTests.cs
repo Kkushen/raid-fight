@@ -29,9 +29,9 @@ public class LootTests(ITestOutputHelper output)
         Item crit = Ring(1, 1, Bonus.Crit, 1);
         Assert.Equal(expected, Loot.StatChange(member, ring, crit, Bonus.Spirit));
         Assert.Equal(-expected, Loot.StatChange(member, crit, ring, Bonus.Spirit));
-        Assert.Equal("Crit pair 1/4", Loot.Trade(member, crit));
+        Assert.Empty(Loot.Trade(member, crit));
         member.Gear.Add(ring with { Slot = Slot.Upper, Id = "coat", Quality = Quality.Rare });
-        Assert.Equal("+Calm", Loot.Trade(member, ring));
+        Assert.Empty(Loot.Trade(member, ring));
     }
 
     private static void CheckBudget(Item item)
@@ -63,18 +63,17 @@ public class LootTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void MixedPiecesCountOncePerStatAndKeepBothPairs()
+    public void MatchingStatsNeverGrantExtraEffects()
     {
         Member m = Guild.FoundFive("Test", 4).Find("cruella")!;
         Item ring = Ring(4, 0, Bonus.Crit, 2) with { Extra = new Stats(0, 0, 0, 2) };
         m.Gear.Add(ring);
-        Assert.Equal("", Loot.Pairs(m));
         Item upper = ring with { Id = "other", Slot = Slot.Upper };
-        Assert.Equal("+Speed  +Kill reset", Loot.Trade(m, upper));
+        Assert.Empty(Loot.Trade(m, upper));
         m.Gear.Add(upper);
         Assert.Equal(new Stats(4, 0, 0, 4), Loot.Bonuses(m.Gear));
-        Assert.Contains("Speed", Loot.Pairs(m));
-        Assert.Contains("Kill reset", Loot.Pairs(m));
+        Assert.Empty(Loot.ItemEffect(upper));
+        Assert.False(m.ForTheFight().Boons.HasFlag(Quirk.KillRush));
     }
 
     [Theory]
@@ -95,16 +94,19 @@ public class LootTests(ITestOutputHelper output)
         Assert.All(found.Where(i => i.Slot == Slot.Trinket), i => Assert.Equal(special, i.Quality));
     }
 
-    [Fact]
-    public void GreensGiveStatsButAPairNeedsOneBlue()
+    [Theory]
+    [InlineData(Bonus.Crit)]
+    [InlineData(Bonus.Haste)]
+    [InlineData(Bonus.Spirit)]
+    [InlineData(Bonus.Stamina)]
+    public void MatchingEpicStatsGiveOnlyPoints(Bonus bonus)
     {
         Member m = Guild.FoundFive("Test", 4).Find("cruella")!;
-        Item ring = Ring(3, 2, Bonus.Haste, 2) with { Quality = Quality.Uncommon };
+        Quirk before = Loot.Effects(m);
+        Item ring = Ring(3, 2, bonus, 2) with { Quality = Quality.Epic };
         m.Gear = [ring, ring with { Id = "boots", Slot = Slot.Lower }];
-        Assert.Equal(4, Loot.Bonuses(m.Gear).Haste);
-        Assert.False(Loot.Effects(m).HasFlag(Quirk.Fleet));
-        m.Gear[0] = ring with { Quality = Quality.Rare };
-        Assert.True(Loot.Effects(m).HasFlag(Quirk.Fleet));
+        Assert.Equal(before, Loot.Effects(m));
+        Assert.Empty(Loot.Trade(m, ring with { Amount = 6 }));
     }
 
     [Fact]
@@ -265,43 +267,83 @@ public class LootTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void EarlyDropsNeedAThirdPieceOrMorePoints()
+    public void UtilityTrinketsHaveOneEffectAndNoStats()
     {
         Assert.Equal([2, 2, 3, 3, 4, 4, 5], Enumerable.Range(1, 7).Select(n => Loot.PointsOf(n, Quality.Uncommon)));
         Assert.Equal([2, 3, 4, 5, 6, 7, 8], Enumerable.Range(1, 7).Select(n => Loot.PointsOf(n)));
-        Guild g = Guild.FoundFive("Test", 4);
-        Member mage = g.Find("cruella")!;
-        Item ring = Ring(1, 1, Bonus.Haste, 1, "a");
-        mage.Gear.Add(ring);
-        mage.Gear.Add(ring with { Id = "b", Slot = Slot.Upper });
-        Assert.False(Loot.Effects(mage).HasFlag(Quirk.Fleet));
-        Assert.Equal(1.02f, mage.Vitality, 4);
-        Assert.Equal("Haste pair 3/4", Loot.Trade(mage, ring with { Amount = 2 }));
-        Assert.Equal("+Speed", Loot.Trade(mage, ring with { Amount = 3 }));
-        mage.Gear.RemoveAt(1);
-        Assert.Equal("Need 2nd Haste", Loot.Trade(mage, ring with { Amount = 6 }));
+        var rng = new Random(2027);
+        var raid = Classes.All.Take(5).Select(c => c.Wears).ToArray();
+        Item[] found = Encounters.All.SelectMany(b => Enumerable.Range(0, 100).SelectMany(_ => Loot.Drop(b, raid, rng)))
+            .Where(item => item.Slot == Slot.Trinket).ToArray();
+        Assert.DoesNotContain(found, i => i.Boon == Quirk.KillRush);
+        Assert.Contains(found, i => i.Boon == Quirk.Swift);
+        Assert.Contains(found, i => i.Boon == Quirk.Steady);
+        Assert.All(found.Where(i => i.Boon is Quirk.Swift or Quirk.Steady), i =>
+        {
+            Assert.Equal(0, i.Total);
+            Assert.NotEmpty(Loot.ItemEffect(i));
+        });
     }
 
     [Fact]
-    public void MatchingSecondariesChangeCombatAndSurviveUndoAndReload()
+    public void UtilityEffectsChangeRunningAndStressInCombat()
+    {
+        var hero = new RaiderDef("a", "A", "ranger", Role.Ranged, 100f, Sim.Average);
+        float Pace(Quirk boon, params string[] choices)
+        {
+            var f = new Fight(7, Sim.Boss(), [hero with { Boons = boon, Talents = choices }]);
+            var r = f.Raiders[0];
+            f.Issue(new Order(r.Id, OrderKind.Move, new System.Numerics.Vector2(-9, 9)));
+            float best = 0;
+            while (f.Time < 3f)
+            {
+                var old = r.Pos;
+                f.Step();
+                best = Math.Max(best, (r.Pos - old).Length());
+            }
+            return best;
+        }
+        float walk = Pace(Quirk.None);
+        Assert.True(walk > 0);
+        Assert.Equal(1.15f, Pace(Quirk.Swift) / walk, 3);
+        Assert.Equal(1.15f, Pace(Quirk.Swift, "ranger_feet") / walk, 3);
+        Assert.Equal(1.20f, Pace(Quirk.Swift | Quirk.Fleet) / walk, 3);
+
+        float Stress(Quirk boon)
+        {
+            var f = new Fight(7, Sim.Boss(Sim.Once(new HitRaid("Blow", School.Fire, 30f))), [hero with { Boons = boon }]);
+            while (f.Time < 3f && f.Raiders[0].Stress < .05f) f.Step();
+            return f.Raiders[0].Stress;
+        }
+        Assert.True(Stress(Quirk.None) > .05f);
+        Assert.InRange(Stress(Quirk.Steady) / Stress(Quirk.None), .73f, .77f);
+    }
+
+    [Fact]
+    public void OldTrinketsUpgradeOnLoadAndCanBeSwappedAndUndone()
     {
         Guild g = Guild.FoundFive("Test", 4);
+        var paw = new Item("paw", "Paw Print in Amber", Slot.Trinket, Quality.Rare, 2, MainStat.Any)
+            { From = Ashka.Boss.Name, Points = 1, Boon = Quirk.Fleet };
+        var howl = paw with { Id = "howl", Name = "First Howl", Boon = Quirk.KillRush };
+        g.Find("cruella")!.Gear.Add(paw);
+        g.Unclaimed.Add(howl);
+        g = Guild.Load(g.Save());
         Member caster = g.Find("cruella")!;
-        Item upper = Ring(2, 3, Bonus.Haste, 3, "a") with { Slot = Slot.Upper };
-        Item lower = upper with { Id = "b", Slot = Slot.Lower };
-        Item ring = Ring(2, 3, Bonus.Crit, 3, "c");
-        Item swap = lower with { Id = "d", Bonus = Bonus.Crit };
-        caster.Gear = [upper, lower, ring];
-        g.Unclaimed.Add(swap);
-        Assert.True(g.Begin(Brannoch.Boss, 3).Get(caster.Id).Has(Quirk.Fleet));
-        Assert.Equal("-Speed  +Kill reset", Loot.Trade(caster, swap));
+        Item swap = g.Unclaimed.Single(i => i.Id == "howl");
+        Assert.Equal(0, swap.Total);
+        Assert.Equal(0, caster.Worn(Slot.Trinket)!.Total);
+        Assert.True(g.Begin(Brannoch.Boss, 3).Get(caster.Id).Has(Quirk.Swift));
+        Assert.Equal("-Speed  +Calm", Loot.Trade(caster, swap));
         g.Award(swap, caster);
-        Assert.Equal(Quirk.KillRush, Guild.Load(g.Save()).Find(caster.Id)!.ForTheFight().Boons);
+        Assert.Equal(Quirk.Steady, Guild.Load(g.Save()).Find(caster.Id)!.ForTheFight().Boons);
         Assert.True(g.TakeBack());
-        Assert.Equal(Quirk.Fleet, caster.ForTheFight().Boons);
-        caster.Trait = "feet";
-        Assert.Equal("+Kill reset", Loot.Trade(caster, swap));
-        Assert.Equal("Already active", Loot.Trade(caster, new Item("t", "Boots", Slot.Trinket, Quality.Epic, 2, MainStat.Any) { Boon = Quirk.Fleet }));
+        Assert.Equal(Quirk.Swift, caster.ForTheFight().Boons);
+        Member ranger = g.Find("yolofant")!;
+        Assert.Equal("Already active", Loot.Trade(ranger, caster.Worn(Slot.Trinket)!));
+        ranger.Trait = "";
+        ranger.Def = ranger.Def with { Talents = ["ranger_feet"] };
+        Assert.Equal("Already active", Loot.Trade(ranger, caster.Worn(Slot.Trinket)!));
     }
 
     [Fact]

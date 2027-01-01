@@ -80,40 +80,28 @@ public static class Loot
         Quality.Epic => level + 2,
         _ => level + 1,
     };
-    public const int PairPoints = 4;
     /// <summary>How many things a boss carries: three for five raiders, five for ten, nine for twenty. This decides how often a stage has to be repeated.</summary>
     public static int DropsFor(int raiders) => Math.Max(2, (int)MathF.Round(1f + raiders * 0.4f));
 
-    // Two matching pieces grant a reflex. Identical reflexes never stack.
-    public static Quirk Pair(Bonus bonus) => bonus switch
-    {
-        Bonus.Crit => Quirk.KillRush,
-        Bonus.Haste => Quirk.Fleet,
-        Bonus.Stamina => Quirk.HealingDefense,
-        Bonus.Spirit => Quirk.Unshaken,
-        _ => Quirk.None,
-    };
-
     internal static readonly Bonus[] Secondaries = [Bonus.Crit, Bonus.Haste, Bonus.Stamina, Bonus.Spirit];
 
-    public static string ItemEffect(Item item) => item.Boon != Quirk.None ? Describe(item.Boon)
-        : item.Bonus == Bonus.None ? "" : item.Extra == default ? $"Two pieces with {PairPoints}+ total {item.Bonus}, one blue or better. {Describe(Pair(item.Bonus))}"
-        : $"Per stat, {PairPoints}+ on two pieces, one blue or better. " +
-          string.Join(" / ", Secondaries.Where(b => item.Value(b) > 0).Select(b => $"{b} – {Short(Pair(b))}"));
+    public static string ItemEffect(Item item) => Describe(item.Boon);
+
+    private static bool Utility(Quirk boon) => boon is Quirk.Swift or Quirk.Steady;
 
     private static string Short(Quirk boon) => boon switch
     {
-        Quirk.KillRush => "Kill reset", Quirk.Fleet => "Speed", Quirk.HealingDefense => "Self-heal",
+        Quirk.Swift => "Speed", Quirk.Steady => "Calm", Quirk.Fleet => "Speed", Quirk.HealingDefense => "Self-heal",
         Quirk.Unshaken => "Calm", Quirk.QuickDefense => "Defense", Quirk.QuickKick => "Kick",
         Quirk.CheatDeath => "Death save", Quirk.Vampiric => "Leech", _ => "",
     };
 
-    private readonly record struct Loadout(int Might, int Health, Stats Stats, Quirk Boons, Quirk Pairs);
+    private readonly record struct Loadout(int Might, int Health, Stats Stats, Quirk Boons);
 
     private static Loadout Read(IEnumerable<Item> gear, Item? replacement = null)
     {
         int might = 0, health = 0, crit = 0, haste = 0, stamina = 0, spirit = 0;
-        Quirk seen = 0, pairs = 0, boons = 0, rare = 0;
+        Quirk boons = 0;
         void Add(Item i)
         {
             might += i.Might;
@@ -124,21 +112,10 @@ public static class Loot
             haste += i.Value(Bonus.Haste);
             stamina += i.Value(Bonus.Stamina);
             spirit += i.Value(Bonus.Spirit);
-            Quirk effect = Pair(i.Bonus);
-            if (i.Extra != default)
-                foreach (Bonus b in Secondaries) if (i.Value(b) > 0) effect |= Pair(b);
-            if (i.Quality >= Quality.Rare) rare |= effect;
-            pairs |= seen & effect;
-            seen |= effect;
         }
         foreach (Item i in gear) if (replacement is null || i.Slot != replacement.Slot) Add(i);
         if (replacement is not null) Add(replacement);
-        pairs &= rare;
-        if (crit < PairPoints) pairs &= ~Pair(Bonus.Crit);
-        if (haste < PairPoints) pairs &= ~Pair(Bonus.Haste);
-        if (stamina < PairPoints) pairs &= ~Pair(Bonus.Stamina);
-        if (spirit < PairPoints) pairs &= ~Pair(Bonus.Spirit);
-        return new(might, health, new(crit, stamina, spirit, haste), boons | pairs, pairs);
+        return new(might, health, new(crit, stamina, spirit, haste), boons);
     }
 
     public static Quirk Effects(Member m) => Read(m.Gear).Boons | (m.Born?.Boon ?? Quirk.None);
@@ -150,26 +127,20 @@ public static class Loot
         if (m.Role == Role.Healer) result |= Quirk.QuickKick; // a healer cannot interrupt
         foreach (string id in m.Def.Talents)
             foreach (Perk perk in cls.Talent(id).Perks) result |= perk.Grants;
+        if ((result & Quirk.Fleet) != 0) result |= Quirk.Swift;
         return result;
-    }
-
-    public static string Pairs(Member m)
-    {
-        Quirk active = Read(m.Gear).Pairs;
-        Quirk already = Innate(m);
-        return string.Join("   /   ", Enum.GetValues<Bonus>().Where(b => (active & Pair(b)) != 0).Select(b => $"{b} pair  {Short(Pair(b))}{((already & Pair(b)) != 0 ? " (duplicate)" : "")}"));
     }
 
     internal static bool AddsEffect(Member m, Item item) =>
         (Read(m.Gear, item).Boons & ~(Read(m.Gear).Boons | Innate(m))) != Quirk.None;
 
-    // Spirit can still complete a Calm pair on gear worn by a non-caster.
     public static int StatChange(Member m, Item offered, Item? old, Bonus stat) =>
         stat == Bonus.Spirit && Classes.Get(m.Def.Class).Resource != Resource.Mana
             ? 0 : offered.Value(stat) - (old?.Value(stat) ?? 0);
 
     public static string Trade(Member m, Item item)
     {
+        if (item.Boon == Quirk.None && (m.Worn(item.Slot)?.Boon ?? Quirk.None) == Quirk.None) return "";
         Quirk innate = Innate(m);
         Quirk before = Read(m.Gear).Boons | innate, after = Read(m.Gear, item).Boons | innate;
         var changes = new List<string>();
@@ -177,28 +148,6 @@ public static class Loot
             if (((before ^ after) & q) != 0) changes.Add(((after & q) != 0 ? "+" : "-") + Short(q));
         if (changes.Count == 0 && m.Role == Role.Healer && item.Boon == Quirk.QuickKick) return "Cannot kick";
         if (changes.Count == 0 && (item.Boon & before) != 0) return "Already active";
-        if (changes.Count == 0 && item.Amount > 0)
-        {
-            string? hint = null;
-            int closest = -1;
-            foreach (Bonus b in Secondaries)
-            {
-                if (item.Value(b) == 0 || (after & Pair(b)) != 0) continue;
-                if (b == Bonus.Spirit && Classes.Get(m.Def.Class).Resource != Resource.Mana)
-                {
-                    if (item.Extra == default) return "No mana";
-                    continue;
-                }
-                var others = m.Gear.Where(i => i.Slot != item.Slot && i.Value(b) > 0);
-                int total = others.Sum(i => i.Value(b)) + item.Value(b);
-                int score = Math.Min(PairPoints, total) + (others.Any() ? PairPoints : 0);
-                if (score <= closest) continue;
-                closest = score;
-                hint = others.Any() && item.Quality < Quality.Rare && !others.Any(i => i.Quality >= Quality.Rare)
-                    ? $"Need blue {b}" : total < PairPoints ? $"{b} pair {total}/{PairPoints}" : $"Need 2nd {b}";
-            }
-            if (hint != null) return hint;
-        }
         return string.Join("  ", changes);
     }
 
@@ -321,6 +270,19 @@ public static class Loot
                 _ => item.Name
             }
         };
+        // Keep the original item and art when upgrading a saved trinket to its current effect.
+        if (item.Slot == Slot.Trinket)
+        {
+            Quirk boon = item.Boon switch
+            {
+                Quirk.Fleet => Quirk.Swift,
+                Quirk.Unshaken => Quirk.Steady,
+                Quirk.KillRush => from?.Drops.Trinkets.FirstOrDefault(t => t.Name == item.Name).Boon
+                    is Quirk.Swift ? Quirk.Swift : Quirk.Steady,
+                _ => item.Boon
+            };
+            if (Utility(boon)) return item with { Boon = boon, Points = 0 };
+        }
         if (item.Slot != Slot.Weapon || item.Kind != WeaponKind.None) return item;
         WeaponKind kind = owner is Wearer w && w.Main == item.Main ? w.Weapon : item.Main switch { MainStat.Strength => WeaponKind.Shield, MainStat.Agility => WeaponKind.Blades, _ => WeaponKind.Staff };
         return item with { Kind = kind, Name = from?.Drops.Weapons[(int)kind - 1] ?? item.Name };
@@ -375,7 +337,7 @@ public static class Loot
         if (slot == Slot.Trinket)
         {
             (string name, Quirk boon) = set.Trinkets[rng.Next(set.Trinkets.Length)];
-            return new Item(id, name, slot, quality, level, MainStat.Any) { Points = Math.Max(1, (level + 1) / 2), Boon = boon, From = from };
+            return new Item(id, name, slot, quality, level, MainStat.Any) { Points = Utility(boon) ? 0 : Math.Max(1, (level + 1) / 2), Boon = boon, From = from };
         }
         Bonus[] fit = BonusesFor(slot, wearer);
         Bonus bonus = slot == Slot.Ring || rng.NextDouble() < (quality == Quality.Uncommon ? .45 : BonusChance) ? fit[rng.Next(fit.Length)] : Bonus.None;
@@ -404,7 +366,7 @@ public static class Loot
                 int start = large ? Array.IndexOf(choices, bonus) : (int)((roll >> 20) % choices.Length);
                 bonus = choices[start];
                 might = Math.Clamp((int)MathF.Round(points * share), 1, points - lines);
-                // Preserve the leading bonus for pair builds. A hybrid branches into smaller stats.
+                // Preserve the leading bonus. A hybrid branches into smaller stats.
                 int each = (points - might) / lines;
                 for (int n = 1; n < lines; n++)
                     extra += choices[(start + n) % choices.Length] switch
@@ -437,7 +399,8 @@ public static class Loot
         Quirk.Vampiric => "Heals for 12% of damage dealt.",
         Quirk.Unshaken => "Stress stops at 30%.",
         Quirk.QuickKick => "Interrupts twice as often, and from afar.",
-        Quirk.KillRush => "An enemy's death readies all their spells.",
+        Quirk.Swift => "+15% run speed",
+        Quirk.Steady => "-25% stress gained",
         Quirk.HealingDefense => "Using a defensive restores 35% of maximum health.",
         Quirk.Fleet => "Runs 20% faster.",
         Quirk.QuickDefense => "Their defensive is ready in half the time.",

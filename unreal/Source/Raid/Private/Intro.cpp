@@ -161,22 +161,22 @@ void ALoungeHud::IntroGear(float X, float W)
 	}
 	Tell(TEXT("Each main point adds 1% base damage and healing. Weapons favour this stat. Rings favour a secondary. Upper and lower armour each add 2% base health per item level."), Left, 416, Each, 15, White);
 	const float Right = Left + Span - Each;
-	Head(TEXT("Two matching pieces"), Right, 148, 32, White);
-	Tell(TEXT("Reach 4 points in a secondary stat across at least two items to unlock its effect. Identical effects never stack."), Right, 208, Each, 16, White);
-	const struct { const TCHAR* Icon; const TCHAR* Name; const TCHAR* Text; const TCHAR* Pair; } Rows[] = {
-		{ TEXT("crit"), TEXT("Crit"), TEXT("Chance to hit or heal for 180%."), TEXT("Any enemy death readies all your spells.") },
-		{ TEXT("haste"), TEXT("Haste"), TEXT("Faster casts, attacks and periodic effects."), TEXT("Run 20% faster.") },
-		{ TEXT("stamina"), TEXT("Stamina"), TEXT("+1.5% base health per point."), TEXT("Using a defensive restores 35% health.") },
-		{ TEXT("spirit"), TEXT("Spirit"), TEXT("+1 mana per minute per point for casters."), TEXT("Stress cannot rise above 30%.") }
+	Head(TEXT("Secondary stats"), Right, 148, 32, White);
+	Tell(TEXT("Every point works on its own. Your one trinket slot can also give you a special effect, like faster movement or less stress."), Right, 208, Each, 16, White);
+	const struct { const TCHAR* Icon; const TCHAR* Name; const TCHAR* Text; const TCHAR* Hint; } Rows[] = {
+		{ TEXT("crit"), TEXT("Crit"), TEXT("Critical hits and heals land for 180%."), TEXT("Some talents raise critical damage to 200%.") },
+		{ TEXT("haste"), TEXT("Haste"), TEXT("Faster casts, attacks and periodic effects."), TEXT("Faster casts can drain mana sooner.") },
+		{ TEXT("stamina"), TEXT("Stamina"), TEXT("+1.5% base health per point."), TEXT("Helps a raider survive a heavy hit.") },
+		{ TEXT("spirit"), TEXT("Spirit"), TEXT("+1 mana per minute per point."), TEXT("Only raiders who use mana benefit.") }
 	};
 	for (int32 i = 0; i < 4; i++)
 	{
 		const float Y = 330 + i * 134;
 		Fill(Right, Y - 14, Each, 1, Hair);
-		Symbol(FString(TEXT("stat/")) + Rows[i].Icon, Right + 30, Y + 40, 50, Brass);
+		StatTile(FString(TEXT("stat/")) + Rows[i].Icon, Right + 5, Y + 15, 50);
 		Say(Rows[i].Name, Right + 82, Y, 17, White);
 		Say(Rows[i].Text, Right + 82, Y + 35, 14, Grey);
-		Say(Rows[i].Pair, Right + 82, Y + 65, 14, Glint);
+		Say(Rows[i].Hint, Right + 82, Y + 65, 14, Glint);
 	}
 	const int32 Count = FMath::Min(3, IntroPath.Num());
 	const float Width = (Each - 40) / 3;

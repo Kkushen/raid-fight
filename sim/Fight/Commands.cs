@@ -36,7 +36,7 @@ public sealed partial class Fight
     private void Press(Raider r, Speaker who)
     {
         if (Hot(who.Rage) is float hot and > 0f)
-            r.Stress = MathF.Min(r.Has(Quirk.Unshaken) ? 0.3f : 1f, r.Stress + hot * 0.08f * (1.3f - r.Def.Personality.Composure));
+            r.AddStress(hot * 0.08f * (1.3f - r.Def.Personality.Composure));
     }
 
     private Raider? WhoHoldsTheBoss()

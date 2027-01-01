@@ -48,7 +48,7 @@ public static class Ashka
         VeteranTuning = TunedForFive(1.74f, 3.5f, 1.13f, 2.52f),
         Drops = new(["Shield of the Old Alpha", "Alpha's Jawbone", "Milk Teeth", "Howling Bow", "Moonlit Antler"], ["Packleader's Hauberk", "Shed Winter Fur", "Howler's Mantle"],
             ["Wolfhide Greaves", "Long-Chase Leathers", "Leggings of the Quiet Den"], ["Ring of the Runt", "Band Cut from a Collar"],
-            [("Paw Print in Amber", Quirk.Fleet), ("First Howl", Quirk.KillRush)]),
+            [("Paw Print in Amber", Quirk.Swift), ("First Howl", Quirk.Steady)]),
     };
 
     private static BossAbility Pounce(float first, float every) => new(new("pounce", "Pounce", Physical, 1.2f), first, every)

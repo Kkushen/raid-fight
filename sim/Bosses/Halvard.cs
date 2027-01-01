@@ -45,7 +45,7 @@ public static class Halvard
         Tuning = TunedForFive(2.858f, 2.412f, 0.944f, 2.261f),
         Drops = new(["Door of the Frozen Hall", "Crown Splitter", "Icicles That Never Fell", "Bow of the Silent Hunt", "Sceptre of the Long Night"], ["Breastplate of the Frozen Court", "Coat of the King's Hunter", "Robes of First Snow"],
             ["Glacier Greaves", "Leathers of the Silent Hunt", "Leggings of Black Ice"], ["Ring with Your Name on It", "Signet of the Last Guest"],
-            [("The Fifth Bullet", Quirk.KillRush), ("Frozen Heartbeat", Quirk.CheatDeath)]),
+            [("The Fifth Bullet", Quirk.Swift), ("Frozen Heartbeat", Quirk.CheatDeath)]),
     };
 
     private static BossAbility FourShots(float first, float every) => new(new("four_shots", "Four Shots", Frost, 1.6f), first, every)

@@ -579,7 +579,7 @@ void ALoungeHud::DrawCharacter(const RfMember& Who, bool bRecruit, float In, flo
 	const float Half = Room / 2 - 20;
 	Section(TEXT("Stats"), In, 548, Half);
 	if (Who.GearGuide) Tell(FRules::Text(Who.GearGuide), In, 850, Half, 11, Faded(Glint, Shown));
-	if (Who.Pairs) Say(FRules::Text(Who.Pairs), In, 908, 12, Faded(Glint, Shown));
+	if (Who.TrinketText) Tell(FRules::Text(Who.TrinketText), In, 902, Half, 11, Faded(White, Shown));
 	Section(TEXT("Habits"), In + Room - Half, 548, Half);
 	int32 Rows[2] = {}, Lines = 0;
 	for (const RfStat& Stat : Game->Stats) Lines += Stat.Habit ? 1 : 0;

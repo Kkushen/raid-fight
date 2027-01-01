@@ -393,8 +393,7 @@ public sealed partial class Fight
         if (target.Shield > 0f) amount = SoakIntoShields(target, amount);
         if (raider is not null)
         {
-            raider.Stress = MathF.Min(raider.Has(Quirk.Unshaken) ? 0.3f : 1f,
-                raider.Stress + amount / raider.MaxHp * (1.2f - raider.Def.Personality.Composure));
+            raider.AddStress(amount / raider.MaxHp * (1.2f - raider.Def.Personality.Composure));
         }
 
         float real = MathF.Min(amount, target.Hp);

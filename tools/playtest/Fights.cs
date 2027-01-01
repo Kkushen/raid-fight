@@ -155,7 +155,7 @@ internal static class Fights
 
     public static void Reflexes(int seeds, string[] only)
     {
-        Quirk[] all = [Quirk.None, Quirk.Fleet, Quirk.CheatDeath, Quirk.Vampiric, Quirk.QuickKick, Quirk.HealingDefense, Quirk.Unshaken, Quirk.KillRush, Quirk.QuickDefense];
+        Quirk[] all = [Quirk.None, Quirk.Fleet, Quirk.CheatDeath, Quirk.Vampiric, Quirk.QuickKick, Quirk.HealingDefense, Quirk.Unshaken, Quirk.Steady, Quirk.Swift, Quirk.QuickDefense];
         if (only.Length > 0) all = [.. all.Where(q => only.Contains($"{q}"))];
         foreach (bool everybody in new[] { false, true })
         {

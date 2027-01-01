@@ -44,7 +44,7 @@ public static class Brothers
         Tuning = TunedForFive(3.28f, 4.49f, 1.402f, 4.481f),
         Drops = new(["Warchief's Wall", "Older Brother's Fist", "Younger Brother's Knives", "Horn-Tipped Bow", "Staff of the Bad News"], ["Warchief's Red Plate", "Hide of the Third Brother", "Smoke-Cured Robes"],
             ["Hoof-Dented Greaves", "Stampede Leathers", "Leggings for Standing Behind Someone"], ["Ring They Fought Over", "Band of the Other One"],
-            [("Tooth, Lent by Dorn", Quirk.KillRush), ("Letter About Brannoch", Quirk.Unshaken)]),
+            [("Tooth, Lent by Dorn", Quirk.Swift), ("Letter About Brannoch", Quirk.Steady)]),
     };
 
     private static BossAbility Stampede(float first, float every, int runs = 3, float holds = 17f) => new(new("stampede", "Stampede", Physical, 1.4f), first, every)

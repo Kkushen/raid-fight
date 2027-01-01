@@ -171,6 +171,8 @@ public sealed class Raider : Unit
     public Quirk Quirks { get; init; }
 
     public float Stress { get; set; }
+    internal void AddStress(float amount) =>
+        Stress = MathF.Min(Has(Quirk.Unshaken) ? 0.3f : 1f, Stress + amount * (Has(Quirk.Steady) ? 0.75f : 1f));
     public float Morale { get; set; }
     /// <summary>Neck and neck with a rival on the damage meter, and playing greedier for it.</summary>
     public bool Racing { get; internal set; }

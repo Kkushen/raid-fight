@@ -509,10 +509,11 @@ void AFightHud::DrawTakers(float W, const TArray<FString>& Risen)
 		const float NameRoom = Left - (bCan ? 154 : 0);
 		Say(Cut(Name, 13, NameRoom), In, Mid - (bTrade ? 31 : 21), 13, Faded(FLinearColor::White, Lit));
 		const FString Level = FString::Printf(TEXT("Level %d"), Who.Level);
-		Say(Level, In, Mid - (bTrade ? 9 : 0), 11, bRose ? Faded(Glint, Shown) : Faded(Grey, Lit));
+		if (!bCan || bTrade || !Loot.Gains[To].Trade) Say(Level, In, Mid - (bTrade ? 9 : 0), 11, bRose ? Faded(Glint, Shown) : Faded(Grey, Lit));
 		if (!bCan) continue;
 		const RfGain& Gain = Loot.Gains[To];
 		if (bTrade) Say(Cut(FRules::Text(Gain.Trade), 11, NameRoom), In, Mid + 10, 11, Glint);
+		else if (Gain.Trade) Say(Cut(FRules::Text(Gain.Trade), 11, NameRoom), In, Mid, 11, Glint);
 		DrawStatChanges(Who, Gain, Right, Mid, 146, H);
 	}
 }

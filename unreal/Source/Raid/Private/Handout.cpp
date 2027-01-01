@@ -103,6 +103,7 @@ void APaintedHud::DrawStatChanges(const RfMember& Who, const RfGain& Gain, float
 	for (int32 Sign : { 1, -1 })
 		for (int32 i = 0; i < UE_ARRAY_COUNT(Stats); ++i)
 			if (Sign * Stats[i].Amount > 0) Order[Many++] = i;
+	if (!Many && Gain.Trade) return;
 	if (!Many) { Say(TEXT("Same stats"), Right, Mid - 9, 10, Faded(Grey, Shown), 1); return; }
 	const int32 Columns = (Many + 1) / 2;
 	const float Step = Room / Columns;
@@ -187,7 +188,7 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 	const FString Gives = FGuild::Says(Item);
 	Say(Gives, Beside, Y + 68, Fit(Gives, 14, Room), Faded(White, Shown), 0, false);
 	if (Over(X, Y, W, Large)) ItemTip(Item, Beside, Y + Large + 8);
-	if (Item.Text) Tell(FRules::Text(Item.Text), Beside, Y + 94, Room, 12, Faded(Glint, Shown));
+	if (Item.Text) Tell(FRules::Text(Item.Text), Beside, Y + (Gives.IsEmpty() ? 68 : 94), Room, 12, Faded(Glint, Shown));
 
 	// ---- everybody who can use it, in the order of the roster. Nobody is marked as the best choice ----
 	TArray<int32> Asked;

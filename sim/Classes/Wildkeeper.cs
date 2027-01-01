@@ -39,7 +39,7 @@ internal static class Wildkeeper
             new("wildkeeper_thorns", "Thornbloom", "Lifebloom also lowers the damage they take by 6%.",
                 new Tweak("lifebloom", s => s with { Aura = s.Aura! with { DamageTaken = 0.94f } })),
             new("wildkeeper_steps", "Light Steps", "Runs 15% faster and can cast Regrowth while moving.",
-                new Gain { Speed = 1.15f }, new Tweak("regrowth", s => s with { Mobile = true })),
+                new Habit(Quirk.Swift), new Tweak("regrowth", s => s with { Mobile = true })),
         ],
         [
             new("wildkeeper_buds", "Fat Buds", "Regrowth heals for 20.",

@@ -660,6 +660,12 @@ void APaintedHud::ItemStats(const RfItem& Item, float X, float Y, float Width)
 	const int32 Values[] = { Item.Power, Item.Crit, Item.Stamina, Item.Spirit, Item.Haste };
 	int32 Lines = 0;
 	for (int32 Value : Values) if (Value > 0) ++Lines;
+	if (!Lines && Item.Text)
+	{
+		const FString Effect = FRules::Text(Item.Text);
+		Say(Effect, X, Y, Fit(Effect, 12, Width), Faded(Glint, Shown), .5f);
+		return;
+	}
 	const bool bWrap = Lines > 2 && Width < Lines * 61;
 	const int32 Columns = bWrap ? 2 : Lines;
 	const bool bCompact = bWrap || Width < Columns * 70;
@@ -1002,12 +1008,12 @@ void APaintedHud::DrawMechanics(float X, float Y, float W)
 	};
 	static const FEntry Gear[] = {
 		{ TEXT("role/0"), TEXT("Armour"), TEXT("+1 adds 1% of base health.") },
-		{ TEXT("slot/3"), TEXT("Pair bonus"), TEXT("Get 4 points in one stat across 2+ pieces, one blue or better.") },
-		{ TEXT("stat/crit"), TEXT("Crit pair 1/4"), TEXT("The swap leaves 1 of 4 Crit points. You need 3 more.") },
-		{ TEXT("stat/crit"), TEXT("Crit pair"), TEXT("An enemy death resets your spell cooldowns.") },
-		{ TEXT("stat/haste"), TEXT("Haste pair"), TEXT("Run 20% faster.") },
-		{ TEXT("stat/stamina"), TEXT("Stamina pair"), TEXT("Using a defensive heals 35% of max health.") },
-		{ TEXT("stat/spirit"), TEXT("Spirit pair"), TEXT("Stress stops at 30%, even for raiders without mana.") }
+		{ TEXT("slot/3"), TEXT("Rings"), TEXT("Any class can wear a ring. Its main stat adapts to the wearer.") },
+		{ TEXT("slot/4"), TEXT("Trinkets"), TEXT("One slot per raider. Some grant only a special effect.") },
+		{ TEXT("trait/footwork"), TEXT("Paw Print in Amber"), TEXT("Run 15% faster. Only the strongest passive speed bonus applies.") },
+		{ TEXT("trait/composure"), TEXT("First Howl"), TEXT("Gain 25% less stress from damage, pressure and setbacks.") },
+		{ TEXT("key/chest"), TEXT("Awarding gear"), TEXT("Gear binds to the wearer. Replaced items sell automatically.") },
+		{ TEXT("order/14"), TEXT("Undo"), TEXT("Take back the last award before leaving the loot screen.") }
 	};
 	static const FEntry Habits[] = {
 		{ TEXT("trait/rotation"), TEXT("Rotation"), TEXT("Choose the right spells and leave fewer gaps between casts.") },

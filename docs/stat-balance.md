@@ -16,7 +16,7 @@ The alternative scaled the starting 30 power points to 36% bonus power and the e
 
 Each cell shows the percentage change in damage or healing after adding **10 points of just that stat**. Each class gets the same 64 seeds for each 180-second run, with no talents or item effects. The test measures damage against one dummy, including for tanks, or healing with five constantly injured allies. A dash means the class does not use mana.
 
-These numbers cannot tell you whether the tank survives a heavy hit, a heal lands in time, or a new item completes a pair. For example, 10 Stamina adds 15% of base health. That benefit is invisible here.
+These numbers cannot tell you whether the tank survives a heavy hit, a heal lands in time, or a speed trinket saves a raider. For example, 10 Stamina adds 15% of base health. That benefit is invisible here.
 
 ## Geared build
 

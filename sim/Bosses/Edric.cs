@@ -49,7 +49,7 @@ public static class Edric
         Tuning = TunedForFive(2.621f, 2.776f, 0.952f, 2.508f),
         Drops = new(["Shield of the Four Hundred", "Sword They Let Him Keep", "Ice-Chipped Blades", "Bow of the Far Shore", "Standard of the Drowned"], ["Cuirass Full of Lake", "Scout's Frozen Coat", "Robes of the Field Chaplain"],
             ["Marching Greaves", "Leathers of the Rear Guard", "Leggings of Thin Ice"], ["Ring of the Lost Regiment", "Band of the Last Order"],
-            [("Four Hundredth Coin", Quirk.CheatDeath), ("Whistle for Drowned Men", Quirk.KillRush)]),
+            [("Four Hundredth Coin", Quirk.CheatDeath), ("Whistle for Drowned Men", Quirk.Steady)]),
     };
 
     private static Zone Lightning => new("lightning", "Lightning", Storm, HazardShape.Circle, 2.6f)

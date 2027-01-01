@@ -36,7 +36,7 @@ internal static class Ranger
             new("ranger_jump", "Leap Back", "Learn Leap Back: jumps out of danger and heals for 10.",
                 new Learn(new("leap_back", "Leap Back", Physical, 0f, 20f, 28f, 10f) { Aim = Aim.Self, IsHeal = true, Use = Use.Danger, Leap = Leap.Away })),
             new("ranger_feet", "Light Feet", "Runs 15% faster.",
-                new Gain { Speed = 1.15f }),
+                new Habit(Quirk.Swift)),
             new("ranger_profile", "Keep Low", "Low Profile is ready again in half the time.",
                 new Habit(Quirk.QuickDefense)),
         ],

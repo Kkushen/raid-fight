@@ -153,7 +153,7 @@ public sealed partial class Fight
             float bond = BondBetween(r, fallen);
             float weight = (0.05f + 0.25f * MathF.Max(0f, bond)) * MathF.Min(1f, 5f / Raiders.Count + (bond > Friend ? 1f : 0f));
             r.Morale = MathF.Max(0f, r.Morale - weight);
-            r.Stress = MathF.Min(r.Has(Quirk.Unshaken) ? 0.3f : 1f, r.Stress + weight * 1.6f * (1.2f - r.Def.Personality.Composure));
+            r.AddStress(weight * 1.6f * (1.2f - r.Def.Personality.Composure));
             if (bond >= Friend && (friend is null || bond > BondBetween(friend, fallen))) friend = r;
             if (bond <= Rival && rival is null) rival = r;
         }
@@ -216,7 +216,7 @@ public sealed partial class Fight
         if (Time < by.NextFavourAt) return;
         by.NextFavourAt = Time + 8f;
         culprit.Morale = MathF.Max(0f, culprit.Morale - 0.06f);
-        culprit.Stress = MathF.Min(culprit.Has(Quirk.Unshaken) ? 0.3f : 1f, culprit.Stress + 0.12f * (1.2f - culprit.Def.Personality.Composure));
+        culprit.AddStress(0.12f * (1.2f - culprit.Def.Personality.Composure));
         _bonds[culprit.Index, by.Index] = MathF.Max(-1f, _bonds[culprit.Index, by.Index] - 0.08f);
         Emit(EventKind.Social, by.Id, culprit.Id, Social.Blame);
         Reply(by, moment, culprit);

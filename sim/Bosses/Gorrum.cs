@@ -42,7 +42,7 @@ public static class Gorrum
         VeteranTuning = TunedForFive(2.4f, 3.8f, 1.058f, 3.18f),
         Drops = new(["Slab That Held", "Unfinished Statue's Arm", "Chipped Obsidian", "Quarry Longbow", "Dowsing Branch"], ["Slate Breastplate", "Quarryman's Jerkin", "Dust-White Robes"],
             ["Rubble Greaves", "Sure-Foot Leathers", "Leggings of the Deep Vein"], ["Ring He Could Not Chew", "Band of Fool's Gold"],
-            [("Finger Bone, Still Pointing", Quirk.KillRush), ("Gorrum's Second Breakfast", Quirk.HealingDefense)]),
+            [("Finger Bone, Still Pointing", Quirk.Steady), ("Gorrum's Second Breakfast", Quirk.HealingDefense)]),
     };
 
     /// <summary>One quake hurts. Two in a row are what kills.</summary>

@@ -13,6 +13,8 @@ public enum Quirk
     Fleet = 1 << 8,            // runs 20% faster
     Unshaken = 1 << 9,         // stress never climbs past 30%
     KillRush = 1 << 10,        // an enemy's death readies all their cooldowns
+    Swift = 1 << 14,            // 15% faster on foot
+    Steady = 1 << 15,           // a quarter less stress gained
     QuickDefense = 1 << 13,    // defensive is ready again in half the time
 }
 
