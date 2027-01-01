@@ -2,6 +2,37 @@ using RaidFight.Sim;
 
 // tools\balance.cmd            every class against 1, 3 and 5 dummies
 // tools\balance.cmd ranger     one class: each spell, and what each talent changes
+// tools\balance.cmd stats [class [talent ...]]    equal-budget comparisons
+if (args.FirstOrDefault() == "stats")
+{
+    const int seeds = 64;
+    string[] talents = args.Skip(2).ToArray();
+    Console.WriteLine($"180 seconds, {seeds} seeds. Gain (%) for 10 extra points, one stat at a time.");
+    Console.WriteLine("Damage on one dummy or healing with five injured allies. No gear effects.");
+    Console.WriteLine("Class           Main stat   Baseline     Main    Crit   Haste  Spirit");
+    foreach (var (label, power, stats) in new (string, float, Stats)[]
+    {
+        ("Fresh", 1f, default), ("Geared", 1.30f, new(5, 0, 0, 5)), ("Fast", 1.30f, new(5, 0, 0, 20))
+    })
+    {
+        var classes = args.Length > 1 ? [Classes.Get(args[1])] : Classes.All;
+        var rows = classes.AsParallel().AsOrdered().Select(c =>
+        {
+            bool healer = c.Role == Role.Healer;
+            float Output(float multiplier, Stats gear)
+            {
+                Measurement result = Practice.Measure(c.Id, talents, healer ? 5 : 1, seeds: seeds, power: multiplier, stats: gear);
+                return healer ? result.Healing : result.Damage;
+            }
+            float baseline = Output(power, stats);
+            string Gain(Stats more, float main = 0) => (100 * (Output(power + main, stats + more) / baseline - 1)).ToString("0.0");
+            string spirit = c.Resource == Resource.Mana ? Gain(new(0, 0, 10)) : "-";
+            return $"{c.Id,-16}{c.Main,-12}{label,-10}{Gain(default, .1f),7}{Gain(new(10, 0, 0)),8}{Gain(new(0, 0, 0, 10)),8}{spirit,8}";
+        });
+        foreach (string row in rows) Console.WriteLine(row);
+    }
+    return;
+}
 if (args.Length == 0)
 {
     Console.WriteLine($"{"a second",-14}{"1 target",20}{"3 targets",20}{"5 targets",20}");

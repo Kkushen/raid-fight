@@ -182,6 +182,7 @@ protected:
 	/** An item in the hand. */
 	void DrawPiece(const RfItem& Item, float X, float Y);
 	/** An item and what it would mean for everybody who can use it. Do gets who was clicked, Get who something of this Kind was dropped on. In Handout.cpp. */
+	void DrawStatChanges(const RfMember& Who, const RfGain& Gain, float Right, float Mid, float Room, float Height);
 	void DrawGains(const RfItem& Item, const FHandout& Of, const TArray<RfGain>& Gains, int32 Chosen, float X, float Y, float W, float H, TFunction<void(int32)> Do, FName Kind = FName(), TFunction<void(int32 To, int32 Which)> Get = nullptr);
 	/** A page for handing things out: what there is on the left, who could get it on the sheet. */
 	void DrawHandout(FHandout& Of, float X, float W, float SheetX, float SheetW, bool bDrag, TFunction<void()> Back = nullptr);
@@ -202,7 +203,7 @@ protected:
 	/** The Tip of this frame goes above this line instead. */
 	void TipAbove(float Y) { TipFoot = Y; }
 	static constexpr float InspectW = 940; // on a line of its own: together the compiler takes the second one for an export
-	static constexpr float InspectH = 226;
+	static constexpr float InspectH = 264;
 	void DrawTip();
 	bool Over(float X, float Y, float W, float H) const;
 	/** Something to click on that draws itself. True while the mouse is on it. Empty Spots first in every frame. */

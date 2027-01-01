@@ -15,6 +15,29 @@ public sealed record StatLine(string Id, string Name, string Value, string Means
 /// </summary>
 public static class Sheet
 {
+    // Describe the tradeoff, without prescribing a winner for the next drop.
+    public static string GearGuide(Member m) => m.Def.Class switch
+    {
+        "dawnguard" => "Stamina absorbs big hits. Sunstrike crits build Resolve for Shield of Dawn.",
+        "warden" => "Stamina buys time under pressure. Direct crits return Rage for Counter Guard.",
+        "painbearer" => "Stamina raises your health. Fist Blow crits build Burden for Shake Off.",
+        "frostweaver" when m.Def.Talents.Contains("frostweaver_brisk") => "Brisk Cold needs four Frost. Frost Cut crits help reach Shatter sooner.",
+        "frostweaver" => "Frost Cut crits build extra Frost for Shatter. Intellect strengthens every hit.",
+        "pyromancer" => "Fireball crits build extra Embers for Pyroblast. Haste spends mana faster.",
+        "sunwing" => "Bright Swing crits build extra Light for Dive. Strength boosts both hits.",
+        "shadowblade" or "nightfang" => "Direct crits return Energy. Haste speeds up both attacks and Energy recovery.",
+        "ranger" => "Direct crits return Focus. Haste fits more shots between movements.",
+        "hexweaver" => "Haste speeds up curse ticks. Only direct crits return mana.",
+        "tinker" => "Haste speeds up casts and damage over time. Crit adds burst damage.",
+        "revenant" => "Haste shortens Gather Souls. Agility makes every soul hit harder.",
+        "reaver" => "Frenzy already grants attack speed. Crit adds burst to those fast swings.",
+        "lightbringer" => "Direct crits return mana. Spirit sustains long fights when Haste drains it.",
+        "wildkeeper" => "Haste speeds up healing ticks. Spirit helps keep heals running on long pulls.",
+        "tidecaller" => "Crit can double Healing Wave. Add Spirit if faster casts drain your mana.",
+        "stormkeeper" => "Intellect strengthens heals. Direct crits restore mana as well as doubling hits.",
+        _ => ""
+    };
+
     private static string S(float seconds) => MathF.Max(0f, seconds).ToString("0.0", CultureInfo.InvariantCulture) + " s";
 
     /// <param name="guild">Where they are, or null: its manager's talents change health and what a drill costs.</param>
@@ -27,14 +50,14 @@ public static class Sheet
         SpellDef[] kit = Skills.Trained(Guild.Kit(m), m.Ranks);
         SpellDef usual = (m.Role == Role.Healer ? kit.Where(x => x.IsHeal).MaxBy(x => x.Amount) : kit.LastOrDefault(x => x.Amount > 0f && x.Use == Use.Always)) ?? kit[^1]; // what they press most
         string gives = cls.MostCharges > 0 ? cls.Kit.FirstOrDefault(x => x.Lights > 0 && x.Amount > 0f) is SpellDef builder ? $" A critical {builder.Name} also gives one more {Singular(cls.Charges)}." : ""
-            : cls.Resource == Resource.None ? "" : $" A spell that does also gives back {Skills.Num(Skills.CritGives(cls))} {cls.Resource.ToString().ToLowerInvariant()}.";
+            : cls.Resource == Resource.None ? "" : $" A direct crit also gives back {Skills.Num(Skills.CritGives(cls))} {cls.Resource.ToString().ToLowerInvariant()}.";
         var lines = new List<StatLine>
         {
             new(m.Main.ToString().ToLowerInvariant(), m.Main.ToString(), $"+{main}", $"One point adds 1% base damage and healing. Every 5 XP adds one point and 1% base health up to level 10.",
                 $"{usual.Name} {(usual.IsHeal ? "heals" : "hits")} for {Skills.Num(usual.Amount * m.Power)} instead of {Skills.Num(usual.Amount)}. Health comes from XP, armour and Stamina.", false),
             new("crit", "Crit", $"{s.Crit}%", $"The chance that a hit or heal counts double.{gives}",
                 s.Crit == 0 ? "Nothing yet. Look for gear with crit." : $"About one in {MathF.Round(100f / s.Crit)} hits counts double.", false),
-            new("haste", "Haste", $"{s.Haste}%", $"One point makes attacks, casts and everything over time 1% faster.{(cls.Resource == Resource.Mana ? " Mana runs out sooner. Crit and spirit bring it back." : "")}",
+            new("haste", "Haste", $"{s.Haste}%", $"One point makes attacks, casts and everything over time 1% faster.{(cls.Resource == Resource.Mana ? " Mana can run out sooner. Spirit restores it." : "")}",
                 s.Haste == 0 ? "Nothing yet. Look for gear with haste." : $"What took 10 seconds takes {S(10f / (1f + s.Haste / 100f))}.", false),
             new("stamina", "Stamina", $"+{s.Stamina}", "One point is 1.5% more health, on top of XP and armour.", $"Health is {Skills.Num(health * (m.Vitality + s.MoreHealth))} instead of {Skills.Num(health * m.Vitality)}.", false),
         };

@@ -506,20 +506,14 @@ void AFightHud::DrawTakers(float W, const TArray<FString>& Risen)
 		const bool bRose = Risen.Contains(FRules::Text(Who.Id));
 		const float Mid = Top + H / 2;
 		const bool bTrade = H >= 64 && bCan && Loot.Gains[To].Trade;
-		const float NameRoom = Left - (bCan ? 126 : 0);
+		const float NameRoom = Left - (bCan ? 154 : 0);
 		Say(Cut(Name, 13, NameRoom), In, Mid - (bTrade ? 31 : 21), 13, Faded(FLinearColor::White, Lit));
 		const FString Level = FString::Printf(TEXT("Level %d"), Who.Level);
 		Say(Level, In, Mid - (bTrade ? 9 : 0), 11, bRose ? Faded(Glint, Shown) : Faded(Grey, Lit));
 		if (!bCan) continue;
 		const RfGain& Gain = Loot.Gains[To];
 		if (bTrade) Say(Cut(FRules::Text(Gain.Trade), 11, NameRoom), In, Mid + 10, 11, Glint);
-		const bool bHeals = Who.Role == RoleHealer;
-		const struct { float Much; const TCHAR* What; } Rows[] = { { bHeals ? Gain.Healing : Gain.Damage, bHeals ? TEXT("healing") : TEXT("damage") }, { Gain.Survival, TEXT("max HP") } };
-		for (int32 k = 0; k < 2; k++)
-		{
-			const float Much = Rows[k].Much;
-			Say(FHandout::Step(Much, Rows[k].What), Right, Mid - 19 + k * 18, 11, Faded(FMath::Abs(Much) < 0.05f ? Grey : Much > 0 ? Better : Worse, Lit), 1);
-		}
+		DrawStatChanges(Who, Gain, Right, Mid, 146, H);
 	}
 }
 

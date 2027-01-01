@@ -7,13 +7,13 @@ namespace RaidFight.Bridge;
 // The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own, Pairs, GearTenths; }
+public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own, Pairs, GearTenths, GearGuide; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Crit, Stamina, Spirit, Haste, Text, From, Kind, Look, Price, Level, Armour; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste, Trade; public float Damage, Healing, Survival; }
+public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste, Trade, Armour; public float Damage, Healing, Survival; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfSave { public int Name, Own, Raiders, Level, Gold, Bosses, Hall; }
@@ -153,14 +153,17 @@ public static unsafe partial class Exports
                 var gain = new RfGain { Member = Number(m.Id) };
                 if (offered.Suits(m.Wears))
                 {
-                    Item[] then = [.. m.Gear.Where(i => i.Slot != offered.Slot), offered];
-                    Stats before = m.Stats, after = Loot.Bonuses(then);
-                    (gain.CanWear, gain.Gain, gain.Power) = (1, m.Gain(offered), Percent(then) - Percent(m.Gear));
+                    Item? old = m.Worn(offered.Slot);
+                    int Delta(Bonus b) => offered.Value(b) - (old?.Value(b) ?? 0);
+                    gain.CanWear = 1;
+                    gain.Gain = m.Gain(offered);
+                    gain.Power = offered.Might - (old?.Might ?? 0);
+                    gain.Armour = offered.Armour - (old?.Armour ?? 0);
                     (float output, gain.Survival) = Loot.Change(m, offered);
                     if (m.Role == Role.Healer) gain.Healing = output; else gain.Damage = output;
                     gain.Trade = Number(Loot.Trade(m, offered));
-                    gain.Haste = after.Haste - before.Haste;
-                    (gain.Crit, gain.Stamina, gain.Spirit) = (after.Crit - before.Crit, after.Stamina - before.Stamina, after.Spirit - before.Spirit);
+                    gain.Haste = Delta(Bonus.Haste);
+                    (gain.Crit, gain.Stamina, gain.Spirit) = (Delta(Bonus.Crit), Delta(Bonus.Stamina), Delta(Bonus.Spirit));
                 }
                 into[n++] = gain;
             }
@@ -239,7 +242,7 @@ public static unsafe partial class Exports
                 Level = level, Xp = level == Prices.MostLevels ? 0 : xp, XpNeeded = level == Prices.MostLevels ? 0 : Prices.XpNeeded, Points = Guild.PointsOf(m), Undecided = Ours.Undecided(m),
                 InParty = m.InParty ? 1 : 0, InRaid = m.InRaid ? 1 : 0, Group = m.InParty ? 1 : m.Group, Fee = Ours.FeeOf(m), Temper = Number(m.Def.Temper), Trait = Number(m.Born?.Name), TraitText = Number(m.Born?.Text), Outfit = m.Outfit,
                 Tier = Guild.TierOf(m.Def), TierName = Number(Guild.Tiers[Guild.TierOf(m.Def)]), Rotation = (int)MathF.Round(100f * m.Def.Personality.Rotation), Footwork = (int)MathF.Round(100f * m.Def.Personality.Footwork), Stays = m.Stays, Own = m.IsOwn ? 1 : 0,
-                Pairs = Number(Loot.Pairs(m)), GearTenths = (int)MathF.Round(m.GearLevel * 10),
+                Pairs = Number(Loot.Pairs(m)), GearGuide = Number(Sheet.GearGuide(m)), GearTenths = (int)MathF.Round(m.GearLevel * 10),
             };
         }
         return n;

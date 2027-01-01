@@ -279,6 +279,8 @@ public unsafe class FiveTests(ITestOutputHelper output)
                     Assert.Equal(5, Gains(item, gains, 8));
                     int to = Enumerable.Range(0, 5).MaxBy(i => gains[i].Gain);
                     Assert.Equal((1, chest[0].Power), (gains[to].CanWear, gains[to].Power));
+                    Assert.Equal((chest[0].Armour, chest[0].Crit, chest[0].Haste, chest[0].Stamina, chest[0].Spirit),
+                        (gains[to].Armour, gains[to].Crit, gains[to].Haste, gains[to].Stamina, gains[to].Spirit));
                     Assert.True(gains[to].Damage + gains[to].Healing > 0 && gains[to].Damage * gains[to].Healing == 0 );
                     Assert.Equal(chest[0].Armour > 0 || chest[0].Stamina > 0, gains[to].Survival > 0);
                     Assert.Equal((0, won, 1), (Undo(0), Share(), Undo(0)));

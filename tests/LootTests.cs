@@ -6,6 +6,14 @@ namespace Tests;
 /// <summary>What the stats on gear do, and that gear stays with whoever gets it.</summary>
 public class LootTests(ITestOutputHelper output)
 {
+    [Theory, MemberData(nameof(Everybody))]
+    public void EverybodyHasAGearGuide(string cls)
+    {
+        ClassDef c = Classes.Get(cls);
+        var member = new Member { Def = new RaiderDef("a", "A", cls, c.Role, c.MaxHp, Sim.Average) };
+        Assert.InRange(Sheet.GearGuide(member).Length, 1, 90);
+    }
+
     private static void CheckBudget(Item item)
     {
         int cap = Loot.PointsOf(item.Level, item.Quality);
