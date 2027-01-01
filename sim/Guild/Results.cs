@@ -62,7 +62,7 @@ public sealed partial class Guild
             Best.Remove(key);
             drops = Loot.Drop(boss, [.. fight.Raiders.Select(r => Classes.Get(r.Def.Class).Wears)], rng, i => Wanted(i) || (WorthKeeping(i) && !Unclaimed.Any(u =>
                 u.Slot == i.Slot && u.Main == i.Main && u.Kind == i.Kind && u.Level >= i.Level &&
-                u.Boon == i.Boon && u.Bonus == i.Bonus && u.Amount >= i.Amount && u.Might >= i.Might)));
+                u.Boon == i.Boon && u.Quality >= i.Quality && u.Might >= i.Might && Loot.Secondaries.All(b => u.Value(b) >= i.Value(b)))));
             Unclaimed.AddRange(drops);
         }
         if (!won && !Kills.ContainsKey(key)) Best[key] = Math.Min(before, left);
@@ -107,8 +107,8 @@ public sealed partial class Guild
     private bool WorthKeeping(Item item) => Wanted(item) || Members.Any(m =>
         item.Suits(m.Wears) && m.Worn(item.Slot) is Item old && item.Level >= old.Level &&
         ((item.Boon != Quirk.None && item.Boon != old.Boon && Loot.AddsEffect(m, item)) ||
-         (item.Amount > 0 && (item.Bonus != Bonus.Spirit || Classes.Get(m.Def.Class).Resource == Resource.Mana) &&
-          (item.Bonus != old.Bonus || item.Amount > old.Amount))));
+         Loot.Secondaries.Any(b => item.Value(b) > old.Value(b) &&
+             (b != Bonus.Spirit || Classes.Get(m.Def.Class).Resource == Resource.Mana))));
 
     private bool Wanted(Item item) => Members.Any(m => m.Gain(item) > 0);
 

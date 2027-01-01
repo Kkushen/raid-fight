@@ -188,7 +188,7 @@ protected:
 	/** The symbols and numbers of what an item gives, around X. */
 	static FLinearColor StatColour(const FString& Key);
 	void StatTile(const FString& Key, float X, float Y, float Size);
-	void ItemStats(const RfItem& Item, float X, float Y);
+	void ItemStats(const RfItem& Item, float X, float Y, float Width);
 	/** The strip along the top of a screen, then its tabs from left to right. Each answers where the next one begins, or with bRight, where the one before it ends. */
 	void Strip();
 	float NavTab(float X, const FString& Key, const FString& Text, bool bOn, TFunction<void()> Do, bool bRight = false);

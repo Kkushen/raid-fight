@@ -10,7 +10,7 @@ namespace RaidFight.Bridge;
 public struct RfMember { public int Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; public float Mood; public int Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own, Pairs, GearTenths; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price, Level, Armour; }
+public struct RfItem { public int Id, Name, Slot, Quality, Main, Power, Crit, Stamina, Spirit, Haste, Text, From, Kind, Look, Price, Level, Armour; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfGain { public int Member, CanWear, Gain, Power, Crit, Stamina, Spirit, Haste, Trade; public float Damage, Healing, Survival; }
@@ -254,7 +254,8 @@ public static unsafe partial class Exports
             into[n++] = new RfItem
             {
                 Id = Number(i.Id), Name = Number(i.Name), Slot = (int)i.Slot, Quality = (int)i.Quality, Main = (int)i.Main, Power = Percent([i]),
-                Bonus = (int)i.Bonus, Amount = i.Amount, Text = Number(Loot.ItemEffect(i)), From = Number(i.From),
+                Crit = i.Value(Bonus.Crit), Stamina = i.Value(Bonus.Stamina), Spirit = i.Value(Bonus.Spirit), Haste = i.Value(Bonus.Haste),
+                Text = Number(Loot.ItemEffect(i)), From = Number(i.From),
                 Kind = (int)i.Kind, Level = i.Level, Armour = i.Armour, Look = Number(Loot.Look(i)), Price = forSale ? Ours.PriceOf(i) : Ours.SellsFor(i),
             };
         }

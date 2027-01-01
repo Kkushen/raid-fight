@@ -24,14 +24,14 @@ extern "C" {
 // Outfit is which look of the class they wear, for good: 0 is the usual one, and no two of a class have the same number.
 typedef struct RfMember { int32_t Id, Name, Class, Role, Main, Power, Crit, Stamina, Spirit, Kills, Deaths; float Mood; int32_t Level, Xp, XpNeeded, Points, Undecided, InParty, Fee, Temper, Outfit, Trait, TraitText, InRaid, Group, Haste, Tier, TierName, Rotation, Footwork, Stays, Own, Pairs, GearTenths; } RfMember;
 
-// Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket. Bonus: 0 none, 1 crit, 2 stamina, 3 spirit, 4 haste, and Amount how much.
-// The level of an item says how many points it has, and Power and Amount are how they are split.
+// Slot: 0 weapon, 1 upper armour, 2 lower armour, 3 ring, 4 trinket.
+// Power and the four secondary stats share a budget set by level and quality. Zero means absent.
 // Kind, for weapons: 1 shield (with sword or mace), 2 two-hander, 3 blades (a pair), 4 bow, 5 staff; otherwise 0. Armour is plate for strength,
 // leather for agility, cloth for intellect. Look names the picture: the boss, then what it is, such as "brannoch_shield", "ashka_leather_upper",
 // "osric_ring_2", "brannoch_trinket_1". Without a picture of its own, take the general one for what comes after the boss.
 // Price is what the merchant asks for it on his shelf, and what he pays for it anywhere else.
 // Quality is the colour: 1 green (main stat only), 2 blue (with a bonus), 3 purple (trinket). Armour is percent base health. Text describes trinkets and matching effects.
-typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Bonus, Amount, Text, From, Kind, Look, Price, Level, Armour; } RfItem;
+typedef struct RfItem { int32_t Id, Name, Slot, Quality, Main, Power, Crit, Stamina, Spirit, Haste, Text, From, Kind, Look, Price, Level, Armour; } RfItem;
 
 // What an item from the chest or the shelf would mean for one raider. CanWear 0 or 1. Gain compares it with what they wear, above 0 is better.
 // Power to Haste are the change of each stat. Damage, Healing and Survival are what that comes to, in percent, such as 8.4: show these. Damage is 0 for healers and

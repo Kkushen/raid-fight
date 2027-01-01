@@ -40,6 +40,15 @@ public sealed record Item(string Id, string Name, Slot Slot, Quality Quality, in
     [System.Text.Json.Serialization.JsonIgnore] public int Armour => ArmourPoints ?? (Slot is Slot.Upper or Slot.Lower ? 2 * Level : 0);
     public Bonus Bonus { get; init; }
     public int Amount { get; init; }              // of the bonus
+    // Older saves have only Bonus and Amount. Extra contains distinct additional lines.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public Stats Extra { get; init; }
+    public int Value(Bonus stat) => (Bonus == stat ? Amount : 0) + (stat switch
+    {
+        Bonus.Crit => Extra.Crit, Bonus.Haste => Extra.Haste,
+        Bonus.Stamina => Extra.Stamina, Bonus.Spirit => Extra.Spirit, _ => 0
+    });
+    [System.Text.Json.Serialization.JsonIgnore] public int Total => Might + Amount + Extra.Crit + Extra.Haste + Extra.Stamina + Extra.Spirit;
     public Quirk Boon { get; init; }
     public string From { get; init; } = "";
 
@@ -84,8 +93,12 @@ public static class Loot
         _ => Quirk.None,
     };
 
+    internal static readonly Bonus[] Secondaries = [Bonus.Crit, Bonus.Haste, Bonus.Stamina, Bonus.Spirit];
+
     public static string ItemEffect(Item item) => item.Boon != Quirk.None ? Describe(item.Boon)
-        : item.Bonus == Bonus.None ? "" : $"Two pieces with {PairPoints}+ total {item.Bonus}, one blue or better. {Describe(Pair(item.Bonus))}";
+        : item.Bonus == Bonus.None ? "" : item.Extra == default ? $"Two pieces with {PairPoints}+ total {item.Bonus}, one blue or better. {Describe(Pair(item.Bonus))}"
+        : $"Per stat, {PairPoints}+ on two pieces, one blue or better. " +
+          string.Join(" / ", Secondaries.Where(b => item.Value(b) > 0).Select(b => $"{b} – {Short(Pair(b))}"));
 
     private static string Short(Quirk boon) => boon switch
     {
@@ -106,14 +119,13 @@ public static class Loot
             health += i.Armour;
             boons |= i.Boon;
             if (i.Amount <= 0) return;
-            switch (i.Bonus)
-            {
-                case Bonus.Crit: crit += i.Amount; break;
-                case Bonus.Haste: haste += i.Amount; break;
-                case Bonus.Stamina: stamina += i.Amount; break;
-                case Bonus.Spirit: spirit += i.Amount; break;
-            }
+            crit += i.Value(Bonus.Crit);
+            haste += i.Value(Bonus.Haste);
+            stamina += i.Value(Bonus.Stamina);
+            spirit += i.Value(Bonus.Spirit);
             Quirk effect = Pair(i.Bonus);
+            if (i.Extra != default)
+                foreach (Bonus b in Secondaries) if (i.Value(b) > 0) effect |= Pair(b);
             if (i.Quality >= Quality.Rare) rare |= effect;
             pairs |= seen & effect;
             seen |= effect;
@@ -159,13 +171,27 @@ public static class Loot
             if (((before ^ after) & q) != 0) changes.Add(((after & q) != 0 ? "+" : "-") + Short(q));
         if (changes.Count == 0 && m.Role == Role.Healer && item.Boon == Quirk.QuickKick) return "Cannot kick";
         if (changes.Count == 0 && (item.Boon & before) != 0) return "Already active";
-        if (changes.Count == 0 && item.Bonus == Bonus.Spirit && Classes.Get(m.Def.Class).Resource != Resource.Mana) return "No mana";
-        if (changes.Count == 0 && item.Amount > 0 && (after & Pair(item.Bonus)) == 0)
+        if (changes.Count == 0 && item.Amount > 0)
         {
-            var others = m.Gear.Where(i => i.Slot != item.Slot && i.Bonus == item.Bonus && i.Amount > 0);
-            int total = others.Sum(i => i.Amount) + item.Amount;
-            if (others.Any() && item.Quality < Quality.Rare && !others.Any(i => i.Quality >= Quality.Rare)) return $"Need blue {item.Bonus}";
-            return total < PairPoints ? $"{item.Bonus} {total}/{PairPoints}" : $"Need 2nd {item.Bonus}";
+            string? hint = null;
+            int closest = -1;
+            foreach (Bonus b in Secondaries)
+            {
+                if (item.Value(b) == 0 || (after & Pair(b)) != 0) continue;
+                if (b == Bonus.Spirit && Classes.Get(m.Def.Class).Resource != Resource.Mana)
+                {
+                    if (item.Extra == default) return "No mana";
+                    continue;
+                }
+                var others = m.Gear.Where(i => i.Slot != item.Slot && i.Value(b) > 0);
+                int total = others.Sum(i => i.Value(b)) + item.Value(b);
+                int score = Math.Min(PairPoints, total) + (others.Any() ? PairPoints : 0);
+                if (score <= closest) continue;
+                closest = score;
+                hint = others.Any() && item.Quality < Quality.Rare && !others.Any(i => i.Quality >= Quality.Rare)
+                    ? $"Need blue {b}" : total < PairPoints ? $"{b} {total}/{PairPoints}" : $"Need 2nd {b}";
+            }
+            if (hint != null) return hint;
         }
         return string.Join("  ", changes);
     }
@@ -345,12 +371,50 @@ public static class Loot
         // Rings specialise. Weapons favour reliable output. Armour can roll either way.
         float share = slot switch { Slot.Ring => 0.25f, Slot.Weapon => 0.65f, _ => MainShares[rng.Next(MainShares.Length)] };
         int might = bonus == Bonus.None ? points : Math.Clamp((int)MathF.Round(points * share), 1, points - 1);
+        Stats extra = default;
+        if (points >= 4)
+        {
+            // Derive the spread from the item id, without consuming the next drop's random numbers.
+            bool large = points > 4;
+            if ((roll >> 8) % 8 == 0) points--;
+            int style = (int)((roll >> 12) % 100);
+            if (!large && style < 12 && points == 4)
+            {
+                // A specialist spends everything on one useful stat. Never roll pure mana on a universal ring.
+                bonus = fit[(roll >> 20) % fit.Length];
+                if (bonus == Bonus.Spirit) bonus = (roll & 128) == 0 ? Bonus.Crit : Bonus.Haste;
+                might = 0;
+            }
+            else if (style < 35 && (!large || bonus != Bonus.None))
+            {
+                Bonus[] choices = fit.Distinct().ToArray();
+                int lines = Math.Min(choices.Length, points >= 4 && style < 23 ? 3 : 2);
+                int start = large ? Array.IndexOf(choices, bonus) : (int)((roll >> 20) % choices.Length);
+                bonus = choices[start];
+                might = Math.Clamp((int)MathF.Round(points * share), 1, points - lines);
+                // Preserve the leading bonus for pair builds. A hybrid branches into smaller stats.
+                int each = (points - might) / lines;
+                for (int n = 1; n < lines; n++)
+                    extra += choices[(start + n) % choices.Length] switch
+                    {
+                        Bonus.Crit => new Stats(each, 0, 0), Bonus.Haste => new Stats(0, 0, 0, each),
+                        Bonus.Stamina => new Stats(0, each, 0), _ => new Stats(0, 0, each)
+                    };
+            }
+            else if (bonus != Bonus.None)
+            {
+                // A higher tier shouldn't turn a weapon into a ring. Shift at most one main point.
+                int shift = style < 60 ? (int)((roll >> 24) % 3) - 1 : 0;
+                might = Math.Clamp(Math.Min(might, points - 1) + shift, 1, points - 1);
+            }
+            else might = points;
+        }
         string named = slot == Slot.Ring ? set.Rings[rng.Next(set.Rings.Length)]
             : slot == Slot.Weapon ? set.Weapons[(int)wearer.Weapon - 1] : (slot == Slot.Upper ? set.Uppers : set.Lowers)[(int)main - 1];
         return new Item(id, named, slot, quality, level, slot == Slot.Ring ? MainStat.Any : main)
         {
             ArmourPoints = slot is Slot.Upper or Slot.Lower ? level : 0,
-            Kind = slot == Slot.Weapon ? wearer.Weapon : WeaponKind.None, Points = might, Bonus = bonus, Amount = points - might, From = from,
+            Kind = slot == Slot.Weapon ? wearer.Weapon : WeaponKind.None, Points = might, Bonus = bonus, Amount = points - might - extra.Crit - extra.Haste - extra.Stamina - extra.Spirit, Extra = extra, From = from,
         };
     }
 

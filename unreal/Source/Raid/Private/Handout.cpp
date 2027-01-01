@@ -137,9 +137,7 @@ void APaintedHud::DrawInspect()
 		const TArray<FString> Lines = Broken(FRules::Text(Has->Name), 11, Each - 12);
 		const int32 Many = FMath::Min(2, Lines.Num());
 		for (int32 i = 0; i < Many; i++) Say(i == 1 && Lines.Num() > 2 ? Cut(Lines[1] + TEXT(" ") + Lines[2], 11, Each - 12) : Lines[i], Middle, Y + 114 + i * 19, 11, QualityColour(Has->Quality), 0.5f);
-		TArray<FString> Gives;
-		FGuild::Says(*Has).ParseIntoArray(Gives, TEXT(", "));
-		for (int32 i = 0; i < Gives.Num(); i++) Say(Gives[i], Middle, Y + 118 + Many * 19 + i * 19, 11, White, 0.5f, false);
+		ItemStats(*Has, Middle, Y + 120 + Many * 19, Each - 6);
 	}
 }
 
@@ -158,7 +156,8 @@ void APaintedHud::DrawGains(const RfItem& Item, const FHandout& Of, const TArray
 	Swash(Beside - 10, Y - 3, Wide(Type, 12) + 35, 29, Faded(Colour, 0.4f * Shown));
 	Say(Type, Beside + 6, Y + 1, 12, Faded(White, Shown));
 	Head(Name, Beside, Y + 38, Long > Room ? 28 * Room / Long : 28, Faded(FLinearColor::White, Shown));
-	Say(FGuild::Says(Item), Beside, Y + 68, 14, Faded(White, Shown), 0, false);
+	const FString Gives = FGuild::Says(Item);
+	Say(Gives, Beside, Y + 68, Fit(Gives, 14, Room), Faded(White, Shown), 0, false);
 	if (Over(X, Y, W, Large)) ItemTip(Item, Beside, Y + Large + 8);
 	if (Item.Text) Tell(FRules::Text(Item.Text), Beside, Y + 94, Room, 12, Faded(Glint, Shown));
 

@@ -6,6 +6,49 @@ namespace Tests;
 /// <summary>What the stats on gear do, and that gear stays with whoever gets it.</summary>
 public class LootTests(ITestOutputHelper output)
 {
+    private static void CheckBudget(Item item)
+    {
+        int cap = Loot.PointsOf(item.Level, item.Quality);
+        Assert.InRange(item.Total, cap >= 4 ? cap - 1 : cap, cap);
+        Assert.InRange(item.Might, 0, cap);
+        Assert.Equal(item.Amount, item.Value(item.Bonus));
+        Assert.Equal(item.Total, item.Might + Enum.GetValues<Bonus>().Sum(item.Value));
+    }
+
+    [Fact]
+    public void FourPointsCanSpecialiseOrSpreadWithoutChangingTheItem()
+    {
+        var rng = new Random(79);
+        var boss = Stages.All.Single(s => s.Number == 3).Bosses[0];
+        var raid = Enumerable.Repeat(new Wearer(MainStat.Intellect, WeaponKind.Staff), 5).ToArray();
+        var rolls = Enumerable.Range(0, 4000).SelectMany(_ => Loot.Drop(boss, raid, rng))
+            .Where(i => i.Quality == Quality.Rare && i.Slot == Slot.Weapon).ToArray();
+        Assert.Single(rolls.Select(i => i.Name).Distinct());
+        Assert.All(rolls, CheckBudget);
+        Assert.Contains(rolls, i => i.Might == 0 && i.Amount == 4);
+        Assert.Contains(rolls, i => i.Might == 1 && i.Amount == 2 && i.Total == 3);
+        Assert.Contains(rolls, i => i.Might == 2 && i.Amount == 2);
+        Assert.Contains(rolls, i => i.Might == 1 && i.Amount == 1 && i.Total == 4);
+        var guild = Guild.FoundFive("Test", 4);
+        guild.Unclaimed.AddRange(rolls.Take(32));
+        Assert.Equal(guild.Unclaimed, Guild.Load(guild.Save()).Unclaimed);
+    }
+
+    [Fact]
+    public void MixedPiecesCountOncePerStatAndKeepBothPairs()
+    {
+        Member m = Guild.FoundFive("Test", 4).Find("cruella")!;
+        Item ring = Ring(4, 0, Bonus.Crit, 2) with { Extra = new Stats(0, 0, 0, 2) };
+        m.Gear.Add(ring);
+        Assert.Equal("", Loot.Pairs(m));
+        Item upper = ring with { Id = "other", Slot = Slot.Upper };
+        Assert.Equal("+Speed  +Kill reset", Loot.Trade(m, upper));
+        m.Gear.Add(upper);
+        Assert.Equal(new Stats(4, 0, 0, 4), Loot.Bonuses(m.Gear));
+        Assert.Contains("Speed", Loot.Pairs(m));
+        Assert.Contains("Kill reset", Loot.Pairs(m));
+    }
+
     [Theory]
     [InlineData(5, Quality.Uncommon, Quality.Rare)]
     [InlineData(10, Quality.Rare, Quality.Epic)]
@@ -19,7 +62,7 @@ public class LootTests(ITestOutputHelper output)
         if (usual != special)
         {
             Assert.InRange(found.Count(i => i.Quality == usual) / (float)found.Length, .65f, .85f);
-            Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(Loot.PointsOf(i.Level, i.Quality), i.Might + i.Amount));
+            Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => CheckBudget(i));
         }
         Assert.All(found.Where(i => i.Slot == Slot.Trinket), i => Assert.Equal(special, i.Quality));
     }
@@ -118,9 +161,9 @@ public class LootTests(ITestOutputHelper output)
     {
         Wearer[] all = [.. Classes.All.Select(c => c.Wears)];
         Item[] found = [.. Enumerable.Range(0, 300).SelectMany(seed => Loot.Drop(Encounters.Get("halvard"), all, new Random(seed)))];
-        Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => Assert.Equal(Loot.PointsOf(5, i.Quality), i.Might + i.Amount));
-        Assert.All(found.Where(i => i.Bonus == Bonus.Spirit), i => Assert.True(i.Main is MainStat.Any or MainStat.Intellect));
-        Assert.All(found.Where(i => i.Bonus == Bonus.Stamina && i.Slot == Slot.Weapon), i => Assert.Equal(WeaponKind.Shield, i.Kind));
+        Assert.All(found.Where(i => i.Slot != Slot.Trinket), i => CheckBudget(i));
+        Assert.All(found.Where(i => i.Value(Bonus.Spirit) > 0), i => Assert.True(i.Main is MainStat.Any or MainStat.Intellect));
+        Assert.All(found.Where(i => i.Value(Bonus.Stamina) > 0 && i.Slot == Slot.Weapon), i => Assert.Equal(WeaponKind.Shield, i.Kind));
         Assert.True(found.Select(i => i.Bonus).Distinct().Count() == 5 && found.Select(i => i.Might).Distinct().Count() >= 4);
     }
 

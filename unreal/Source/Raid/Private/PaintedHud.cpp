@@ -654,19 +654,32 @@ void APaintedHud::StatTile(const FString& Key, float X, float Y, float Size)
 	Symbol(Key, X + Size / 2, Y + Size / 2, Size - 7, Faded(Tint, Shown));
 }
 
-void APaintedHud::ItemStats(const RfItem& Item, float X, float Y)
+void APaintedHud::ItemStats(const RfItem& Item, float X, float Y, float Width)
 {
 	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/stamina"), TEXT("stat/spirit"), TEXT("stat/haste") };
-	const FString Main = Item.Main ? FString::Printf(TEXT("stat/main/%d"), Item.Main) : FString(Kinds[0]);
-	const int32 Bonus = Item.Amount ? FMath::Clamp(Item.Bonus, 0, 4) : 0;
-	const FString Texts[] = { FString::Printf(TEXT("+%d"), Item.Power), FString::Printf(TEXT("+%d%ls"), Item.Amount, Bonus == 2 || Bonus == 3 ? TEXT("") : TEXT("%")) };
-	const int32 Count = Bonus ? 2 : 1;
-	for (int32 i = 0; i < Count; i++)
+	const int32 Values[] = { Item.Power, Item.Crit, Item.Stamina, Item.Spirit, Item.Haste };
+	int32 Lines = 0;
+	for (int32 Value : Values) if (Value > 0) ++Lines;
+	const bool bWrap = Lines > 2 && Width < Lines * 61;
+	const int32 Columns = bWrap ? 2 : Lines;
+	const bool bCompact = bWrap || Width < Columns * 70;
+	const float Step = FMath::Min(78.f, Width / FMath::Max(1, Columns));
+	int32 Index = 0;
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Values); ++i)
 	{
-		const float At = X + (i - (Count - 1) / 2.f) * 78;
-		const FString Key = i ? FString(Kinds[Bonus]) : Main;
-		Symbol(Key, At - 17, Y + 9, 20, Faded(StatColour(Key), Shown));
-		Say(Texts[i], At - 3, Y - 1, 12, Faded(White, Shown));
+		if (Values[i] <= 0) continue;
+		const int32 Row = Index / Columns;
+		const int32 AcrossRow = FMath::Min(Columns, Lines - Row * Columns);
+		const float At = X + (Index % Columns - (AcrossRow - 1) / 2.f) * Step;
+		const float Top = Y + (bWrap ? Row * 18 - 5 : 0);
+		const FString Key = !i && Item.Main ? FString::Printf(TEXT("stat/main/%d"), Item.Main) : FString(Kinds[i]);
+		const FString Text = FString::Printf(TEXT("+%d%ls"), Values[i], i == 1 || i == 4 ? TEXT("%") : TEXT(""));
+		const float Icon = bCompact ? 15 : 20;
+		const int32 Size = Fit(Text, bCompact ? 10 : 12, Step - Icon - 4);
+		const float Left = At - (Icon + 3 + Wide(Text, Size)) / 2;
+		Symbol(Key, Left + Icon / 2, Top + 9, Icon, Faded(StatColour(Key), Shown));
+		Say(Text, Left + Icon + 3, Top + (bCompact ? 0 : -1), Size, Faded(White, Shown));
+		++Index;
 	}
 }
 
@@ -692,7 +705,7 @@ void APaintedHud::ItemCard(const RfItem& Item, float X, float Y, float W, float 
 		const TArray<FString> Lines = Broken(Name, 11, W - 18);
 		for (int32 i = 0; i < FMath::Min(2, Lines.Num()); i++) Say(Lines[i], Middle, Y + H - 86 + i * 20, Fit(Lines[i], 11, W - 18), Faded(White, Shown), 0.5f);
 	}
-	ItemStats(Item, Middle, Y + H - 40);
+	ItemStats(Item, Middle, Y + H - 40, W - 12);
 	if (Over(X, Y, W, H)) ItemTip(Item, Middle - 170, Y + H + 8);
 }
 
@@ -701,16 +714,13 @@ void APaintedHud::ItemTip(const RfItem& Item, float X, float Y)
 	static const TCHAR* Names[] = { TEXT("main stat"), TEXT("Strength"), TEXT("Agility"), TEXT("Intellect") };
 	Tip(FRules::Text(Item.Name), Item.Text ? FRules::Text(Item.Text) : FString(), X, Y);
 	const int32 Main = FMath::Clamp(Item.Main, 0, 3);
-	TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
+	if (Item.Power) TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
 		FString::Printf(TEXT("+%d%% base damage and healing.%ls%ls"), Item.Power, Item.Armour ? *FString::Printf(TEXT(" Armour adds %d%% base health."), Item.Armour) : TEXT(""), Main ? TEXT("") : TEXT(" It counts as Strength, Agility or Intellect, whichever they use.")) });
-	switch (Item.Amount ? Item.Bonus : 0)
-	{
-		case 1: TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Amount), TEXT("A higher chance that a hit or heal counts double.") }); break;
-		case 2: TipRows.Add({ TEXT("stat/stamina"), FString::Printf(TEXT("+%d stamina"), Item.Amount), FString::Printf(TEXT("%.3g%% more health."), Item.Amount * 1.5f) }); break;
-		case 3: TipRows.Add({ TEXT("stat/spirit"), FString::Printf(TEXT("+%d spirit"), Item.Amount), FString::Printf(TEXT("%d more mana a minute, out of 100. Only for those who use mana."), Item.Amount) }); break;
-		case 4: TipRows.Add({ TEXT("stat/haste"), FString::Printf(TEXT("+%d%% haste"), Item.Amount), TEXT("Attacks, casts and everything over time are that much faster.") }); break;
-		default: break;
-	}
+	else if (Item.Armour) TipRows.Add({ TEXT("stat/stamina"), TEXT("Armour"), FString::Printf(TEXT("+%d%% base health."), Item.Armour) });
+	if (Item.Crit) TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Crit), TEXT("A higher chance that a hit or heal counts double.") });
+	if (Item.Stamina) TipRows.Add({ TEXT("stat/stamina"), FString::Printf(TEXT("+%d stamina"), Item.Stamina), FString::Printf(TEXT("%.3g%% more health."), Item.Stamina * 1.5f) });
+	if (Item.Spirit) TipRows.Add({ TEXT("stat/spirit"), FString::Printf(TEXT("+%d spirit"), Item.Spirit), FString::Printf(TEXT("%d more mana a minute, out of 100. Only for those who use mana."), Item.Spirit) });
+	if (Item.Haste) TipRows.Add({ TEXT("stat/haste"), FString::Printf(TEXT("+%d%% haste"), Item.Haste), TEXT("Attacks, casts and everything over time are that much faster.") });
 }
 
 void APaintedHud::Strip()

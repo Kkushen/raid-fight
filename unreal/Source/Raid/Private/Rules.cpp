@@ -506,10 +506,13 @@ bool FGuild::MakeOwn(const FString& Name, const FString& Class, const FString& T
 FString FGuild::Says(const RfItem& Item)
 {
 	static const TCHAR* Mains[] = { TEXT("main stat"), TEXT("Strength"), TEXT("Agility"), TEXT("Intellect") };
-	static const TCHAR* Bonuses[] = { TEXT(""), TEXT("% crit"), TEXT(" stamina"), TEXT(" spirit"), TEXT("% haste") };
-	FString Text = FString::Printf(TEXT("+%d %ls"), Item.Power, Mains[FMath::Clamp(Item.Main, 0, 3)]);
-	if (Item.Bonus) Text += FString::Printf(TEXT(", +%d%ls"), Item.Amount, Bonuses[FMath::Clamp(Item.Bonus, 0, 4)]);
-	return Text;
+	TArray<FString> Parts;
+	if (Item.Power) Parts.Add(FString::Printf(TEXT("+%d %ls"), Item.Power, Mains[FMath::Clamp(Item.Main, 0, 3)]));
+	if (Item.Crit) Parts.Add(FString::Printf(TEXT("+%d%% crit"), Item.Crit));
+	if (Item.Stamina) Parts.Add(FString::Printf(TEXT("+%d stamina"), Item.Stamina));
+	if (Item.Spirit) Parts.Add(FString::Printf(TEXT("+%d spirit"), Item.Spirit));
+	if (Item.Haste) Parts.Add(FString::Printf(TEXT("+%d%% haste"), Item.Haste));
+	return FString::Join(Parts, TEXT(", "));
 }
 
 const TCHAR* FGuild::Slot(int32 Slot)
