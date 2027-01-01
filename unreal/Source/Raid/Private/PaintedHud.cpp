@@ -987,6 +987,67 @@ void APaintedHud::DrawSaves(float X, float Y, float W, float H, const FVector2D&
 	if (bCan && !DeleteGame) Settings.Add({ New, [this] { if (!FGuild::Begin()) return false; Switched(); return true; } });
 }
 
+void APaintedHud::DrawMechanics(float X, float Y, float W)
+{
+	struct FEntry { const TCHAR* Icon; const TCHAR* Label; const TCHAR* Note; };
+	static const FEntry Stats[] = {
+		{ TEXT("stat/power"), TEXT("Main stat"), TEXT("Each class uses one. +1 adds 1% base damage and healing.") },
+		{ TEXT("stat/main/1"), TEXT("Strength"), TEXT("All tanks, Reaver and Sunwing.") },
+		{ TEXT("stat/main/2"), TEXT("Agility"), TEXT("Ranger, Revenant, Shadowblade and Nightfang.") },
+		{ TEXT("stat/main/3"), TEXT("Intellect"), TEXT("All healers, Pyromancer, Tinker, Hexweaver and Frostweaver.") },
+		{ TEXT("stat/crit"), TEXT("Crit"), TEXT("Critical hits and heals land for 180%. Some talents raise hits to 200%.") },
+		{ TEXT("stat/haste"), TEXT("Haste"), TEXT("+1% speeds up attacks, casts and periodic effects by 1%.") },
+		{ TEXT("stat/stamina"), TEXT("Stamina"), TEXT("+1 adds 1.5% of base health.") },
+		{ TEXT("stat/spirit"), TEXT("Spirit"), TEXT("+1 restores 1 extra mana per minute for mana users.") }
+	};
+	static const FEntry Gear[] = {
+		{ TEXT("role/0"), TEXT("Armour"), TEXT("+1 adds 1% of base health.") },
+		{ TEXT("slot/3"), TEXT("Pair bonus"), TEXT("Get 4 points in one stat across 2+ pieces, one blue or better.") },
+		{ TEXT("stat/crit"), TEXT("Crit pair 1/4"), TEXT("The swap leaves 1 of 4 Crit points. You need 3 more.") },
+		{ TEXT("stat/crit"), TEXT("Crit pair"), TEXT("An enemy death resets your spell cooldowns.") },
+		{ TEXT("stat/haste"), TEXT("Haste pair"), TEXT("Run 20% faster.") },
+		{ TEXT("stat/stamina"), TEXT("Stamina pair"), TEXT("Using a defensive heals 35% of max health.") },
+		{ TEXT("stat/spirit"), TEXT("Spirit pair"), TEXT("Stress stops at 30%, even for raiders without mana.") }
+	};
+	static const FEntry Habits[] = {
+		{ TEXT("trait/rotation"), TEXT("Rotation"), TEXT("Choose the right spells and leave fewer gaps between casts.") },
+		{ TEXT("trait/footwork"), TEXT("Footwork"), TEXT("Move faster and waste less time repositioning.") },
+		{ TEXT("trait/awareness"), TEXT("Awareness"), TEXT("Spot danger, enemy casts and new enemies sooner.") },
+		{ TEXT("trait/discipline"), TEXT("Discipline"), TEXT("Follow orders sooner and remember calls longer.") },
+		{ TEXT("trait/composure"), TEXT("Composure"), TEXT("Gain less stress when taking damage.") },
+		{ TEXT("trait/greed"), TEXT("Greed"), TEXT("Greedy raiders risk a hit to finish a cast.") },
+		{ TEXT("habit/mood"), TEXT("Mood"), TEXT("Below 50, raiders react later and pause longer between casts.") },
+		{ TEXT("order/24"), TEXT("Stress"), TEXT("High stress slows reactions and makes movement less reliable.") }
+	};
+	static const FEntry Combat[] = {
+		{ TEXT("lead/cool"), TEXT("Calls"), TEXT("Warn before danger. Too early and raiders forget.") },
+		{ TEXT("lead/late"), TEXT("Voice"), TEXT("Calling too often can briefly silence you.") },
+		{ TEXT("lead/attention"), TEXT("Co-leader"), TEXT("Makes calls independently. Hover their name to review them.") },
+		{ TEXT("call/2"), TEXT("Kick"), TEXT("Interrupt an enemy cast. Healers cannot kick.") },
+		{ TEXT("order/10"), TEXT("Spread"), TEXT("Move apart to avoid hitting teammates.") },
+		{ TEXT("order/11"), TEXT("Gather"), TEXT("Move together to share damage or meet a group requirement.") },
+		{ TEXT("order/9"), TEXT("Bloodlust"), TEXT("Once per fight, gain 20% Haste for 27 seconds.") }
+	};
+
+	const float Column = (W - 40) / 2;
+	const auto Group = [this, Column](const TCHAR* Title, float Left, float Top, TConstArrayView<FEntry> Entries)
+	{
+		Section(Title, Left, Top, Column);
+		float At = Top + 42;
+		for (const FEntry& Entry : Entries)
+		{
+			StatTile(Entry.Icon, Left, At + 4, 33);
+			Say(Entry.Label, Left + 44, At, 14, White);
+			Say(Entry.Note, Left + 44, At + 21, Fit(Entry.Note, 12, Column - 44), Grey, 0, false);
+			At += 46;
+		}
+	};
+	Group(TEXT("Stats"), X, Y, Stats);
+	Group(TEXT("Habits"), X + Column + 40, Y, Habits);
+	Group(TEXT("Equipment"), X, Y + 420, Gear);
+	Group(TEXT("Combat"), X + Column + 40, Y + 420, Combat);
+}
+
 void APaintedHud::DrawOptions(const FVector2D& Mouse)
 {
 	FOptions& Options = FOptions::Get();
@@ -1016,12 +1077,12 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	Sheet(X, Y, W, H);
 	Head(TEXT("Settings"), X + 40, Y + 36, 34, FLinearColor::White);
 	float Along = X + 80 + HeadWide(TEXT("Settings"), 34);
-	const TCHAR* Pages[] = { TEXT("Game"), TEXT("Keys"), TEXT("Saves"), TEXT("Close game") };
+	const TCHAR* Pages[] = { TEXT("Game"), TEXT("Keys"), TEXT("Saves"), TEXT("Mechanics"), TEXT("Close game") };
 	for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Pages); i++)
 	{
-		const float Long = HeadWide(Pages[i], 20) + 32;
+		const float Long = HeadWide(Pages[i], 18) + 26;
 		const FBox2D Where(Snap(Along, Y + 26), Snap(Along + Long, Y + 70));
-		Head(Pages[i], Along + 16, Y + 42, 20, i == OptionsTab ? Glint : Where.IsInside(Mouse) ? FLinearColor::White : Grey);
+		Head(Pages[i], Along + 13, Y + 42, 18, i == OptionsTab ? Glint : Where.IsInside(Mouse) ? FLinearColor::White : Grey);
 		if (i == OptionsTab) Fill(Along + 12, Y + 67, Long - 24, 2, Brass);
 		Settings.Add({ Where, [this, i] { OptionsTab = i; DeleteGame = 0; SaveNotice.Reset(); return false; } });
 		Along += Long;
@@ -1032,7 +1093,8 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 	KeyBox(X + W - 40 - Room, Y + 36, TEXT("O"), White);
 	Head(TEXT("Close"), X + W - 40 - Room + 36, Y + 41, 22, Shut.IsInside(Mouse) ? FLinearColor::White : White);
 	Settings.Add({ Shut, [] { return true; } });
-	if (OptionsTab == 3)
+	if (OptionsTab == 3) { DrawMechanics(X + 40, Y + 102, W - 80); Shown = Was; return; }
+	if (OptionsTab == 4)
 	{
 		const float Mid = X + W / 2, Top = Y + H / 2;
 		Head(TEXT("Close game?"), Mid, Top - 92, 30, Glint, .5f);

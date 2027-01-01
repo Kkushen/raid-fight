@@ -278,6 +278,7 @@ private:
 	uint64 NextFace = 0; // the frame in which the next one may be taken
 
 	struct FSetting { FBox2D Where; TFunction<bool()> Do; }; // Do answers whether that closes the settings
+	void DrawMechanics(float X, float Y, float W);
 	void DrawKeys(float X, float Y, float W, const FVector2D& Mouse);
 	void DrawSaves(float X, float Y, float W, float H, const FVector2D& Mouse);
 	int32 SavesPage = 0;

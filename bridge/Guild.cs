@@ -154,7 +154,7 @@ public static unsafe partial class Exports
                 if (offered.Suits(m.Wears))
                 {
                     Item? old = m.Worn(offered.Slot);
-                    int Delta(Bonus b) => offered.Value(b) - (old?.Value(b) ?? 0);
+                    int Delta(Bonus b) => Loot.StatChange(m, offered, old, b);
                     gain.CanWear = 1;
                     gain.Gain = m.Gain(offered);
                     gain.Power = offered.Might - (old?.Might ?? 0);

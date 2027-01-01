@@ -157,11 +157,16 @@ public static class Loot
     {
         Quirk active = Read(m.Gear).Pairs;
         Quirk already = Innate(m);
-        return string.Join("   /   ", Enum.GetValues<Bonus>().Where(b => (active & Pair(b)) != 0).Select(b => $"{b} x2  {Short(Pair(b))}{((already & Pair(b)) != 0 ? " (duplicate)" : "")}"));
+        return string.Join("   /   ", Enum.GetValues<Bonus>().Where(b => (active & Pair(b)) != 0).Select(b => $"{b} pair  {Short(Pair(b))}{((already & Pair(b)) != 0 ? " (duplicate)" : "")}"));
     }
 
     internal static bool AddsEffect(Member m, Item item) =>
         (Read(m.Gear, item).Boons & ~(Read(m.Gear).Boons | Innate(m))) != Quirk.None;
+
+    // Spirit can still complete a Calm pair on gear worn by a non-caster.
+    public static int StatChange(Member m, Item offered, Item? old, Bonus stat) =>
+        stat == Bonus.Spirit && Classes.Get(m.Def.Class).Resource != Resource.Mana
+            ? 0 : offered.Value(stat) - (old?.Value(stat) ?? 0);
 
     public static string Trade(Member m, Item item)
     {
@@ -190,7 +195,7 @@ public static class Loot
                 if (score <= closest) continue;
                 closest = score;
                 hint = others.Any() && item.Quality < Quality.Rare && !others.Any(i => i.Quality >= Quality.Rare)
-                    ? $"Need blue {b}" : total < PairPoints ? $"{b} {total}/{PairPoints}" : $"Need 2nd {b}";
+                    ? $"Need blue {b}" : total < PairPoints ? $"{b} pair {total}/{PairPoints}" : $"Need 2nd {b}";
             }
             if (hint != null) return hint;
         }

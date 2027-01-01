@@ -14,6 +14,26 @@ public class LootTests(ITestOutputHelper output)
         Assert.InRange(Sheet.GearGuide(member).Length, 1, 90);
     }
 
+    [Theory, MemberData(nameof(Everybody))]
+    public void OneMainStatPerClassAndSpiritOnlyForMana(string cls)
+    {
+        ClassDef c = Classes.Get(cls);
+        var member = new Member { Def = new RaiderDef("a", "A", cls, c.Role, c.MaxHp, Sim.Average) };
+        Item ring = Ring(1, 1, Bonus.Spirit, 2);
+        Assert.True(ring.Suits(member.Wears));
+        var usable = Enum.GetValues<MainStat>().Where(stat =>
+            stat != MainStat.Any && (ring with { Main = stat }).Suits(member.Wears));
+        Assert.Equal(c.Main, Assert.Single(usable));
+        if (cls == "ranger") Assert.Equal(MainStat.Agility, c.Main);
+        int expected = c.Resource == Resource.Mana ? 2 : 0;
+        Item crit = Ring(1, 1, Bonus.Crit, 1);
+        Assert.Equal(expected, Loot.StatChange(member, ring, crit, Bonus.Spirit));
+        Assert.Equal(-expected, Loot.StatChange(member, crit, ring, Bonus.Spirit));
+        Assert.Equal("Crit pair 1/4", Loot.Trade(member, crit));
+        member.Gear.Add(ring with { Slot = Slot.Upper, Id = "coat", Quality = Quality.Rare });
+        Assert.Equal("+Calm", Loot.Trade(member, ring));
+    }
+
     private static void CheckBudget(Item item)
     {
         int cap = Loot.PointsOf(item.Level, item.Quality);
@@ -256,7 +276,7 @@ public class LootTests(ITestOutputHelper output)
         mage.Gear.Add(ring with { Id = "b", Slot = Slot.Upper });
         Assert.False(Loot.Effects(mage).HasFlag(Quirk.Fleet));
         Assert.Equal(1.02f, mage.Vitality, 4);
-        Assert.Equal("Haste 3/4", Loot.Trade(mage, ring with { Amount = 2 }));
+        Assert.Equal("Haste pair 3/4", Loot.Trade(mage, ring with { Amount = 2 }));
         Assert.Equal("+Speed", Loot.Trade(mage, ring with { Amount = 3 }));
         mage.Gear.RemoveAt(1);
         Assert.Equal("Need 2nd Haste", Loot.Trade(mage, ring with { Amount = 6 }));
