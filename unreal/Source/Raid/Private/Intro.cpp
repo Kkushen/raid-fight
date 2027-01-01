@@ -27,7 +27,7 @@ int32 ALoungePlayer::PickCount(int32 Job) const
 void ALoungePlayer::SkipIntro()
 {
 	if (GetWorld()->GetAuthGameMode<ALoungeGame>()->Town.Drafting) Intro = DraftPage;
-	else Opened = EPlace::Roster;
+	else Opened = EPlace::Nothing;
 }
 
 void ALoungePlayer::TurnIntro(int32 By)
@@ -74,7 +74,7 @@ void ALoungeHud::DrawOpening()
 	if (At > First) Press(Left, IntroFoot, 180, 60, TEXT("Back"), Spot(Left, IntroFoot, 180, 60, [this] { Player->TurnIntro(-1); }));
 	if (At < Last) Press(Left + Room - 580, IntroFoot, 240, 60, bDrafting ? TEXT("Skip to draft") : TEXT("Skip"), Spot(Left + Room - 580, IntroFoot, 240, 60, [this] { Player->SkipIntro(); }));
 	const bool bReady = At != DraftPage || (Player->PickCount(0) == 1 && Player->PickCount(1) == 1 && Player->PickCount(2) == 3);
-	Press(Left + Room - 320, IntroFoot, 320, 60, At == DraftPage ? TEXT("Confirm five") : At == Last ? TEXT("Open roster") : TEXT("Next"), bReady && Spot(Left + Room - 320, IntroFoot, 320, 60, [this] { Player->TurnIntro(1); }), bReady, true);
+	Press(Left + Room - 320, IntroFoot, 320, 60, At == DraftPage ? TEXT("Confirm five") : At == Last ? TEXT("Enter hall") : TEXT("Next"), bReady && Spot(Left + Room - 320, IntroFoot, 320, 60, [this] { Player->TurnIntro(1); }), bReady, true);
 }
 
 void ALoungeHud::PreviewTabs(int32& Current, const FString& First, float X, float Y, float W)
@@ -356,7 +356,7 @@ void ALoungeHud::IntroManager(float X, float W)
 		Tree(Twigs, Left, 296, Each, 500, Branch ? Left : Left + Each + 380);
 	}
 	Head(TEXT("Co-leaders"), X, 818, 25, Glint);
-	Tell(TEXT("Hire a co-leader at the War Table (B) to make calls alongside you. Check their habits first. A late call can cost a life, and their pay comes out of your winnings."), X, 868, W, 17, White);
+	Tell(TEXT("Book a co-leader for one fight at the War Table (B), or sign one for ten in Guild (G). They make calls and take a share of wins. A wipe counts too."), X, 868, W, 17, White);
 }
 
 void ALoungeHud::IntroWay(float X, float W)

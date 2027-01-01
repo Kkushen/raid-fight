@@ -240,6 +240,8 @@ struct FGuild
 	static bool MakeOwn(const FString& Name, const FString& Class, const FString& Trait, int32 Outfit, const TArray<int32>& Points);
 	/** The hired ones first, whoever leads next to the player at the top, then those for hire. */
 	static TArray<RfLeader> Leaders();
+	static bool Visit(int32 Station);
+	static bool BookLeader(const FString& Leader);
 	static bool HireLeader(const FString& Leader);
 	/** These two work for whoever could be hired as well. */
 	static TArray<RfStat> LeaderStats(const FString& Leader);

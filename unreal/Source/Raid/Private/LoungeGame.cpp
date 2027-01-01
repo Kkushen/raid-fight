@@ -352,6 +352,11 @@ void ALoungePlayer::FinishName(bool bSave)
 void ALoungePlayer::Open(EPlace What)
 {
 	bHistory = false;
+	bContracts = false;
+	ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
+	const int32 Station = (int32)What >= (int32)EPlace::Raider ? (int32)EPlace::Roster : (int32)What;
+	if (Station >= 0 && Station < (int32)EPlace::Things && (Game->Town.HallTour & (1 << Station)) && FGuild::Visit(Station))
+		Game->Town.HallTour &= ~(1 << Station);
 	if (What == EPlace::Roster && (int32)Opened >= (int32)EPlace::Raider) What = Opened; // the same page
 	if (Opened == EPlace::Nothing) Since = 0; // only out of the hall does a page fade in. From one to the next nothing may show in between
 	Opened = Opened == What ? EPlace::Nothing : What;
@@ -409,7 +414,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	const int32 Wanted = Limit > 0 ? FMath::Min(Cap, Limit) : Cap;
 	if (GEngine && GEngine->GetMaxFPS() != Wanted) GEngine->SetMaxFPS(Wanted);
 	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
-	if (Opened != EPlace::Guild) bHistory = false;
+	if (Opened != EPlace::Guild) bContracts = bHistory = false;
 	if (bNaming)
 	{
 		Type(GuildDraft);
@@ -421,6 +426,16 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
 	if (Game->Town.Drafting) Opened = EPlace::Opening;
 	else if (bMustMakeOwn) Opened = EPlace::Own;
+	if (Opened == EPlace::Nothing && (Game->Town.HallTour & 64))
+	{
+		Hovered = EPlace::Nothing;
+		if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::SpaceBar))
+		{
+			if (FGuild::Visit(6)) Game->Town.HallTour &= ~64;
+		}
+		else if (WasInputKeyJustPressed(EKeys::LeftMouseButton)) Hud->Click(Mouse);
+		return;
+	}
 
 	EPlace Now = EPlace::Nothing;
 	FVector From, Way;
@@ -475,7 +490,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		if (bHistory) bHistory = false;
 		else Opened = EPlace::Nothing;
 	}
-	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bHistory = false; bManager = !bManager; Picked.Empty(); } else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
+	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bHistory = bContracts = false; bManager = !bManager; Picked.Empty(); } else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
 	if (Opened == EPlace::Guild && bManager)
 	{
 		if (WasInputKeyJustPressed(EKeys::Down)) Pick(1);
@@ -1024,6 +1039,8 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 	const bool bSmall = Count > 3; // with several there is only room for the name and what they have an eye for
 	const float Gap = bSmall ? 8 : 12, Each = (W - (Count - 1) * Gap) / FMath::Max(3, Count);
 	Head(TEXT("Co-leaders"), X, Y, 20, Faded(Brass, Shown));
+	Say(TEXT("One fight here   /   Ten fights in Guild (G)"), X + 170, Y, 13, Grey);
+	const bool bCovered = Game->Leaders.ContainsByPredicate([](const RfLeader& One) { return One.Comes != 0; });
 	Head(FString::Printf(TEXT("%d / %d"), Game->Town.Leaders, Game->Town.MostLeaders), X + W, Y, 18, Faded(Grey, Shown), 1, false);
 	for (int32 i = 0; i < Count; i++)
 	{
@@ -1037,6 +1054,11 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 		const int32 Letters = Fit(Name, 14, Each - 46);
 		Say(Name, Left + 14, Top + 8, Letters, Faded(FLinearColor::White, Shown));
 		Say(FString::FromInt(Who.Level), Left + 22 + Wide(Name, Letters), Top + 9, 13, Faded(Brass, Shown));
+		if (Who.Hired)
+		{
+			const FString LeftText = Who.Guest ? FString(TEXT("Booked")) : FString::Printf(TEXT("%d left"), Who.FightsLeft);
+			Say(LeftText, Left + Each - 12, Top + (bSmall ? 77 : 32), 11, Glint, 1);
+		}
 		if (Who.Hired && Who.Undecided) Note(Left + Each - 6, Top + 6, 14);
 		if (bSmall)
 		{
@@ -1052,16 +1074,28 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 			Say(FString::Printf(TEXT("%.1f s late"), Who.Late), Left + 14, Top + 78, 11, Faded(White, Shown));
 			Say(FString::Printf(TEXT("%d%% of the gold"), Who.Share), Left + Each / 2 + 6, Top + 78, 11, Faded(White, Shown));
 		}
-		if (Who.Hired) // from one group to the next, and then to none
+		if (Who.Guest || (Who.Hired && !Who.FightsLeft))
+		{
+			const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id, Guest = Who.Guest]
+			{
+				if (Guest) { if (FGuild::DismissLeader(Id)) { Game->Leading = 0; Game->Reread(); } }
+				else { Player->Open(EPlace::Guild); Player->bContracts = true; }
+			});
+			Press(Left + 10, Low - 44, Each - 20, 36, Who.Guest ? TEXT("Cancel") : TEXT("Renew (G)"), bOver);
+			if (bOver && Who.Guest) Tip(Name, TEXT("Cancel this booking for a full refund."), Left, Top - 110);
+			continue;
+		}
+		if (Who.Hired)
 		{
 			const int32 Next = (Who.Group + 1) % (Groups + 1);
 			const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id, Next] { if (FGuild::LeadGroup(Id, Next)) Game->Reread(); });
 			Press(Left + 10, Low - 44, Each - 20, 36, !Who.Group ? FString(TEXT("Stays here")) : Groups > 1 ? FString::Printf(TEXT("Group %d"), Who.Group) : FString(TEXT("Comes along")), bOver);
 			continue;
 		}
-		const bool bFull1 = Game->Town.Leaders >= Game->Town.MostLeaders, bCan = !bFull1 && Game->Town.Gold >= Who.Fee;
-		const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id, bCan] { if (bCan && FGuild::HireLeader(Id)) Game->Reread(); });
-		Priced(Left + 10, Low - 44, Each - 20, 36, bFull1 ? TEXT("No room") : TEXT("Hire"), bFull1 ? 0 : Who.Fee, bOver && bCan, bCan);
+		const bool bFull1 = Game->Town.Leaders >= Game->Town.MostLeaders, bCan = !bCovered && !bFull1 && Game->Town.Gold >= Who.Booking;
+		const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id, bCan] { if (bCan && FGuild::BookLeader(Id)) Game->Reread(); });
+		Priced(Left + 10, Low - 44, Each - 20, 36, bFull1 ? TEXT("Full") : TEXT("1 fight"), bFull1 ? 0 : Who.Booking, bOver && bCan, bCan);
+		if (bOver && bCovered) Tip(Name, TEXT("Your raid already has a co-leader. Stand them down or cancel the booking first."), Left, Top - 130);
 	}
 }
 
@@ -1092,28 +1126,44 @@ void ALoungeHud::DrawLeader(const RfLeader& Who)
 	Thin(Text, 268, Room - 176, Who.XpNext ? (float)Who.Xp / Who.XpNext : 1, Faded(Brass, Shown), 0, 6);
 	Say(FString::Printf(TEXT("%d%% of the gold"), Who.Share), Text, 282, 13, Faded(Grey, Shown), 0, false);
 
+	const bool bContract = Player->bContracts || (Who.Hired && !Who.FightsLeft);
+	const FString Term = Who.Guest ? FString(TEXT("Booked for your next fight. Cancel before the pull for a full refund.")) :
+		Who.Hired ? (Who.FightsLeft ? FString::Printf(TEXT("%d of 10 fights left. Wipes count. Fights at home cost nothing."), Who.FightsLeft) : FString(TEXT("Contract ended. Renew for ten fights to keep their training."))) :
+		bContract ? FString(TEXT("Ten fights, including wipes. Counts only when they lead.")) : FString(TEXT("Your next fight only, win or wipe. Longer contracts are in Guild (G)."));
+	Tell(Term, In, 321, Room, 14, Glint);
 	Section(TEXT("Skills"), In, 386, Half);
 	for (int32 i = 0; i < Game->Stats.Num(); i++)
 	{
 		const RfStat& Stat = Game->Stats[i];
 		const FString Key = FRules::Text(Stat.Id);
 		TFunction<void()> Drill;
-		if (Who.Hired) Drill = [this, Id, Key] { if (FGuild::DrillLeader(Id, Key)) Game->Reread(); };
+		if (Who.Hired && !Who.Guest && Who.FightsLeft) Drill = [this, Id, Key] { if (FGuild::DrillLeader(Id, Key)) Game->Reread(); };
 		const float Good[] = { Who.Attention, 1 - Who.Late / 2, 1 - Who.Off / 3, 1 - (Who.Cool - 0.4f) / 1.2f }; // in the order of the lines
 		DrawStat(Stat, TEXT("lead/") + Key, In, 452 + i * 110, Half, i < UE_ARRAY_COUNT(Good) ? FMath::Clamp(Good[i], 0.04f, 1.f) : -1, White, Drill);
 	}
 	Section(TEXT("Talents"), In + Room - Half, 386, Half);
 	TFunction<void(const FString&)> Learn;
-	if (Who.Hired) Learn = [this, Id](const FString& Talent) { if (FGuild::TeachLeader(Id, Talent)) Game->Reread(); };
+	if (Who.Hired && !Who.Guest && Who.FightsLeft) Learn = [this, Id](const FString& Talent) { if (FGuild::TeachLeader(Id, Talent)) Game->Reread(); };
 	DrawTalents(In + Room - Half, 438, Half, 480, Learn);
 
 	constexpr float Y = 958, H = 60, Aside = 170;
+	if (Who.Guest)
+	{
+		Press(In, Y, Room, H, TEXT("Cancel and refund"), Spot(In, Y, Room, H, [this, Id] { if (FGuild::DismissLeader(Id)) { Game->Leading = 0; Game->Reread(); } }));
+		return;
+	}
 	if (Who.Hired)
 	{
+		if (!Who.FightsLeft)
+		{
+			const bool bPays = Game->Town.Gold >= Who.Fee;
+			const bool bRenew = Spot(In, Y, Room - Aside - 16, H, [this, Id, bPays] { if (bPays && FGuild::HireLeader(Id)) Game->Reread(); });
+			Priced(In, Y, Room - Aside - 16, H, TEXT("Renew 10 fights"), Who.Fee, bRenew && bPays, bPays);
+		}
 		// which group is theirs, and the way out
 		const int32 Groups = FMath::Max(1, Game->Town.Groups);
 		const float All = Room - Aside - 16, Step = (All + 8) / (Groups + 1);
-		for (int32 i = 0; i <= Groups; i++)
+		for (int32 i = 0; Who.FightsLeft && i <= Groups; i++)
 		{
 			const float X = In + i * Step, W = Step - 8;
 			const bool bOn = Who.Group == i, bOver = Spot(X, Y, W, H, [this, Id, i] { if (FGuild::LeadGroup(Id, i)) Game->Reread(); });
@@ -1133,9 +1183,15 @@ void ALoungeHud::DrawLeader(const RfLeader& Who)
 		if (bSure) Slab(In + Room - Aside, Y, Aside, H, 8, ESlab::Rim, Worse, Shown);
 		return;
 	}
-	const bool bFull1 = Game->Town.Leaders >= Game->Town.MostLeaders, bCan = !bFull1 && Who.Fee <= Game->Town.Gold;
-	const bool bOver = Spot(In, Y, Room, H, [this, Id, bCan] { if (bCan && FGuild::HireLeader(Id)) Game->Reread(); });
-	Priced(In, Y, Room, H, bFull1 ? TEXT("No room for another") : TEXT("Hire"), bFull1 ? 0 : Who.Fee, bOver && bCan, bCan);
+	const bool bFull1 = Game->Town.Leaders >= Game->Town.MostLeaders;
+	const bool bCovered = !bContract && Game->Leaders.ContainsByPredicate([](const RfLeader& One) { return One.Comes != 0; });
+	const int32 Cost = bContract ? Who.Fee : Who.Booking;
+	const bool bCan = !bFull1 && !bCovered && Cost <= Game->Town.Gold;
+	const bool bOver = Spot(In, Y, Room, H, [this, Id, bCan, bContract]
+	{
+		if (bCan && (bContract ? FGuild::HireLeader(Id) : FGuild::BookLeader(Id))) Game->Reread();
+	});
+	Priced(In, Y, Room, H, bFull1 ? TEXT("No room for another") : bCovered ? TEXT("Already covered") : bContract ? TEXT("Hire for 10 fights") : TEXT("Book 1 fight"), bFull1 ? 0 : Cost, bOver && bCan, bCan);
 }
 
 void ALoungeHud::DrawEmpty(const FString& What, const FString& Text)
@@ -1195,6 +1251,7 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Loot) DrawEmpty(TEXT("key/chest"), TEXT("Empty"));
 	else if (On == EPlace::Quests) DrawQuests();
 	else if (On == EPlace::Merchant) DrawMerchant();
+	else if (On == EPlace::Guild && Player->bContracts) DrawContracts();
 	else if (On == EPlace::Guild && Player->bHistory) DrawHistory();
 	else if (On == EPlace::Guild && Player->bManager) DrawManager();
 	else if (On == EPlace::Guild) DrawGuild();
@@ -1213,6 +1270,17 @@ void ALoungeHud::DrawHUD()
 			Shine(X, Y, 43 + 12 * Wave, FLinearColor(.03f, .8f, 1.f, .14f + .26f * Wave));
 			Shine(X, Y, 16, FLinearColor(.48f, .97f, 1.f, .12f + .33f * Wave));
 		}
+		if (Game->Town.HallTour & 63)
+			for (int32 i = 0; i < Game->Things.Num(); i++)
+			{
+				const FBox& Bounds = Game->Things[i].Room;
+				if (!(Game->Town.HallTour & (1 << i)) || !Bounds.IsValid) continue;
+				const FVector At = Canvas->Project(Bounds.GetCenter(), false);
+				if (At.Z <= 0) continue;
+				const float X = At.X / Unit, Y = At.Y / Unit;
+				VisitDot(X, Y);
+				Spot(X - 16, Y - 16, 32, 32, [this, i] { Player->Open((EPlace)i); });
+			}
 		DrawNames();
 		if (Game->Quests.Num())
 		{
@@ -1242,6 +1310,19 @@ void ALoungeHud::DrawHUD()
 		}
 	}
 	if (On != EPlace::Opening && On != EPlace::Ending && !(On == EPlace::Own && Game->Rounds.IsEmpty())) DrawNav();
+	if (On == EPlace::Nothing && !Player->bOptions && (Game->Town.HallTour & 64))
+	{
+		Spots.Reset();
+		const float X = Across / 2 - 340;
+		Fill(0, 0, Across, Lowest, Faded(Night, 0.53f));
+		Sheet(X, 350, 680, 350);
+		Head(TEXT("Your headquarters"), Across / 2, 396, 32, Glint, 0.5f);
+		Tell(TEXT("Manage your raid from this hall. Recruit at the roster, hand out loot at the chest and choose a fight at the War Table."), Across / 2, 462, 584, 17, White, 0.5f);
+		VisitDot(X + 64, 570);
+		Say(TEXT("Each red dot disappears the first time you visit."), X + 90, 557, 15, White);
+		Press(X + 180, 608, 320, 56, TEXT("Explore the hall"), Spot(X + 180, 608, 320, 56, [this] { if (FGuild::Visit(6)) Game->Town.HallTour &= ~64; }), true, true);
+		return;
+	}
 	if (Player->bNaming)
 	{
 		Spots.Reset();

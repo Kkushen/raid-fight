@@ -12,6 +12,7 @@ The training yard is the last entry on the war table: one hero against dummies t
 
 ## The first evening
 
+- Book one fight at the War Table (B) or open Guild (G) and choose Co-leaders for a renewable ten-fight contract. Wipes count, sitting out does not. Each leader also takes a share of wins.
 - Your child starts on the bench after you choose your first five. Stars summarize current habits, especially rotation and footwork. They affect recruitment fees and how long a recruit waits. Fast Learner increases XP.
 - The first Brannoch clear has a shorter health bar. Replays use full health. Tanks and damage raiders can kick. Warn before a cast or interrupt during the blue cast bar.
 - Item level sets the budget. The first five stages grant 2, 3, 4, 5 and 6 points on ordinary gear. Each main point adds 1% base output. Weapons favour main stats, rings favour secondary stats and only upper and lower armour add 1% base health per level on new drops. Healing avoidable damage costs extra mana.

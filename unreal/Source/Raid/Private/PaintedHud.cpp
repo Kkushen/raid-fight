@@ -504,6 +504,15 @@ void APaintedHud::Slant(float X, float Y, float W, float H, const FLinearColor& 
 	Stamp(Made(FString::Printf(TEXT("slant %d %d"), Pixels, Rows), Pixels, Rows, [=](float PX, float PY) { return 0.5f + (Rows - PY - PX) * UE_INV_SQRT_2; }), FVector2D(To.X, From.Y), FVector2D(Pixels, Rows), Colour);
 }
 
+void APaintedHud::VisitDot(float X, float Y)
+{
+	Stamp(Painted(TEXT("visit dot"), 48, 48, [](float U, float V)
+	{
+		const float R = FMath::Sqrt(FMath::Square(U - 24) + FMath::Square(V - 24));
+		return R < 14 ? FColor(248, 59, 49) : R < 17 ? FColor(255, 213, 163) : R < 23 ? FColor(10, 14, 18, 220) : FColor::Transparent;
+	}), Snap(X - 12, Y - 12), FVector2D(24 * Unit), FLinearColor::White);
+}
+
 void APaintedHud::Shine(float X, float Y, float R, const FLinearColor& Colour)
 {
 	Stamp(Made(TEXT("shine"), 128, 128, [](float PX, float PY) { return FMath::Square(FMath::Max(0.f, 1 - FMath::Sqrt(FMath::Square(PX - 64) + FMath::Square(PY - 64)) / 64)); }), Snap(X - R, Y - R), FVector2D(2 * R * Unit), Colour);
@@ -1028,7 +1037,7 @@ void APaintedHud::DrawMechanics(float X, float Y, float W)
 	static const FEntry Combat[] = {
 		{ TEXT("lead/cool"), TEXT("Calls"), TEXT("Warn before danger. Too early and raiders forget.") },
 		{ TEXT("lead/late"), TEXT("Voice"), TEXT("Calling too often can briefly silence you.") },
-		{ TEXT("lead/attention"), TEXT("Co-leader"), TEXT("Makes calls independently. Hover their name to review them.") },
+		{ TEXT("lead/attention"), TEXT("Co-leader"), TEXT("Book one fight at the War Table (B) or ten in Guild (G). Wipes count. They take a share of wins.") },
 		{ TEXT("call/2"), TEXT("Kick"), TEXT("Interrupt an enemy cast. Healers cannot kick.") },
 		{ TEXT("order/10"), TEXT("Spread"), TEXT("Move apart to avoid hitting teammates.") },
 		{ TEXT("order/11"), TEXT("Gather"), TEXT("Move together to share damage or meet a group requirement.") },

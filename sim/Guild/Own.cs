@@ -21,6 +21,15 @@ public sealed partial class Guild
     /// <summary>The unchanged founding roster, before anyone has taken part in a fight.</summary>
     [JsonIgnore] public bool OpeningParty => Rounds.Count == 0 && Kills.Count == 0 && Members.Count == PartySize && Members.All(m => Roster.Starting.Any(r => r.Id == m.Id));
 
+    // Six station markers and a welcome. Older guilds have already toured the hall.
+    public int HallTour { get; set; }
+    public bool VisitStation(int station)
+    {
+        if (station is < 0 or > 6 || (HallTour & (1 << station)) == 0) return false;
+        HallTour &= ~(1 << station);
+        return true;
+    }
+
     public bool Drafting { get; set; }
 
     // Zero starts a draft. Each bit then selects one volunteer in the saved member order.
@@ -47,6 +56,7 @@ public sealed partial class Guild
             }
             HandOutTraits();
             HandOutOutfits();
+            HallTour = 127;
             Drafting = true;
             return true;
         }

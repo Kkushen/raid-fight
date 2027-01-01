@@ -85,7 +85,7 @@ typedef int32_t (*rf_guild_settle_t)(void);
 // Groups: how many parties of five can go out at once, with the player's, and NextGroups how many in the next hall. Leaders of MostLeaders co-leaders are
 // hired. Reached is the highest stage of a boss they have beaten.
 // CanMakeOwn 1: the player has not made a raider of their own yet. MostRaiders and NextRoom count one more once they have.
-typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn, Drafting; } RfTown;
+typedef struct RfTown { int32_t Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; float BestCall; int32_t InRaid, RaidSize, RaidWarning; float RaidBestCall; int32_t Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn, Drafting, HallTour; } RfTown;
 // The last fight. Gold is for the win, QuestGold for the Quests finished with it, Sold for old things nobody had a use for. Xp is for each
 // who fought, the bench gets half. LevelUps are member ids with commas between, or 0. BossLeft is its share of health.
 // Shared is what the co-leader took, already taken off Gold.
@@ -112,7 +112,7 @@ typedef struct RfOffer { int32_t Id, Name, Text, Price, Bought; } RfOffer;
 // normal and less is better. All of them with drills and talents. Comes 0: hired, but stays home. Xp of XpNext to the next Level, and XpNext is 0
 // at the highest. Undecided: open rows of talents without a choice.
 // Group is the party they lead: 1 the player's and the raid (the same as Comes), 2 or more another one, 0 none.
-typedef struct RfLeader { int32_t Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; float Attention, Late, Off, Cool; int32_t Level, Xp, XpNext, Undecided, Group; } RfLeader;
+typedef struct RfLeader { int32_t Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; float Attention, Late, Off, Cool; int32_t Level, Xp, XpNext, Undecided, Group, Booking, FightsLeft, Guest; } RfLeader;
 
 typedef int32_t (*rf_guild_town_t)(RfTown* Into);
 // Answers 1, or 0 if there was no fight since the game started.
@@ -158,6 +158,10 @@ typedef int32_t (*rf_guild_dismiss_t)(const char* Member);
 typedef int32_t (*rf_guild_leaders_t)(RfLeader* Into, int32_t Room);
 // Answers 0 if there is too little gold or MostLeaders are hired already. They lead the first other party that has people and no leader, or else the
 // player's, and whoever led that one is free.
+// Visit 0..5 clears that station's red marker, 6 dismisses the welcome.
+typedef int32_t (*rf_guild_visit_t)(int32_t Station);
+// Book the next fight, or hire/renew for ten fights.
+typedef int32_t (*rf_guild_leader_book_t)(const char* Leader);
 typedef int32_t (*rf_guild_leader_hire_t)(const char* Leader);
 // Like rf_guild_stats and rf_guild_talents, for an RfLeader.Id. They work for those for hire too, but only hired ones can learn.
 typedef int32_t (*rf_guild_leader_stats_t)(const char* Leader, RfStat* Into, int32_t Room);

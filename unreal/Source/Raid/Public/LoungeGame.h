@@ -205,6 +205,7 @@ public:
 	bool bGround = false;       // the war table explains the areas on the ground instead of the boss
 	int32 Intro = 0;            // the page of the intro
 	bool bHistory = false;
+	bool bContracts = false;
 	bool bManager = false;      // the guild's second page: the player's own talents
 	FString Picked;             // the one of those that a point would go into. It is for good, so that takes a second step
 	/** Puts the point there. */
@@ -322,6 +323,7 @@ private:
 	void DrawGround();
 	/** The hall, the news, and the other guild. In GuildPage.cpp. */
 	void DrawGuild();
+	void DrawContracts();
 	void DrawHistory();
 	void SelectPull(int32 Pull, int32 Kind, int32 Who = -1);
 	TArray<RfPast> PastFights, PastTeam, PastAbilities;

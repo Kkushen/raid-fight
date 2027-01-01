@@ -130,6 +130,7 @@ protected:
 	/** A bar or plate over a fight: a box whose lower right corner is cut. Any length is cheap, so it can grow. */
 	void Slant(float X, float Y, float W, float H, const FLinearColor& Colour);
 	/** A round light that fades out. */
+	void VisitDot(float X, float Y);
 	void Shine(float X, float Y, float R, const FLinearColor& Colour);
 	/** Fades out upwards, or downwards. */
 	void Fade(float X, float Y, float W, float H, const FLinearColor& Colour, bool bDown = false);

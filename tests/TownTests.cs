@@ -343,7 +343,8 @@ public unsafe class TownTests(ITestOutputHelper output)
         var all = new List<CoLead>();
         for (int seed = 0; seed < 100; seed++) all.AddRange(New(seed).LeadersForHire);
         foreach (CoLead l in all.DistinctBy(l => l.Temper).OrderBy(l => l.Fee)) output.WriteLine($"{l.Name}, {l.Temper}: {l.Fee} gold and {l.Share}% a win. {l.Text}");
-        Assert.True(all.Min(l => l.Fee) <= 25 && all.Max(l => l.Fee) >= 170);
+        Assert.True(all.Min(l => l.Booking) <= 15 && all.Max(l => l.Booking) >= 85);
+        Assert.All(all, l => Assert.Equal(6 * l.Booking, l.Fee));
         Assert.All(all, l => Assert.True(l.Share is >= 10 and <= 40 && l.Skill.Best != l.Skill.Blind && l.Skill.AttentionFor(l.Skill.Best) > 3f * l.Skill.AttentionFor(l.Skill.Blind)));
 
         Guild g = New();
@@ -364,6 +365,47 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.Equal((null, 0), (g.Begin(Brannoch.Boss, 1).CoLeader, Win(g).Shared));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GuestBookingIsForOneAttempt(bool win)
+    {
+        Guild g = New();
+        CoLead guest = g.LeadersForHire[0];
+        g.Gold = guest.Booking - 1;
+        Assert.False(g.HireLeader(guest.Id, true));
+        g.Gold++;
+        Assert.True(g.HireLeader(guest.Id, true));
+        Assert.Equal(0, g.Gold);
+        Assert.True(g.LetGo(guest));
+        Assert.Equal(guest.Booking, g.Gold);
+        Assert.True(g.HireLeader(guest.Id, true));
+        g = Guild.Load(g.Save());
+        Assert.True(g.CoLeader!.Guest);
+        Assert.False(g.Lead(g.CoLeader, 0));
+        Assert.Equal(guest.Skill, g.Begin(Brannoch.Boss, 2).CoLeader);
+        PullReport report = win ? Win(g) : g.Finish(g.Begin(Brannoch.Boss, 2));
+        Assert.Equal(guest.Name, report.Leader);
+        Assert.Equal(win, report.Shared > 0);
+        Assert.Empty(g.Staff);
+        Assert.Null(g.Begin(Brannoch.Boss, 3).CoLeader);
+    }
+
+    [Fact]
+    public void TourIsPerGuildAndSurvivesLoading()
+    {
+        Guild g = New();
+        Assert.Equal(0, g.HallTour);
+        Assert.True(g.Draft(0));
+        Assert.True(g.VisitStation(6));
+        Assert.True(g.VisitStation(4));
+        g = Guild.Load(g.Save());
+        Assert.False(g.VisitStation(4));
+        Assert.Equal(47, g.HallTour);
+        for (int i = 0; i < 6; i++) g.VisitStation(i);
+        Assert.Equal(0, g.HallTour);
+    }
+
     [Fact]
     public void ACoLeaderLearnsAndStays()
     {
@@ -378,7 +420,12 @@ public unsafe class TownTests(ITestOutputHelper output)
         for (int i = 0; i < Prices.MostDrills; i++) Assert.True(g.DrillLeader(who, new[] { "attention", "late", "off", "cool" }.First(who.CanDrill)));
         Assert.False(g.DrillLeader(who, "attention") || g.DrillLeader(who, "nonsense"));
         Assert.Equal(1000 - Enumerable.Range(0, Prices.MostDrills).Sum(Prices.ForDrill), g.Gold);
-        for (int i = 0; i < 12; i++) Win(g, Encounters.Five[^1]);
+        for (int i = 0; i < 10; i++) Win(g, Encounters.Five[^1]);
+        Assert.Null(g.CoLeader);
+        Assert.False(g.Lead(who, 1));
+        Assert.Equal(0, Guild.Load(g.Save()).Staff.Single().FightsLeft);
+        Assert.True(g.HireLeader(who.Id));
+        for (int i = 0; i < 2; i++) Win(g, Encounters.Five[^1]);
         Assert.True(g.CoLeader == who && who.Level >= 6 && who.Undecided == 3);
         Assert.True(g.TeachLeader(who, "lead_stopwatch") && g.TeachLeader(who, "lead_tongue") && g.TeachLeader(who, "lead_eyes") && g.TeachLeader(who, "lead_calm"));
         Assert.Equal(["lead_tongue", "lead_eyes", "lead_calm"], who.Talents); // one of each row
@@ -394,6 +441,7 @@ public unsafe class TownTests(ITestOutputHelper output)
         Assert.True(g.Lead(who, 0));
         Win(g);
         Assert.Equal(xp, who.Xp); // nobody learns at home
+        Assert.Equal(8, who.FightsLeft);
         g.Gold = 1000;
         g.HireLeader(g.LeadersForHire[0].Id);
         Assert.DoesNotContain(who.Id, g.LeadersForHire.Select(l => l.Id).Append(g.CoLeader!.Id));

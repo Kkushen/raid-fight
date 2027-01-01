@@ -17,6 +17,10 @@ public sealed record CoLead(string Id, string Name, string Temper, LeadSkill Ski
     public List<string> Talents { get; set; } = [];
     public int Group { get; set; }                 // the party they lead. 1 is the player's, or the raid. 0: none
 
+    public const int Contract = 10;
+    public int FightsLeft { get; set; } = Contract; // existing staff get a full term
+    public bool Guest { get; set; }
+    [JsonIgnore] public int Booking => Prices.OneFight(Skill);
     [JsonIgnore] public int Fee => Prices.ForLeader(Skill);
     [JsonIgnore] public int Share => Prices.ShareOf(Skill); // percent
     [JsonIgnore] public int Level => Prices.LevelAt(Xp).Level;
@@ -167,23 +171,43 @@ public sealed partial class Guild
     }
 
     /// <summary>Hires a co-leader. They lead the first of the other parties that has nobody, or the player's.</summary>
-    public bool HireLeader(string id)
+    public bool HireLeader(string id, bool guest = false)
     {
-        if (LeadersForHire.Find(l => l.Id == id) is not CoLead who || Gold < who.Fee || Staff.Count >= MostLeaders) return false;
-        Gold -= who.Fee;
-        LeadersForHire.Remove(who);
-        Staff.Add(who);
+        CoLead? renewal = Staff.Find(l => l.Id == id && l.FightsLeft == 0);
+        if ((renewal ?? LeadersForHire.Find(l => l.Id == id)) is not CoLead who) return false;
+        if (renewal is null && Staff.Count >= MostLeaders) return false;
+        if (guest && (renewal is not null || CoLeader is not null)) return false;
+        int cost = guest ? who.Booking : who.Fee;
+        if (Gold < cost) return false;
+        Gold -= cost;
+        who.Guest = guest;
+        who.FightsLeft = guest ? 1 : CoLead.Contract;
+        if (renewal is null)
+        {
+            LeadersForHire.Remove(who);
+            Staff.Add(who);
+        }
+        if (guest)
+        {
+            Lead(who, 1);
+            Tell(NewsKind.Info, $"{who.Name} will call your next fight for {cost} gold and {who.Share}% of the winnings.");
+            return true;
+        }
         int free = Enumerable.Range(2, Groups - 1).FirstOrDefault(n => LeaderOf(n) is null && GroupOf(n).Any());
-        Lead(who, free > 0 ? free : 1);
-        Tell(NewsKind.Good, $"{who.Name} will lead {(who.Group == 1 ? "the raid for you" : $"group {who.Group}")}. {LeaderKinds.FirstOrDefault(k => k.Temper == who.Temper)?.Past}".TrimEnd());
+        if (CoLeader?.Guest != true || free > 0) Lead(who, free > 0 ? free : 1);
+        Tell(NewsKind.Good, $"{who.Name} signed for {CoLead.Contract} fights. {LeaderKinds.FirstOrDefault(k => k.Temper == who.Temper)?.Past}".TrimEnd());
         return true;
     }
 
     /// <summary>Gives them a party to lead: 1 is the player's or the raid, 0 none. Whoever led it before is free.</summary>
     public bool Lead(CoLead who, int group)
     {
-        if (!Staff.Contains(who) || (group != 0 && !Exists(group)) || who.Group == group) return false;
-        if (group != 0 && LeaderOf(group) is CoLead before) before.Group = 0;
+        if (who.FightsLeft == 0 || (who.Guest && group != 1) || !Staff.Contains(who) || (group != 0 && !Exists(group)) || who.Group == group) return false;
+        if (group != 0 && LeaderOf(group) is CoLead before)
+        {
+            if (before.Guest) return false;
+            before.Group = 0;
+        }
         who.Group = group;
         return true;
     }
@@ -192,6 +216,15 @@ public sealed partial class Guild
     public bool LetGo(CoLead who)
     {
         if (!Staff.Remove(who)) return false;
+        if (who.Guest)
+        {
+            Gold += who.Booking;
+            who.Group = 0;
+            who.Guest = false;
+            who.FightsLeft = CoLead.Contract;
+            LeadersForHire.Add(who);
+            return true;
+        }
         Tell(NewsKind.Info, $"{who.Name} is let go.");
         return true;
     }
@@ -199,7 +232,7 @@ public sealed partial class Guild
     /// <summary>Pays for a drill that makes a co-leader better at one thing: attention, late, off or cool.</summary>
     public bool DrillLeader(CoLead who, string habit)
     {
-        if (!Staff.Contains(who) || !who.CanDrill(habit) || Gold < DrillPrice(who.Drills.Count)) return false;
+        if (who.Guest || who.FightsLeft == 0 || !Staff.Contains(who) || !who.CanDrill(habit) || Gold < DrillPrice(who.Drills.Count)) return false;
         Gold -= DrillPrice(who.Drills.Count);
         who.Drills.Add(habit);
         return true;
@@ -209,7 +242,7 @@ public sealed partial class Guild
     public bool TeachLeader(CoLead who, string talent)
     {
         int row = Array.FindIndex(CoLead.Tree, r => r.Any(t => t.Id == talent));
-        if (!Staff.Contains(who) || row < 0 || row >= who.OpenRows) return false;
+        if (who.Guest || who.FightsLeft == 0 || !Staff.Contains(who) || row < 0 || row >= who.OpenRows) return false;
         bool had = who.Talents.Contains(talent);
         who.Talents.RemoveAll(id => CoLead.Tree[row].Any(t => t.Id == id));
         if (!had) who.Talents.Add(talent);

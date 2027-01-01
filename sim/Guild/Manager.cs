@@ -58,7 +58,7 @@ public static class Manager
             foreach (LeadTalent[] row in CoLead.Tree.Take(leader.OpenRows)) if (!row.Any(t => leader.Talents.Contains(t.Id))) g.TeachLeader(leader, row[rng.Next(row.Length)].Id);
         g.FillAll();
         for (int n = 2; n <= g.Groups; n++)
-            if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.LeadersForHire.Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
+            if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.Staff.Where(l => l.FightsLeft == 0).Concat(g.LeadersForHire).Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
         if (complete && g.Gold >= g.DrillPrice(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
             foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= g.DrillPrice(m.Drills) + KeepsGold && g.Drill(m, "rotation")) break;
         Rethink(g, rng);

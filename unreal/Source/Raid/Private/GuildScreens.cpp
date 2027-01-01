@@ -422,7 +422,7 @@ void ALoungeHud::DrawOrders(int32 Page, float Y)
 	for (int32 i = Game->Leaders.Num() - 1; i >= 0; i--)
 	{
 		const RfLeader& Who = Game->Leaders[i];
-		if (!Who.Hired) continue;
+		if (!Who.Hired || !Who.FightsLeft || Who.Guest) continue;
 		const FString Name = FRules::Text(Who.Name);
 		const bool bOn = Who.Group == Leads, bElse = Who.Group && !bOn;
 		const float W = Wide(Name, 13) + (bElse ? 46 : 28);

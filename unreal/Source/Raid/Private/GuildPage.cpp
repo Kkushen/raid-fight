@@ -94,6 +94,41 @@ void ALoungeHud::DrawRace(float X, float Y, float W, float H)
 		}
 }
 
+void ALoungeHud::DrawContracts()
+{
+	Page();
+	Section(TEXT("Co-leaders"), PX, 118, LW);
+	Press(PX + LW - 204, 108, 204, 36, TEXT("Back to guild"), Spot(PX + LW - 204, 108, 204, 36, [this] { Player->bContracts = false; Game->Leading = 0; }));
+	Tell(TEXT("A contract covers ten fights. Only fights they lead count, including wipes. Renew to keep their drills and talents. For just one fight, use the War Table (B)."), PX, 176, LW, 16, White);
+	const float Step = FMath::Min(120.f, 740.f / FMath::Max(1, Game->Leaders.Num()));
+	const RfLeader* Selected = Game->Leaders.FindByPredicate([this](const RfLeader& One) { return One.Id == Game->Leading; });
+	if (!Selected && Game->Leaders.Num()) Selected = &Game->Leaders[0];
+	for (int32 i = 0; i < Game->Leaders.Num(); i++)
+	{
+		const RfLeader& Who = Game->Leaders[i];
+		const float Top = 282 + i * Step;
+		const bool bOn = Selected == &Who, bOver = Spot(PX, Top, LW, Step - 10, [this, Id = Who.Id] { Game->Leading = Id; Sacking = 0; });
+		Slab(PX, Top, LW, Step - 10, 8, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bOver ? Brass : Bronze, Shown);
+		DrawEyes(Who, PX + 84, Top + 45, 19);
+		Say(FRules::Text(Who.Name), PX + 124, Top + 15, 18, White);
+		Say(FRules::Text(Who.Temper), PX + 124, Top + 50, 13, Glint);
+		Say(FString::Printf(TEXT("%.0f%% attention"), Who.Attention * 100), PX + LW * .44f, Top + 18, 14, White);
+		Say(FString::Printf(TEXT("%d%% of winnings"), Who.Share), PX + LW * .44f, Top + 50, 13, Grey);
+		const float Right = PX + LW - 24;
+		if (Who.Hired && Who.FightsLeft)
+		{
+			Say(Who.Guest ? FString(TEXT("Next fight")) : FString::Printf(TEXT("%d / 10 left"), Who.FightsLeft), Right, Top + 16, 16, Glint, 1);
+			Say(Who.Group ? FString::Printf(TEXT("Group %d"), Who.Group) : FString(TEXT("At home")), Right, Top + 50, 13, White, 1);
+		}
+		else
+		{
+			Coins(Who.Fee, Right, Top + 15, 16, Who.Fee > Game->Town.Gold ? Worse : Glint, 1);
+			Say(Who.Hired ? TEXT("Renew") : TEXT("10 fights"), Right, Top + 50, 13, White, 1);
+		}
+	}
+	if (Selected) DrawLeader(*Selected);
+}
+
 void ALoungeHud::DrawGuild()
 {
 	Page();
@@ -111,6 +146,7 @@ void ALoungeHud::DrawGuild()
 	TurnToManager(PX + LW - 236, 108, 236);
 	DrawHall(PX, 172, LW);
 	Section(TEXT("News"), PX, 408, LW);
+	Press(PX + LW - 470, 398, 218, 36, TEXT("Co-leaders"), Spot(PX + LW - 470, 398, 218, 36, [this] { Player->bContracts = true; Game->Leading = 0; Sacking = 0; }));
 	const float LogsX = PX + LW - 236;
 	Press(LogsX, 398, 236, 36, TEXT("Fight logs"), Spot(LogsX, 398, 236, 36, [this]
 	{

@@ -7,7 +7,7 @@ namespace RaidFight.Bridge;
 // The town: levels, talents, quests, the merchant and the roster. The same structs as in GuildRules.h, which also says what the fields mean.
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; public int InRaid, RaidSize, RaidWarning; public float RaidBestCall; public int Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn, Drafting; }
+public struct RfTown { public int Name, Gold, Raiders, MostRaiders, InParty, PartySize, CanSwap, Warning; public float BestCall; public int InRaid, RaidSize, RaidWarning; public float RaidBestCall; public int Hall, HallName, NextHall, NextPrice, NextNeeds, NextRoom, NextRaid, NextGroups, Groups, Leaders, MostLeaders, Reached, CanMakeOwn, Drafting, HallTour; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfReport { public int Won, First, Gold, QuestGold, Sold, Xp, Quests, LevelUps; public float Seconds, BossLeft; public int Shared, Bounty, Others, ManagerLevel; }
@@ -28,7 +28,7 @@ public struct RfQuest { public int Id, Name, Text, Gold, Counts, Done, Goal; }
 public struct RfOffer { public int Id, Name, Text, Price, Bought; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfLeader { public int Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; public float Attention, Late, Off, Cool; public int Level, Xp, XpNext, Undecided, Group; }
+public struct RfLeader { public int Id, Name, Temper, Text, Fee, Share, Hired, Comes, Best, Blind; public float Attention, Late, Off, Cool; public int Level, Xp, XpNext, Undecided, Group, Booking, FightsLeft, Guest; }
 
 public static unsafe partial class Exports
 {
@@ -44,7 +44,7 @@ public static unsafe partial class Exports
                 bool ours = Ours.Staff.Contains(l);
                 into[n++] = new RfLeader
                 {
-                    Id = Number(l.Id), Name = Number(l.Name), Temper = Number(l.Temper), Text = Number(l.Text), Fee = l.Fee, Share = l.Share, Hired = ours ? 1 : 0, Comes = l.Group == 1 ? 1 : 0, Group = l.Group,
+                    Id = Number(l.Id), Name = Number(l.Name), Temper = Number(l.Temper), Text = Number(l.Text), Fee = l.Fee, Share = l.Share, Booking = l.Booking, FightsLeft = l.FightsLeft, Guest = l.Guest ? 1 : 0, Hired = ours ? 1 : 0, Comes = l.Group == 1 ? 1 : 0, Group = l.Group,
                     Best = (int)l.Leads.Best, Blind = (int)l.Leads.Blind, Attention = l.Leads.Attention, Late = l.Leads.Late, Off = l.Leads.Off, Cool = l.Leads.Cool,
                     Level = l.Level, Xp = Prices.LevelAt(l.Xp).Into, XpNext = l.Level < Prices.MostLevels ? Prices.XpNeeded : 0, Undecided = ours ? l.Undecided : 0,
                 };
@@ -58,6 +58,20 @@ public static unsafe partial class Exports
     public static int GuildLeaderHire(byte* leader)
     {
         try { return Did(Ours.HireLeader(Read(leader))); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_leader_book", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildLeaderBook(byte* leader)
+    {
+        try { return Did(Ours.HireLeader(Read(leader), guest: true)); }
+        catch (Exception e) { return Fail(e); }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "rf_guild_visit", CallConvs = [typeof(CallConvCdecl)])]
+    public static int GuildVisit(int station)
+    {
+        try { return Did(Ours.VisitStation(station)); }
         catch (Exception e) { return Fail(e); }
     }
 
@@ -126,7 +140,7 @@ public static unsafe partial class Exports
                 CanSwap = g.Swapped ? 0 : 1, Warning = Number(g.Warning), BestCall = Habits.BestCall([.. g.Party.Select(m => m.Def.Personality)]),
                 InRaid = g.Raid.Count(), RaidSize = g.RaidSize, RaidWarning = Number(g.RaidWarning), RaidBestCall = g.Raid.Any() ? Habits.BestCall([.. g.Raid.Select(m => m.Def.Personality)]) : 0f,
                 Hall = g.Home, HallName = Number(g.Hall.Name), NextHall = Number(g.NextHall?.Name), NextPrice = g.NextHall?.Price ?? 0, NextNeeds = Number(g.HallNeeds), NextRoom = g.NextHall is Hall next ? next.Room + g.MostRaiders - g.Hall.Room : 0, NextRaid = g.NextHall?.RaidSize ?? 0,
-                NextGroups = g.NextHall?.Groups ?? 0, Groups = g.Groups, Leaders = g.Staff.Count, MostLeaders = g.MostLeaders, Reached = g.Reached, CanMakeOwn = g.Own is null ? 1 : 0, Drafting = g.Drafting ? 1 : 0,
+                NextGroups = g.NextHall?.Groups ?? 0, Groups = g.Groups, Leaders = g.Staff.Count, MostLeaders = g.MostLeaders, Reached = g.Reached, CanMakeOwn = g.Own is null ? 1 : 0, Drafting = g.Drafting ? 1 : 0, HallTour = g.HallTour,
             };
             return 0;
         }

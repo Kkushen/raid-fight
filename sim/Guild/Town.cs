@@ -347,6 +347,7 @@ public sealed partial class Guild
         foreach (Member m in Members) // the others watch and learn less
             if (fight.Find(m.Id) is null && elsewhere.All(e => e.Fight.Find(m.Id) is null) && Learns(m, ours, BenchLearns)) ours.LevelUps.Add(m);
         if (ours.Won || others.Any(o => o.Won)) { Restock(); LookForRecruits(); LookForLeaders(); }
+        else if (LeadersForHire.Count == 0) LookForLeaders();
         Swapped = false;
         FillTheBoard();
         ours = ours with { Sold = sold, Others = [.. others] };
@@ -383,7 +384,7 @@ public sealed partial class Guild
         Member[] who = [.. Members.Where(m => fight.Find(m.Id) is Raider)];
         int level = who.Length == 0 ? 1 : (int)Math.Round(who.Average(m => (double)LevelOf(m)));
         List<Member> levelUps = [.. who.Where(m => Learns(m, report, 1f))];
-        if (led is not null)
+        if (led is { Guest: false })
         {
             int before = led.Level;
             led.Xp += (int)MathF.Round(Prices.XpFor(before, stage, report.Won, report.BossHealthLeft));
@@ -399,6 +400,12 @@ public sealed partial class Guild
             Gold += gold;
             Fastest[key] = MathF.Min(Fastest.GetValueOrDefault(key, float.MaxValue), fight.Time - fight.PulledAt);
             if (report.FirstKill) Tell(NewsKind.Good, $"{Label(report.Boss)} is beaten for the first time!{(bounty > 0 ? $" Nobody did that before you: {bounty} gold on top." : "")}");
+        }
+        if (led is not null && led.Id != "lead_machine" && led.FightsLeft > 0 && --led.FightsLeft == 0)
+        {
+            led.Group = 0;
+            if (led.Guest) Staff.Remove(led);
+            Tell(NewsKind.Info, led.Guest ? $"{led.Name} finished the booking." : $"{led.Name} finished the contract. Renew in Guild to keep their training.");
         }
         int managerLevel = group == 1 ? ManagerLearns(report.Boss, report.Won, report.BossHealthLeft) : 0;
         if (group > 1) { Squad s = SquadOf(group); s.Lost = report.Won ? 0 : s.Lost + 1; }
