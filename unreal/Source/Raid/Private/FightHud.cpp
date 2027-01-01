@@ -987,9 +987,12 @@ void AFightHud::DrawRaid()
 		if (bSmall && (bChosen || bAimed || bOver)) Frame(X - 2, Y - 2, W + 4, H + 4, 2, bAimed ? Danger : bChosen ? Glint : Brass);
 		const auto& Sick = Label.Ills;
 		const int32 Shows = Who.Alive ? FMath::Min(Sick.Num(), bSmall ? 2 : 3) : 0;
+		// In two columns the next portrait occupies the usual debuff slot.
+		const bool bFirstColumn = Raid > 5 && !bSmall && i < 5;
+		const bool bInset = bFirstColumn && X - R < 12 + Shows * 34;
 		const float In = X + (bSmall ? 10 : R + 10);
 		int32& NameSize = Label.NameSize[Shows];
-		if (!NameSize) NameSize = Fit(Label.Name, bSmall ? 10 : 13, X + W - In - (bSmall ? 18 + Shows * 19 : 62));
+		if (!NameSize) NameSize = Fit(Label.Name, bSmall ? 10 : 13, X + W - In - (bSmall ? 18 + Shows * 19 : bFirstColumn ? FMath::Max(62, 12 + Shows * 30) : 62));
 		Say(Label.Name, In, Middle - (bSmall ? 17 : 12), NameSize, Who.Alive ? FLinearColor::White : Grey);
 		const float End = X + W - (bSmall ? 20 : 24), Line = bSmall ? Middle + 9 : Middle; // of the lamps
 		if (!Who.Alive) Symbol(Rules->State.Raises > 0 ? TEXT("role/1") : TEXT("key/dead"), End, Middle, 20, Rules->State.Raises > 0 ? Better : Grey);
@@ -999,7 +1002,7 @@ void AFightHud::DrawRaid()
 			const bool bCan[] = { Who.Special && Who.SpecialAt <= Now, Who.Role != RoleHealer && Who.InterruptAt <= Now, Who.DefensiveAt <= Now };
 			const FLinearColor Lamps[] = { Glint, Stops, White };
 			const float Small = bSmall ? 4 : 6;
-			for (int32 n = 0; n < 3; n++) if (bCan[n]) Diamond(End - n * Small * 2.4f, Line, Small, Lamps[n]);
+			for (int32 n = 0; n < 3; n++) if (bCan[n] && !(bInset && Shows)) Diamond(End - n * Small * 2.4f, Line, Small, Lamps[n]);
 			for (int32 n = 0; n < Who.MostCharges; n++) Diamond(In + 4 + n * (bSmall ? 9 : 12), bSmall ? Line : Y - 3, bSmall ? 3.5f : 5, n < Who.Charges ? Glint : Faded(Night, 0.8f));
 			if (const AFightDirector::FNamed* N = Director->NamedOnes().FindByPredicate([&](const AFightDirector::FNamed& One) { return One.Who == Who.Id && One.At > Now; }))
 			{
@@ -1020,7 +1023,8 @@ void AFightHud::DrawRaid()
 		for (int32 n = 0; n < Shows; n++)
 		{
 			const RfAura& Ill = Sick[n];
-			const float Size = bSmall ? 10 : 15, IX = bSmall ? X + W - 20 - n * 19 : X + W + (bNumber ? 58 : 20) + n * 34, IY = bSmall ? Y + 11 : Middle, Left = Ill.Duration > 0 ? Ill.ExpiresAt - Now : 1e6f;
+			const float Size = bSmall ? 10 : 15, IX = bSmall ? X + W - 20 - n * 19 :
+				bInset ? X + W - 20 - n * 30 : bFirstColumn ? X - R - 22 - n * 34 : X + W + (bNumber ? 58 : 20) + n * 34, IY = bSmall ? Y + 11 : Middle, Left = Ill.Duration > 0 ? Ill.ExpiresAt - Now : 1e6f;
 			const FLinearColor School = AFightDirector::ColourOf(Ill.School);
 			// Affliction order in the rules. Other debuffs keep their own symbol.
 			static const TCHAR* Icons[] = { TEXT(""), TEXT("spore_rot"), TEXT("fireball"), TEXT("blood_scent"), TEXT("holy_fire"), TEXT("frost_cut"), TEXT("slow_death"), TEXT("deep_poison"), TEXT("blood_drinker") };

@@ -610,7 +610,7 @@ void APaintedHud::DrawReview(const TArray<RfReview>& Events, float X, float Y, f
 		Line.Delay += Event.Delay;
 		Line.Unsafe += Event.Result;
 	}
-	Say(FString::Printf(TEXT("Raid    %d expired or lost on death    /    %d deaths"), Missed, DeathCount), X + W, Y + 3, 14, Glint, 1);
+	Say(FString::Printf(TEXT("Raid    %d expired or lost on death    /    %d %s"), Missed, DeathCount, DeathCount == 1 ? TEXT("death") : TEXT("deaths")), X + W, Y + 3, 14, Glint, 1);
 	Y += 54;
 	for (const auto& Pair : Totals)
 	{
