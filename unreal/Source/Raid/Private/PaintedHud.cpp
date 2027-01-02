@@ -1135,7 +1135,7 @@ void APaintedHud::DrawOptions(const FVector2D& Mouse)
 		{ TEXT("Fight speed"), TEXT("Slower gives you more time to think. The fight stays the same."), &Options.Pace, { { TEXT("50%"), 50 }, { TEXT("70%"), 70 }, { TEXT("85%"), 85 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Music"), TEXT("Plays from the pull until the fight is over."), &Options.Music, { { TEXT("Off"), 0 }, { TEXT("25%"), 25 }, { TEXT("50%"), 50 }, { TEXT("75%"), 75 }, { TEXT("Full"), 100 } } },
 		{ TEXT("Buttons"), TEXT("Step by step brings a few new ones with every stage. The basics are only the calls and orders."), &Options.Buttons, { { TEXT("Step by step"), 0 }, { TEXT("The basics"), 1 }, { TEXT("All of them"), 2 } } },
-		{ TEXT("Tutorial tips"), TEXT("Show the hall introduction, red dots and first-fight pauses. Combat warnings stay visible."), &Options.Tips, { { TEXT("Show"), 1 }, { TEXT("Skip"), 0 } } },
+		{ TEXT("First fight tips"), TEXT("Pause the first Brannoch fight for instructions. Skip keeps combat warnings on and applies to new guilds too."), &Options.Tips, { { TEXT("Show"), 1 }, { TEXT("Skip"), 0 } } },
 		{ TEXT("Timing curve"), TEXT("On every timer: how well a call would work at each moment."), &Curves, { { TEXT("On"), 1 }, { TEXT("Off"), 0 } } },
 		{ TEXT("Autopilot"), TEXT("For testing: a script can lead the fight. In the game, hire a co-leader at the war table instead."), &Pilots, { { TEXT("Off"), 0 }, { TEXT("On"), 1 } } },
 	};

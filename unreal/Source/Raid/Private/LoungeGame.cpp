@@ -403,7 +403,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
 	if (Game->Town.Drafting) Opened = EPlace::Opening;
 	else if (bMustMakeOwn) Opened = EPlace::Own;
-	if (Opened == EPlace::Nothing && FOptions::Get().Tips && (Game->Town.HallTour & 64))
+	if (Opened == EPlace::Nothing && (Game->Town.HallTour & 64))
 	{
 		Hovered = EPlace::Nothing;
 		if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::SpaceBar))
@@ -1248,7 +1248,7 @@ void ALoungeHud::DrawHUD()
 			Shine(X, Y, 43 + 12 * Wave, FLinearColor(.03f, .8f, 1.f, .14f + .26f * Wave));
 			Shine(X, Y, 16, FLinearColor(.48f, .97f, 1.f, .12f + .33f * Wave));
 		}
-		if (FOptions::Get().Tips && (Game->Town.HallTour & 63))
+		if (Game->Town.HallTour & 63)
 			for (int32 i = 0; i < Game->Things.Num(); i++)
 			{
 				const FBox& Bounds = Game->Things[i].Room;
@@ -1288,7 +1288,7 @@ void ALoungeHud::DrawHUD()
 		}
 	}
 	if (On != EPlace::Opening && On != EPlace::Ending && !(On == EPlace::Own && Game->Rounds.IsEmpty())) DrawNav();
-	if (On == EPlace::Nothing && !Player->bOptions && FOptions::Get().Tips && (Game->Town.HallTour & 64))
+	if (On == EPlace::Nothing && !Player->bOptions && (Game->Town.HallTour & 64))
 	{
 		Spots.Reset();
 		const float X = Across / 2 - 340;
@@ -1298,8 +1298,7 @@ void ALoungeHud::DrawHUD()
 		Tell(TEXT("Manage your raid from this hall. Recruit at the roster, hand out loot at the chest and choose a fight at the War Table."), Across / 2, 462, 584, 17, White, 0.5f);
 		VisitDot(X + 64, 570);
 		Say(TEXT("Each red dot disappears the first time you visit."), X + 90, 557, 15, White);
-		Press(X + 40, 608, 270, 56, TEXT("Skip tutorial tips"), Spot(X + 40, 608, 270, 56, [] { FOptions::Get().SkipTips(); }));
-		Press(X + 330, 608, 310, 56, TEXT("Explore the hall"), Spot(X + 330, 608, 310, 56, [this] { if (FGuild::Visit(6)) Game->Town.HallTour &= ~64; }), true, true);
+		Press(X + 180, 608, 320, 56, TEXT("Explore the hall"), Spot(X + 180, 608, 320, 56, [this] { if (FGuild::Visit(6)) Game->Town.HallTour &= ~64; }), true, true);
 		return;
 	}
 	if (Player->bNaming)
