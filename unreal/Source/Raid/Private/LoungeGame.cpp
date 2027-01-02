@@ -327,8 +327,8 @@ void ALoungePlayer::FinishName(bool bSave)
 
 void ALoungePlayer::Open(EPlace What)
 {
-	bHistory = false;
-	bContracts = false;
+	GuildIndex = 0;
+	Picked.Empty();
 	ALoungeGame* Game = GetWorld()->GetAuthGameMode<ALoungeGame>();
 	const int32 Station = (int32)What >= (int32)EPlace::Raider ? (int32)EPlace::Roster : (int32)What;
 	if (Station >= 0 && Station < (int32)EPlace::Things && (Game->Town.HallTour & (1 << Station)) && FGuild::Visit(Station))
@@ -391,7 +391,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	const int32 Wanted = Limit > 0 ? FMath::Min(Cap, Limit) : Cap;
 	if (GEngine && GEngine->GetMaxFPS() != Wanted) GEngine->SetMaxFPS(Wanted);
 	if (bTaken) { Hud->LetGo(FVector2D(-1, -1)); return; }
-	if (Opened != EPlace::Guild) bContracts = bHistory = false;
+	if (Opened != EPlace::Guild) GuildIndex = 0;
 	if (bNaming)
 	{
 		Type(GuildDraft);
@@ -464,11 +464,16 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	}
 	if (WasInputKeyJustPressed(EKeys::Escape) && !bMustMakeOwn)
 	{
-		if (bHistory) bHistory = false;
+		if (Opened == EPlace::Guild && GuildIndex) Hud->GuildTab(0);
 		else Opened = EPlace::Nothing;
 	}
-	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) { bHistory = bContracts = false; bManager = !bManager; Picked.Empty(); } else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
-	if (Opened == EPlace::Guild && bManager)
+	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) Hud->GuildTab((GuildIndex + (IsInputKeyDown(EKeys::LeftShift) ? 3 : 1)) % 4); else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
+	if (Opened == EPlace::Guild)
+	{
+		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };
+		for (int32 i = 0; i < 4; ++i) if (WasInputKeyJustPressed(Keys[i])) Hud->GuildTab(i);
+	}
+	if (Opened == EPlace::Guild && GuildIndex == 1)
 	{
 		if (WasInputKeyJustPressed(EKeys::Down)) Pick(1);
 		if (WasInputKeyJustPressed(EKeys::Up)) Pick(-1);
@@ -1057,7 +1062,7 @@ void ALoungeHud::DrawLeaders(float X, float Y, float W, float H)
 			const bool bOver = Spot(Left + 10, Low - 44, Each - 20, 36, [this, Id, Number = Who.Id, Guest = Who.Guest]
 			{
 				if (Guest) { if (FGuild::DismissLeader(Id)) { Game->Leading = 0; Game->Reread(); } }
-				else { Player->Open(EPlace::Guild); Player->bContracts = true; Player->bManager = false; Game->Leading = Number; }
+				else { Player->Open(EPlace::Guild); GuildTab(2); Game->Leading = Number; }
 			});
 			Press(Left + 10, Low - 44, Each - 20, 36, Who.Guest ? TEXT("Cancel") : TEXT("Renew (G)"), bOver);
 			if (bOver && Who.Guest) Tip(Name, TEXT("Cancel this booking for a full refund."), Left, Top - 110);
@@ -1093,18 +1098,18 @@ void ALoungeHud::DrawLeader(const RfLeader& Who)
 	Game->Study(Who);
 	const float In = SX + 40, Room = SW - 80, Text = In + 176, Half = Room / 2 - 20;
 	const FString Id = FRules::Text(Who.Id);
-	Sheet(SX, 118, SW, 920);
-	Gem(In + 74, 218, 74, TEXT("key/leader"), Brass, false, Shown);
-	if (Over(In, 144, 150, 150)) Tip(FRules::Text(Who.Name), FRules::Text(Who.Text), In + 150, 300);
-	Head(FRules::Text(Who.Name), Text, 162, 38, Faded(FLinearColor::White, Shown), 0, false);
-	Say(FRules::Text(Who.Temper), Text + 1, 200, 14, Faded(Brass, Shown), 0, false);
-	DrawEyes(Who, In + Room - 24, 176, 22);
-	Say(FString::Printf(TEXT("Level %d"), Who.Level), Text, 238, 14, Faded(White, Shown));
-	if (Who.XpNext) Say(FString::Printf(TEXT("%d / %d"), Who.Xp, Who.XpNext), In + Room, 240, 12, Faded(Grey, Shown), 1, false);
-	Thin(Text, 268, Room - 176, Who.XpNext ? (float)Who.Xp / Who.XpNext : 1, Faded(Brass, Shown), 0, 6);
-	Say(FString::Printf(TEXT("%d%% of the gold"), Who.Share), Text, 282, 13, Faded(Grey, Shown), 0, false);
+	Sheet(SX, 182, SW, 856);
+	Gem(In + 74, 245, 55, TEXT("key/leader"), Brass, false, Shown);
+	if (Over(In, 190, 150, 110)) Tip(FRules::Text(Who.Name), FRules::Text(Who.Text), In + 150, 300);
+	Head(FRules::Text(Who.Name), Text, 197, 28, Faded(FLinearColor::White, Shown), 0, false);
+	Say(FRules::Text(Who.Temper), Text + 1, 230, 13, Faded(Brass, Shown), 0, false);
+	DrawEyes(Who, In + Room - 24, 207, 22);
+	Say(FString::Printf(TEXT("Level %d"), Who.Level), Text, 254, 13, Faded(White, Shown));
+	if (Who.XpNext) Say(FString::Printf(TEXT("%d / %d"), Who.Xp, Who.XpNext), In + Room, 254, 12, Faded(Grey, Shown), 1, false);
+	Thin(Text, 280, Room - 176, Who.XpNext ? (float)Who.Xp / Who.XpNext : 1, Faded(Brass, Shown), 0, 6);
+	Say(FString::Printf(TEXT("%d%% of the gold"), Who.Share), Text, 292, 12, Faded(Grey, Shown), 0, false);
 
-	const bool bContract = Player->bContracts || (Who.Hired && !Who.FightsLeft);
+	const bool bContract = Player->GuildIndex == 2 || (Who.Hired && !Who.FightsLeft);
 	const FString Term = Who.Guest ? FString(TEXT("Booked for your next fight. Cancel before the pull for a full refund.")) :
 		Who.Hired ? (Who.FightsLeft ? FString::Printf(TEXT("%d of 10 fights left. Wipes count. Sitting out keeps the count unchanged."), Who.FightsLeft) : FString(TEXT("Contract ended. Renew for ten fights to keep their training."))) :
 		bContract ? FString(TEXT("Ten fights, including wipes. Counts only when they lead.")) : FString(TEXT("Your next fight only, win or wipe. Longer contracts are in Guild (G)."));
@@ -1229,13 +1234,14 @@ void ALoungeHud::DrawHUD()
 	else if (On == EPlace::Loot) DrawEmpty(TEXT("key/chest"), TEXT("Empty"));
 	else if (On == EPlace::Quests) DrawQuests();
 	else if (On == EPlace::Merchant) DrawMerchant();
-	else if (On == EPlace::Guild && Player->bContracts) DrawContracts();
-	else if (On == EPlace::Guild && Player->bHistory) DrawHistory();
-	else if (On == EPlace::Guild && Player->bManager) DrawManager();
+	else if (On == EPlace::Guild && Player->GuildIndex == 2) DrawContracts();
+	else if (On == EPlace::Guild && Player->GuildIndex == 3) DrawHistory();
+	else if (On == EPlace::Guild && Player->GuildIndex == 1) DrawManager();
 	else if (On == EPlace::Guild) DrawGuild();
 	else if (On == EPlace::Own) DrawOwn();
 	else if (On == EPlace::Opening) DrawOpening();
 	else if (On == EPlace::Ending) DrawEnding();
+	if (On == EPlace::Guild) DrawGuildTabs();
 	if (On == EPlace::Nothing)
 	{
 		HallScreens();

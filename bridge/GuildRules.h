@@ -187,7 +187,7 @@ typedef struct RfRival { int32_t Name, Motto, Leader, LeaderLevel, Raiders, Boss
 // everybody should have in RfMember.Power, which is that level and four of five items from the stage before.
 typedef struct RfRung { int32_t Boss, Name, Difficulty, OurWins, TheirWins; float OurBest, TheirBest; int32_t First, IsRaid, Locked, Stage, Pays, Gold, Bounty, Place, Size, Power; } RfRung;
 // One round of fights: how many bosses each had beaten after it, and the fight the rival had in it. Left is what was left of the boss.
-typedef struct RfRound { int32_t Ours, Theirs, Boss, Name, Difficulty, Won; float Left; } RfRound;
+typedef struct RfRound { int32_t Ours, Theirs, Boss, Name, Difficulty, Won; float Left; int32_t Round, OurBoss, OurWin; float OurLeft; } RfRound;
 // Kind: 0 news, 1 good, 2 bad, 3 loot, 4 about the rival.
 typedef struct RfReview { int32_t Target, Effect, Healer, Result; float At, Delay; } RfReview;
 typedef int32_t (*rf_review_t)(int32_t Fight, int32_t Pull, RfReview* Into, int32_t Room);

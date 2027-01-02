@@ -202,9 +202,7 @@ public:
 	bool bTraining = false;     // the second page of a raider
 	bool bGround = false;       // the war table explains the areas on the ground instead of the boss
 	int32 Intro = 0;            // the page of the intro
-	bool bHistory = false;
-	bool bContracts = false;
-	bool bManager = false;      // the guild's second page: the player's own talents
+	int32 GuildIndex = 0;
 	FString Picked;             // the one of those that a point would go into. It is for good, so that takes a second step
 	/** Puts the point there. */
 	void Learn();
@@ -250,6 +248,7 @@ public:
 
 	/** The usual thing for what the mouse is on, without a detour: a raider changes sides, and a piece goes to whoever gains most. */
 	void Quick(const FVector2D& Pixel);
+	void GuildTab(int32 Index);
 	/** The next raider on the roster, or the one before. */
 	void Turn(int32 By, bool bUnspent = false);
 	/** Whether the mouse is on a screen instead of in the room. */
@@ -331,7 +330,7 @@ private:
 	/** The player's own level and talents. In ManagerPage.cpp. */
 	void DrawManager();
 	/** The button that turns the page to those, and back. */
-	void TurnToManager(float X, float Y, float W);
+	void DrawGuildTabs();
 	/** Two numbers and a bar from the middle for each guild. */
 	void DrawAgainst(const FString& Name, float Ours, float Theirs, float X, float Y, float W, bool bWhole);
 	/** How many bosses each had beaten after every fight. */

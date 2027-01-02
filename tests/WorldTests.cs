@@ -79,6 +79,7 @@ public class WorldTests(ITestOutputHelper output)
             HashSet<string> had = [.. them.Members.Select(m => m.Id)];
             PullReport ours = g.Finish(g.Begin(Brannoch.Boss, n)); // walked out at once: they do not mind
             Assert.NotNull(ours.Theirs);
+            Assert.Equal((Guild.Label(ours.Boss), ours.Won, ours.BossHealthLeft), (g.Rounds[^1].OurBoss, g.Rounds[^1].OurWin, g.Rounds[^1].OurLeft));
             Assert.Equal((n, ours.Theirs.Won, them.Beaten, 0), (g.Rounds.Count, g.Rounds[^1].Won, g.Rounds[^1].Theirs, g.Rounds[^1].Ours));
             Assert.Equal(5, them.Party.Count());
             Assert.Equal("", them.Warning);

@@ -16,7 +16,7 @@ public struct RfRival { public int Name, Motto, Leader, LeaderLevel, Raiders, Bo
 public struct RfRung { public int Boss, Name, Difficulty, OurWins, TheirWins; public float OurBest, TheirBest; public int First, IsRaid, Locked, Stage, Pays, Gold, Bounty, Place, Size, Power; }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct RfRound { public int Ours, Theirs, Boss, Name, Difficulty, Won; public float Left; }
+public struct RfRound { public int Ours, Theirs, Boss, Name, Difficulty, Won; public float Left; public int Round, OurBoss, OurWin; public float OurLeft; }
 
 [StructLayout(LayoutKind.Sequential)]
 public struct RfNews { public int Kind, Text; }
@@ -113,8 +113,14 @@ public static unsafe partial class Exports
         try
         {
             int n = 0;
-            foreach (RaceStep r in Ours.Rounds.TakeLast(Math.Max(0, room)))
-                into[n++] = new RfRound { Ours = r.Ours, Theirs = r.Theirs, Boss = Number(r.Boss), Name = Number(Encounters.Get(r.Boss).Name), Difficulty = (int)r.Difficulty, Won = r.Won ? 1 : 0, Left = r.Left };
+            int start = Math.Max(0, Ours.Rounds.Count - Math.Max(0, room));
+            foreach (RaceStep r in Ours.Rounds.Skip(start))
+                into[n++] = new RfRound
+                {
+                    Ours = r.Ours, Theirs = r.Theirs, Boss = Number(r.Boss), Name = Number(Encounters.Get(r.Boss).Name),
+                    Difficulty = (int)r.Difficulty, Won = r.Won ? 1 : 0, Left = r.Left,
+                    Round = ++start, OurBoss = Number(r.OurBoss), OurWin = r.OurWin ? 1 : 0, OurLeft = r.OurLeft,
+                };
             return n;
         }
         catch (Exception e) { return Fail(e); }

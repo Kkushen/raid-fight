@@ -24,40 +24,30 @@ void ALoungePlayer::Pick(int32 By)
 	Picked = Ways[At == INDEX_NONE ? By > 0 ? 0 : Ways.Num() - 1 : (At + By + Ways.Num()) % Ways.Num()];
 }
 
-void ALoungeHud::TurnToManager(float X, float Y, float W)
-{
-	const bool bOn = Player->bManager, bOver = Spot(X, Y, W, 36, [this] { Player->bManager = !Player->bManager; Player->Picked.Empty(); });
-	Slab(X, Y, W, 36, 8, bOn ? ESlab::Chosen : ESlab::Button, bOver ? Glint : FLinearColor::Transparent, Shown);
-	KeyBox(X + 12, Y + 6, TEXT("Tab"), Faded(White, Shown));
-	Say(TEXT("Your talents"), X + 62, Y + 8, 12, Faded(bOver || bOn ? FLinearColor::White : White, Shown));
-	if (Game->Manager.CanSpend) Diamond(X + W - 22, Y + 18, 6, Faded(Glint, Shown)); // a point waits
-}
-
 void ALoungeHud::DrawManager()
 {
 	Page();
 	const RfManager& Is = Game->Manager;
 	const float In = PX + 40, Room = SX + SW - PX - 80;
-	Sheet(PX, 118, Room + 80, 920);
+	Sheet(PX, 182, Room + 80, 856);
 
 	// ---- how far they are ----
 	const FString Level = FString::Printf(TEXT("Level %d manager"), Is.Level);
-	Head(Level, In, 156, 34, Faded(FLinearColor::White, Shown));
-	const float Bar = In + HeadWide(Level, 34) + 40;
-	Thin(Bar, 170, 300, Is.XpNeeded ? (float)Is.Xp / Is.XpNeeded : 1, Faded(Brass, Shown));
-	Say(Is.XpNeeded ? FString::Printf(TEXT("%d of %d XP"), Is.Xp, Is.XpNeeded) : FString(TEXT("Highest level")), Bar + 320, 160, 12, Faded(Grey, Shown), 0, false);
-	TurnToManager(In + Room - 236, 152, 236);
+	Head(Level, In, 200, 25, Faded(FLinearColor::White, Shown));
+	const float Bar = In + HeadWide(Level, 25) + 40;
+	Thin(Bar, 212, 300, Is.XpNeeded ? (float)Is.Xp / Is.XpNeeded : 1, Faded(Brass, Shown));
+	Say(Is.XpNeeded ? FString::Printf(TEXT("%d of %d XP"), Is.Xp, Is.XpNeeded) : FString(TEXT("Highest level")), Bar + 320, 204, 12, Faded(Grey, Shown), 0, false);
 	if (Is.Points > 0)
 	{
 		const FString Left = Is.Points == 1 ? FString(TEXT("1 point")) : FString::Printf(TEXT("%d points"), Is.Points);
-		float X = In + Room - 236 - 30 - Wide(Left, 16);
-		Say(Left, X, 157, 16, Faded(Glint, Shown));
-		for (int32 i = 0; i < Is.Points; i++) Diamond(X - 18 - i * 20, 170, 8, Faded(Glint, Shown));
+		float X = In + Room - Wide(Left, 16);
+		Say(Left, X, 201, 16, Faded(Glint, Shown));
+		for (int32 i = 0; i < Is.Points; i++) Diamond(X - 18 - i * 20, 212, 8, Faded(Glint, Shown));
 	}
 
 	// ---- the three branches ----
 	const TCHAR* Names[] = { TEXT("Fights"), TEXT("Gold"), TEXT("Recruiting") };
-	constexpr float Gap = 60, Top = 296;
+	constexpr float Gap = 60, Top = 302;
 	const float W = (Room - 2 * Gap) / 3;
 	const RfManagerTalent* Picked = nullptr;
 	for (int32 Branch = 0; Branch < 3; Branch++)
@@ -85,7 +75,7 @@ void ALoungeHud::DrawManager()
 		TMap<int32, int32> Rows; // of two that exclude each other only one counts
 		for (const FTwig& One : Twigs) Rows.Add(One.Row, One.Ranks);
 		for (const auto& One : Rows) All += One.Value;
-		Section(Names[Branch], X, 230, W);
+		Section(Names[Branch], X, 246, W);
 		Say(FString::Printf(TEXT("%d of %d"), Spent, All), X + W, 234, 13, Faded(Spent ? Glint : Grey, Shown), 1);
 		Tree(Twigs, X, Top, W, 520, Branch ? X : X + W + 380); // the first has no room on its left
 	}

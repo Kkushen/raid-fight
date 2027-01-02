@@ -3,7 +3,12 @@ using System.Text.Json.Serialization;
 namespace RaidFight.Sim;
 
 /// <summary>Where the two guilds stood after one round of fights.</summary>
-public sealed record RaceStep(int Ours, int Theirs, string Boss, Difficulty Difficulty, bool Won, float Left);
+public sealed record RaceStep(int Ours, int Theirs, string Boss, Difficulty Difficulty, bool Won, float Left)
+{
+    public string OurBoss { get; init; } = "";
+    public bool OurWin { get; init; }
+    public float OurLeft { get; init; }
+}
 
 /// <summary>
 /// Everybody who does not belong to the player: a pool of raiders looking for a guild, and one rival guild that recruits from the same
@@ -174,7 +179,10 @@ public sealed partial class Guild
             Tell(NewsKind.Race, theirs.Bounty > 0 ? $"{r.Name} beat {Label(theirs.Boss)} before you, and got {theirs.Bounty} gold for it." : $"{r.Name} have now beaten {Label(theirs.Boss)} too.");
         }
         else if (ours.Bounty > 0) Tell(NewsKind.Race, Machine.WasBeaten(ours.Boss.Name.Split(',')[0], Rounds.Count));
-        Rounds.Add(new RaceStep(Beaten, r.Beaten, theirs.Boss.Id, theirs.Boss.Difficulty, theirs.Won, theirs.BossHealthLeft));
+        Rounds.Add(new RaceStep(Beaten, r.Beaten, theirs.Boss.Id, theirs.Boss.Difficulty, theirs.Won, theirs.BossHealthLeft)
+        {
+            OurBoss = Label(ours.Boss), OurWin = ours.Won, OurLeft = ours.BossHealthLeft,
+        });
         return ours with { Theirs = theirs };
     }
 
