@@ -313,7 +313,7 @@ public class MechanicTests(ITestOutputHelper output)
         (float Hurt, int Lit, int Dispelled) Play(bool orders)
         {
             (float hurt, int lit, int dispelled) = (0f, 0, 0);
-            for (int seed = 0; seed < 12; seed++)
+            for (int seed = 0; seed < 48; seed++)
             {
                 Sim.Run(new Fight(seed, Encounters.Get(boss), Party.For(Encounters.Get(boss), seed)), f =>
                 {

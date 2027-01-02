@@ -46,7 +46,7 @@ public static class Edric
         Hardnesses = [1f, 2.05f, 2.5f],
         Harder = b => b.Change("planted_blade", "Heroic, Planted Blade: The circle reaches 9 metres instead of 7.", a => a.Its<Zone>(z => z with { Radius = 9f })),
         Asks = false,
-        Tuning = TunedForFive(2.621f, 2.776f, 0.952f, 2.508f),
+        Tuning = TunedForFive(2.57f, 2.72f, 0.935f, 2.46f),
         Drops = new(["Shield of the Four Hundred", "Sword They Let Him Keep", "Ice-Chipped Blades", "Bow of the Far Shore", "Standard of the Drowned"], ["Cuirass Full of Lake", "Scout's Frozen Coat", "Robes of the Field Chaplain"],
             ["Marching Greaves", "Leathers of the Rear Guard", "Leggings of Thin Ice"], ["Ring of the Lost Regiment", "Band of the Last Order"],
             [("Four Hundredth Coin", Quirk.CheatDeath), ("Whistle for Drowned Men", Quirk.Steady)]),

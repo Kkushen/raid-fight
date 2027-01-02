@@ -46,6 +46,8 @@ public sealed partial class Guild
 
     /// <summary>Lost fights against the next boss since the last win.</summary>
     public int Stuck { get; set; }
+    // A repeat kill that went wrong is a poor choice for the next training run.
+    public string FailedRepeat { get; set; } = "";
 
     internal IEnumerable<Member> Everybody() => [.. Members, .. Applicants, .. Rival is Guild r ? r.Members.Concat(r.Applicants) : [], .. Pool];
 

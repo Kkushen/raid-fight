@@ -10,7 +10,7 @@ public class QualityTests(ITestOutputHelper output)
     /// <summary>Damage a second and avoidable damage taken of one raider with these habits. All else is equal.</summary>
     private static (float Damage, float Burnt) Play(string who, float rotation, float footwork)
     {
-        var all = Enumerable.Range(0, 120).AsParallel().Select(seed =>
+        var all = Enumerable.Range(0, 240).AsParallel().Select(seed =>
         {
             var f = new Fight(seed, Encounters.Get(seed % 3 == 0 ? "gorrum" : seed % 3 == 1 ? "ordane" : "halvard"), Roster.Starting.Select(r => r with
             {

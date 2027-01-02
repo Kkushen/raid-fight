@@ -11,10 +11,16 @@ public static class Manager
         (EncounterDef boss, bool rests) = Choose(g);
         Fight f = g.Begin(boss, unchecked(g.Seed + 7919 * g.Rolls));
         while (!f.Over && f.Time < 500f) f.Step();
-        g.Stuck = rests || f.Won ? 0 : g.Stuck + 1;
+        RecordAttempt(g, boss, rests, f.Won);
         PullReport report = g.Finish(f);
         Tend(g);
         return report;
+    }
+
+    public static void RecordAttempt(Guild g, EncounterDef boss, bool rests, bool won)
+    {
+        g.Stuck = rests || won ? 0 : g.Stuck + 1;
+        if (rests || won) g.FailedRepeat = rests && !won ? Guild.KeyOf(boss) : "";
     }
 
     /// <summary>The next boss, if they are about ready for it. Otherwise one they have beaten, for levels and gear, and the same after losing too often.</summary>
@@ -24,7 +30,10 @@ public static class Manager
         EncounterDef? next = Array.Find(Guild.Ladder, e => !g.Kills.ContainsKey(Guild.KeyOf(e)) && g.Locked(e) == "");
         if (beaten.Length == 0) return (next!, false);
         // Of the best they can beat, the one they know least.
-        EncounterDef again = beaten.Where(e => Loot.LevelOf(e) == beaten.Max(Loot.LevelOf)).MinBy(e => g.Kills[Guild.KeyOf(e)])!;
+        var practice = beaten.Where(e => Guild.KeyOf(e) != g.FailedRepeat).ToArray();
+        if (practice.Length == 0) practice = beaten;
+        int level = practice.Max(Loot.LevelOf);
+        EncounterDef again = practice.Where(e => Loot.LevelOf(e) == level).MinBy(e => g.Kills[Guild.KeyOf(e)])!;
         return next is null || g.Stuck >= GivesUpAfter || (!Ready(g, next) && g.Rested < TriesAnywayAfter && StillPays(g, again)) ? (again, true) : (next, false);
     }
 
@@ -59,7 +68,7 @@ public static class Manager
         g.FillAll();
         for (int n = 2; n <= g.Groups; n++)
             if (g.GroupOf(n).Any() && g.LeaderOf(n) is null && g.Staff.Where(l => l.FightsLeft == 0).Concat(g.LeadersForHire).Where(l => l.Fee + 2 * KeepsGold <= g.Gold).MaxBy(l => l.Fee) is CoLead helps && g.HireLeader(helps.Id)) g.Lead(helps, n);
-        if (complete && g.Gold >= g.DrillPrice(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && g.DrillLeader(first, "attention")))
+        if (complete && g.Gold >= g.DrillPrice(0) + 2 * KeepsGold && !(g.CoLeader is CoLead first && first.Leads.Attention < 0.8f && g.DrillLeader(first, "attention")))
             foreach (Member m in g.Party.OrderBy(m => m.Drills)) if (g.Gold >= g.DrillPrice(m.Drills) + KeepsGold && g.Drill(m, "rotation")) break;
         Rethink(g, rng);
     }

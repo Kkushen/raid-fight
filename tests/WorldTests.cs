@@ -126,6 +126,22 @@ public class WorldTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AFailedTrainingRunChangesTheNextPracticeBoss()
+    {
+        Guild g = New();
+        Win(g);
+        Win(g, Ashka.Boss);
+        g.Stuck = 3;
+        var (first, practice) = Manager.Choose(g);
+        Assert.True(practice);
+        Manager.RecordAttempt(g, first, practice, false);
+        g.Stuck = 3; // Back to farming after three more progression wipes.
+        var (other, retry) = Manager.Choose(Guild.Load(g.Save()));
+        Assert.True(retry);
+        Assert.NotEqual(first.Id, other.Id);
+    }
+
+    [Fact]
     public void AStuckGuildTriesOtherPeople()
     {
         Guild g = New(7);
