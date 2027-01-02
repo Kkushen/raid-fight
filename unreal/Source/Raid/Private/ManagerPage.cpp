@@ -76,7 +76,7 @@ void ALoungeHud::DrawManager()
 		for (const FTwig& One : Twigs) Rows.Add(One.Row, One.Ranks);
 		for (const auto& One : Rows) All += One.Value;
 		Section(Names[Branch], X, 246, W);
-		Say(FString::Printf(TEXT("%d of %d"), Spent, All), X + W, 234, 13, Faded(Spent ? Glint : Grey, Shown), 1);
+		Say(FString::Printf(TEXT("%d of %d"), Spent, All), X + W, 250, 13, Faded(Spent ? Glint : Grey, Shown), 1);
 		Tree(Twigs, X, Top, W, 520, Branch ? X : X + W + 380); // the first has no room on its left
 	}
 

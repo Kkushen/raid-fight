@@ -467,7 +467,16 @@ void ALoungePlayer::PlayerTick(float Seconds)
 		if (Opened == EPlace::Guild && GuildIndex) Hud->GuildTab(0);
 		else Opened = EPlace::Nothing;
 	}
-	if (WasInputKeyJustPressed(EKeys::Tab)) { if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; } else if (Opened == EPlace::Guild) Hud->GuildTab((GuildIndex + (IsInputKeyDown(EKeys::LeftShift) ? 3 : 1)) % 4); else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining; }
+	if (WasInputKeyJustPressed(EKeys::Tab))
+	{
+		if (Opened == EPlace::War) { bGround = !bGround; Game->Leading = 0; }
+		else if (Opened == EPlace::Guild)
+		{
+			const bool bReverse = IsInputKeyDown(EKeys::LeftShift) || IsInputKeyDown(EKeys::RightShift);
+			Hud->GuildTab((GuildIndex + (bReverse ? 3 : 1)) % 4);
+		}
+		else if (Tab() == EPlace::Roster && !Types()) bTraining = !bTraining;
+	}
 	if (Opened == EPlace::Guild)
 	{
 		const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four };

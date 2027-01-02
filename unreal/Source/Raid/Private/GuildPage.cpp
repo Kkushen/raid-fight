@@ -77,7 +77,7 @@ void ALoungeHud::DrawRace(float X, float Y, float W, float H)
 	const int32 Lead = One.Ours - One.Theirs;
 	const FString Standing = Lead == 0 ? FString(TEXT("Tied")) : Lead > 0 ? FString::Printf(TEXT("You lead by %d"), Lead) : FString::Printf(TEXT("%s lead by %d"), *Them, -Lead);
 	Say(FString::Printf(TEXT("Round %d    /    %d - %d    /    %s"), One.Round, One.Ours, One.Theirs, *Standing), X, Y - 35, 13, Glint);
-	Say(TEXT("Bosses cleared"), X + W, Y - 35, 12, Grey, 1);
+	Say(TEXT("Bosses cleared by round"), X + W, Y - 35, 12, Grey, 1);
 	if (bHover) Fill(RoundX(Focus) - .5f, Y, 1, H, Faded(White, .7f * Shown));
 	const int32 Most = FMath::Max3(4, Rounds.Last().Ours, Rounds.Last().Theirs);
 	for (int32 Side = 1; Side >= 0; --Side)
@@ -108,8 +108,11 @@ void ALoungeHud::DrawRace(float X, float Y, float W, float H)
 	};
 	FString Boss = FRules::Text(One.Name);
 	if (One.Difficulty) Boss += One.Difficulty == 1 ? TEXT(" (Heroic)") : TEXT(" (Mythic)");
-	const FString Ours = One.OurBoss ? TEXT("You ") + Result(FRules::Text(One.OurBoss), One.OurWin, One.OurLeft) :
-		FString::Printf(TEXT("Your record: %d cleared"), One.Ours);
+	// Earlier saves only kept our running total.
+	FString Ours;
+	if (One.OurBoss) Ours = TEXT("You ") + Result(FRules::Text(One.OurBoss), One.OurWin, One.OurLeft);
+	else if (Focus > 0) Ours = One.Ours > Rounds[Focus - 1].Ours ? TEXT("You cleared a new boss.") : TEXT("No new clear for you.");
+	else Ours = FString::Printf(TEXT("Your record: %d cleared"), One.Ours);
 	Tip(FString::Printf(TEXT("Round %d    /    %d - %d"), One.Round, One.Ours, One.Theirs),
 		Ours + TEXT("\n") + Them + TEXT(" ") + Result(Boss, One.Won, One.Left), X - 366, Y - 32);
 }
@@ -133,7 +136,7 @@ void ALoungeHud::DrawGuildTabs()
 	for (const RfLeader& Leader : Game->Leaders) if (Leader.Hired && Leader.FightsLeft) ++Active;
 	const int32 Points = Game->Manager.Points;
 	const TCHAR* Titles[] = { TEXT("Overview"), TEXT("Manager talents"), TEXT("Co-leaders"), TEXT("Fight logs") };
-	const TCHAR* Icons[] = { TEXT("key/roster"), TEXT("key/own"), TEXT("key/leader"), TEXT("key/book") };
+	const TCHAR* Icons[] = { TEXT("key/banner"), TEXT("key/own"), TEXT("key/leader"), TEXT("key/book") };
 	const FString Info[] = {
 		TEXT("Hall, news and rival guild"),
 		FString::Printf(TEXT("Level %d    /    %d %s available"), Game->Manager.Level, Points, Points == 1 ? TEXT("point") : TEXT("points")),

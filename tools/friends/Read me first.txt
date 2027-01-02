@@ -28,6 +28,9 @@ FIRST STEPS
 - Draft one tank, one healer and three damage dealers. Then create your
   son or daughter. They will be on the couch in your headquarters.
 - Manage your team in Roster (R). Pick a boss at the War Table (B).
+- Open Guild (G) for Overview (1), Manager talents (2), Co-leaders (3)
+  and Fight logs (4). Tab cycles through them. Hover over the race chart
+  to compare your result with the rival guild's for that round.
 - The first fight pauses to explain the controls. Choose Skip tutorial tips
   on any lesson card to turn those pauses off for this and future guilds.
   To turn them back on, open Settings (O), Game, First fight tips.
