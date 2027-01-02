@@ -902,6 +902,8 @@ void APaintedHud::DrawLoad()
 	if (!Hand || !Load.Draw) return;
 	if (!Load.bMoves) Load.bMoves = FVector2D::Distance(Load.From, Hand->Mouse) > 8 * Unit; // a click is no drag
 	if (!Load.bMoves) return;
+	// Draw the pinned slots beneath the dragged item and suppress the old item's tooltip.
+	if (Inspected.Id) DrawInspect();
 	TipTitle.Empty();
 	Load.Draw(Hand->Mouse.X / Unit, Hand->Mouse.Y / Unit);
 }

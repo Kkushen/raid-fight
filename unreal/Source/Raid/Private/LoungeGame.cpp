@@ -1270,7 +1270,8 @@ void ALoungeHud::DrawHUD()
 		}
 		for (const float Side : { -1.f, 1.f })
 		{
-			const float X = Across / 2 + Side * 353, Y = 335;
+			const FVector Lamp = Canvas->Project(FVector(Side * 395, -495, 162), false);
+			const float X = Lamp.X / Unit, Y = Lamp.Y / Unit;
 			const float Near = FMath::Clamp(1.f - float(FVector2D::Distance(Pointer, FVector2D(X, Y))) / 360.f, 0.f, 1.f);
 			Shine(X, Y, 112, FLinearColor(1.f, .55f, .18f, .2f + .1f * Near));
 			Shine(X, Y, 36, FLinearColor(1.f, .77f, .46f, .45f));

@@ -151,10 +151,13 @@ void APaintedHud::DrawInspect()
 	Face(Who.Id, Class, X + 56, Y + 60, 40, Of);
 	Say(Name, X + 108, Y + 34, Fit(Name, 15, 126), FLinearColor::White);
 	Say(FString::Printf(TEXT("Level %d"), Who.Level), X + 108, Y + 60, 11, Grey, 0, false);
-	const struct { FString Drawn; int32 Much; const TCHAR* Behind; } Sums[] = { { FString::Printf(TEXT("stat/main/%d"), Who.Main), Who.Power, TEXT("") }, { TEXT("stat/stamina"), Who.Stamina, TEXT("") }, { TEXT("stat/crit"), Who.Crit, TEXT("%") }, { TEXT("stat/haste"), Who.Haste, TEXT("%") } };
-	for (int32 i = 0; i < 4; i++)
+	int32 Armour = 0;
+	for (const RfItem& Item : InspectedHas) Armour += Item.Armour;
+	const struct { FString Drawn; int32 Much; const TCHAR* Behind; } Sums[] = { { FString::Printf(TEXT("stat/main/%d"), Who.Main), Who.Power, TEXT("") }, { TEXT("stat/stamina"), Who.Stamina, TEXT("") }, { TEXT("stat/crit"), Who.Crit, TEXT("%") }, { TEXT("stat/haste"), Who.Haste, TEXT("%") },
+		{ TEXT("role/0"), Armour, TEXT("%") }, { TEXT("stat/spirit"), Who.Spirit, TEXT("") } };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Sums); i++)
 	{
-		const float SX = X + 34 + i % 2 * 104, SY = Y + 134 + i / 2 * 38;
+		const float SX = X + 34 + i % 2 * 104, SY = Y + 117 + i / 2 * 35;
 		Symbol(Sums[i].Drawn, SX, SY + 10, 22, StatColour(Sums[i].Drawn));
 		Say(FString::Printf(TEXT("+%d%ls"), Sums[i].Much, Sums[i].Behind), SX + 20, SY, 12, White);
 	}
@@ -165,6 +168,7 @@ void APaintedHud::DrawInspect()
 		const float Left = X + First + Slot * Each, Middle = Left + Each / 2;
 		if (Slot == InspectedSlot) Fill(Left + 3, Y + 8, Each - 6, InspectH - 54, Faded(Brass, 0.2f)); // this is what would go
 		Slab(Middle - Size / 2, Y + 16, Size, Size, 7, ESlab::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent);
+		if (Has) Treasure(*Has, Middle - Size / 2 + 4, Y + 20, Size - 8, Size - 8, Size * 0.82f);
 		if (Slot == InspectedSlot && InspectDrop && Carries(TEXT("loot")))
 			Land(Left + 3, Y + 8, Each - 6, InspectH - 54, TEXT("loot"), MoveTemp(InspectDrop));
 		if (!Has)
@@ -173,8 +177,7 @@ void APaintedHud::DrawInspect()
 			Say(TEXT("Nothing"), Middle, Y + 116, 11, Grey, 0.5f, false);
 			continue;
 		}
-		Treasure(*Has, Middle - Size / 2 + 4, Y + 20, Size - 8, Size - 8, Size * 0.82f);
-		if (Over(Left, Y + 10, Each, 190)) ItemTip(*Has, Middle - 170, Y + 110);
+		if (!Load.bMoves && Over(Left, Y + 10, Each, 190)) ItemTip(*Has, Middle - 170, Y + 110);
 		const TArray<FString> Lines = Broken(FRules::Text(Has->Name), 11, Each - 12);
 		const int32 Many = FMath::Min(2, Lines.Num());
 		for (int32 i = 0; i < Many; i++) Say(i == 1 && Lines.Num() > 2 ? Cut(Lines[1] + TEXT(" ") + Lines[2], 11, Each - 12) : Lines[i], Middle, Y + 114 + i * 19, 11, QualityColour(Has->Quality), 0.5f);

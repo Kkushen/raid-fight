@@ -598,7 +598,7 @@ void AFightHud::DrawEnd()
 		if (bBooked && Report.First) Line = TEXT("First kill   ") + Line;
 		Say(Line, Middle, Offset + 154, 15, White, 0.5f);
 		FString Below;
-		if (bBooked && Drops.Num()) Below = TEXT("Click a raider to inspect gear. Drag an item to award it.");
+		if (bBooked && Drops.Num()) Below = TEXT("Click a raider to inspect gear. Drag a drop to their slot or portrait.");
 		if (bBooked && !bWon && Loot.Chest.Num()) Below = TEXT("No drops this pull. Earlier items are still in the guild chest.");
 		if (!bWon && Falls.Num()) // what most of them died of, so that the next try can go differently
 		{
