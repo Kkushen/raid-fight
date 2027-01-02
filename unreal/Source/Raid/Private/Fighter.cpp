@@ -135,7 +135,7 @@ void AFighter::Sit(float Seat)
 	Body->bEnableUpdateRateOptimizations = false;
 	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	if (UFighterAnim* A = Anim()) A->SetSeat(Seat / FMath::Max(0.1f, Look.Scale));
-	for (const TCHAR* Bone : { TEXT("weapon"), TEXT("weapon_l"), TEXT("weapon_r"), TEXT("bow_base"), TEXT("whip_base"), TEXT("outer_ring_base"), TEXT("portal_ring") })
+	for (const TCHAR* Bone : { TEXT("sword"), TEXT("sword_bottom"), TEXT("weapon"), TEXT("weapon_l"), TEXT("weapon_r"), TEXT("bow_base"), TEXT("whip_base"), TEXT("outer_ring_base"), TEXT("portal_ring") })
 		if (Body->GetBoneIndex(Bone) != INDEX_NONE) Body->HideBoneByName(Bone, PBO_None);
 	Body->TickAnimation(0.f, false);
 	Body->RefreshBoneTransforms();
