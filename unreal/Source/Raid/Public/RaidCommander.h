@@ -36,6 +36,7 @@ enum class EButton : int32
 	Covered,                                                   // a window. It only keeps clicks from what lies behind
 	Extra,                                                     // the places of the main bar after the fifth, as long as they are empty
 	LastExtra = Extra + 4,
+	SkipTips,
 	Continue,                                                  // a lesson was read
 	Frame = 100,
 	Special = 200,                                             // one for each raider, as the frames

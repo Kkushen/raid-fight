@@ -125,7 +125,7 @@ void ARaidCommander::Teach()
 	static TSet<FName> Learned; // once an evening is enough
 	const FRules& Rules = *Director->Rules();
 	static const bool bMute = FParse::Param(FCommandLine::Get(), TEXT("FightMute")); // for pictures
-	const bool bTeaches = !bMute && Director->IsLesson() && Rules.State.Teaches && // only the very first boss stops to explain
+	const bool bTeaches = FOptions::Get().Tips && !bMute && Director->IsLesson() && Rules.State.Teaches && // only the very first boss stops to explain
 		 !Director->bLead && !Rules.State.Over;
 	if (!bTeaches) Card.Reset();
 	else if (!Card)
@@ -318,6 +318,13 @@ void ARaidCommander::Buttons(float Seconds)
 
 void ARaidCommander::Press(EButton What)
 {
+	if (What == EButton::SkipTips && Card)
+	{
+		FOptions::Get().SkipTips();
+		Card.Reset();
+		Director->bHold = false;
+		return;
+	}
 	if (What == EButton::Options) { ShowOptions(true); return; }
 	if (What == EButton::Covered || (What >= EButton::Extra && What <= EButton::LastExtra)) return;
 	if (What == EButton::Arranged) { Arrange(false); return; }

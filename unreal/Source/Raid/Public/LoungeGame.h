@@ -152,9 +152,10 @@ protected:
 	virtual FString Doing() const override { return TEXT("in the lounge"); }
 
 private:
-	/** Somebody of the guild on a sofa, and what they wear. */
-	struct FGuest { int32 Id, Seat; FName Part; };
-	/** Two of the guild sit down, and whoever left it or changed clothes gets up. */
+	/** The player's raider keeps the same seat even while benched. */
+	UPROPERTY(Transient) TObjectPtr<AFighter> ChildBody;
+	int32 ChildId = 0;
+	FName ChildPart;
 	void Gather();
 	/** Has the next fight loaded while the player looks around. */
 	void Prepare();
@@ -162,9 +163,6 @@ private:
 	int32 Prepared = -1;        // for this boss
 	EPlace PlaceOf(int32 Id) const;
 
-	TArray<FGuest> Guests;
-	UPROPERTY(Transient) TArray<TObjectPtr<AFighter>> Bodies; // as Guests
-	float Left = 0;             // of a step
 	bool bLeaving = false;
 };
 

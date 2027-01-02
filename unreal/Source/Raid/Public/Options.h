@@ -12,6 +12,8 @@ struct RAID_API FOptions
 	int32 Frames = 60;   // a second at most, 0 for no limit
 	int32 Pace = 100;    // of the fight, in percent
 	int32 Music = 50;    // how loud, in percent. 0 is off
+	int32 Tips = 1;
+	void SkipTips() { Tips = 0; Save(); }
 	int32 Buttons = -1;  // 0 more of them with every stage, 1 only the basics, 2 all of them. -1 until Settle
 	bool bPilot = false; // the autopilot can be switched on in a fight. For trying things out, because in the game that is what a co-leader is for
 	bool bCurve = true;  // how well a call would work, drawn on every timer

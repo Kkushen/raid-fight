@@ -130,9 +130,17 @@ void AFighter::Place(const FVector2D& Where, const FVector2D& InFacing, bool bIn
 
 void AFighter::Sit(float Seat)
 {
-	if (UFighterAnim* A = Anim()) A->SetSeat(Seat);
+	// The hall takes one snapshot. Evaluate the pose before the first visible frame.
+	Body->bDisableClothSimulation = true;
+	Body->bEnableUpdateRateOptimizations = false;
+	Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	if (UFighterAnim* A = Anim()) A->SetSeat(Seat / FMath::Max(0.1f, Look.Scale));
 	for (const TCHAR* Bone : { TEXT("weapon"), TEXT("weapon_l"), TEXT("weapon_r"), TEXT("bow_base"), TEXT("whip_base"), TEXT("outer_ring_base"), TEXT("portal_ring") })
 		if (Body->GetBoneIndex(Bone) != INDEX_NONE) Body->HideBoneByName(Bone, PBO_None);
+	Body->TickAnimation(0.f, false);
+	Body->RefreshBoneTransforms();
+	Body->SetComponentTickEnabled(false);
+	Tall = Seat + Tall * 0.52f;
 }
 
 void AFighter::Snap()

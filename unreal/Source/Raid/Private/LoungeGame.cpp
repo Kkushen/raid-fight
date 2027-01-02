@@ -36,17 +36,7 @@ namespace
 	/** What somebody of the guild wears, for LoadLook. */
 	FName PartOf(const RfMember& Of) { return CastFor(FRules::Text(Of.Class), Of.Role, Of.Outfit); }
 
-	/** The sofas by the fire: centimetres, and where one looks from there. */
-	const struct { FVector2D Spot, Looks; } Seats[] = { { { 249, -384 }, { -1, 0 } }, { { -249, -384 }, { 1, 0 } } };
-	constexpr float SofaHeight = 40;
 
-	/** Who may sit there, the best first. Nobody stands around in the lounge: they all rest with their weapons drawn. Armour, wings and claws do not go with a sofa. */
-	const TCHAR* const Sitters[] = { TEXT("Gideon/"), TEXT("Aurora/"), TEXT("Countess/"), TEXT("Yin/"), TEXT("Kallari/"), TEXT("Sparrow/") };
-	int32 SitsWell(FName Part)
-	{
-		for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Sitters); i++) if (Part.ToString().StartsWith(Sitters[i])) return i;
-		return MAX_int32;
-	}
 }
 
 namespace
@@ -135,48 +125,35 @@ void ALoungeGame::Prepare()
 
 void ALoungeGame::Gather()
 {
-	UBackstage* Behind = UBackstage::Of(this);
+	const RfMember* Child = Members.FindByPredicate([](const RfMember& One) { return One.Own != 0; });
+	const FName Part = Child ? PartOf(*Child) : NAME_None;
 	bMissing = false;
-	for (int32 i = Guests.Num() - 1; i >= 0; i--)
-		if (!Members.ContainsByPredicate([&](const RfMember& One) { return One.Id == Guests[i].Id && PartOf(One) == Guests[i].Part; }))
-		{
-			Bodies[i]->Destroy();
-			Bodies.RemoveAt(i);
-			Guests.RemoveAt(i);
-		}
-	// whoever suits a sofa best, the party before the others
-	TArray<TPair<int32, const RfMember*>> Order;
-	for (const RfMember& One : Members)
-		if (const int32 How = SitsWell(PartOf(One)); How != MAX_int32 && !Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Id == One.Id; })) Order.Emplace(How + (One.InParty ? 0 : 100), &One);
-	Order.StableSort([](const auto& A, const auto& B) { return A.Key < B.Key; });
-	for (const auto& [How, One] : Order)
+	if (ChildBody && Child && ChildId == Child->Id && ChildPart == Part) return;
+	if (ChildBody)
 	{
-		if (Guests.Num() >= UE_ARRAY_COUNT(Seats)) break;
-		const FName Part = PartOf(*One);
-		if (Guests.ContainsByPredicate([&](const FGuest& Guest) { return Guest.Part == Part; })) continue; // no twins
-		if (Behind && !Behind->Has(Part)) { bMissing = true; break; }
-		const int32 Seat = Guests.ContainsByPredicate([](const FGuest& Guest) { return Guest.Seat == 0; }) ? 1 : 0;
-		AFighter* Body = GetWorld()->SpawnActor<AFighter>();
-		FFighterLook Dress = LoadLook(Part);
-		if (Dress.Rest) Dress.Idle = Dress.Rest;
-		Body->Dress(Dress, 1);
-		Body->Place(Seats[Seat].Spot, Seats[Seat].Looks, false);
-		Body->Snap();
-		Body->Sit(SofaHeight);
-		Guests.Add({ One->Id, Seat, Part });
+		ChildBody->Destroy();
+		ChildBody = nullptr;
 		bScreensDirty = true;
-		Bodies.Add(Body);
 	}
+	if (!Child) return;
+	if (UBackstage* Behind = UBackstage::Of(this); Behind && !Behind->Has(Part)) { bMissing = true; return; }
+	FFighterLook Dress = LoadLook(Part, true);
+	if (!Dress.Mesh) return;
+	if (Dress.Rest) Dress.Idle = Dress.Rest;
+	ChildId = Child->Id;
+	ChildPart = Part;
+	ChildBody = GetWorld()->SpawnActor<AFighter>();
+	ChildBody->Dress(Dress, 1);
+	ChildBody->Place({ 249, -384 }, { -1, 0 }, false);
+	ChildBody->Snap();
+	ChildBody->Sit(40);
+	bScreensDirty = true;
 }
 
 void ALoungeGame::Tick(float Seconds)
 {
 	Super::Tick(Seconds);
 	Prepare();
-	if (const UGameViewportClient* View = GetWorld()->GetGameViewport(); View && View->bDisableWorldRendering) return;
-	for (Left += Seconds; Left >= FRules::StepSeconds; Left -= FRules::StepSeconds)
-		for (int32 i = 0; i < Bodies.Num(); i++) Bodies[i]->Place(Seats[Guests[i].Seat].Spot, Seats[Guests[i].Seat].Looks, false);
-	for (AFighter* Body : Bodies) Body->Show(Left / FRules::StepSeconds, Seconds);
 }
 
 EPlace ALoungeGame::Under(const FVector& From, const FVector& Way) const
@@ -191,10 +168,10 @@ EPlace ALoungeGame::Under(const FVector& From, const FVector& Way) const
 		if (Room.IsValid && FMath::LineExtentBoxIntersection(Room, From, To, FVector::ZeroVector, At, Normal, Part) && Part < Nearest) { Nearest = Part; Best = What; }
 	};
 	for (int32 i = 0; i < Things.Num(); i++) Try(Things[i].Room.ExpandBy(4), (EPlace)i);
-	for (int32 i = 0; i < Bodies.Num(); i++)
+	if (ChildBody)
 	{
-		const FVector Feet = Bodies[i]->GetActorLocation();
-		Try(FBox(Feet - FVector(38, 38, 0), Feet + FVector(38, 38, Bodies[i]->Height())), PlaceOf(Guests[i].Id));
+		const FVector Feet = ChildBody->GetActorLocation();
+		Try(FBox(Feet - FVector(38, 38, 0), Feet + FVector(38, 38, ChildBody->Height())), PlaceOf(ChildId));
 	}
 	return Best;
 }
@@ -202,14 +179,13 @@ EPlace ALoungeGame::Under(const FVector& From, const FVector& Way) const
 FVector ALoungeGame::Above(EPlace What) const
 {
 	if (Things.IsValidIndex((int32)What)) { const FBox& Room = Things[(int32)What].Room; return FVector(Room.GetCenter().X, Room.GetCenter().Y, Room.Max.Z + 25); }
-	for (int32 i = 0; i < Bodies.Num(); i++) if (What == PlaceOf(Guests[i].Id)) return Bodies[i]->GetActorLocation() + FVector(0, 0, Bodies[i]->Height() + 25);
+	if (ChildBody && What == PlaceOf(ChildId)) return ChildBody->GetActorLocation() + FVector(0, 0, ChildBody->Height() + 25);
 	return FVector::ZeroVector;
 }
 
 AFighter* ALoungeGame::Body(int32 Id) const
 {
-	for (int32 i = 0; i < Bodies.Num(); i++) if (Guests[i].Id == Id) return Bodies[i];
-	return nullptr;
+	return ChildBody && ChildId == Id ? ChildBody.Get() : nullptr;
 }
 
 EPlace ALoungeGame::PlaceOf(int32 Id) const
@@ -427,7 +403,7 @@ void ALoungePlayer::PlayerTick(float Seconds)
 	const bool bMustMakeOwn = Game->Town.CanMakeOwn && Game->Rounds.IsEmpty();
 	if (Game->Town.Drafting) Opened = EPlace::Opening;
 	else if (bMustMakeOwn) Opened = EPlace::Own;
-	if (Opened == EPlace::Nothing && (Game->Town.HallTour & 64))
+	if (Opened == EPlace::Nothing && FOptions::Get().Tips && (Game->Town.HallTour & 64))
 	{
 		Hovered = EPlace::Nothing;
 		if (WasInputKeyJustPressed(EKeys::Enter) || WasInputKeyJustPressed(EKeys::Escape) || WasInputKeyJustPressed(EKeys::SpaceBar))
@@ -1272,7 +1248,7 @@ void ALoungeHud::DrawHUD()
 			Shine(X, Y, 43 + 12 * Wave, FLinearColor(.03f, .8f, 1.f, .14f + .26f * Wave));
 			Shine(X, Y, 16, FLinearColor(.48f, .97f, 1.f, .12f + .33f * Wave));
 		}
-		if (Game->Town.HallTour & 63)
+		if (FOptions::Get().Tips && (Game->Town.HallTour & 63))
 			for (int32 i = 0; i < Game->Things.Num(); i++)
 			{
 				const FBox& Bounds = Game->Things[i].Room;
@@ -1312,7 +1288,7 @@ void ALoungeHud::DrawHUD()
 		}
 	}
 	if (On != EPlace::Opening && On != EPlace::Ending && !(On == EPlace::Own && Game->Rounds.IsEmpty())) DrawNav();
-	if (On == EPlace::Nothing && !Player->bOptions && (Game->Town.HallTour & 64))
+	if (On == EPlace::Nothing && !Player->bOptions && FOptions::Get().Tips && (Game->Town.HallTour & 64))
 	{
 		Spots.Reset();
 		const float X = Across / 2 - 340;
@@ -1322,7 +1298,8 @@ void ALoungeHud::DrawHUD()
 		Tell(TEXT("Manage your raid from this hall. Recruit at the roster, hand out loot at the chest and choose a fight at the War Table."), Across / 2, 462, 584, 17, White, 0.5f);
 		VisitDot(X + 64, 570);
 		Say(TEXT("Each red dot disappears the first time you visit."), X + 90, 557, 15, White);
-		Press(X + 180, 608, 320, 56, TEXT("Explore the hall"), Spot(X + 180, 608, 320, 56, [this] { if (FGuild::Visit(6)) Game->Town.HallTour &= ~64; }), true, true);
+		Press(X + 40, 608, 270, 56, TEXT("Skip tutorial tips"), Spot(X + 40, 608, 270, 56, [] { FOptions::Get().SkipTips(); }));
+		Press(X + 330, 608, 310, 56, TEXT("Explore the hall"), Spot(X + 330, 608, 310, 56, [this] { if (FGuild::Visit(6)) Game->Town.HallTour &= ~64; }), true, true);
 		return;
 	}
 	if (Player->bNaming)

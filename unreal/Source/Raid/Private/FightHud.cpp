@@ -1709,6 +1709,9 @@ void AFightHud::DrawCard()
 	for (int32 i = 0; i < Lines.Num(); i++) Say(Lines[i], In, Y + 62 + i * 25, 15, White, 0, false);
 	const float Foot = Y + H - 48, Long = KeyBox(In, Foot, Key, Faded(Glint, Beat));
 	Head(Does, In + Long + 14, Foot + 3, 24, Glint);
+	const float SkipX = X + W - 228;
+	Press(SkipX, Foot - 6, 208, 38, TEXT("Skip tutorial tips"), Over(SkipX, Foot - 6, 208, 38));
+	Places.Insert({ FBox2D(FVector2D(SkipX, Foot - 6) * Unit, FVector2D(SkipX + 208, Foot + 32) * Unit), EButton::SkipTips }, 0);
 	Places.Insert({ FBox2D(FVector2D(In - 8, Foot - 8) * Unit, FVector2D(In + Long + 30 + HeadWide(Does, 24), Foot + 34) * Unit), Lesson.Answer }, 0); // or with the mouse
 }
 
