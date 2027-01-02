@@ -242,6 +242,17 @@ public static unsafe partial class Exports
                 Text = Number(Skills.Describe(Skills.Trained(s, rank), cls, m.Power)), Next = Number(more ? Skills.Describe(Skills.Trained(s, rank + 1), cls, m.Power) : ""),
             };
         }
+        // Interrupt is a shared action outside the rotation and has no ranks.
+        if (m.Role != Role.Healer && n < room)
+        {
+            bool fast = ((cls.Quirks | Loot.Effects(m)) & Quirk.QuickKick) != 0;
+            string range = fast || m.Role == Role.Ranged ? "27 m" : "Melee range";
+            into[n++] = new RfSkill
+            {
+                Id = Number("interrupt"), Name = Number("Interrupt"), School = (int)School.Physical,
+                Text = Number($"Stops an interruptible cast. {range}. {(fast ? 7 : 14)} s cooldown."),
+            };
+        }
         return n;
     }
 

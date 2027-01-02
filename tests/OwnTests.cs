@@ -206,7 +206,8 @@ public class OwnTests
             fixed (byte* id = Encoding.UTF8.GetBytes(cls.Id + "\0"), chosen = Encoding.UTF8.GetBytes(trait + "\0"))
             {
                 int count = skills(id, chosen, spells, 32);
-                Assert.Equal(Guild.Kit(child).Count(), count);
+                Assert.Equal(Guild.Kit(child).Count() + (cls.Role == Role.Healer ? 0 : 1), count);
+                if (cls.Role != Role.Healer) Assert.Equal((0, 0), (spells[count - 1].CanTrain, spells[count - 1].MostRanks));
                 for (int i = 0; i < count; i++) Assert.True(spells[i].Text != 0 && spells[i].Rank == 0);
                 int n = talents(id, chosen, picks, 32);
                 Assert.Equal(cls.Tree.Sum(row => row.Length), n);

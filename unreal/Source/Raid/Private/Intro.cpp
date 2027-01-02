@@ -140,39 +140,31 @@ void ALoungeHud::IntroDraft(float X, float W)
 		if (!Game->Members.IsValidIndex(i)) continue;
 		const RfMember& M = Game->Members[i];
 		const float L = X + n % 5 * Step, Y = 221 + n / 5 * 341;
-		const bool bOn = (Player->Picks & Bit) != 0, bDamageFull = !bOn && M.Role >= 2 && Damage == 3;
-		const bool bHover = Spot(L, Y, Width, 278, [this, i, Bit, bOn, bDamageFull]
-		{
-			if (!bPinnedVolunteer) IntroWho = i;
-			if (bDamageFull) return;
-			const int32 Job = Game->Members[i].Role;
-			if (!bOn && Job < 2)
-				for (int32 j = 0; j < Game->Members.Num(); j++)
-					if (Game->Members[j].Role == Job) Player->Picks &= ~(1 << j);
-			Player->Picks ^= Bit;
-		});
-		if (bHover && !bPinnedVolunteer) IntroWho = i;
-		Slab(L, Y, Width, 278, 10, bOn ? ESlab::Chosen : ESlab::Dull, bOn ? Glint : bHover ? Brass : Bronze, Shown);
-		const float Light = Shown * (bDamageFull ? 0.45f : bOn || bHover || IntroWho == i ? 1.f : 0.8f);
+		const bool bOn = (Player->Picks & Bit) != 0;
+		const bool bFullRole = !bOn && (M.Role == 0 ? Tanks == 1 : M.Role == 1 ? Healers == 1 : Damage == 3);
+		const bool bHover = Spot(L, Y, Width, 278, [this, i] { IntroWho = i; });
+		const bool bSelected = IntroWho == i;
+		Slab(L, Y, Width, 278, 10, bSelected ? ESlab::Chosen : ESlab::Dull, bSelected ? Glint : bHover || bOn ? Brass : Bronze, Shown);
+		const float Light = Shown * (bSelected || bHover || bOn ? 1.f : bFullRole ? .6f : .85f);
 		if (!Illustration(M.Id, L + 5, Y + 5, Width - 10, 205, Light))
 			Painting(M.Id, ClassOf(M), L + 5, Y + 5, FMath::Min(205.f, Width - 10), Light);
 		Fade(L + 5, Y + 105, Width - 10, 105, Faded(Night, Shown));
 		Fill(L + 5, Y + 5, 74, 30, Faded(Night, 0.8f));
 		Stars(M.Tier, L + 20, Y + 20, 10);
 		if (bOn) { Fill(L + Width - 90, Y + 5, 85, 30, Night); Say(TEXT("Picked"), L + Width - 48, Y + 9, 13, Glint, 0.5f); }
-		Say(FRules::Text(M.Name), L + Width / 2, Y + 166, 18, White, 0.5f);
-		const FString Label = FString(Roles[M.Role]) + TEXT("   /   ") + Pretty(ClassOf(M));
-		Say(Label, L + Width / 2, Y + 215, Fit(Label, 15, Width - 14), Glint, 0.5f);
-		Say(FRules::Text(M.Trait), L + Width / 2, Y + 247, 13, White, 0.5f);
-		const bool bPin = Spot(L, Y + 281, Width, 43, [this, i]
+		Crest(TEXT("class/") + ClassOf(M), L + 28, Y + 185, 19, false, Shown);
+		const FString Name = FRules::Text(M.Name);
+		Say(Name, L + 54, Y + 167, Fit(Name, 18, Width - 62), White);
+		Say(Roles[M.Role], L + Width / 2, Y + 215, 15, Glint, .5f);
+		Say(FRules::Text(M.Trait), L + Width / 2, Y + 247, 13, White, .5f);
+		const bool bRecruit = !bFullRole && Spot(L, Y + 281, Width, 43, [this, i, Bit]
 		{
-			bPinnedVolunteer = !bPinnedVolunteer || IntroWho != i;
 			IntroWho = i;
+			Player->Picks ^= Bit;
 		});
-		const bool bPinned = bPinnedVolunteer && IntroWho == i;
-		Press(L, Y + 281, Width, 43, bPinned ? TEXT("Unpin") : TEXT("Inspect"), bPin || bPinned);
+		Press(L, Y + 281, Width, 43, bOn ? TEXT("Remove") : bFullRole ? TEXT("Role full") : TEXT("Recruit"), bRecruit, !bFullRole);
 	}
-	Say(TEXT("Hover to compare. Pin a raider with Inspect to read their abilities and talents."), X + Step * 2.5f, 910, 14, Grey, 0.5f);
+	Say(TEXT("Click a portrait for details. Recruit adds a raider to your five. Remove frees their spot."), X + Step * 2.5f, 910, 14, Grey, .5f);
 	if (!Game->Members.IsValidIndex(IntroWho)) return;
 	const RfMember& Who = Game->Members[IntroWho];
 	Game->Study(Who);
@@ -257,11 +249,12 @@ const RfMember* ALoungeHud::IntroFaces(float X, float W, float Y, float Size)
 
 void ALoungeHud::IntroFive(float X, float W)
 {
-	Tell(TEXT("Raiders use abilities on their own. Pick a portrait to see who can interrupt a cast or heal an ally."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
+	Tell(TEXT("Raiders use abilities on their own. Tanks and damage dealers can interrupt casts. Healers cannot."), X + W / 2, 116, W - 200, 18, Faded(White, Shown), 0.5f);
 	const RfMember* Who = IntroFaces(X, W, 180, 200);
 	if (!Who) return;
 	Say(FRules::Text(Who->Name) + TEXT(", ") + FRules::Text(Who->Temper), X, 474, 15, Faded(Glint, Shown));
 	Section(TEXT("Abilities"), X, 510, W);
+	Say(Who->Role == 1 ? TEXT("Cannot interrupt") : TEXT("Can interrupt"), X + W, 510, 15, Who->Role == 1 ? Grey : Glint, 1);
 	constexpr float Gap = 16;
 	const float Each = (W - 2 * Gap) / 3;
 	int32 Most = 1;

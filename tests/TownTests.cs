@@ -633,7 +633,8 @@ public unsafe class TownTests(ITestOutputHelper output)
                 Assert.Equal(11, talents(her, p, 12));
                 Assert.Equal((0, 1, 1, 0, 5), (p[0].Chosen, p[3].Chosen, p[3].Open, p[4].Open, p[4].OpensAt));
                 Assert.Equal((1, 0), (train(her, fireball), train(her, nonsense)));
-                Assert.Equal(6, skills(her, k, 12));
+                Assert.Equal(7, skills(her, k, 12));
+                Assert.Equal(("Interrupt", "Stops an interruptible cast. 27 m. 14 s cooldown.", 0), (Say(k[6].Name), Say(k[6].Text), k[6].CanTrain));
                 Assert.Equal((1, "Hits for 15.6. Hurts for 1.11 every second for 4 s. Adds 1 to embers. Costs 2 mana. Takes 2 s to cast."), (k[4].Rank, Say(k[4].Text)));
                 Assert.Equal(1, drill(her, awareness));
                 delegate* unmanaged[Cdecl]<RfLeader*, int, int> leaders = &Exports.GuildLeaders;

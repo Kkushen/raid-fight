@@ -124,7 +124,7 @@ void ALoungeHud::DrawOwn()
 	constexpr int32 Columns = 6;
 	constexpr float Gap = 12, Tall = 98;
 	const float Wide1 = (LW - (Columns - 1) * Gap) / Columns;
-	Tell(TEXT("Your son or daughter has volunteered. Choose their class, look and trait, then spend eight points on habits."), PX, 93, LW, 15, Faded(White, Shown));
+	Tell(TEXT("Your child has volunteered. Choose their class, look and trait, then spend eight points on habits."), PX, 93, LW, 15, Faded(White, Shown));
 	for (int32 i = 0; i < New.Classes.Num(); i++)
 	{
 		const RfClass& One = New.Classes[i];

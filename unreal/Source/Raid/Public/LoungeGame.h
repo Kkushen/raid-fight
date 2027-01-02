@@ -288,7 +288,6 @@ private:
 	void IntroGear(float X, float W);
 	void IntroDraft(float X, float W);
 	int32 DraftTab = 0;
-	bool bPinnedVolunteer = false;
 	FString PreviewClass;
 	int32 PreviewTrait = 0;
 	TArray<RfSkill> ChildSkills;

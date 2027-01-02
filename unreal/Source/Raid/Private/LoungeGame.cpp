@@ -1270,7 +1270,17 @@ void ALoungeHud::DrawHUD()
 				if (!(Game->Town.HallTour & (1 << i)) || !Bounds.IsValid) continue;
 				const FVector At = Canvas->Project(Bounds.GetCenter(), false);
 				if (At.Z <= 0) continue;
-				const float X = At.X / Unit, Y = At.Y / Unit;
+				FVector2D Offset = FVector2D::ZeroVector;
+				switch ((EPlace)i)
+				{
+					case EPlace::Roster: Offset = { 88, -48 }; break;
+					case EPlace::Quests: Offset = { 62, 42 }; break;
+					case EPlace::Loot: Offset = { -58, -30 }; break;
+					case EPlace::Merchant: Offset = { -92, -56 }; break;
+					case EPlace::Guild: Offset = { 0, 52 }; break;
+					default: break;
+				}
+				const float X = At.X / Unit + Offset.X, Y = At.Y / Unit + Offset.Y;
 				VisitDot(X, Y);
 				Spot(X - 16, Y - 16, 32, 32, [this, i] { Player->Open((EPlace)i); });
 			}
@@ -1308,12 +1318,10 @@ void ALoungeHud::DrawHUD()
 		Spots.Reset();
 		const float X = Across / 2 - 340;
 		Fill(0, 0, Across, Lowest, Faded(Night, 0.53f));
-		Sheet(X, 350, 680, 350);
-		Head(TEXT("Your headquarters"), Across / 2, 396, 32, Glint, 0.5f);
-		Tell(TEXT("Manage your raid from this hall. Recruit at the roster, hand out loot at the chest and choose a fight at the War Table."), Across / 2, 462, 584, 17, White, 0.5f);
-		VisitDot(X + 64, 570);
-		Say(TEXT("Each red dot disappears the first time you visit."), X + 90, 557, 15, White);
-		Press(X + 180, 608, 320, 56, TEXT("Explore the hall"), Spot(X + 180, 608, 320, 56, [this] { if (FGuild::Visit(6)) Game->Town.HallTour &= ~64; }), true, true);
+		Sheet(X, 374, 680, 302);
+		Head(TEXT("Your headquarters"), Across / 2, 412, 32, Glint, 0.5f);
+		Tell(TEXT("Manage your raid from this hall. Recruit at the roster, hand out loot at the chest and choose a fight at the War Table."), Across / 2, 478, 584, 17, White, 0.5f);
+		Press(X + 180, 582, 320, 56, TEXT("Explore the hall"), Spot(X + 180, 582, 320, 56, [this] { if (FGuild::Visit(6)) Game->Town.HallTour &= ~64; }), true, true);
 		return;
 	}
 	if (Player->bNaming)

@@ -26,7 +26,7 @@ If it runs slowly, lower Graphics or Picture in Settings (O).
 FIRST STEPS
 
 - Draft one tank, one healer and three damage dealers. Then create your
-  son or daughter. They will be on the couch in your headquarters.
+  child. They will be on the couch in your headquarters.
 - Manage your team in Roster (R). Pick a boss at the War Table (B).
 - Open Guild (G) for Overview (1), Manager talents (2), Co-leaders (3)
   and Fight logs (4). Tab cycles through them. Hover over the race chart
