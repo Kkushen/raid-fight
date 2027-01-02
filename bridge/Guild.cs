@@ -136,7 +136,7 @@ public static unsafe partial class Exports
     [UnmanagedCallersOnly(EntryPoint = "rf_guild_path", CallConvs = [typeof(CallConvCdecl)])]
     public static int GuildPath(byte* member, RfItem* into, int room)
     {
-        try { return Fill(Loot.Path(Anybody(member).Wears), into, room); }
+        try { return Fill(Loot.IntroGear(Anybody(member).Wears), into, room); }
         catch (Exception e) { return Fail(e); }
     }
 

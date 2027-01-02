@@ -154,7 +154,21 @@ public class LootTests(ITestOutputHelper output)
         Assert.True(off < 0.08, $"{cls} is off by {off:0.0%}");
     }
 
-    /// <summary>What the intro shows of the way ahead.</summary>
+    [Theory, MemberData(nameof(Everybody))]
+    public void TheIntroShowsWhichSlotsAddHealth(string cls)
+    {
+        Wearer who = Classes.Get(cls).Wears;
+        Item[] examples = Loot.IntroGear(who);
+        Assert.Equal(new[] { Slot.Weapon, Slot.Lower, Slot.Ring }, examples.Select(i => i.Slot));
+        Assert.All(examples, i =>
+        {
+            Assert.True(i.Suits(who));
+            Assert.Equal(examples[0].Level, i.Level);
+            Assert.Equal(Loot.PointsOf(i.Level, i.Quality), i.Total);
+            Assert.Equal(i.Slot == Slot.Lower ? i.Level : 0, i.Armour);
+        });
+    }
+
     [Theory, MemberData(nameof(Everybody))]
     public void TheWeaponsAheadFitAndGetBetter(string cls)
     {

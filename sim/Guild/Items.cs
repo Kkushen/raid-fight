@@ -320,6 +320,22 @@ public static class Loot
         return new Item($"path_{boss.Id}", boss.Drops.Weapons[(int)who.Weapon - 1], Slot.Weapon, Quality.Rare, level, who.Main) { Kind = who.Weapon, Points = might, Bonus = Bonus.Crit, Amount = points - might, From = boss.Name };
     })];
 
+    // Same level, different slots. Previewing these never spends a loot roll.
+    public static Item[] IntroGear(Wearer who)
+    {
+        EncounterDef boss = Brannoch.Boss;
+        int level = LevelOf(boss);
+        Set set = boss.Drops;
+        return [
+            new Item("example_weapon", set.Weapons[(int)who.Weapon - 1], Slot.Weapon, Quality.Uncommon, level, who.Main)
+                { Kind = who.Weapon, Points = PointsOf(level, Quality.Uncommon), From = boss.Name },
+            new Item("example_legs", set.Lowers[(int)who.Main - 1], Slot.Lower, Quality.Uncommon, level, who.Main)
+                { Points = PointsOf(level, Quality.Uncommon), ArmourPoints = level, From = boss.Name },
+            new Item("example_ring", set.Rings[0], Slot.Ring, Quality.Rare, level, MainStat.Any)
+                { Points = 1, Bonus = Bonus.Crit, Amount = PointsOf(level) - 1, From = boss.Name },
+        ];
+    }
+
     private static Item Roll(EncounterDef boss, Wearer wearer, int size, Random rng)
     {
         Set set = boss.Drops;
