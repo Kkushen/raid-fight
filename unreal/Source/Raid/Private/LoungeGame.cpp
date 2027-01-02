@@ -126,7 +126,9 @@ void ALoungeGame::Prepare()
 void ALoungeGame::Gather()
 {
 	const RfMember* Child = Members.FindByPredicate([](const RfMember& One) { return One.Own != 0; });
-	const FName Part = Child ? PartOf(*Child) : NAME_None;
+	FName Part = Child ? PartOf(*Child) : NAME_None;
+	// Antlers is a rigid display mesh. Its Northern Mystic counterpart has jointed legs.
+	if (Part == TEXT("Morigesh/Antlers")) Part = TEXT("Morigesh/NorthernMystic");
 	bMissing = false;
 	if (ChildBody && Child && ChildId == Child->Id && ChildPart == Part) return;
 	if (ChildBody)
@@ -1254,15 +1256,28 @@ void ALoungeHud::DrawHUD()
 	if (On == EPlace::Nothing)
 	{
 		HallScreens();
-		// A little motion on the glass without rendering the room again.
+		// Spill light on the cached room. Only the pointer and station focus change it.
+		const FVector2D Pointer = Player->Mouse / Unit;
+		const float Focus = Player->Hovered == EPlace::War ? 1.f : 0.f;
 		if (!Game->ChartGate.IsZero())
 		{
 			const FVector Gate = Canvas->Project(Game->ChartGate, false);
-			const float Wave = .5f + .5f * FMath::Sin(GetWorld()->GetTimeSeconds() * 1.24);
 			const float X = Gate.X / Unit, Y = Gate.Y / Unit;
-			Shine(X, Y, 43 + 12 * Wave, FLinearColor(.03f, .8f, 1.f, .14f + .26f * Wave));
-			Shine(X, Y, 16, FLinearColor(.48f, .97f, 1.f, .12f + .33f * Wave));
+			Shine(X, Y, 66, FLinearColor(.03f, .8f, 1.f, .32f + .2f * Focus));
+			Shine(X, Y, 19, FLinearColor(.48f, .97f, 1.f, .5f));
+			Shine(X, Y + 108, 166, FLinearColor(.07f, .65f, .95f, .12f + .10f * Focus));
+			Shine(X, Y + 278, 155, FLinearColor(.05f, .55f, .75f, .075f));
 		}
+		for (const float Side : { -1.f, 1.f })
+		{
+			const float X = Across / 2 + Side * 353, Y = 335;
+			const float Near = FMath::Clamp(1.f - float(FVector2D::Distance(Pointer, FVector2D(X, Y))) / 360.f, 0.f, 1.f);
+			Shine(X, Y, 112, FLinearColor(1.f, .55f, .18f, .2f + .1f * Near));
+			Shine(X, Y, 36, FLinearColor(1.f, .77f, .46f, .45f));
+			Shine(X, Y + 155, 132, FLinearColor(1.f, .55f, .18f, .085f));
+		}
+		if (Player->Hovered != EPlace::Nothing && !Covers(Player->Mouse))
+			Shine(Pointer.X, Pointer.Y, 105, FLinearColor(1.f, .74f, .34f, .18f));
 		if (Game->Town.HallTour & 63)
 			for (int32 i = 0; i < Game->Things.Num(); i++)
 			{

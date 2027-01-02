@@ -549,6 +549,7 @@ FString FGuild::Says(const RfItem& Item)
 	TArray<FString> Parts;
 	if (Item.Power) Parts.Add(FString::Printf(TEXT("+%d %ls"), Item.Power, Mains[FMath::Clamp(Item.Main, 0, 3)]));
 	if (Item.Crit) Parts.Add(FString::Printf(TEXT("+%d%% crit"), Item.Crit));
+	if (Item.Armour) Parts.Add(FString::Printf(TEXT("+%d%% base health"), Item.Armour));
 	if (Item.Stamina) Parts.Add(FString::Printf(TEXT("+%d stamina"), Item.Stamina));
 	if (Item.Spirit) Parts.Add(FString::Printf(TEXT("+%d spirit"), Item.Spirit));
 	if (Item.Haste) Parts.Add(FString::Printf(TEXT("+%d%% haste"), Item.Haste));

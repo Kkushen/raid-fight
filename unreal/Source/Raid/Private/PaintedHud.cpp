@@ -699,6 +699,7 @@ FLinearColor APaintedHud::StatColour(const FString& Key)
 	if (Key == TEXT("stat/main/3")) return Hex(TEXT("579aff"));
 	if (Key == TEXT("stat/spirit")) return Hex(TEXT("8de6ff"));
 	if (Key == TEXT("stat/haste")) return Hex(TEXT("ffeb50"));
+	if (Key == TEXT("role/0")) return Hex(TEXT("74e1d6"));
 	if (Key == TEXT("stat/crit")) return Hex(TEXT("ff963c"));
 	if (Key == TEXT("stat/power")) return Hex(TEXT("eec273"));
 	if (Key == TEXT("trait/rotation") || Key == TEXT("lead/off")) return Hex(TEXT("c697ff"));
@@ -721,8 +722,8 @@ void APaintedHud::StatTile(const FString& Key, float X, float Y, float Size)
 
 void APaintedHud::ItemStats(const RfItem& Item, float X, float Y, float Width)
 {
-	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/stamina"), TEXT("stat/spirit"), TEXT("stat/haste") };
-	const int32 Values[] = { Item.Power, Item.Crit, Item.Stamina, Item.Spirit, Item.Haste };
+	static const TCHAR* Kinds[] = { TEXT("stat/power"), TEXT("stat/crit"), TEXT("stat/stamina"), TEXT("stat/spirit"), TEXT("stat/haste"), TEXT("role/0") };
+	const int32 Values[] = { Item.Power, Item.Crit, Item.Stamina, Item.Spirit, Item.Haste, Item.Armour };
 	int32 Lines = 0;
 	for (int32 Value : Values) if (Value > 0) ++Lines;
 	if (!Lines && Item.Text)
@@ -732,7 +733,7 @@ void APaintedHud::ItemStats(const RfItem& Item, float X, float Y, float Width)
 		return;
 	}
 	const bool bWrap = Lines > 2 && Width < Lines * 61;
-	const int32 Columns = bWrap ? 2 : Lines;
+	const int32 Columns = bWrap ? (Lines + 1) / 2 : Lines;
 	const bool bCompact = bWrap || Width < Columns * 70;
 	const float Step = FMath::Min(78.f, Width / FMath::Max(1, Columns));
 	int32 Index = 0;
@@ -744,7 +745,7 @@ void APaintedHud::ItemStats(const RfItem& Item, float X, float Y, float Width)
 		const float At = X + (Index % Columns - (AcrossRow - 1) / 2.f) * Step;
 		const float Top = Y + (bWrap ? Row * 18 - 5 : 0);
 		const FString Key = !i && Item.Main ? FString::Printf(TEXT("stat/main/%d"), Item.Main) : FString(Kinds[i]);
-		const FString Text = FString::Printf(TEXT("+%d%ls"), Values[i], i == 1 || i == 4 ? TEXT("%") : TEXT(""));
+		const FString Text = FString::Printf(TEXT("+%d%ls"), Values[i], i == 1 || i == 4 || i == 5 ? TEXT("%") : TEXT(""));
 		const float Icon = bCompact ? 15 : 20;
 		const int32 Size = Fit(Text, bCompact ? 10 : 12, Step - Icon - 4);
 		const float Left = At - (Icon + 3 + Wide(Text, Size)) / 2;
@@ -787,9 +788,9 @@ void APaintedHud::ItemTip(const RfItem& Item, float X, float Y)
 	const int32 Main = FMath::Clamp(Item.Main, 0, 3);
 	if (Item.Power) TipRows.Add({ Main ? FString::Printf(TEXT("stat/main/%d"), Main) : FString(TEXT("stat/power")), FString::Printf(TEXT("+%d %ls"), Item.Power, Names[Main]),
 		FString::Printf(TEXT("+%d%% base damage and healing.%ls"), Item.Power, Main ? TEXT("") : TEXT(" Adapts to the wearer's main stat.")) });
-	if (Item.Armour) TipRows.Add({ TEXT("role/0"), TEXT("Armour bonus"), FString::Printf(TEXT("+%d%% base health from this piece."), Item.Armour) });
+	if (Item.Armour) TipRows.Add({ TEXT("role/0"), FString::Printf(TEXT("+%d%% base health"), Item.Armour), TEXT("From armour on chest or leg gear. Adds to Stamina.") });
 	if (Item.Crit) TipRows.Add({ TEXT("stat/crit"), FString::Printf(TEXT("+%d%% crit"), Item.Crit), TEXT("Raises critical chance. Critical hits and heals start at 180%.") });
-	if (Item.Stamina) TipRows.Add({ TEXT("stat/stamina"), FString::Printf(TEXT("+%d stamina"), Item.Stamina), FString::Printf(TEXT("%.3g%% more health."), Item.Stamina * 1.5f) });
+	if (Item.Stamina) TipRows.Add({ TEXT("stat/stamina"), FString::Printf(TEXT("+%d stamina"), Item.Stamina), FString::Printf(TEXT("+%.3g%% of base health. Adds to armour."), Item.Stamina * 1.5f) });
 	if (Item.Spirit) TipRows.Add({ TEXT("stat/spirit"), FString::Printf(TEXT("+%d spirit"), Item.Spirit), FString::Printf(TEXT("%d more mana a minute, out of 100. Only for those who use mana."), Item.Spirit) });
 	if (Item.Haste) TipRows.Add({ TEXT("stat/haste"), FString::Printf(TEXT("+%d%% haste"), Item.Haste), TEXT("Attacks, casts and everything over time are that much faster.") });
 }
@@ -1072,7 +1073,7 @@ void APaintedHud::DrawMechanics(float X, float Y, float W)
 		{ TEXT("stat/spirit"), TEXT("Spirit"), TEXT("+1 restores 1 extra mana per minute for mana users.") }
 	};
 	static const FEntry Gear[] = {
-		{ TEXT("role/0"), TEXT("Armour"), TEXT("+1 adds 1% of base health.") },
+		{ TEXT("role/0"), TEXT("Armour"), TEXT("Chest and leg gear add 1% base health per item level.") },
 		{ TEXT("slot/3"), TEXT("Rings"), TEXT("Any class can wear a ring. Its main stat adapts to the wearer.") },
 		{ TEXT("slot/4"), TEXT("Trinkets"), TEXT("One slot per raider. Some grant only a special effect.") },
 		{ TEXT("trait/footwork"), TEXT("Paw Print in Amber"), TEXT("Run 15% faster. Only the strongest passive speed bonus applies.") },

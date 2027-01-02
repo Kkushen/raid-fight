@@ -302,7 +302,9 @@ void ALoungeHud::IntroGear(float X, float W)
 		Say(Stats[i].Name, At + 56, 326, 16, White);
 		Say(Stats[i].Text, At + 56, 358, 13, Grey);
 	}
-	Tell(TEXT("Each main point adds 1% base damage and healing. All healers use Intellect. Chest pieces and legwear also grant health. Check the tooltip for the exact bonus."), Left, 416, Each, 15, White);
+	Tell(TEXT("Each main point adds 1% base damage and healing. All healers use Intellect."), Left, 396, Each, 15, White);
+	StatTile(TEXT("role/0"), Left, 466, 40);
+	Tell(TEXT("Only chest and leg gear add 1% base health per item level. This shield shows that bonus. Stamina adds to it."), Left + 56, 455, Each - 56, 14, White);
 	const float Right = Left + Span - Each;
 	Head(TEXT("Secondary stats"), Right, 148, 32, White);
 	Tell(TEXT("Every point works on its own. Your one trinket slot can also give you a special effect, like faster movement or less stress."), Right, 208, Each, 16, White);

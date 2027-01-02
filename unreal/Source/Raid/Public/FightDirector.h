@@ -156,8 +156,7 @@ private:
 	void MarkPull();                       // how close anybody may come before it begins
 	void Break(const AStaticMeshActor& Rock);
 	void Crumble();
-	void FindPortal();
-	void ShowThreat(float Seconds);
+	void PrepareScenery();
 	/** He roars, and with a few bosses the light changes. Nobody loses the camera or a command for that. */
 	void ShowTurn(float Seconds);
 	void ShowEntrance(float Seconds);
@@ -202,13 +201,6 @@ private:
 	bool bOurs = false;
 	bool bLesson = false, bDummies = false;
 	float Waiting = 0;
-
-	// the great ring behind the boss turns red when something bad is about to happen
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Portal;
-	UPROPERTY(Transient) TArray<TObjectPtr<ULightComponent>> PortalLights;
-	TArray<float> PortalPower;
-	FLinearColor PortalColour = FLinearColor::White;
-	float Threat = 0, PortalShown = -1;
 
 	// what the turn of the fight changes, and how it was
 	UPROPERTY(Transient) TObjectPtr<class UDirectionalLightComponent> Sun;

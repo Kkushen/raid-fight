@@ -201,7 +201,7 @@ protected:
 	void TipRow(const FString& Icon, const FString& Title, const FString& Detail = {}) { TipRows.Add({ Icon, Title, Detail }); }
 	void ItemTip(const RfItem& Item, float X, float Y);
 	/** Who somebody is and everything they wear, on top like a Tip. Slot is marked. In Handout.cpp. */
-	void Inspect(const RfMember& Who, const TArray<RfItem>& Has, int32 Slot, float X, float Y) { Inspected = Who; InspectedHas = Has; InspectedSlot = Slot; InspectedAt = FVector2D(X, Y); }
+	void Inspect(const RfMember& Who, const TArray<RfItem>& Has, int32 Slot, float X, float Y, TFunction<void(int32)> Drop = nullptr) { InspectDrop = MoveTemp(Drop); Inspected = Who; InspectedHas = Has; InspectedSlot = Slot; InspectedAt = FVector2D(X, Y); }
 	/** The Tip of this frame goes above this line instead. */
 	void TipAbove(float Y) { TipFoot = Y; }
 	static constexpr float InspectW = 940; // on a line of its own: together the compiler takes the second one for an export
@@ -245,6 +245,7 @@ private:
 	TArray<FTipRow> TipRows;    // below its text
 	RfMember Inspected{};          // see Inspect. Without an Id nobody is
 	TArray<RfItem> InspectedHas;
+	TFunction<void(int32)> InspectDrop;
 	int32 InspectedSlot = INDEX_NONE;
 	FVector2D InspectedAt = FVector2D::ZeroVector;
 	void DrawInspect();

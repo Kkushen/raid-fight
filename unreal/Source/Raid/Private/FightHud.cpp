@@ -516,7 +516,11 @@ void AFightHud::DrawTakers(float W, const TArray<FString>& Risen)
 		if (bPinned)
 		{
 			const float CenterX = Across / 2;
-			Inspect(Who, Loot.Worn[To], Now ? Now->Slot : INDEX_NONE, CenterX - InspectW / 2, 16);
+			Inspect(Who, Loot.Worn[To], Now ? Now->Slot : INDEX_NONE, CenterX - InspectW / 2, 16,
+				bCan ? TFunction<void(int32)>([this, To, Id = Now->Id](int32 Which)
+				{
+					if (Which == Id && Loot.Item() && Loot.Item()->Id == Id) Loot.Give(To);
+				}) : nullptr);
 			const float At = 16 + InspectH + 10;
 			Press(CenterX + 80, At, 180, 40, TEXT("Unpin"), Spot(CenterX + 80, At, 180, 40, [this] { PinnedRaider = 0; }));
 			if (Now)
@@ -612,6 +616,7 @@ void AFightHud::DrawEnd()
 	float Y = Offset + 217;
 	TArray<FString> Risen;
 	if (bBooked && Report.LevelUps) FRules::Text(Report.LevelUps).ParseIntoArray(Risen, TEXT(","));
+	const float RewardHeight = bBooked ? (Report.Shared ? 88.f : 76.f) + (Report.ManagerLevel ? 24.f : 0.f) : 0.f;
 	if (bBooked && !PinnedRaider)
 	{
 		// ---- what it paid, counted up ----
@@ -635,13 +640,12 @@ void AFightHud::DrawEnd()
 		FString Of;
 		if (Report.Shared) Of += FString::Printf(TEXT("%ls%d for your co-leader"), Of.IsEmpty() ? TEXT("") : TEXT(", "), Report.Shared);
 		if (!Of.IsEmpty()) Say(Of, Middle, Y + 50, 12, Report.Bounty ? Brass : Grey, 0.5f, false);
-		Y += Of.IsEmpty() ? 76 : 88;
 		if (Report.ManagerLevel)
 		{
-			Say(FString::Printf(TEXT("You are a level %d manager now, with a talent point to spend"), Report.ManagerLevel), Middle, Y - 14, 14, Faded(Glint, In(0.8f)), 0.5f);
-			Y += 24;
+			Say(FString::Printf(TEXT("You are a level %d manager now, with a talent point to spend"), Report.ManagerLevel), Middle, Y + RewardHeight - 38, 14, Faded(Glint, In(0.8f)), 0.5f);
 		}
 	}
+	Y += RewardHeight;
 	if (Drops.Num() && Age > 0.4f)
 	{
 		constexpr float Gap = 14;
@@ -649,8 +653,8 @@ void AFightHud::DrawEnd()
 		const int32 Rows = FMath::DivideAndRoundUp(Drops.Num(), Columns);
 		const float W = FMath::Min(236.f, (Room - (Columns - 1) * Gap) / Columns);
 		const float H = FMath::Min(Rows > 1 ? 206.f : 262.f, CardHigh(W));
-		if (Rows == 1) Y += 62;
-		if (PinnedRaider) Y = 348;
+		// Inspection and the result share a header. Never move a drop under the cursor.
+		Y = FMath::Max(348.f, Y + (Rows == 1 ? 62.f : 0.f));
 		Shown = In(0.4f);
 		if (bBooked && (!Loot.Item() || !Drops.ContainsByPredicate([this](const RfItem& One) { return One.Id == Loot.Item()->Id; })))
 			if (const RfItem* First = Drops.FindByPredicate([this](const RfItem& One) { return Waits(One.Id); })) Loot.Pick(First->Id); // what fell here comes first
@@ -1304,7 +1308,7 @@ void AFightHud::DrawButtons()
 		for (EButton Place : Main) if (Shows(Place)) Bar.Add(Place);
 		for (int32 i = 0; i < FFightKeys::Get().Main() - FFightKeys::Least; i++) if (const EButton Place = (EButton)((int32)EButton::Extra + i); Shows(Place) || FFightKeys::Get().At(Place) == EButton::None) Bar.Add(Place);
 		const bool bLesson = Director->IsLesson();
-		const float Big = bLesson ? 84 : 58, Step = Big + BigStep - 66, Y = 892 - (Big - 66) + Calls.Y;
+		const float Big = bLesson ? 84 : 58, Step = Big + BigStep - 66, Y = (bLesson ? 894 : 900) + Calls.Y;
 		float X = Middle + Calls.X - (Bar.Num() * Step - (Step - Big)) / 2;
 		for (const EButton Place : Bar)
 		{

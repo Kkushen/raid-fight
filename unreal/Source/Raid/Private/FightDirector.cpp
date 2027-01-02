@@ -112,7 +112,7 @@ bool AFightDirector::Begin(const FString& BossName, int32 Size, int32 Seed, floa
 	for (int32 i = 0; i < Fight->Units.Num(); i++) Bring(i);
 	while (Fight->State.Time < StartAt && !Fight->State.Over) Step(true);
 	PlaceAll(true);
-	FindPortal();
+	PrepareScenery();
 	bPlaces = bGuild && bWaits && !bLead && !bLesson;
 	if (bPlaces) RecallPlaces();
 	return true;
@@ -300,7 +300,6 @@ void AFightDirector::Tick(float Seconds)
 	Watch(Seconds);
 	MarkZones();
 	ShowTurn(Seconds);
-	ShowThreat(Seconds);
 }
 
 void AFightDirector::Watch(float Seconds)
@@ -354,7 +353,7 @@ void AFightDirector::ShowEntrance(float Seconds)
 	}
 }
 
-void AFightDirector::FindPortal()
+void AFightDirector::PrepareScenery()
 {
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -381,14 +380,7 @@ void AFightDirector::FindPortal()
 					Piece->SetVisibility(false);
 			}
 		}
-		if (It->ActorHasTag(TEXT("Portal")))
-		{
-			if (UStaticMeshComponent* Mesh = It->FindComponentByClass<UStaticMeshComponent>()) Portal = Mesh->CreateDynamicMaterialInstance(0);
-		}
-		else if (It->ActorHasTag(TEXT("PortalLight")) || It->ActorHasTag(TEXT("PortalGlow")))
-		{
-			if (ULightComponent* Light = It->FindComponentByClass<ULightComponent>()) { PortalLights.Add(Light); PortalPower.Add(Light->Intensity); PortalColour = Light->GetLightColor(); }
-		}
+
 	}
 	if (Sun)
 	{
@@ -452,27 +444,6 @@ void AFightDirector::ShowTurn(float Seconds)
 		Fog->SetFogInscatteringColor(FMath::Lerp(FogColour, Turn->Air, Now));
 		Fog->SetDirectionalInscatteringColor(FMath::Lerp(FogGlow, Turn->Air * 1.5f, Now));
 		Fog->SetFogDensity(FogThick * FMath::Lerp(1.f, Turn->Haze, Now));
-	}
-}
-
-void AFightDirector::ShowThreat(float Seconds)
-{
-	if (!Portal) return;
-	float Want = 0;
-	if (!Fight->State.Over)
-		for (const FComing& Next : Fight->Coming) Want = FMath::Max(Want, 1 - (Next.At - Now()) / 4); // red over the last four seconds
-	if (const RfUnit* Him = Fight->Units.FindByPredicate([](const RfUnit& U) { return U.Role == RoleBoss; }); Him && Him->Alive && Him->Casting) Want = 1;
-	if (Entrance < 1) Want = 1; // somebody is coming
-	Threat = FMath::FInterpTo(Threat, FMath::Clamp(Want, 0.f, 1.f), Seconds, Want > Threat ? 5 : 1.6f);
-	if (FMath::Abs(Threat - PortalShown) < 1.f / 255 && Threat != 0 && Threat != 1) return;
-	if (PortalShown == Threat) return;
-	PortalShown = Threat;
-	Portal->SetScalarParameterValue(TEXT("Charge"), Threat);
-	for (int32 i = 0; i < PortalLights.Num(); i++)
-	{
-		if (!PortalLights[i]) continue;
-		PortalLights[i]->SetLightColor(FMath::Lerp(PortalColour, FLinearColor(1, 0.16f, 0.03f), Threat));
-		PortalLights[i]->SetIntensity(PortalPower[i] * (1 + 0.5f * Threat));
 	}
 }
 

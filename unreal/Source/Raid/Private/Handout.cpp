@@ -165,6 +165,8 @@ void APaintedHud::DrawInspect()
 		const float Left = X + First + Slot * Each, Middle = Left + Each / 2;
 		if (Slot == InspectedSlot) Fill(Left + 3, Y + 8, Each - 6, InspectH - 54, Faded(Brass, 0.2f)); // this is what would go
 		Slab(Middle - Size / 2, Y + 16, Size, Size, 7, ESlab::Hollow, Has ? QualityColour(Has->Quality) : FLinearColor::Transparent);
+		if (Slot == InspectedSlot && InspectDrop && Carries(TEXT("loot")))
+			Land(Left + 3, Y + 8, Each - 6, InspectH - 54, TEXT("loot"), MoveTemp(InspectDrop));
 		if (!Has)
 		{
 			Symbol(FString::Printf(TEXT("slot/%d"), Slot), Middle, Y + 16 + Size / 2, Size * 0.5f, Faded(White, 0.15f));
